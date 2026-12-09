@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Center — Mission Control</title>
+  <meta name="description" content="Hub pessoal para lançar e organizar ferramentas de IA e produtividade em multi-janela." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="18" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <span class="brand-title">AI Center</span>
+          <span class="badge-version">v1.0</span>
+        </div>
+      </div>
+
+      <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" title="Abrir pesquisa rápida (Ctrl+K)">
+        <span class="cmd-trigger-left">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <span>Pesquisar...</span>
+        </span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+
+      <nav class="nav-section" aria-label="Navegação principal">
+        <div class="nav-label">Vistas</div>
+        <button class="nav-item active" data-view="all" type="button">
+          <span>Todas as Ferramentas</span>
+          <span class="nav-count" id="countAll">0</span>
+        </button>
+        <button class="nav-item" data-view="pinned" type="button">
+          <span>Fixadas</span>
+          <span class="nav-count" id="countPinned">0</span>
+        </button>
+        <button class="nav-item" data-view="workspaces" type="button">
+          <span>Workspaces Multi-Janela</span>
+          <span class="nav-count" id="countWorkspaces">0</span>
+        </button>
+        <button class="nav-item" data-view="prompts" type="button">
+          <span>Biblioteca de Prompts</span>
+          <span class="nav-count" id="countPrompts">0</span>
+        </button>
+      </nav>
+
+      <nav class="nav-section" aria-label="Categorias">
+        <div class="nav-label">Categorias</div>
+        <div id="categoryNavList" class="nav-dynamic"></div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="launch-mode-card">
+          <div class="launch-mode-header">
+            <span>Modo de Abertura</span>
+            <button class="icon-btn-xs" id="windowHelpBtn" type="button" title="Informações sobre janelas e pop-ups">?</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Modo de abertura de ferramentas">
+            <button type="button" class="seg-btn" data-launch-mode="popup">Janelas</button>
+            <button type="button" class="seg-btn" data-launch-mode="tab">Separadores</button>
+          </div>
+        </div>
+
+        <div class="footer-actions">
+          <button class="btn-ghost btn-sm" id="exportDataBtn" type="button" title="Exportar catalog.json">Exportar</button>
+          <button class="btn-ghost btn-sm" id="importDataBtn" type="button" title="Importar catalog.json">Importar</button>
+          <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+        </div>
+        <button class="btn-ghost btn-sm btn-full" id="resetDataBtn" type="button" title="Repor catálogo original do repositório">
+          Repor Predefinições
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Abrir menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="viewTitle">Todas as Ferramentas</h1>
+            <p class="page-subtitle" id="viewSubtitle">Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn-secondary" id="newWorkspaceBtn" type="button">+ Workspace</button>
+          <button class="btn-secondary" id="newPromptBtn" type="button">+ Prompt</button>
+          <button class="btn-primary" id="newToolBtn" type="button">+ Ferramenta</button>
+        </div>
+      </header>
+
+      <section class="active-windows-bar hidden" id="activeWindowsBar" aria-live="polite">
+        <div class="active-windows-info">
+          <span class="pulse-dot"></span>
+          <span id="activeWindowsLabel">0 janelas ativas</span>
+          <div class="active-windows-chips" id="activeWindowsChips"></div>
+        </div>
+        <div class="active-windows-controls">
+          <button class="btn-ghost btn-xs" id="retileWindowsBtn" type="button" title="Reorganizar janelas ativas lado a lado">Realinhar</button>
+          <button class="btn-danger-ghost btn-xs" id="closeAllWindowsBtn" type="button">Fechar Todas</button>
+        </div>
+      </section>
+
+      <section class="selection-bar hidden" id="selectionBar">
+        <div class="selection-info">
+          <strong id="selectionCount">0 selecionadas</strong>
+          <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
+        </div>
+        <div class="selection-controls">
+          <select id="adhocLayoutSelect" class="select-sm" aria-label="Layout ad-hoc">
+            <option value="auto">Automático</option>
+            <option value="split-50">50% / 50%</option>
+            <option value="split-60-40">60% / 40%</option>
+            <option value="cols-3">3 Colunas</option>
+            <option value="grid-2x2">Grelha 2×2</option>
+          </select>
+          <button class="btn-primary btn-sm" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
+          <button class="btn-ghost btn-sm" id="clearSelectionBtn" type="button">Limpar</button>
+        </div>
+      </section>
+
+      <section class="filter-bar" id="filterBar">
+        <div class="search-input-wrap">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            type="search"
+            id="inlineSearchInput"
+            placeholder="Filtrar por nome, categoria ou tag..."
+            autocomplete="off"
+          />
+        </div>
+        <div class="filter-hints">
+          <span><kbd>1</kbd>–<kbd>9</kbd> abrir rápido</span>
+          <span><kbd>Ctrl+K</kbd> comandos</span>
+        </div>
+      </section>
+
+      <div id="contentRoot" class="content-root"></div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="cmdModal" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
+    <div class="cmd-dialog">
+      <div class="cmd-input-row">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          type="text"
+          id="cmdInput"
+          placeholder="Escreve para abrir ferramenta, lançar workspace ou copiar prompt..."
+          autocomplete="off"
+        />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="editorModalTitle">Editor</h2>
+        <button class="icon-btn" id="closeEditorModalBtn" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body" id="editorModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

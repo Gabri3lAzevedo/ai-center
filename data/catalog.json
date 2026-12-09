@@ -1,0 +1,204 @@
+{
+  "version": "1.0.0",
+  "categories": [
+    {
+      "id": "llm",
+      "name": "Modelos & Chat",
+      "icon": "sparkles"
+    },
+    {
+      "id": "research",
+      "name": "Investigação & Media",
+      "icon": "layers"
+    },
+    {
+      "id": "productivity",
+      "name": "Produtividade & Docs",
+      "icon": "file-text"
+    }
+  ],
+  "tools": [
+    {
+      "id": "gemini",
+      "name": "Gemini Web",
+      "url": "https://gemini.google.com/app",
+      "category": "llm",
+      "description": "Assistente principal Google para análise, escrita e código.",
+      "shortcut": "1",
+      "color": "#38bdf8",
+      "pinned": true,
+      "tags": [
+        "google",
+        "chat",
+        "ia"
+      ]
+    },
+    {
+      "id": "aistudio",
+      "name": "Google AI Studio",
+      "url": "https://aistudio.google.com/",
+      "category": "llm",
+      "description": "Ambiente técnico para prompts longos, system instructions e testes.",
+      "shortcut": "2",
+      "color": "#60a5fa",
+      "pinned": true,
+      "tags": [
+        "google",
+        "dev",
+        "prompts",
+        "api"
+      ]
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "url": "https://claude.ai/",
+      "category": "llm",
+      "description": "Raciocínio estruturado, revisão técnica e programação.",
+      "shortcut": "3",
+      "color": "#f59e0b",
+      "pinned": true,
+      "tags": [
+        "anthropic",
+        "codigo",
+        "escrita"
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "url": "https://chatgpt.com/",
+      "category": "llm",
+      "description": "Alternativa de comparação, pesquisa web e brainstorming.",
+      "shortcut": "4",
+      "color": "#10b981",
+      "pinned": false,
+      "tags": [
+        "openai",
+        "chat",
+        "comparacao"
+      ]
+    },
+    {
+      "id": "notebooklm",
+      "name": "NotebookLM",
+      "url": "https://notebooklm.google.com/",
+      "category": "research",
+      "description": "Síntese e consulta com base estrita nas tuas fontes e documentos.",
+      "shortcut": "5",
+      "color": "#818cf8",
+      "pinned": true,
+      "tags": [
+        "google",
+        "fontes",
+        "documentos",
+        "audio"
+      ]
+    },
+    {
+      "id": "google-flow",
+      "name": "Google Flow",
+      "url": "https://labs.google/fx/tools/flow",
+      "category": "research",
+      "description": "Criação de vídeo e narrativa visual com modelos Google Labs.",
+      "shortcut": "6",
+      "color": "#ec4899",
+      "pinned": false,
+      "tags": [
+        "google",
+        "video",
+        "criativo",
+        "labs"
+      ]
+    },
+    {
+      "id": "google-docs",
+      "name": "Google Docs",
+      "url": "https://docs.google.com/document/u/0/",
+      "category": "productivity",
+      "description": "Redação e edição colaborativa de documentos na nuvem.",
+      "shortcut": "7",
+      "color": "#3b82f6",
+      "pinned": false,
+      "tags": [
+        "google",
+        "texto",
+        "documentos"
+      ]
+    },
+    {
+      "id": "google-sheets",
+      "name": "Google Sheets",
+      "url": "https://docs.google.com/spreadsheets/u/0/",
+      "category": "productivity",
+      "description": "Folhas de cálculo, tabelas de controlo e análise rápida.",
+      "shortcut": "8",
+      "color": "#22c55e",
+      "pinned": false,
+      "tags": [
+        "google",
+        "dados",
+        "tabelas"
+      ]
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "ws-research",
+      "name": "Investigação & Síntese",
+      "description": "Fontes à esquerda, síntese assistida à direita.",
+      "layout": "split-50",
+      "toolIds": [
+        "notebooklm",
+        "gemini"
+      ]
+    },
+    {
+      "id": "ws-compare-3",
+      "name": "Comparar 3 Modelos",
+      "description": "Gemini, Claude e ChatGPT lado a lado em 3 colunas.",
+      "layout": "cols-3",
+      "toolIds": [
+        "gemini",
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "ws-deep-build",
+      "name": "Arquitetura & Código",
+      "description": "Google AI Studio (60%) + Claude (40%) para revisão cruzada.",
+      "layout": "split-60-40",
+      "toolIds": [
+        "aistudio",
+        "claude"
+      ]
+    },
+    {
+      "id": "ws-writing",
+      "name": "Escrita & Revisão",
+      "description": "Google Docs principal (60%) com apoio de Gemini (40%).",
+      "layout": "split-60-40",
+      "toolIds": [
+        "google-docs",
+        "gemini"
+      ]
+    }
+  ],
+  "prompts": [
+    {
+      "id": "pr-critique",
+      "title": "Revisão Técnica Rigorosa",
+      "category": "Análise",
+      "content": "Analisa criticamente o seguinte conteúdo. Identifica falhas lógicas, premissas frágeis, riscos técnicos e propõe melhorias concretas em Português de Portugal direto, sem rodeios.",
+      "defaultToolId": "claude"
+    },
+    {
+      "id": "pr-summary",
+      "title": "Síntese Estruturada por Pontos",
+      "category": "Produtividade",
+      "content": "Sintetiza o texto abaixo numa estrutura técnica clara: 1) Ideia central em 2 frases; 2) Pontos-chave acionáveis em lista; 3) Lacunas ou perguntas em aberto.",
+      "defaultToolId": "gemini"
+    }
+  ]
+}

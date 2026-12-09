@@ -1,0 +1,656 @@
+import {
+  getState,
+  getPrefs,
+  upsertTool,
+  deleteTool,
+  upsertWorkspace,
+  deleteWorkspace,
+  upsertPrompt,
+  deletePrompt,
+} from "./state.js";
+
+const LAYOUT_LABELS = {
+  auto: "Automático",
+  "split-50": "50% / 50%",
+  "split-60-40": "60% / 40%",
+  "cols-3": "3 Colunas",
+  "grid-2x2": "Grelha 2×2",
+};
+
+export function showToast(message, type = "info") {
+  const stack = document.getElementById("toastStack");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, 3800);
+}
+
+export function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getDomain(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function getFaviconUrl(url) {
+  const domain = getDomain(url);
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+}
+
+function getInitials(name) {
+  return (name || "AI")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0] || "")
+    .join("")
+    .toUpperCase();
+}
+
+export function renderSidebar(currentView, onSelectView) {
+  const { categories, tools, workspaces, prompts } = getState();
+  const { launchMode } = getPrefs();
+
+  document.getElementById("countAll").textContent = String(tools.length);
+  document.getElementById("countPinned").textContent = String(tools.filter((t) => t.pinned).length);
+  document.getElementById("countWorkspaces").textContent = String(workspaces.length);
+  document.getElementById("countPrompts").textContent = String(prompts.length);
+
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === currentView);
+  });
+
+  const catList = document.getElementById("categoryNavList");
+  catList.innerHTML = "";
+  categories.forEach((cat) => {
+    const count = tools.filter((t) => t.category === cat.id).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `nav-item${currentView === `cat:${cat.id}` ? " active" : ""}`;
+    btn.innerHTML = `<span>${escapeHtml(cat.name)}</span><span class="nav-count">${count}</span>`;
+    btn.addEventListener("click", () => onSelectView(`cat:${cat.id}`));
+    catList.appendChild(btn);
+  });
+
+  document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.launchMode === launchMode);
+  });
+}
+
+export function renderActiveWindows(activeTools, { onFocus }) {
+  const bar = document.getElementById("activeWindowsBar");
+  const label = document.getElementById("activeWindowsLabel");
+  const chips = document.getElementById("activeWindowsChips");
+
+  if (!activeTools.length) {
+    bar.classList.add("hidden");
+    chips.innerHTML = "";
+    return;
+  }
+
+  bar.classList.remove("hidden");
+  label.textContent =
+    activeTools.length === 1 ? "1 janela ativa" : `${activeTools.length} janelas ativas`;
+
+  chips.innerHTML = "";
+  activeTools.forEach((tool) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "win-chip";
+    chip.innerHTML = `<span class="ws-tool-dot" style="background:${escapeHtml(tool.color || "#38bdf8")}"></span>${escapeHtml(tool.name)}`;
+    chip.title = `Focar janela de ${tool.name}`;
+    chip.addEventListener("click", () => onFocus(tool.id));
+    chips.appendChild(chip);
+  });
+}
+
+export function renderSelectionBar(selectedIds) {
+  const bar = document.getElementById("selectionBar");
+  const countEl = document.getElementById("selectionCount");
+
+  if (selectedIds.size < 2) {
+    bar.classList.add("hidden");
+    return;
+  }
+
+  bar.classList.remove("hidden");
+  countEl.textContent = `${selectedIds.size} selecionadas`;
+}
+
+function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDelete, onPin }) {
+  const card = document.createElement("article");
+  card.className = `tool-card${isSelected ? " selected" : ""}`;
+
+  const domain = getDomain(tool.url);
+  const favicon = getFaviconUrl(tool.url);
+  const initials = getInitials(tool.name);
+  const accent = tool.color || "#38bdf8";
+
+  const tagsHtml = (tool.tags || [])
+    .slice(0, 4)
+    .map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`)
+    .join("");
+
+  const shortcutHtml = tool.shortcut ? `<kbd title="Atalho de teclado">${escapeHtml(tool.shortcut)}</kbd>` : "";
+
+  card.innerHTML = `
+    <div class="tool-card-top">
+      <div class="tool-identity">
+        <div class="tool-avatar" style="border-color:${escapeHtml(accent)}55;color:${escapeHtml(accent)}">
+          <img src="${escapeHtml(favicon)}" alt="" loading="lazy" />
+          <span class="avatar-fallback hidden">${escapeHtml(initials)}</span>
+        </div>
+        <div class="tool-title-wrap">
+          <h3 class="tool-name">${escapeHtml(tool.name)}</h3>
+          <div class="tool-domain">${escapeHtml(domain)}</div>
+        </div>
+      </div>
+      <div class="tool-top-actions">
+        ${shortcutHtml}
+        <button type="button" class="icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta">★</button>
+        <button type="button" class="icon-btn" data-action="edit" title="Editar ferramenta">✎</button>
+      </div>
+    </div>
+
+    <p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>
+
+    <div class="tool-tags">${tagsHtml}</div>
+
+    <div class="tool-card-footer">
+      <label class="select-toggle" title="Selecionar para abrir lado a lado">
+        <input type="checkbox" ${isSelected ? "checked" : ""} />
+        <span>Multi</span>
+      </label>
+      <div class="card-btn-group">
+        <button type="button" class="btn-ghost btn-xs" data-action="delete" title="Remover ferramenta">Apagar</button>
+        <button type="button" class="btn-primary btn-xs" data-action="open">Abrir</button>
+      </div>
+    </div>
+  `;
+
+  const img = card.querySelector("img");
+  const fallback = card.querySelector(".avatar-fallback");
+  img.addEventListener("error", () => {
+    img.classList.add("hidden");
+    fallback.classList.remove("hidden");
+  });
+
+  card.querySelector("[data-action='open']").addEventListener("click", () => onOpen(tool));
+  card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(tool.id));
+  card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(tool));
+  card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(tool));
+  card.querySelector("input[type='checkbox']").addEventListener("change", () => onToggleSelect(tool.id));
+
+  return card;
+}
+
+function createWorkspaceCard(ws, allTools, { onLaunch, onEdit, onDelete }) {
+  const card = document.createElement("article");
+  card.className = "workspace-card";
+
+  const resolvedTools = ws.toolIds
+    .map((id) => allTools.find((t) => t.id === id))
+    .filter(Boolean);
+
+  const chipsHtml = resolvedTools
+    .map(
+      (t) =>
+        `<span class="ws-tool-chip"><span class="ws-tool-dot" style="background:${escapeHtml(t.color || "#38bdf8")}"></span>${escapeHtml(t.name)}</span>`
+    )
+    .join("");
+
+  card.innerHTML = `
+    <div class="workspace-header">
+      <div>
+        <h3 class="tool-name">${escapeHtml(ws.name)}</h3>
+        <p class="tool-desc" style="min-height:auto;margin-top:4px">${escapeHtml(ws.description || "")}</p>
+      </div>
+      <span class="layout-badge">${escapeHtml(LAYOUT_LABELS[ws.layout] || ws.layout)}</span>
+    </div>
+
+    <div class="workspace-tools-list">${chipsHtml || '<span class="tool-domain">Sem ferramentas associadas</span>'}</div>
+
+    <div class="tool-card-footer">
+      <div class="card-btn-group">
+        <button type="button" class="btn-ghost btn-xs" data-action="edit">Editar</button>
+        <button type="button" class="btn-ghost btn-xs" data-action="delete">Apagar</button>
+      </div>
+      <button type="button" class="btn-primary btn-xs" data-action="launch">Lançar (${resolvedTools.length})</button>
+    </div>
+  `;
+
+  card.querySelector("[data-action='launch']").addEventListener("click", () => onLaunch(ws, resolvedTools));
+  card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(ws));
+  card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(ws));
+
+  return card;
+}
+
+function createPromptCard(prompt, allTools, { onCopy, onCopyAndOpen, onEdit, onDelete }) {
+  const card = document.createElement("article");
+  card.className = "prompt-card";
+  const defaultTool = allTools.find((t) => t.id === prompt.defaultToolId);
+
+  card.innerHTML = `
+    <div class="workspace-header">
+      <div>
+        <h3 class="tool-name">${escapeHtml(prompt.title)}</h3>
+      </div>
+      <span class="tag-pill">${escapeHtml(prompt.category || "Geral")}</span>
+    </div>
+
+    <pre class="prompt-body">${escapeHtml(prompt.content)}</pre>
+
+    <div class="tool-card-footer">
+      <div class="card-btn-group">
+        <button type="button" class="btn-ghost btn-xs" data-action="edit">Editar</button>
+        <button type="button" class="btn-ghost btn-xs" data-action="delete">Apagar</button>
+      </div>
+      <div class="card-btn-group">
+        <button type="button" class="btn-secondary btn-xs" data-action="copy">Copiar</button>
+        ${
+          defaultTool
+            ? `<button type="button" class="btn-primary btn-xs" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
+            : ""
+        }
+      </div>
+    </div>
+  `;
+
+  card.querySelector("[data-action='copy']").addEventListener("click", () => onCopy(prompt));
+  const copyOpenBtn = card.querySelector("[data-action='copy-open']");
+  if (copyOpenBtn && defaultTool) {
+    copyOpenBtn.addEventListener("click", () => onCopyAndOpen(prompt, defaultTool));
+  }
+  card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(prompt));
+  card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(prompt));
+  return card;
+}
+
+export function renderMainView({
+  currentView,
+  query,
+  selectedIds,
+  handlers,
+}) {
+  const { categories, tools, workspaces, prompts } = getState();
+  const root = document.getElementById("contentRoot");
+  const titleEl = document.getElementById("viewTitle");
+  const subtitleEl = document.getElementById("viewSubtitle");
+  const q = query.trim().toLowerCase();
+
+  root.innerHTML = "";
+
+  const matchesTool = (t) => {
+    if (!q) return true;
+    return (
+      t.name.toLowerCase().includes(q) ||
+      (t.description || "").toLowerCase().includes(q) ||
+      t.url.toLowerCase().includes(q) ||
+      (t.tags || []).some((tag) => tag.toLowerCase().includes(q))
+    );
+  };
+
+  if (currentView === "workspaces") {
+    titleEl.textContent = "Workspaces Multi-Janela";
+    subtitleEl.textContent = "Abre combinações de 2 a 4 ferramentas automaticamente alinhadas no ecrã.";
+    const filtered = workspaces.filter(
+      (ws) => !q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)
+    );
+    if (!filtered.length) {
+      root.innerHTML = '<div class="empty-state">Nenhum workspace encontrado. Cria um novo no botão "+ Workspace".</div>';
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "workspaces-grid";
+    filtered.forEach((ws) => grid.appendChild(createWorkspaceCard(ws, tools, handlers.workspace)));
+    root.appendChild(grid);
+    return;
+  }
+
+  if (currentView === "prompts") {
+    titleEl.textContent = "Biblioteca de Prompts";
+    subtitleEl.textContent = "Prompts reutilizáveis com cópia instantânea e abertura direta na ferramenta preferida.";
+    const filtered = prompts.filter(
+      (p) =>
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.content.toLowerCase().includes(q) ||
+        (p.category || "").toLowerCase().includes(q)
+    );
+    if (!filtered.length) {
+      root.innerHTML = '<div class="empty-state">Nenhum prompt guardado. Clica em "+ Prompt" para adicionar.</div>';
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "prompts-grid";
+    filtered.forEach((p) => grid.appendChild(createPromptCard(p, tools, handlers.prompt)));
+    root.appendChild(grid);
+    return;
+  }
+
+  let filteredTools = tools.filter(matchesTool);
+
+  if (currentView === "pinned") {
+    titleEl.textContent = "Ferramentas Fixadas";
+    subtitleEl.textContent = "As tuas ferramentas de acesso prioritário.";
+    filteredTools = filteredTools.filter((t) => t.pinned);
+  } else if (currentView.startsWith("cat:")) {
+    const catId = currentView.slice(4);
+    const cat = categories.find((c) => c.id === catId);
+    titleEl.textContent = cat ? cat.name : "Categoria";
+    subtitleEl.textContent = "Ferramentas filtradas por categoria.";
+    filteredTools = filteredTools.filter((t) => t.category === catId);
+  } else {
+    titleEl.textContent = "Todas as Ferramentas";
+    subtitleEl.textContent = "Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.";
+  }
+
+  if (currentView === "all" && !q && workspaces.length) {
+    const wsSection = document.createElement("section");
+    wsSection.className = "section-block";
+    wsSection.innerHTML = `
+      <div class="section-header">
+        <h2 class="section-title">Workspaces Rápidos</h2>
+      </div>
+    `;
+    const wsGrid = document.createElement("div");
+    wsGrid.className = "workspaces-grid";
+    workspaces.slice(0, 4).forEach((ws) => wsGrid.appendChild(createWorkspaceCard(ws, tools, handlers.workspace)));
+    wsSection.appendChild(wsGrid);
+    root.appendChild(wsSection);
+  }
+
+  if (!filteredTools.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "Nenhuma ferramenta corresponde ao filtro atual.";
+    root.appendChild(empty);
+    return;
+  }
+
+  const toolsSection = document.createElement("section");
+  toolsSection.className = "section-block";
+  toolsSection.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">Ferramentas (${filteredTools.length})</h2>
+    </div>
+  `;
+  const grid = document.createElement("div");
+  grid.className = "cards-grid";
+  filteredTools.forEach((tool) =>
+    grid.appendChild(
+      createToolCard(tool, {
+        isSelected: selectedIds.has(tool.id),
+        ...handlers.tool,
+      })
+    )
+  );
+  toolsSection.appendChild(grid);
+  root.appendChild(toolsSection);
+}
+
+export function openEditorModal(title, contentNode) {
+  const modal = document.getElementById("editorModal");
+  document.getElementById("editorModalTitle").textContent = title;
+  const body = document.getElementById("editorModalBody");
+  body.innerHTML = "";
+  body.appendChild(contentNode);
+  modal.classList.remove("hidden");
+}
+
+export function closeEditorModal() {
+  document.getElementById("editorModal").classList.add("hidden");
+}
+
+export function openToolModal(tool = null) {
+  const { categories } = getState();
+  const isEdit = Boolean(tool);
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const catOptions = categories
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.id)}" ${tool?.category === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`
+    )
+    .join("");
+
+  form.innerHTML = `
+    <div class="field">
+      <label for="toolName">Nome</label>
+      <input id="toolName" name="name" required value="${escapeHtml(tool?.name || "")}" placeholder="Ex.: Perplexity" />
+    </div>
+    <div class="field">
+      <label for="toolUrl">URL</label>
+      <input id="toolUrl" name="url" type="url" required value="${escapeHtml(tool?.url || "")}" placeholder="https://..." />
+    </div>
+    <div class="form-row-2">
+      <div class="field">
+        <label for="toolCategory">Categoria</label>
+        <select id="toolCategory" name="category">${catOptions}</select>
+      </div>
+      <div class="field">
+        <label for="toolShortcut">Atalho (1–9, opcional)</label>
+        <input id="toolShortcut" name="shortcut" maxlength="1" pattern="[1-9]?" value="${escapeHtml(tool?.shortcut || "")}" placeholder="Ex.: 9" />
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="field">
+        <label for="toolTags">Tags (separadas por vírgula)</label>
+        <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
+      </div>
+      <div class="field">
+        <label for="toolColor">Cor de destaque</label>
+        <input id="toolColor" name="color" type="color" value="${escapeHtml(tool?.color || "#38bdf8")}" style="height:40px;padding:4px" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="toolDesc">Descrição</label>
+      <textarea id="toolDesc" name="description" rows="2" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
+      <button type="submit" class="btn-primary">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
+    </div>
+  `;
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const tags = String(fd.get("tags") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    upsertTool({
+      id: tool?.id,
+      name: String(fd.get("name")).trim(),
+      url: String(fd.get("url")).trim(),
+      category: String(fd.get("category")),
+      shortcut: String(fd.get("shortcut") || "").trim(),
+      color: String(fd.get("color") || "#38bdf8"),
+      description: String(fd.get("description") || "").trim(),
+      pinned: tool ? Boolean(tool.pinned) : false,
+      tags,
+    });
+    closeEditorModal();
+    showToast(isEdit ? "Ferramenta atualizada." : "Ferramenta adicionada.");
+  });
+
+  openEditorModal(isEdit ? "Editar Ferramenta" : "Nova Ferramenta", form);
+}
+
+export function openWorkspaceModal(ws = null) {
+  const { tools } = getState();
+  const isEdit = Boolean(ws);
+  const selected = new Set(ws?.toolIds || []);
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const checkboxes = tools
+    .map(
+      (t) => `
+      <label class="checkbox-pill">
+        <input type="checkbox" name="toolIds" value="${escapeHtml(t.id)}" ${selected.has(t.id) ? "checked" : ""} />
+        <span>${escapeHtml(t.name)}</span>
+      </label>
+    `
+    )
+    .join("");
+
+  const layoutOptions = Object.entries(LAYOUT_LABELS)
+    .map(
+      ([val, label]) =>
+        `<option value="${val}" ${(ws?.layout || "split-50") === val ? "selected" : ""}>${label}</option>`
+    )
+    .join("");
+
+  form.innerHTML = `
+    <div class="field">
+      <label for="wsName">Nome do Workspace</label>
+      <input id="wsName" name="name" required value="${escapeHtml(ws?.name || "")}" placeholder="Ex.: Revisão de Código" />
+    </div>
+    <div class="field">
+      <label for="wsDesc">Descrição</label>
+      <input id="wsDesc" name="description" value="${escapeHtml(ws?.description || "")}" placeholder="Objetivo desta combinação" />
+    </div>
+    <div class="field">
+      <label for="wsLayout">Layout de Janelas</label>
+      <select id="wsLayout" name="layout">${layoutOptions}</select>
+    </div>
+    <div class="field">
+      <label>Ferramentas incluídas (seleciona 2 a 4)</label>
+      <div class="checkbox-list">${checkboxes}</div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
+      <button type="submit" class="btn-primary">${isEdit ? "Guardar Workspace" : "Criar Workspace"}</button>
+    </div>
+  `;
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const toolIds = fd.getAll("toolIds").map(String);
+    if (!toolIds.length) {
+      showToast("Seleciona pelo menos uma ferramenta.", "warn");
+      return;
+    }
+    upsertWorkspace({
+      id: ws?.id,
+      name: String(fd.get("name")).trim(),
+      description: String(fd.get("description") || "").trim(),
+      layout: String(fd.get("layout")),
+      toolIds,
+    });
+    closeEditorModal();
+    showToast(isEdit ? "Workspace atualizado." : "Workspace criado.");
+  });
+
+  openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form);
+}
+
+export function openPromptModal(prompt = null) {
+  const { tools } = getState();
+  const isEdit = Boolean(prompt);
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const toolOptions = [
+    '<option value="">Nenhuma (apenas copiar)</option>',
+    ...tools.map(
+      (t) =>
+        `<option value="${escapeHtml(t.id)}" ${prompt?.defaultToolId === t.id ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+    ),
+  ].join("");
+
+  form.innerHTML = `
+    <div class="form-row-2">
+      <div class="field">
+        <label for="prTitle">Título</label>
+        <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica" />
+      </div>
+      <div class="field">
+        <label for="prCat">Categoria</label>
+        <input id="prCat" name="category" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
+      </div>
+    </div>
+    <div class="field">
+      <label for="prTool">Ferramenta preferida</label>
+      <select id="prTool" name="defaultToolId">${toolOptions}</select>
+    </div>
+    <div class="field">
+      <label for="prContent">Texto do Prompt</label>
+      <textarea id="prContent" name="content" rows="5" required placeholder="Escreve o prompt reutilizável...">${escapeHtml(prompt?.content || "")}</textarea>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
+      <button type="submit" class="btn-primary">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
+    </div>
+  `;
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    upsertPrompt({
+      id: prompt?.id,
+      title: String(fd.get("title")).trim(),
+      category: String(fd.get("category") || "Geral").trim(),
+      defaultToolId: String(fd.get("defaultToolId") || ""),
+      content: String(fd.get("content")).trim(),
+    });
+    closeEditorModal();
+    showToast(isEdit ? "Prompt atualizado." : "Prompt guardado.");
+  });
+
+  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form);
+}
+
+export function openWindowHelpModal() {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+    <ul class="help-list">
+      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas em simultâneo, o Chrome bloqueia a 2.ª janela por omissão. Clica no ícone de pop-up bloqueado na barra de endereço e seleciona "Permitir sempre" para este site.</li>
+      <li><strong>Janelas vs. Separadores:</strong> O modo "Janelas" abre janelas limpas sem barra de separadores e calcula a largura/altura para tiling lado a lado. Em Wayland (Linux), o compositor pode gerir a posição final da janela automaticamente.</li>
+      <li><strong>Controlo de Sessão:</strong> Todas as janelas abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
+      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas localmente no browser. Usa "Exportar" para gerar um novo <code>catalog.json</code> e substituir em <code>data/catalog.json</code> no repositório.</li>
+    </ul>
+  `;
+  openEditorModal("Como funciona o Modo Multi-Janela", wrap);
+}
+
+export function confirmDeleteTool(tool) {
+  if (confirm(`Remover "${tool.name}" do catálogo?`)) {
+    deleteTool(tool.id);
+    showToast(`"${tool.name}" removida.`);
+  }
+}
+
+export function confirmDeleteWorkspace(ws) {
+  if (confirm(`Remover o workspace "${ws.name}"?`)) {
+    deleteWorkspace(ws.id);
+    showToast(`Workspace "${ws.name}" removido.`);
+  }
+}
+
+export function confirmDeletePrompt(prompt) {
+  if (confirm(`Remover o prompt "${prompt.title}"?`)) {
+    deletePrompt(prompt.id);
+    showToast(`Prompt "${prompt.title}" removido.`);
+  }
+}

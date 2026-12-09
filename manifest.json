@@ -1,0 +1,16 @@
+{
+  "name": "AI Center",
+  "short_name": "AI Center",
+  "description": "Centro de comando pessoal para ferramentas de IA e produtividade com lançamento multi-janela.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070a10",
+  "theme_color": "#070a10",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
