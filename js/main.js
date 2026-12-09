@@ -69,7 +69,7 @@ function setMobileSidebar(open) {
 function handleOpenTool(tool, forceWeb = false) {
   const res = openTool(tool, { mode: getLaunchMode(), forceWeb });
   if (res.desktop) {
-    showToast(`A invocar app local ${tool.name} (${res.protocol})...`);
+    showToast(`A invocar ${tool.name} (${res.protocol})...`);
   } else if (res.blocked) {
     showToast("Pop-up bloqueado pelo browser. Permite pop-ups para este domínio.", "warn");
   }
@@ -94,17 +94,17 @@ function handleLaunchGroup(tools, layout = "auto") {
   }
 }
 
-function handleReorderTool(draggedId, targetId, insertAfter, visibleIds) {
+function handleReorderTool(draggedId, targetId, visibleIds) {
   if (sortMode !== "default") {
     commitToolOrder(visibleIds);
     sortMode = "default";
     const sortSelect = document.getElementById("sortToolsSelect");
     if (sortSelect) sortSelect.value = "default";
-    reorderTool(draggedId, targetId, insertAfter);
+    reorderTool(draggedId, targetId);
     showToast('Ordem atualizada (ordenação alterada para "Padrão").');
     return;
   }
-  reorderTool(draggedId, targetId, insertAfter);
+  reorderTool(draggedId, targetId);
 }
 
 async function copyText(text) {

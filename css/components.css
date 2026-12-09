@@ -1054,7 +1054,7 @@ html[data-density="compact"] .tool-desc {
 }
 
 /* ==========================================================================
-   V2.2 · LOGOTIPOS OFICIAIS LOCAIS & DRAG-AND-DROP DE REORDENAÇÃO
+   V2.3 · LOGOTIPOS OFICIAIS LOCAIS & DRAG-AND-DROP POR CAIXA-ALVO DIRETA
    ========================================================================== */
 
 .banner-logo-img {
@@ -1091,34 +1091,45 @@ html[data-density="compact"] .banner-logo-img {
 }
 
 .tool-card.is-dragging {
-  opacity: 0.38;
+  opacity: 0.34;
   transform: scale(0.97);
   border-style: dashed;
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
-body.is-reordering-tools .tool-card:not(.is-dragging):hover {
+body.is-reordering-tools .tool-card:not(.is-dragging):not(.drag-over-box):hover {
   transform: none;
+  box-shadow: var(--shadow-sm);
+  border-color: var(--border-color);
 }
 
-.tool-card.drag-over-before::after,
-.tool-card.drag-over-after::after {
-  content: "";
+/* Destaque da caixa inteira onde o cartão vai ficar ao largar */
+.tool-card.drag-over-box {
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg-surface));
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 14px 32px -12px color-mix(in srgb, var(--accent) 50%, transparent);
+  transform: scale(1.018);
+}
+
+.tool-card.drag-over-box .tool-banner {
+  opacity: 0.72;
+}
+
+.tool-card.drag-over-box::before {
+  content: "Largar nesta caixa";
   position: absolute;
-  top: 10px;
-  bottom: 10px;
-  width: 4px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  padding: 0.38rem 0.82rem;
   border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 0 12px var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
   pointer-events: none;
-  z-index: 5;
-}
-
-.tool-card.drag-over-before::after {
-  left: -8px;
-}
-
-.tool-card.drag-over-after::after {
-  right: -8px;
+  white-space: nowrap;
 }

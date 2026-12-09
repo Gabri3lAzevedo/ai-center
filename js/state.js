@@ -2,7 +2,7 @@ const STORAGE_KEY = "ai_center_state_v1";
 
 let defaultCatalog = null;
 let state = {
-  version: "2.2.0",
+  version: "2.3.0",
   categories: [],
   tools: [],
   workspaces: [],
@@ -29,14 +29,23 @@ function persistState() {
   notify();
 }
 
+function compareSemver(a = "0.0.0", b = "0.0.0") {
+  const pa = String(a).split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
 /**
  * Sincroniza novidades vindas de data/catalog.json sem apagar a ordem manual
  * nem personalizações do utilizador guardadas em localStorage.
- * Propaga sempre o campo "logo" quando existir no catalog.json.
  */
 function mergeRepoUpdates(saved, repo) {
   const merged = structuredClone(saved);
   let changed = false;
+  const isUpgrade = compareSemver(repo.version, merged.version) > 0;
 
   const catIds = new Set((merged.categories || []).map((c) => c.id));
   for (const cat of repo.categories || []) {
@@ -63,6 +72,16 @@ function mergeRepoUpdates(saved, repo) {
     if (!patched.bannerBg && repoMatch.bannerBg) { patched.bannerBg = repoMatch.bannerBg; changed = true; }
     if (!patched.protocolUrl && repoMatch.protocolUrl) { patched.protocolUrl = repoMatch.protocolUrl; changed = true; }
     if (patched.isDesktopApp === undefined && repoMatch.isDesktopApp) { patched.isDesktopApp = true; changed = true; }
+
+    // Migração v2.3: separar "antigravity" (web) de "antigravity-ide" (desktop app)
+    if (isUpgrade && t.id === "antigravity" && repoMatch.isDesktopApp === false) {
+      if (patched.isDesktopApp !== false || patched.protocolUrl) {
+        patched.isDesktopApp = false;
+        delete patched.protocolUrl;
+        patched.description = repoMatch.description;
+        changed = true;
+      }
+    }
     return patched;
   });
 
@@ -136,7 +155,7 @@ export function importCatalogJson(rawText) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
-    version: parsed.version || "2.2.0",
+    version: parsed.version || "2.3.0",
     categories: parsed.categories,
     tools: parsed.tools,
     workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
@@ -157,21 +176,15 @@ export function slugify(text) {
 }
 
 /**
- * Reordena uma ferramenta arrastada para antes ou depois da ferramenta alvo.
+ * Coloca a ferramenta arrastada exatamente na posição (caixa) da ferramenta alvo.
  */
-export function reorderTool(draggedId, targetId, insertAfter = false) {
+export function reorderTool(draggedId, targetId) {
   if (!draggedId || !targetId || draggedId === targetId) return false;
   const fromIdx = state.tools.findIndex((t) => t.id === draggedId);
-  if (fromIdx < 0) return false;
+  const targetIdx = state.tools.findIndex((t) => t.id === targetId);
+  if (fromIdx < 0 || targetIdx < 0) return false;
 
   const [moved] = state.tools.splice(fromIdx, 1);
-  let targetIdx = state.tools.findIndex((t) => t.id === targetId);
-  if (targetIdx < 0) {
-    state.tools.splice(fromIdx, 0, moved);
-    return false;
-  }
-
-  if (insertAfter) targetIdx += 1;
   state.tools.splice(targetIdx, 0, moved);
   persistState();
   return true;

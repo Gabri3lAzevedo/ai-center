@@ -1,8 +1,8 @@
 /**
  * Renderização do logotipo central dos cartões Hero.
  * Prioridade:
- *   1. Logotipo oficial local definido em tool.logo (ex.: "assets/logos/gemini.png")
- *   2. Fallback SVG vetorial embutido (enquanto o ficheiro local não existe ou se falhar)
+ *   1. Logotipo oficial local definido em tool.logo (ex.: "assets/logos/ltdia-hub.png")
+ *   2. Fallback SVG vetorial embutido (caso o ficheiro local não exista ou falhe)
  *   3. Fallback para favicon remoto / monograma em ferramentas adicionadas pelo utilizador
  */
 
@@ -22,24 +22,8 @@ const SVG_ICONS = {
   `,
   aistudio: `
     <svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
-      <defs>
-        <linearGradient id="g-ais-1" x1="0%" y1="0%" x2="100%" y2="50%">
-          <stop offset="0%" stop-color="#22c55e"/>
-          <stop offset="100%" stop-color="#06b6d4"/>
-        </linearGradient>
-        <linearGradient id="g-ais-2" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#3b82f6"/>
-          <stop offset="60%" stop-color="#6366f1"/>
-          <stop offset="100%" stop-color="#ef4444"/>
-        </linearGradient>
-        <linearGradient id="g-ais-3" x1="0%" y1="50%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#f59e0b"/>
-          <stop offset="100%" stop-color="#ef4444"/>
-        </linearGradient>
-      </defs>
-      <path fill="url(#g-ais-1)" d="M22 12h22a8 8 0 0 1 0 16H22a8 8 0 0 1 0-16Z"/>
-      <path fill="url(#g-ais-2)" d="M18 28c0-5 4-9 9-9h10c9 0 15 6 15 14s-6 14-15 14H23c-5 0-9-4-9-9 0-4 3-7 7-7h14c3 0 5-2 5-5s-2-5-5-5H25c-4 0-7 3-7 7Z" opacity="0.92"/>
-      <path fill="url(#g-ais-3)" d="M20 36h22a8 8 0 0 1 0 16H20a8 8 0 0 1 0-16Z" opacity="0.92"/>
+      <path fill="#2563eb" d="M22 12h22a8 8 0 0 1 0 16H22a8 8 0 0 1 0-16Z"/>
+      <path fill="#38bdf8" d="M20 36h22a8 8 0 0 1 0 16H20a8 8 0 0 1 0-16Z"/>
     </svg>
   `,
   claude: `
@@ -58,10 +42,7 @@ const SVG_ICONS = {
   chatgpt: `
     <svg viewBox="0 0 64 64" width="74" height="74" aria-hidden="true">
       <rect x="6" y="6" width="52" height="52" rx="14" fill="#10a37f"/>
-      <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M32 17c4.5 0 8.2 3.4 8.5 7.8a8.5 8.5 0 0 1 5.6 11.4 8.5 8.5 0 0 1-3.2 10.6 8.5 8.5 0 0 1-11.2 2.4A8.5 8.5 0 0 1 20.5 44a8.5 8.5 0 0 1-1.9-11.8 8.5 8.5 0 0 1 5.2-10.2A8.5 8.5 0 0 1 32 17Z"/>
-        <polygon points="32,26 37.2,29 37.2,35 32,38 26.8,35 26.8,29"/>
-      </g>
+      <polygon points="32,21 41,26 41,38 32,43 23,38 23,26" fill="none" stroke="#ffffff" stroke-width="3"/>
     </svg>
   `,
   notebooklm: `
@@ -76,7 +57,6 @@ const SVG_ICONS = {
   flow: `
     <svg viewBox="0 0 64 64" width="74" height="74" aria-hidden="true">
       <path d="M25 12h14v11l12.5 22.5A5 5 0 0 1 47.1 53H16.9a5 5 0 0 1-4.4-7.5L25 23V12Z" fill="none" stroke="#2563eb" stroke-width="4" stroke-linejoin="round"/>
-      <line x1="22" y1="12" x2="42" y2="12" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
       <path d="M17.5 41c5-2.5 9.5 2.5 14.5 0s9.5-2.5 14.5 0l2.2 4.5a3 3 0 0 1-2.7 4.3H18a3 3 0 0 1-2.7-4.3l2.2-4.5Z" fill="#3b82f6" opacity="0.88"/>
     </svg>
   `,
@@ -95,7 +75,6 @@ const SVG_ICONS = {
       <path d="M38 8v12h12L38 8Z" fill="#86efac"/>
       <rect x="20" y="29" width="24" height="19" rx="2" fill="none" stroke="#ffffff" stroke-width="2.8"/>
       <line x1="20" y1="36" x2="44" y2="36" stroke="#ffffff" stroke-width="2.6"/>
-      <line x1="20" y1="42" x2="44" y2="42" stroke="#ffffff" stroke-width="2.6"/>
       <line x1="30" y1="29" x2="30" y2="48" stroke="#ffffff" stroke-width="2.6"/>
     </svg>
   `,
@@ -104,7 +83,6 @@ const SVG_ICONS = {
       <path d="M16 8h22l12 12v34a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z" fill="#eab308"/>
       <path d="M38 8v12h12L38 8Z" fill="#fef08a"/>
       <rect x="20" y="29" width="24" height="18" rx="2.5" fill="none" stroke="#ffffff" stroke-width="3"/>
-      <rect x="24" y="34" width="16" height="8" rx="1.2" fill="#ffffff" opacity="0.92"/>
     </svg>
   `,
   drive: `
@@ -151,6 +129,23 @@ const SVG_ICONS = {
       <path d="M20 21h24L20 43h24" fill="none" stroke="#38bdf8" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   `,
+  vscode: `
+    <svg viewBox="0 0 64 64" width="74" height="74" aria-hidden="true">
+      <path fill="#0065a9" d="M47.8 9.2 24.4 30.8 14.3 23.1 10 25.4v13.2l4.3 2.3 10.1-7.7 23.4 21.6 6.2-3V12.2l-6.2-3Z"/>
+      <path fill="#007acc" d="M47.8 9.2 10 38.6l4.3 2.3L54 12.2l-6.2-3Z" opacity="0.9"/>
+      <path fill="#1f9cf0" d="M47.8 54.8 10 25.4l4.3-2.3L54 51.8l-6.2 3Z" opacity="0.9"/>
+      <path fill="#0098ff" d="M47.8 9.2v45.6l6.2-3V12.2l-6.2-3Z"/>
+    </svg>
+  `,
+  deadliner: `
+    <svg viewBox="0 0 64 64" width="74" height="74" aria-hidden="true">
+      <rect x="14" y="8" width="36" height="6" rx="3" fill="#c4723e"/>
+      <rect x="14" y="50" width="36" height="6" rx="3" fill="#c4723e"/>
+      <path d="M18 14h28c0 9-6 14-12 18 6 4 12 9 12 18H18c0-9 6-14 12-18-6-4-12-9-12-18Z" fill="#bae6fd" stroke="#60a5fa" stroke-width="2.2"/>
+      <path d="M21 21h22c-1 5-6 8-11 11-5-3-10-6-11-11Z" fill="#facc15"/>
+      <path d="M21 50c2-6 7-10 11-12 4 2 9 6 11 12H21Z" fill="#facc15"/>
+    </svg>
+  `,
 };
 
 function escapeAttr(str = "") {
@@ -181,7 +176,7 @@ function getFallbackVisual(tool) {
     .join("")
     .toUpperCase();
 
-  if (domain) {
+  if (domain && domain !== "localhost" && domain !== "127.0.0.1") {
     const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
     return `
       <img class="banner-favicon" src="${src}" alt="" loading="lazy" draggable="false" />

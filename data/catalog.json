@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "categories": [
     {
       "id": "llm",
@@ -20,6 +20,11 @@
       "id": "dev",
       "name": "Código & IDEs",
       "icon": "code"
+    },
+    {
+      "id": "projects",
+      "name": "Meus Projetos",
+      "icon": "folder"
     }
   ],
   "tools": [
@@ -283,10 +288,9 @@
       "id": "antigravity",
       "name": "Antigravity",
       "url": "https://antigravity.google/",
-      "protocolUrl": "antigravity://",
-      "isDesktopApp": true,
+      "isDesktopApp": false,
       "category": "dev",
-      "description": "IDE agêntica da Google para orquestração autónoma de código e projetos.",
+      "description": "Plataforma web oficial do Google Antigravity, documentação e gestão.",
       "shortcut": "",
       "color": "#38bdf8",
       "bannerBg": "#eef6ff",
@@ -294,9 +298,9 @@
       "pinned": false,
       "tags": [
         "google",
-        "ide",
+        "web",
         "agentes",
-        "app"
+        "docs"
       ],
       "logo": "assets/logos/antigravity.png"
     },
@@ -320,6 +324,108 @@
         "app"
       ],
       "logo": "assets/logos/zed.png"
+    },
+    {
+      "id": "antigravity-ide",
+      "name": "Antigravity IDE",
+      "url": "https://antigravity.google/",
+      "protocolUrl": "antigravity://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "IDE agêntica local da Google para orquestração autónoma de código e projetos.",
+      "shortcut": "",
+      "color": "#38bdf8",
+      "bannerBg": "#eef6ff",
+      "icon": "antigravity",
+      "logo": "assets/logos/antigravity-ide.png",
+      "pinned": false,
+      "tags": [
+        "google",
+        "ide",
+        "agentes",
+        "app"
+      ]
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code",
+      "url": "https://vscode.dev/",
+      "protocolUrl": "vscode://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "Editor de código local complementar para debugging e extensões específicas.",
+      "shortcut": "",
+      "color": "#007acc",
+      "bannerBg": "#eef6ff",
+      "icon": "vscode",
+      "logo": "assets/logos/vscode.png",
+      "pinned": false,
+      "tags": [
+        "editor",
+        "debugging",
+        "extensoes",
+        "app"
+      ]
+    },
+    {
+      "id": "claude-desktop",
+      "name": "Claude Desktop",
+      "url": "https://claude.ai/download",
+      "protocolUrl": "claude://",
+      "isDesktopApp": true,
+      "category": "llm",
+      "description": "Cliente nativo com suporte direto a servidores MCP locais.",
+      "shortcut": "",
+      "color": "#d97757",
+      "bannerBg": "#f7e5d5",
+      "icon": "claude",
+      "logo": "assets/logos/claude-desktop.png",
+      "pinned": false,
+      "tags": [
+        "anthropic",
+        "mcp",
+        "desktop",
+        "app"
+      ]
+    },
+    {
+      "id": "ltdia-hub",
+      "name": "LTDIA Hub",
+      "url": "https://gabri3lazevedo.github.io/ltdia-hub/",
+      "category": "projects",
+      "description": "Portal académico colaborativo com PowerPoints, resumos, testes de treino e exames.",
+      "shortcut": "",
+      "color": "#3b82f6",
+      "bannerBg": "#eef2ff",
+      "logo": "assets/logos/ltdia-hub.png",
+      "pinned": true,
+      "tags": [
+        "ltdia",
+        "hub",
+        "estudo",
+        "projeto"
+      ]
+    },
+    {
+      "id": "deadliner",
+      "name": "Deadliner",
+      "url": "http://localhost:8080/index.html",
+      "protocolUrl": "deadliner://open",
+      "isDesktopApp": true,
+      "category": "projects",
+      "description": "Dashboard local de prazos, horários e plano do dia sincronizado com Google Tasks e Calendar.",
+      "shortcut": "",
+      "color": "#f59e0b",
+      "bannerBg": "#fff7ed",
+      "icon": "deadliner",
+      "logo": "assets/logos/deadliner.png",
+      "pinned": true,
+      "tags": [
+        "prazos",
+        "local",
+        "tasks",
+        "projeto"
+      ]
     }
   ],
   "workspaces": [
