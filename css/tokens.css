@@ -1,37 +1,243 @@
+/* ==========================================================================
+   AI Center v2.0 · Design Tokens (9 Temas, 6 Acentos + Cor Livre, Escala, Raio)
+   ========================================================================== */
+
 :root {
-  --bg-base: #070a10;
-  --bg-surface: #0e131d;
-  --bg-elevated: #141b29;
-  --bg-hover: #1a2335;
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.28);
+  --font-system: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font: var(--font-system);
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-
-  --accent: #38bdf8;
-  --accent-strong: #0ea5e9;
-  --accent-soft: rgba(56, 189, 248, 0.14);
-  --accent-border: rgba(56, 189, 248, 0.35);
-
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.14);
+  --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  --sidebar-width: 264px;
+  --sidebar-rail: 70px;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --radius-xl: 20px;
 
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Padrão: Escuro (Ardósia) */
+  --bg-page: #090b13;
+  --bg-surface: #11141f;
+  --bg-surface-alt: #181c2b;
+  --bg-hover: #21273b;
+  --sidebar-base: #0d1019;
 
-  --sidebar-width: 268px;
-  --transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --border-color: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+
+  --text-primary: #eef2ff;
+  --text-secondary: #9aa7c2;
+  --text-muted: #6c7894;
+
+  --glow-1: rgba(56, 189, 248, 0.10);
+  --glow-2: rgba(99, 102, 241, 0.08);
+
+  --accent: #38bdf8;
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, #ffffff);
+  --accent-text: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 38%, transparent);
+  --accent-contrast: #ffffff;
+
+  --success: #4ade80;
+  --success-fill: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.14);
+
+  --warning: #fbbf24;
+  --warning-fill: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+
+  --danger: #f87171;
+  --danger-fill: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+
+  --star-color: #fbbf24;
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 18px 46px rgba(0, 0, 0, 0.48);
 }
 
+/* ==================== TEMAS ESCUROS ==================== */
+html[data-theme="amoled"] {
+  --bg-page: #000000;
+  --bg-surface: #0b0c10;
+  --bg-surface-alt: #13151d;
+  --bg-hover: #1d202b;
+  --sidebar-base: #06070a;
+  --border-color: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-primary: #f8fafc;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --glow-1: rgba(59, 130, 246, 0.08);
+  --glow-2: rgba(56, 189, 248, 0.05);
+}
+
+html[data-theme="nord"] {
+  --bg-page: #1e232e;
+  --bg-surface: #252b38;
+  --bg-surface-alt: #2e3440;
+  --bg-hover: #3b4252;
+  --sidebar-base: #212632;
+  --border-color: rgba(216, 222, 233, 0.12);
+  --border-strong: rgba(216, 222, 233, 0.24);
+  --text-primary: #eceff4;
+  --text-secondary: #b9c3d4;
+  --text-muted: #8492aa;
+  --glow-1: rgba(136, 192, 208, 0.10);
+  --glow-2: rgba(129, 161, 193, 0.08);
+}
+
+html[data-theme="dracula"] {
+  --bg-page: #21222c;
+  --bg-surface: #282a36;
+  --bg-surface-alt: #343746;
+  --bg-hover: #44475a;
+  --sidebar-base: #242631;
+  --border-color: rgba(248, 248, 242, 0.12);
+  --border-strong: rgba(189, 147, 249, 0.30);
+  --text-primary: #f8f8f2;
+  --text-secondary: #c4c9df;
+  --text-muted: #8b94bd;
+  --glow-1: rgba(189, 147, 249, 0.12);
+  --glow-2: rgba(255, 121, 198, 0.08);
+}
+
+html[data-theme="forest"] {
+  --bg-page: #101c17;
+  --bg-surface: #162620;
+  --bg-surface-alt: #1d3129;
+  --bg-hover: #253f35;
+  --sidebar-base: #12201a;
+  --border-color: rgba(167, 243, 208, 0.12);
+  --border-strong: rgba(167, 243, 208, 0.25);
+  --text-primary: #ecfdf5;
+  --text-secondary: #a7c7b9;
+  --text-muted: #6f9484;
+  --glow-1: rgba(52, 211, 153, 0.10);
+  --glow-2: rgba(16, 185, 129, 0.07);
+}
+
+html[data-theme="espresso"] {
+  --bg-page: #1d1612;
+  --bg-surface: #271e19;
+  --bg-surface-alt: #322720;
+  --bg-hover: #40322a;
+  --sidebar-base: #211914;
+  --border-color: rgba(253, 230, 138, 0.12);
+  --border-strong: rgba(253, 230, 138, 0.24);
+  --text-primary: #faf3ea;
+  --text-secondary: #cbb9a7;
+  --text-muted: #98826e;
+  --glow-1: rgba(245, 158, 11, 0.10);
+  --glow-2: rgba(217, 119, 6, 0.07);
+}
+
+/* ==================== TEMAS CLAROS (ANTI-BRILHO) ==================== */
+html:not(.dark-mode) {
+  --bg-page: #e3eaf6;
+  --bg-surface: #f1f5fc;
+  --bg-surface-alt: #e6eef9;
+  --bg-hover: #d8e3f4;
+  --sidebar-base: #ebf0f9;
+
+  --border-color: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.24);
+
+  --text-primary: #131c2e;
+  --text-secondary: #43536d;
+  --text-muted: #64748b;
+
+  --glow-1: rgba(37, 99, 235, 0.09);
+  --glow-2: rgba(14, 165, 233, 0.07);
+
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, #000000);
+  --accent-text: color-mix(in srgb, var(--accent) 84%, #0f172a);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);
+
+  --success: #15803d;
+  --success-fill: #16a34a;
+  --success-soft: rgba(22, 163, 74, 0.13);
+
+  --warning: #b45309;
+  --warning-fill: #d97706;
+  --warning-soft: rgba(217, 119, 6, 0.14);
+
+  --danger: #b91c1c;
+  --danger-fill: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.12);
+
+  --star-color: #d97706;
+
+  --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 18px 42px rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme="sepia"] {
+  --bg-page: #ebe2d0;
+  --bg-surface: #f6efe0;
+  --bg-surface-alt: #ede3cf;
+  --bg-hover: #e1d4bc;
+  --sidebar-base: #f0e7d5;
+  --border-color: rgba(68, 51, 32, 0.14);
+  --border-strong: rgba(68, 51, 32, 0.26);
+  --text-primary: #2a2015;
+  --text-secondary: #5a4834;
+  --text-muted: #7c6850;
+  --glow-1: rgba(180, 83, 9, 0.09);
+  --glow-2: rgba(217, 119, 6, 0.06);
+}
+
+html[data-theme="mint"] {
+  --bg-page: #dfeee7;
+  --bg-surface: #eff7f3;
+  --bg-surface-alt: #e3f1ea;
+  --bg-hover: #d3e7dd;
+  --sidebar-base: #e7f3ed;
+  --border-color: rgba(15, 52, 42, 0.12);
+  --border-strong: rgba(15, 52, 42, 0.24);
+  --text-primary: #102a23;
+  --text-secondary: #375a50;
+  --text-muted: #5a7d73;
+  --glow-1: rgba(13, 148, 136, 0.10);
+  --glow-2: rgba(16, 185, 129, 0.07);
+}
+
+/* ==================== CORES DE DESTAQUE (ACCENTS) ==================== */
+html[data-accent="cyan"]    { --accent: #0ea5e9; }
+html[data-accent="blue"]    { --accent: #2563eb; }
+html[data-accent="violet"]  { --accent: #7c3aed; }
+html[data-accent="emerald"] { --accent: #10b981; }
+html[data-accent="amber"]   { --accent: #d97706; }
+html[data-accent="rose"]    { --accent: #e11d48; }
+
+/* ==================== TIPOGRAFIA, ESCALA, LARGURA & CANTOS ==================== */
+html[data-font-family="system"] { --font: var(--font-system); }
+html[data-font-family="serif"]  { --font: var(--font-serif); }
+html[data-font-family="mono"]   { --font: var(--font-mono); }
+
+html[data-font-scale="small"] { font-size: 14.5px; }
+html[data-font-scale="normal"] { font-size: 16px; }
+html[data-font-scale="large"] { font-size: 17.5px; }
+
+html[data-radius="sharp"] {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+}
+
+html[data-radius="round"] {
+  --radius-sm: 11px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+}
+
+/* ==================== BASE GLOBAL ==================== */
 *,
 *::before,
 *::after {
@@ -42,40 +248,72 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg-base);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
+  background-color: var(--bg-page);
+}
+
+@media (min-width: 900px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+body {
+  min-height: 100dvh;
+  font-family: var(--font);
+  font-size: 0.92rem;
   line-height: 1.5;
+  color: var(--text-primary);
+  background:
+    radial-gradient(64rem 28rem at 14% -8%, var(--glow-1), transparent 65%),
+    radial-gradient(56rem 26rem at 88% -6%, var(--glow-2), transparent 65%),
+    var(--bg-page);
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-}
+h1, h2, h3, h4, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent-text); text-decoration: none; }
+::selection { background: var(--accent); color: #ffffff; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
-a {
-  color: var(--accent);
-  text-decoration: none;
-}
+.svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 1.12em; height: 1.12em; flex-shrink: 0; }
+.icon-flip { transform: rotate(180deg); }
+
+html.dark-mode .when-light,
+html:not(.dark-mode) .when-dark { display: none; }
+.theme-icon { display: inline-flex; align-items: center; }
 
 kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 6px;
+  padding: 0.1rem 0.38rem;
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
   border-radius: 5px;
+  line-height: 1.2;
 }
 
-.hidden {
-  display: none !important;
+.hidden { display: none !important; }
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
