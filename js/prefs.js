@@ -1,8 +1,8 @@
-const PREFS_KEY = "ai_center_prefs_v2";
+const PREFS_KEY = "ai_center_prefs_v21";
 
 export const THEMES = [
+  { id: "amoled", label: "Meia-Noite", desc: "Preto OLED puro", isDark: true, swatches: ["#000000", "#0b0d12", "#2563eb"] },
   { id: "dark", label: "Escuro", desc: "Ardósia padrão", isDark: true, swatches: ["#090b13", "#11141f", "#38bdf8"] },
-  { id: "amoled", label: "Meia-Noite", desc: "Preto OLED puro", isDark: true, swatches: ["#000000", "#0b0c10", "#3b82f6"] },
   { id: "nord", label: "Nord", desc: "Azul ártico suave", isDark: true, swatches: ["#1e232e", "#252b38", "#88c0d0"] },
   { id: "dracula", label: "Drácula", desc: "Roxo clássico", isDark: true, swatches: ["#21222c", "#282a36", "#bd93f9"] },
   { id: "forest", label: "Floresta", desc: "Verde musgo", isDark: true, swatches: ["#101c17", "#162620", "#34d399"] },
@@ -13,8 +13,8 @@ export const THEMES = [
 ];
 
 export const ACCENTS = [
-  { id: "cyan", label: "Ciano", color: "#0ea5e9" },
   { id: "blue", label: "Azul", color: "#2563eb" },
+  { id: "cyan", label: "Ciano", color: "#0ea5e9" },
   { id: "violet", label: "Violeta", color: "#7c3aed" },
   { id: "emerald", label: "Esmeralda", color: "#10b981" },
   { id: "amber", label: "Âmbar", color: "#d97706" },
@@ -22,14 +22,14 @@ export const ACCENTS = [
 ];
 
 export const DEFAULT_PREFS = {
-  theme: "dark",
-  lastDarkTheme: "dark",
+  theme: "amoled",
+  lastDarkTheme: "amoled",
   lastLightTheme: "light",
-  accent: "cyan",
-  customAccent: "#0ea5e9",
+  accent: "blue",
+  customAccent: "#2563eb",
   fontScale: "normal",
   fontFamily: "system",
-  contentWidth: "normal",
+  contentWidth: "wide",
   radius: "normal",
   reduceMotion: false,
   density: "comfortable",
@@ -95,7 +95,7 @@ export function applyPrefs(p = currentPrefs) {
   root.setAttribute("data-density", p.density === "compact" ? "compact" : "comfortable");
   root.setAttribute("data-font-scale", p.fontScale || "normal");
   root.setAttribute("data-font-family", p.fontFamily || "system");
-  root.setAttribute("data-width", p.contentWidth || "normal");
+  root.setAttribute("data-width", p.contentWidth || "wide");
   root.setAttribute("data-radius", p.radius || "normal");
   root.setAttribute("data-motion", p.reduceMotion ? "reduced" : "normal");
   root.classList.toggle("sidebar-collapsed", Boolean(p.sidebarCollapsed));
@@ -127,7 +127,7 @@ export function toggleDarkLight() {
       : currentPrefs.lastLightTheme
     : getThemeMeta(currentPrefs.lastDarkTheme).isDark
       ? currentPrefs.lastDarkTheme
-      : "dark";
+      : "amoled";
   return updatePrefs({ theme: nextTheme });
 }
 
@@ -181,7 +181,7 @@ function buildToggleRow(key, title, desc, checked) {
 
 export function renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast }) {
   const p = getPrefs();
-  const customHex = /^#[0-9a-f]{6}$/i.test(p.customAccent || "") ? p.customAccent : "#0ea5e9";
+  const customHex = /^#[0-9a-f]{6}$/i.test(p.customAccent || "") ? p.customAccent : "#2563eb";
 
   let bodyHtml = "";
 
@@ -348,26 +348,15 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
       return;
     }
 
-    if (e.target.closest("#prefExportBtn")) {
-      onExport();
-      return;
-    }
-
-    if (e.target.closest("#prefImportBtn")) {
-      onImport();
-      return;
-    }
-
+    if (e.target.closest("#prefExportBtn")) { onExport(); return; }
+    if (e.target.closest("#prefImportBtn")) { onImport(); return; }
     if (e.target.closest("#prefResetVisualBtn")) {
       resetVisualPrefs();
       renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast });
       onToast("Preferências visuais repostas.");
       return;
     }
-
-    if (e.target.closest("#prefResetCatalogBtn")) {
-      onResetCatalog();
-    }
+    if (e.target.closest("#prefResetCatalogBtn")) { onResetCatalog(); }
   };
 
   container.onchange = (e) => {

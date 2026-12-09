@@ -9,6 +9,7 @@ import {
 } from "./state.js";
 
 import { getPrefs, renderPrefsContent } from "./prefs.js";
+import { renderToolBannerVisual } from "./brandIcons.js";
 
 const LAYOUT_LABELS = {
   auto: "Automático",
@@ -45,20 +46,6 @@ function getDomain(url) {
   }
 }
 
-function getFaviconUrl(url) {
-  const domain = getDomain(url);
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-}
-
-function getInitials(name) {
-  return (name || "AI")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0] || "")
-    .join("")
-    .toUpperCase();
-}
-
 export function renderSidebar(currentView, onSelectView) {
   const { categories, tools, workspaces, prompts } = getState();
   const { launchMode } = getPrefs();
@@ -89,7 +76,6 @@ export function renderSidebar(currentView, onSelectView) {
     catList.appendChild(btn);
   });
 
-  // Atualizar dropdown de categorias na barra de filtro
   const catSelect = document.getElementById("categoryFilterSelect");
   if (catSelect) {
     const prevVal = catSelect.value;
@@ -145,15 +131,16 @@ export function renderSelectionBar(selectedIds) {
   countEl.textContent = `${selectedIds.size} selecionadas`;
 }
 
-function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDelete, onPin }) {
+function createToolCard(tool, { isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }) {
   const prefs = getPrefs();
   const card = document.createElement("article");
   card.className = `tool-card${isSelected ? " selected" : ""}`;
 
-  const domain = getDomain(tool.url);
-  const favicon = getFaviconUrl(tool.url);
-  const initials = getInitials(tool.name);
-  const accent = tool.color || "#38bdf8";
+  const domain = tool.isDesktopApp && tool.protocolUrl
+    ? `${getDomain(tool.url)} · ${tool.protocolUrl}`
+    : getDomain(tool.url);
+
+  const bannerBg = tool.bannerBg || "#f4f6fb";
 
   const tagsHtml =
     prefs.showTags && (tool.tags || []).length
@@ -167,29 +154,42 @@ function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDe
     ? `<p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>`
     : "";
 
-  const shortcutHtml = tool.shortcut ? `<kbd title="Atalho de teclado">${escapeHtml(tool.shortcut)}</kbd>` : "";
+  const shortcutHtml = tool.shortcut
+    ? `<kbd title="Atalho de teclado">${escapeHtml(tool.shortcut)}</kbd>`
+    : "";
+
+  const desktopBadge = tool.isDesktopApp
+    ? '<span class="desktop-pill" title="Aplicação instalada localmente via protocolo URI">App</span>'
+    : "";
+
+  const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && /^https?:\/\//i.test(tool.url || "")
+    ? `<button type="button" class="card-icon-btn" data-action="open-web" title="Abrir site oficial (${escapeHtml(getDomain(tool.url))})" aria-label="Abrir site oficial">
+         <svg class="icon"><use href="#i-globe"></use></svg>
+       </button>`
+    : "";
 
   card.innerHTML = `
     <div class="tool-card-top">
-      <div class="tool-identity">
-        <div class="tool-avatar" style="border-color:${escapeHtml(accent)}55;color:${escapeHtml(accent)}">
-          <img src="${escapeHtml(favicon)}" alt="" loading="lazy" />
-          <span class="avatar-fallback hidden">${escapeHtml(initials)}</span>
-        </div>
-        <div class="tool-title-wrap">
+      <div class="tool-title-wrap">
+        <div class="tool-name-row">
           <h3 class="tool-name">${escapeHtml(tool.name)}</h3>
-          <div class="tool-domain">${escapeHtml(domain)}</div>
+          ${desktopBadge}
         </div>
+        <div class="tool-domain" title="${escapeHtml(domain)}">${escapeHtml(domain)}</div>
       </div>
       <div class="tool-top-actions">
         ${shortcutHtml}
-        <button type="button" class="icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta" aria-label="Fixar ferramenta">
+        <button type="button" class="card-icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta" aria-label="Fixar ferramenta">
           <svg class="icon"><use href="${tool.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
         </button>
-        <button type="button" class="icon-btn action-secondary" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
+        <button type="button" class="card-icon-btn" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
           <svg class="icon"><use href="#i-edit"></use></svg>
         </button>
       </div>
+    </div>
+
+    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)}">
+      ${renderToolBannerVisual(tool)}
     </div>
 
     ${descHtml}
@@ -201,25 +201,39 @@ function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDe
         <span>Multi</span>
       </label>
       <div class="card-btn-group">
-        <button type="button" class="icon-btn action-secondary" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta" style="width:28px;height:28px;">
+        ${webFallbackBtn}
+        <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
-        <button type="button" class="btn btn-primary btn-xs" data-action="open">
+        <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="open">
           <span>Abrir</span>
-          <svg class="icon"><use href="#i-external"></use></svg>
+          <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
         </button>
       </div>
     </div>
   `;
 
-  const img = card.querySelector("img");
-  const fallback = card.querySelector(".avatar-fallback");
-  img.addEventListener("error", () => {
-    img.classList.add("hidden");
-    fallback.classList.remove("hidden");
+  const img = card.querySelector(".banner-favicon");
+  const fallback = card.querySelector(".banner-fallback");
+  if (img && fallback) {
+    img.addEventListener("error", () => {
+      img.classList.add("hidden");
+      fallback.classList.remove("hidden");
+    });
+  }
+
+  const banner = card.querySelector("[data-action='banner-open']");
+  banner.addEventListener("click", () => onOpen(tool));
+  banner.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpen(tool);
+    }
   });
 
   card.querySelector("[data-action='open']").addEventListener("click", () => onOpen(tool));
+  const webBtn = card.querySelector("[data-action='open-web']");
+  if (webBtn) webBtn.addEventListener("click", () => onOpenWeb(tool));
   card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(tool.id));
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(tool));
   card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(tool));
@@ -259,7 +273,7 @@ function createWorkspaceCard(ws, allTools, { onLaunch, onEdit, onDelete }) {
         <button type="button" class="btn btn-outline btn-xs" data-action="edit">Editar</button>
         <button type="button" class="btn btn-outline btn-xs" data-action="delete">Apagar</button>
       </div>
-      <button type="button" class="btn btn-primary btn-xs" data-action="launch">Lançar (${resolvedTools.length})</button>
+      <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="launch">Lançar (${resolvedTools.length})</button>
     </div>
   `;
 
@@ -297,7 +311,7 @@ function createPromptCard(prompt, allTools, { onCopy, onCopyAndOpen, onEdit, onD
         </button>
         ${
           defaultTool
-            ? `<button type="button" class="btn btn-primary btn-xs" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
+            ? `<button type="button" class="btn btn-primary btn-xs btn-pill" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
             : ""
         }
       </div>
@@ -400,7 +414,6 @@ export function renderMainView({
     return;
   }
 
-  // Vistas de ferramentas (Foco 100% nas ferramentas disponíveis, sem blocos de Workspaces no topo)
   let filteredTools = tools.filter(matchesTool);
 
   if (currentView === "pinned") {
@@ -508,9 +521,15 @@ export function openToolModal(tool = null) {
       <label for="toolName">Nome</label>
       <input id="toolName" name="name" required value="${escapeHtml(tool?.name || "")}" placeholder="Ex.: Perplexity" />
     </div>
-    <div class="field">
-      <label for="toolUrl">URL</label>
-      <input id="toolUrl" name="url" type="url" required value="${escapeHtml(tool?.url || "")}" placeholder="https://..." />
+    <div class="form-row-2">
+      <div class="field">
+        <label for="toolUrl">URL Web</label>
+        <input id="toolUrl" name="url" type="url" required value="${escapeHtml(tool?.url || "")}" placeholder="https://..." />
+      </div>
+      <div class="field">
+        <label for="toolProtocol">Protocolo App Local (opcional)</label>
+        <input id="toolProtocol" name="protocolUrl" value="${escapeHtml(tool?.protocolUrl || "")}" placeholder="Ex.: zed:// ou antigravity://" />
+      </div>
     </div>
     <div class="form-row-2">
       <div class="field">
@@ -528,8 +547,8 @@ export function openToolModal(tool = null) {
         <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
       </div>
       <div class="field">
-        <label for="toolColor">Cor de destaque</label>
-        <input id="toolColor" name="color" type="color" value="${escapeHtml(tool?.color || "#38bdf8")}" style="height:40px;padding:4px" />
+        <label for="toolBannerBg">Fundo do cartão (Hero)</label>
+        <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(tool?.bannerBg || "#f4f6fb")}" style="height:40px;padding:4px" />
       </div>
     </div>
     <div class="field">
@@ -550,14 +569,19 @@ export function openToolModal(tool = null) {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const protocolUrl = String(fd.get("protocolUrl") || "").trim();
 
     upsertTool({
       id: tool?.id,
       name: String(fd.get("name")).trim(),
       url: String(fd.get("url")).trim(),
+      protocolUrl: protocolUrl || undefined,
+      isDesktopApp: Boolean(protocolUrl),
       category: String(fd.get("category")),
       shortcut: String(fd.get("shortcut") || "").trim(),
-      color: String(fd.get("color") || "#38bdf8"),
+      color: tool?.color || "#2563eb",
+      bannerBg: String(fd.get("bannerBg") || "#f4f6fb"),
+      icon: tool?.icon,
       description: String(fd.get("description") || "").trim(),
       pinned: tool ? Boolean(tool.pinned) : false,
       tags,
@@ -701,13 +725,13 @@ export function openWindowHelpModal() {
   const wrap = document.createElement("div");
   wrap.innerHTML = `
     <ul class="help-list">
-      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas em simultâneo, o browser bloqueia a 2.ª janela por omissão. Clica no ícone de pop-up bloqueado na barra de endereço e seleciona "Permitir sempre" para este domínio.</li>
-      <li><strong>Janelas vs. Separadores:</strong> O modo "Janelas" abre janelas limpas sem barra de separadores e calcula largura/altura para tiling lado a lado. Em Wayland (Linux), o compositor pode gerir a posição final automaticamente.</li>
-      <li><strong>Controlo de Sessão:</strong> Todas as janelas abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
-      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas no browser. Usa "Exportar" (ícone de descarga ou Preferências → Dados e Sistema) para substituir <code>data/catalog.json</code> no repositório.</li>
+      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas web em simultâneo, o browser bloqueia a 2.ª janela por omissão. Permite sempre pop-ups para este domínio na barra de endereço.</li>
+      <li><strong>Apps Desktop (Antigravity / Zed):</strong> Cartões marcados com <code>APP</code> abrem a aplicação local via protocolo URI (<code>antigravity://</code>, <code>zed://</code>) se estiver instalada e registada no sistema. Usa o ícone de globo no cartão para abrir o site oficial.</li>
+      <li><strong>Controlo de Sessão:</strong> Todas as janelas web abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
+      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas no browser. Usa "Exportar" para gerar um novo <code>catalog.json</code> e substituir em <code>data/catalog.json</code>.</li>
     </ul>
   `;
-  openEditorModal("Como funciona o Modo Multi-Janela", wrap);
+  openEditorModal("Modo Multi-Janela & Apps Locais", wrap);
 }
 
 export function confirmDeleteTool(tool) {

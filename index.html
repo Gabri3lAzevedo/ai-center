@@ -1,38 +1,38 @@
 <!DOCTYPE html>
-<html lang="pt-PT" class="dark-mode" data-theme="dark" data-accent="cyan">
+<html lang="pt-PT" class="dark-mode" data-theme="amoled" data-accent="blue" data-width="wide">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AI Center — Mission Control</title>
   <meta name="description" content="Hub pessoal para lançar e organizar ferramentas de IA e produtividade em multi-janela." />
-  <meta name="theme-color" content="#090b13" />
+  <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="manifest" href="manifest.json" />
   <script>
     (function () {
       try {
-        var raw = localStorage.getItem("ai_center_prefs_v2");
+        var raw = localStorage.getItem("ai_center_prefs_v21");
         var p = raw ? JSON.parse(raw) : {};
-        var theme = p.theme || "dark";
+        var theme = p.theme || "amoled";
         var isDark = theme !== "light" && theme !== "sepia" && theme !== "mint";
         var root = document.documentElement;
         root.classList.toggle("dark-mode", isDark);
         root.setAttribute("data-theme", theme);
         var tcMap = {
-          dark: "#090b13", amoled: "#000000", nord: "#1e232e", dracula: "#21222c",
+          amoled: "#000000", dark: "#090b13", nord: "#1e232e", dracula: "#21222c",
           forest: "#101c17", espresso: "#1d1612", light: "#e3eaf6", sepia: "#ebe2d0", mint: "#dfeee7"
         };
         var tcMeta = document.querySelector('meta[name="theme-color"]');
-        if (tcMeta) tcMeta.setAttribute("content", tcMap[theme] || "#090b13");
-        var accent = p.accent || "cyan";
+        if (tcMeta) tcMeta.setAttribute("content", tcMap[theme] || "#000000");
+        var accent = p.accent || "blue";
         root.setAttribute("data-accent", accent);
         if (accent === "custom" && /^#[0-9a-f]{6}$/i.test(p.customAccent || "")) {
           root.style.setProperty("--accent", p.customAccent);
         }
+        root.setAttribute("data-width", p.contentWidth || "wide");
         if (p.density) root.setAttribute("data-density", p.density);
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
         if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
-        if (p.contentWidth) root.setAttribute("data-width", p.contentWidth);
         if (p.radius) root.setAttribute("data-radius", p.radius);
         if (p.reduceMotion) root.setAttribute("data-motion", "reduced");
         if (p.sidebarCollapsed) root.classList.add("sidebar-collapsed");
@@ -44,7 +44,6 @@
   <link rel="stylesheet" href="css/components.css" />
 </head>
 <body>
-  <!-- Sprite de ícones SVG unificados -->
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
     <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></symbol>
@@ -63,7 +62,8 @@
     <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
-    <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14 20 4M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-github" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
   </svg>
@@ -71,9 +71,9 @@
   <div class="app-shell">
     <div id="sidebarOverlay" class="sidebar-overlay hidden" aria-hidden="true"></div>
 
-    <!-- Sidebar -->
+    <!-- Sidebar (sem cruz no topo; mantém a seta lateral para minimizar/maximizar) -->
     <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
-      <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-label="Recolher ou expandir barra lateral" title="Recolher / expandir barra lateral">
+      <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-label="Minimizar ou maximizar barra lateral" title="Minimizar / maximizar barra lateral">
         <span class="toggle-collapse" aria-hidden="true"><svg class="icon icon-flip"><use href="#i-chevron-right"></use></svg></span>
         <span class="toggle-expand" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
       </button>
@@ -86,12 +86,9 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v2.0</span>
+              <span class="version-chip">v2.1</span>
             </div>
           </div>
-          <button id="closeSidebarMobileBtn" class="icon-btn icon-btn-subtle mobile-only" type="button" aria-label="Fechar menu">
-            <svg class="icon"><use href="#i-close"></use></svg>
-          </button>
         </div>
 
         <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" title="Pesquisa rápida (Ctrl+K)">
@@ -134,7 +131,7 @@
           <div class="launch-mode-card">
             <div class="launch-mode-header">
               <span>Modo de Abertura</span>
-              <button class="icon-btn-xs" id="windowHelpBtn" type="button" title="Informações sobre janelas e pop-ups">?</button>
+              <button class="icon-btn-xs" id="windowHelpBtn" type="button" title="Informações sobre janelas e apps locais">?</button>
             </div>
             <div class="seg-control" role="group" aria-label="Modo de abertura de ferramentas">
               <button type="button" class="seg-btn" data-launch-mode="popup">Janelas</button>
@@ -184,7 +181,7 @@
             </button>
             <div>
               <h1 class="page-title" id="viewTitle">Ferramentas</h1>
-              <p class="page-subtitle" id="viewSubtitle">Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.</p>
+              <p class="page-subtitle" id="viewSubtitle">Acesso rápido, atalhos 1–9 e seleção múltipla lado a lado.</p>
             </div>
           </div>
 
@@ -195,7 +192,6 @@
           </div>
         </header>
 
-        <!-- Barra de Janelas Ativas -->
         <section class="active-windows-bar hidden" id="activeWindowsBar" aria-live="polite">
           <div class="active-windows-info">
             <span class="pulse-dot"></span>
@@ -208,7 +204,6 @@
           </div>
         </section>
 
-        <!-- Barra Multi-Seleção (Ad-Hoc Tiling) -->
         <section class="selection-bar hidden" id="selectionBar">
           <div class="selection-info">
             <strong id="selectionCount">0 selecionadas</strong>
@@ -222,12 +217,11 @@
               <option value="cols-3">3 Colunas</option>
               <option value="grid-2x2">Grelha 2×2</option>
             </select>
-            <button class="btn btn-primary btn-xs" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
+            <button class="btn btn-primary btn-xs btn-pill" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
             <button class="btn btn-outline btn-xs" id="clearSelectionBtn" type="button">Limpar</button>
           </div>
         </section>
 
-        <!-- Barra de Pesquisa e Ordenação -->
         <section class="filter-bar" id="filterBar">
           <div class="search-input-wrap">
             <svg class="icon"><use href="#i-search"></use></svg>
@@ -251,13 +245,12 @@
           </div>
         </section>
 
-        <!-- Conteúdo Principal -->
         <div id="contentRoot" class="content-root"></div>
       </main>
     </div>
   </div>
 
-  <!-- Modal Command Palette (Ctrl+K) -->
+  <!-- Command Palette -->
   <div class="modal-backdrop hidden" id="cmdModal" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
     <div class="cmd-dialog">
       <div class="cmd-input-row">
@@ -278,7 +271,7 @@
     </div>
   </div>
 
-  <!-- Modal Genérico (CRUD / Ajuda) -->
+  <!-- Modal Genérico -->
   <div class="modal-backdrop hidden" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
     <div class="modal-dialog" id="editorModalDialog">
       <div class="modal-header">

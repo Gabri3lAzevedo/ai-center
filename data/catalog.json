@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.1.0",
   "categories": [
     {
       "id": "llm",
@@ -15,6 +15,11 @@
       "id": "productivity",
       "name": "Produtividade & Docs",
       "icon": "file-text"
+    },
+    {
+      "id": "dev",
+      "name": "Código & IDEs",
+      "icon": "code"
     }
   ],
   "tools": [
@@ -31,7 +36,9 @@
         "google",
         "chat",
         "ia"
-      ]
+      ],
+      "icon": "gemini",
+      "bannerBg": "#ffffff"
     },
     {
       "id": "aistudio",
@@ -47,7 +54,9 @@
         "dev",
         "prompts",
         "api"
-      ]
+      ],
+      "icon": "aistudio",
+      "bannerBg": "#f2f4ff"
     },
     {
       "id": "claude",
@@ -62,7 +71,9 @@
         "anthropic",
         "codigo",
         "escrita"
-      ]
+      ],
+      "icon": "claude",
+      "bannerBg": "#f7e5d5"
     },
     {
       "id": "chatgpt",
@@ -77,7 +88,9 @@
         "openai",
         "chat",
         "comparacao"
-      ]
+      ],
+      "icon": "chatgpt",
+      "bannerBg": "#e6f2ec"
     },
     {
       "id": "notebooklm",
@@ -93,7 +106,9 @@
         "fontes",
         "documentos",
         "audio"
-      ]
+      ],
+      "icon": "notebooklm",
+      "bannerBg": "#f5f5f5"
     },
     {
       "id": "google-flow",
@@ -109,7 +124,9 @@
         "video",
         "criativo",
         "labs"
-      ]
+      ],
+      "icon": "flow",
+      "bannerBg": "#edf4ff"
     },
     {
       "id": "google-docs",
@@ -124,7 +141,9 @@
         "google",
         "texto",
         "documentos"
-      ]
+      ],
+      "icon": "docs",
+      "bannerBg": "#f2f6fc"
     },
     {
       "id": "google-sheets",
@@ -139,6 +158,151 @@
         "google",
         "dados",
         "tabelas"
+      ],
+      "icon": "sheets",
+      "bannerBg": "#ecf7ef"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "url": "https://chat.deepseek.com/",
+      "category": "llm",
+      "description": "Modelo focado em raciocínio lógico, matemática e programação.",
+      "shortcut": "9",
+      "color": "#3b5bfd",
+      "bannerBg": "#eef2ff",
+      "icon": "deepseek",
+      "pinned": false,
+      "tags": [
+        "raciocinio",
+        "matematica",
+        "codigo"
+      ]
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "url": "https://grok.com/",
+      "category": "llm",
+      "description": "Assistente com acesso em tempo real a tendências e publicações da rede X.",
+      "shortcut": "",
+      "color": "#e2e8f0",
+      "bannerBg": "#f4f4f5",
+      "icon": "grok",
+      "pinned": false,
+      "tags": [
+        "x",
+        "tempo-real",
+        "pesquisa"
+      ]
+    },
+    {
+      "id": "gamma",
+      "name": "Gamma",
+      "url": "https://gamma.app/",
+      "category": "research",
+      "description": "Geração rápida de apresentações, decks e páginas visuais a partir de notas.",
+      "shortcut": "",
+      "color": "#8b5cf6",
+      "bannerBg": "#f5f3ff",
+      "icon": "gamma",
+      "pinned": false,
+      "tags": [
+        "apresentacoes",
+        "decks",
+        "visual"
+      ]
+    },
+    {
+      "id": "google-slides",
+      "name": "Google Slides",
+      "url": "https://docs.google.com/presentation/u/0/",
+      "category": "productivity",
+      "description": "Criação e edição colaborativa de apresentações na nuvem.",
+      "shortcut": "",
+      "color": "#eab308",
+      "bannerBg": "#fefce8",
+      "icon": "slides",
+      "pinned": false,
+      "tags": [
+        "google",
+        "slides",
+        "apresentacoes"
+      ]
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "url": "https://drive.google.com/",
+      "category": "productivity",
+      "description": "Gestão centralizada de ficheiros e pastas na nuvem Google.",
+      "shortcut": "",
+      "color": "#22c55e",
+      "bannerBg": "#f0fdf4",
+      "icon": "drive",
+      "pinned": false,
+      "tags": [
+        "google",
+        "nuvem",
+        "ficheiros"
+      ]
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "url": "https://github.com/",
+      "category": "dev",
+      "description": "Alojamento de repositórios, controlo de versões, GitHub Pages e acesso ao Copilot.",
+      "shortcut": "",
+      "color": "#e2e8f0",
+      "bannerBg": "#f6f8fa",
+      "icon": "github",
+      "pinned": true,
+      "tags": [
+        "git",
+        "repos",
+        "copilot",
+        "pages"
+      ]
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "url": "https://antigravity.google/",
+      "protocolUrl": "antigravity://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "IDE agêntica da Google para orquestração autónoma de código e projetos.",
+      "shortcut": "",
+      "color": "#38bdf8",
+      "bannerBg": "#eef6ff",
+      "icon": "antigravity",
+      "pinned": false,
+      "tags": [
+        "google",
+        "ide",
+        "agentes",
+        "app"
+      ]
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "url": "https://zed.dev/",
+      "protocolUrl": "zed://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "Editor de código nativo de alta performance em Rust com suporte integrado a IA.",
+      "shortcut": "",
+      "color": "#3b82f6",
+      "bannerBg": "#eff6ff",
+      "icon": "zed",
+      "pinned": false,
+      "tags": [
+        "editor",
+        "rust",
+        "codigo",
+        "app"
       ]
     }
   ],
