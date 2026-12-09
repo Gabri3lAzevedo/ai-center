@@ -3,7 +3,9 @@ import {
   subscribe,
   getState,
   togglePinTool,
-  reorderTool,
+  togglePinPrompt,
+  duplicatePrompt,
+  applyVisibleToolOrder,
   commitToolOrder,
   resetToDefaults,
   exportCatalogJson,
@@ -38,6 +40,7 @@ import {
   openToolModal,
   openWorkspaceModal,
   openPromptModal,
+  openPromptRunnerModal,
   openWindowHelpModal,
   closeEditorModal,
   confirmDeleteTool,
@@ -51,11 +54,13 @@ import { initShortcuts } from "./shortcuts.js";
 let currentView = "all";
 let searchQuery = "";
 let categoryFilter = "all";
+let promptCategoryFilter = "all";
 let sortMode = "default";
 const selectedIds = new Set();
 
 let cmdActiveIndex = 0;
 let cmdItems = [];
+let cmdCloseTimer = null;
 
 function getLaunchMode() {
   return getPrefs().launchMode;
@@ -94,17 +99,16 @@ function handleLaunchGroup(tools, layout = "auto") {
   }
 }
 
-function handleReorderTool(draggedId, targetId, visibleIds) {
+function handleCommitToolOrder(finalOrderedIds) {
   if (sortMode !== "default") {
-    commitToolOrder(visibleIds);
+    commitToolOrder(finalOrderedIds);
     sortMode = "default";
     const sortSelect = document.getElementById("sortToolsSelect");
     if (sortSelect) sortSelect.value = "default";
-    reorderTool(draggedId, targetId);
-    showToast('Ordem atualizada (ordenação alterada para "Padrão").');
+    showToast('Ordem guardada e atalhos 1–0 atualizados ("Padrão").');
     return;
   }
-  reorderTool(draggedId, targetId);
+  applyVisibleToolOrder(finalOrderedIds);
 }
 
 async function copyText(text) {
@@ -140,11 +144,12 @@ function triggerResetCatalog() {
   }
 }
 
-function renderAll() {
+function renderAll({ animate = false } = {}) {
   renderSidebar(currentView, (nextView) => {
+    const changed = currentView !== nextView;
     currentView = nextView;
     setMobileSidebar(false);
-    renderAll();
+    renderAll({ animate: changed });
   });
 
   const layoutSelect = document.getElementById("adhocLayoutSelect");
@@ -158,8 +163,10 @@ function renderAll() {
     currentView,
     query: searchQuery,
     categoryFilter,
+    promptCategoryFilter,
     sortMode,
     selectedIds,
+    animate,
     handlers: {
       tool: {
         onOpen: (tool) => handleOpenTool(tool, false),
@@ -175,7 +182,7 @@ function renderAll() {
           else selectedIds.add(id);
           renderAll();
         },
-        onReorder: handleReorderTool,
+        onCommitOrder: handleCommitToolOrder,
       },
       workspace: {
         onLaunch: (ws, resolvedTools) => handleLaunchGroup(resolvedTools, ws.layout),
@@ -183,14 +190,41 @@ function renderAll() {
         onDelete: (ws) => confirmDeleteWorkspace(ws),
       },
       prompt: {
+        onFilterCategory: (cat) => {
+          promptCategoryFilter = cat;
+          renderAll({ animate: true });
+        },
         onCopy: async (prompt) => {
           const ok = await copyText(prompt.content);
           showToast(ok ? "Prompt copiado para o clipboard." : "Falha ao copiar prompt.", ok ? "info" : "error");
+          return ok;
         },
         onCopyAndOpen: async (prompt, tool) => {
           await copyText(prompt.content);
           handleOpenTool(tool, false);
           showToast(`Prompt copiado e ${tool.name} aberto.`);
+        },
+        onRunVariables: (prompt, preferredTool) => {
+          openPromptRunnerModal(prompt, preferredTool, {
+            onCopyRaw: async (text) => {
+              const ok = await copyText(text);
+              showToast(ok ? "Prompt preenchido copiado." : "Falha ao copiar prompt.", ok ? "info" : "error");
+            },
+            onOpenWithText: async (text, chosenTool) => {
+              await copyText(text);
+              if (chosenTool) {
+                handleOpenTool(chosenTool, false);
+                showToast(`Prompt preenchido copiado e ${chosenTool.name} aberto.`);
+              } else {
+                showToast("Prompt preenchido copiado para o clipboard.");
+              }
+            },
+          });
+        },
+        onPin: (id) => togglePinPrompt(id),
+        onDuplicate: (id) => {
+          const copy = duplicatePrompt(id);
+          if (copy) showToast(`Prompt duplicado: "${copy.title}".`);
         },
         onEdit: (prompt) => openPromptModal(prompt),
         onDelete: (prompt) => confirmDeletePrompt(prompt),
@@ -212,7 +246,7 @@ function buildPaletteItems(query) {
       (tool.tags || []).some((t) => t.toLowerCase().includes(q))
     ) {
       items.push({
-        type: tool.isDesktopApp ? "App Local" : tool.shortcut ? `Tecla ${tool.shortcut}` : "Ferramenta",
+        type: tool.shortcut ? `Tecla ${tool.shortcut}` : tool.isDesktopApp ? "App Local" : "Ferramenta",
         title: tool.name,
         subtitle: tool.protocolUrl || tool.url,
         run: () => handleOpenTool(tool, false),
@@ -285,15 +319,26 @@ function renderCmdPalette() {
 function openCmdPalette() {
   const modal = document.getElementById("cmdModal");
   const input = document.getElementById("cmdInput");
-  modal.classList.remove("hidden");
+  if (cmdCloseTimer) {
+    clearTimeout(cmdCloseTimer);
+    cmdCloseTimer = null;
+  }
+  modal.classList.remove("hidden", "is-closing");
   input.value = "";
   cmdActiveIndex = 0;
   renderCmdPalette();
-  input.focus();
+  requestAnimationFrame(() => input.focus());
 }
 
 function closeCmdPalette() {
-  document.getElementById("cmdModal").classList.add("hidden");
+  const modal = document.getElementById("cmdModal");
+  if (modal.classList.contains("hidden") || modal.classList.contains("is-closing")) return;
+  modal.classList.add("is-closing");
+  cmdCloseTimer = setTimeout(() => {
+    modal.classList.add("hidden");
+    modal.classList.remove("is-closing");
+    cmdCloseTimer = null;
+  }, 160);
 }
 
 function isAnyModalOpen() {
@@ -306,9 +351,11 @@ function isAnyModalOpen() {
 function wireEvents() {
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      currentView = btn.dataset.view;
+      const nextView = btn.dataset.view;
+      const changed = currentView !== nextView;
+      currentView = nextView;
       setMobileSidebar(false);
-      renderAll();
+      renderAll({ animate: changed });
     });
   });
 
@@ -345,12 +392,12 @@ function wireEvents() {
 
   document.getElementById("categoryFilterSelect").addEventListener("change", (e) => {
     categoryFilter = e.target.value;
-    renderAll();
+    renderAll({ animate: true });
   });
 
   document.getElementById("sortToolsSelect").addEventListener("change", (e) => {
     sortMode = e.target.value;
-    renderAll();
+    renderAll({ animate: true });
   });
 
   document.getElementById("newToolBtn").addEventListener("click", () => openToolModal(null));
@@ -439,7 +486,11 @@ async function bootstrap() {
   applyPrefs(loadPrefs());
   wireEvents();
 
-  subscribe(() => renderAll());
+  let firstRender = true;
+  subscribe(() => {
+    renderAll({ animate: firstRender });
+    firstRender = false;
+  });
   subscribePrefs(() => renderAll());
 
   onWindowsChange((activeTools) =>

@@ -9,7 +9,12 @@ import {
 } from "./state.js";
 
 import { getPrefs, renderPrefsContent } from "./prefs.js";
-import { renderToolBannerVisual } from "./brandIcons.js";
+import {
+  renderToolBannerVisual,
+  renderToolMiniLogo,
+  bindLogoFallbacks,
+} from "./brandIcons.js";
+import { attachGridDragReorder, wasRecentlyDragged } from "./dragReorder.js";
 
 const LAYOUT_LABELS = {
   auto: "Automático",
@@ -19,9 +24,7 @@ const LAYOUT_LABELS = {
   "grid-2x2": "Grelha 2×2",
 };
 
-let draggedToolId = null;
-let currentDropTargetId = null;
-let lastDropTimestamp = 0;
+const expandedPrompts = new Set();
 
 export function showToast(message, type = "info") {
   const stack = document.getElementById("toastStack");
@@ -30,8 +33,9 @@ export function showToast(message, type = "info") {
   el.textContent = message;
   stack.appendChild(el);
   setTimeout(() => {
-    el.remove();
-  }, 3800);
+    el.classList.add("is-leaving");
+    setTimeout(() => el.remove(), 220);
+  }, 3400);
 }
 
 export function escapeHtml(str = "") {
@@ -49,6 +53,28 @@ function getDomain(url) {
   } catch {
     return url;
   }
+}
+
+export function extractPromptVariables(content = "") {
+  const matches = String(content).matchAll(/\{\{\s*([^{}\n]+?)\s*\}\}/g);
+  const unique = [];
+  const seen = new Set();
+  for (const m of matches) {
+    const key = m[1].trim();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      unique.push(key);
+    }
+  }
+  return unique;
+}
+
+function formatPromptPreviewHtml(content = "") {
+  const escaped = escapeHtml(content);
+  return escaped.replace(
+    /\{\{\s*([^{}\n]+?)\s*\}\}/g,
+    '<span class="prompt-var-chip">{{$1}}</span>'
+  );
 }
 
 export function renderSidebar(currentView, onSelectView) {
@@ -116,11 +142,12 @@ export function renderActiveWindows(activeTools, { onFocus }) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "win-chip";
-    chip.innerHTML = `<span class="ws-tool-dot" style="background:${escapeHtml(tool.color || "#38bdf8")}"></span>${escapeHtml(tool.name)}`;
+    chip.innerHTML = `${renderToolMiniLogo(tool, 15)}<span>${escapeHtml(tool.name)}</span>`;
     chip.title = `Focar janela de ${tool.name}`;
     chip.addEventListener("click", () => onFocus(tool.id));
     chips.appendChild(chip);
   });
+  bindLogoFallbacks(chips);
 }
 
 export function renderSelectionBar(selectedIds) {
@@ -136,29 +163,15 @@ export function renderSelectionBar(selectedIds) {
   countEl.textContent = `${selectedIds.size} selecionadas`;
 }
 
-function clearDropIndicators() {
-  currentDropTargetId = null;
-  document.querySelectorAll(".tool-card.drag-over-box").forEach((el) => {
-    el.classList.remove("drag-over-box");
-  });
-}
-
-function setDropTarget(card, toolId) {
-  if (currentDropTargetId === toolId) return;
-  clearDropIndicators();
-  currentDropTargetId = toolId;
-  if (card) card.classList.add("drag-over-box");
-}
-
 function createToolCard(
   tool,
-  { isSelected, visibleIds, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin, onReorder }
+  { index, isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }
 ) {
   const prefs = getPrefs();
   const card = document.createElement("article");
   card.className = `tool-card${isSelected ? " selected" : ""}`;
-  card.draggable = true;
   card.dataset.toolId = tool.id;
+  card.style.setProperty("--i", String(index));
 
   const domain = tool.isDesktopApp && tool.protocolUrl
     ? `${getDomain(tool.url)} · ${tool.protocolUrl}`
@@ -179,7 +192,7 @@ function createToolCard(
     : "";
 
   const shortcutHtml = tool.shortcut
-    ? `<kbd title="Atalho de teclado">${escapeHtml(tool.shortcut)}</kbd>`
+    ? `<kbd class="shortcut-kbd" title="Atalho de teclado (${escapeHtml(tool.shortcut)})">${escapeHtml(tool.shortcut)}</kbd>`
     : "";
 
   const desktopBadge = tool.isDesktopApp
@@ -212,7 +225,7 @@ function createToolCard(
       </div>
     </div>
 
-    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (ou arrasta o cartão para outra caixa)">
+    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
       ${renderToolBannerVisual(tool)}
     </div>
 
@@ -237,80 +250,11 @@ function createToolCard(
     </div>
   `;
 
-  // Fallback de logotipo oficial local -> SVG/favicon
-  const localLogo = card.querySelector(".banner-logo-img");
-  const svgFallback = card.querySelector(".banner-svg-fallback");
-  if (localLogo && svgFallback) {
-    localLogo.addEventListener("error", () => {
-      localLogo.classList.add("hidden");
-      svgFallback.classList.remove("hidden");
-    });
-  }
-
-  // Fallback de favicon remoto -> iniciais
-  const img = card.querySelector(".banner-favicon");
-  const fallback = card.querySelector(".banner-fallback");
-  if (img && fallback) {
-    img.addEventListener("error", () => {
-      img.classList.add("hidden");
-      fallback.classList.remove("hidden");
-    });
-  }
-
-  // Drag & Drop por caixa-alvo direta (largar em cima do cartão coloca-o nessa posição)
-  card.addEventListener("dragstart", (e) => {
-    if (e.target.closest("button, input, label, a")) {
-      e.preventDefault();
-      return;
-    }
-    draggedToolId = tool.id;
-    card.classList.add("is-dragging");
-    document.body.classList.add("is-reordering-tools");
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", tool.id);
-    }
-  });
-
-  card.addEventListener("dragenter", (e) => {
-    if (!draggedToolId || draggedToolId === tool.id) return;
-    e.preventDefault();
-    setDropTarget(card, tool.id);
-  });
-
-  card.addEventListener("dragover", (e) => {
-    if (!draggedToolId || draggedToolId === tool.id) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    setDropTarget(card, tool.id);
-  });
-
-  card.addEventListener("dragleave", (e) => {
-    if (!card.contains(e.relatedTarget) && currentDropTargetId === tool.id) {
-      clearDropIndicators();
-    }
-  });
-
-  card.addEventListener("drop", (e) => {
-    e.preventDefault();
-    const sourceId = draggedToolId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
-    clearDropIndicators();
-    if (sourceId && sourceId !== tool.id && typeof onReorder === "function") {
-      lastDropTimestamp = Date.now();
-      onReorder(sourceId, tool.id, visibleIds);
-    }
-  });
-
-  card.addEventListener("dragend", () => {
-    draggedToolId = null;
-    card.classList.remove("is-dragging");
-    document.body.classList.remove("is-reordering-tools");
-    clearDropIndicators();
-  });
+  bindLogoFallbacks(card);
 
   const banner = card.querySelector("[data-action='banner-open']");
   banner.addEventListener("click", () => {
-    if (Date.now() - lastDropTimestamp < 250) return;
+    if (wasRecentlyDragged()) return;
     onOpen(tool);
   });
   banner.addEventListener("keydown", (e) => {
@@ -331,40 +275,86 @@ function createToolCard(
   return card;
 }
 
-function createWorkspaceCard(ws, allTools, { onLaunch, onEdit, onDelete }) {
+function resolveWorkspaceLayoutClass(ws, count) {
+  if (ws.layout === "split-60-40" && count === 2) return "ws-layout-60-40";
+  if (ws.layout === "cols-3" || (ws.layout === "auto" && count === 3)) return "ws-layout-cols-3";
+  if (ws.layout === "grid-2x2" || count >= 4) return "ws-layout-grid-2x2";
+  if (count === 1) return "ws-layout-single";
+  return "ws-layout-50-50";
+}
+
+function createWorkspaceCard(ws, allTools, index, { onLaunch, onEdit, onDelete }) {
   const card = document.createElement("article");
   card.className = "workspace-card";
+  card.style.setProperty("--i", String(index));
 
   const resolvedTools = ws.toolIds
     .map((id) => allTools.find((t) => t.id === id))
     .filter(Boolean);
 
+  const layoutCls = resolveWorkspaceLayoutClass(ws, resolvedTools.length);
+
+  const previewPanesHtml = resolvedTools.length
+    ? resolvedTools
+        .slice(0, 4)
+        .map(
+          (t) => `
+          <div class="ws-preview-pane" style="--pane-bg:${escapeHtml(t.bannerBg || "#f4f6fb")}" title="${escapeHtml(t.name)}">
+            ${renderToolMiniLogo(t, resolvedTools.length >= 4 ? 32 : 40)}
+          </div>
+        `
+        )
+        .join("")
+    : '<div class="ws-preview-empty">Sem ferramentas associadas</div>';
+
   const chipsHtml = resolvedTools
     .map(
       (t) =>
-        `<span class="ws-tool-chip"><span class="ws-tool-dot" style="background:${escapeHtml(t.color || "#38bdf8")}"></span>${escapeHtml(t.name)}</span>`
+        `<span class="ws-tool-chip">${renderToolMiniLogo(t, 16)}<span>${escapeHtml(t.name)}</span></span>`
     )
     .join("");
 
   card.innerHTML = `
     <div class="workspace-header">
-      <div>
+      <div class="ws-head-copy">
         <h3 class="tool-name">${escapeHtml(ws.name)}</h3>
-        <p class="tool-desc" style="min-height:auto;margin-top:4px">${escapeHtml(ws.description || "")}</p>
+        <p class="ws-desc">${escapeHtml(ws.description || "Combinação personalizada multi-janela.")}</p>
       </div>
       <span class="layout-badge">${escapeHtml(LAYOUT_LABELS[ws.layout] || ws.layout)}</span>
+    </div>
+
+    <div class="ws-preview-stage ${layoutCls}" data-action="stage-launch" role="button" tabindex="0" title="Lançar ${escapeHtml(ws.name)}">
+      ${previewPanesHtml}
     </div>
 
     <div class="workspace-tools-list">${chipsHtml || '<span class="tool-domain">Sem ferramentas associadas</span>'}</div>
 
     <div class="tool-card-footer">
       <div class="card-btn-group">
-        <button type="button" class="btn btn-outline btn-xs" data-action="edit">Editar</button>
-        <button type="button" class="btn btn-outline btn-xs" data-action="delete">Apagar</button>
+        <button type="button" class="card-icon-btn" data-action="edit" title="Editar workspace" aria-label="Editar workspace">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover workspace" aria-label="Remover workspace">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+        </button>
       </div>
-      <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="launch">Lançar (${resolvedTools.length})</button>
+      <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="launch">
+        <span>Lançar (${resolvedTools.length})</span>
+        <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+      </button>
     </div>
   `;
+
+  bindLogoFallbacks(card);
+
+  const stage = card.querySelector("[data-action='stage-launch']");
+  stage.addEventListener("click", () => onLaunch(ws, resolvedTools));
+  stage.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onLaunch(ws, resolvedTools);
+    }
+  });
 
   card.querySelector("[data-action='launch']").addEventListener("click", () => onLaunch(ws, resolvedTools));
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(ws));
@@ -373,45 +363,149 @@ function createWorkspaceCard(ws, allTools, { onLaunch, onEdit, onDelete }) {
   return card;
 }
 
-function createPromptCard(prompt, allTools, { onCopy, onCopyAndOpen, onEdit, onDelete }) {
+function createPromptCard(
+  prompt,
+  allTools,
+  index,
+  { onCopy, onCopyAndOpen, onRunVariables, onPin, onDuplicate, onEdit, onDelete }
+) {
   const card = document.createElement("article");
-  card.className = "prompt-card";
+  card.className = `prompt-card${prompt.pinned ? " is-pinned-prompt" : ""}`;
+  card.style.setProperty("--i", String(index));
+
   const defaultTool = allTools.find((t) => t.id === prompt.defaultToolId);
+  const vars = extractPromptVariables(prompt.content);
+  const words = (prompt.content || "").trim().split(/\s+/).filter(Boolean).length;
+  const isLong = (prompt.content || "").length > 220 || (prompt.content || "").split("\n").length > 5;
+  const isExpanded = expandedPrompts.has(prompt.id);
+
+  const toolBadgeHtml = defaultTool
+    ? `<span class="prompt-tool-pill">${renderToolMiniLogo(defaultTool, 15)}<span>${escapeHtml(defaultTool.name)}</span></span>`
+    : '<span class="prompt-meta-text">Qualquer ferramenta</span>';
+
+  const varsBadgeHtml = vars.length
+    ? `<span class="prompt-vars-badge" title="Campos dinâmicos: ${escapeHtml(vars.join(", "))}">${vars.length} ${vars.length === 1 ? "variável" : "variáveis"}</span>`
+    : "";
 
   card.innerHTML = `
-    <div class="workspace-header">
-      <div>
-        <h3 class="tool-name">${escapeHtml(prompt.title)}</h3>
+    <div class="prompt-card-header">
+      <div class="prompt-title-group">
+        <div class="prompt-title-row">
+          <h3 class="prompt-title">${escapeHtml(prompt.title)}</h3>
+          <span class="tag-pill">${escapeHtml(prompt.category || "Geral")}</span>
+        </div>
+        <div class="prompt-meta-row">
+          ${toolBadgeHtml}
+          <span class="prompt-meta-dot" aria-hidden="true">·</span>
+          <span class="prompt-meta-text">${words} ${words === 1 ? "palavra" : "palavras"}</span>
+          ${varsBadgeHtml}
+        </div>
       </div>
-      <span class="tag-pill">${escapeHtml(prompt.category || "Geral")}</span>
+
+      <div class="tool-top-actions">
+        <button type="button" class="card-icon-btn${prompt.pinned ? " pinned" : ""}" data-action="pin" title="Fixar prompt" aria-label="Fixar prompt">
+          <svg class="icon"><use href="${prompt.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn" data-action="duplicate" title="Duplicar prompt" aria-label="Duplicar prompt">
+          <svg class="icon"><use href="#i-copy"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn" data-action="edit" title="Editar prompt" aria-label="Editar prompt">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn danger" data-action="delete" title="Apagar prompt" aria-label="Apagar prompt">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+        </button>
+      </div>
     </div>
 
-    <pre class="prompt-body">${escapeHtml(prompt.content)}</pre>
+    <div class="prompt-body-wrap${isLong && !isExpanded ? " is-clamped" : ""}">
+      <div class="prompt-body">${formatPromptPreviewHtml(prompt.content)}</div>
+      ${
+        isLong
+          ? `<button type="button" class="prompt-expand-btn" data-action="toggle-expand">
+               <span>${isExpanded ? "Recolher" : "Ver completo"}</span>
+               <svg class="icon${isExpanded ? " icon-flip-v" : ""}"><use href="#i-chevron-down"></use></svg>
+             </button>`
+          : ""
+      }
+    </div>
 
-    <div class="tool-card-footer">
-      <div class="card-btn-group">
-        <button type="button" class="btn btn-outline btn-xs" data-action="edit">Editar</button>
-        <button type="button" class="btn btn-outline btn-xs" data-action="delete">Apagar</button>
+    <div class="prompt-card-footer">
+      <div class="prompt-footer-left">
+        ${
+          vars.length
+            ? `<button type="button" class="btn btn-secondary btn-xs btn-pill" data-action="fill-vars" title="Preencher variáveis antes de copiar">
+                 <svg class="icon"><use href="#i-sparkles"></use></svg>
+                 <span>Preencher</span>
+               </button>`
+            : ""
+        }
       </div>
-      <div class="card-btn-group">
-        <button type="button" class="btn btn-secondary btn-xs" data-action="copy">
+      <div class="prompt-footer-actions">
+        <button type="button" class="btn btn-secondary btn-xs btn-pill" data-action="copy">
           <svg class="icon"><use href="#i-copy"></use></svg>
           <span>Copiar</span>
         </button>
         ${
           defaultTool
-            ? `<button type="button" class="btn btn-primary btn-xs btn-pill" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
+            ? `<button type="button" class="btn btn-primary btn-xs btn-pill prompt-open-btn" data-action="copy-open" title="Copiar e abrir ${escapeHtml(defaultTool.name)}">
+                 ${renderToolMiniLogo(defaultTool, 15)}
+                 <span class="prompt-open-label">Copiar + Abrir</span>
+                 <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+               </button>`
             : ""
         }
       </div>
     </div>
   `;
 
-  card.querySelector("[data-action='copy']").addEventListener("click", () => onCopy(prompt));
+  bindLogoFallbacks(card);
+
+  const copyBtn = card.querySelector("[data-action='copy']");
+  copyBtn.addEventListener("click", async () => {
+    const ok = await onCopy(prompt);
+    if (ok) {
+      const original = copyBtn.innerHTML;
+      copyBtn.classList.add("is-copied");
+      copyBtn.innerHTML = '<svg class="icon"><use href="#i-check"></use></svg><span>Copiado</span>';
+      setTimeout(() => {
+        copyBtn.classList.remove("is-copied");
+        copyBtn.innerHTML = original;
+      }, 1500);
+    }
+  });
+
   const copyOpenBtn = card.querySelector("[data-action='copy-open']");
   if (copyOpenBtn && defaultTool) {
-    copyOpenBtn.addEventListener("click", () => onCopyAndOpen(prompt, defaultTool));
+    copyOpenBtn.addEventListener("click", () => {
+      if (vars.length) {
+        onRunVariables(prompt, defaultTool);
+      } else {
+        onCopyAndOpen(prompt, defaultTool);
+      }
+    });
   }
+
+  const fillBtn = card.querySelector("[data-action='fill-vars']");
+  if (fillBtn) {
+    fillBtn.addEventListener("click", () => onRunVariables(prompt, defaultTool || null));
+  }
+
+  const expandBtn = card.querySelector("[data-action='toggle-expand']");
+  if (expandBtn) {
+    expandBtn.addEventListener("click", () => {
+      if (expandedPrompts.has(prompt.id)) expandedPrompts.delete(prompt.id);
+      else expandedPrompts.add(prompt.id);
+      const wrap = card.querySelector(".prompt-body-wrap");
+      const nowExpanded = expandedPrompts.has(prompt.id);
+      wrap.classList.toggle("is-clamped", !nowExpanded);
+      expandBtn.querySelector("span").textContent = nowExpanded ? "Recolher" : "Ver completo";
+      expandBtn.querySelector("svg").classList.toggle("icon-flip-v", nowExpanded);
+    });
+  }
+
+  card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(prompt.id));
+  card.querySelector("[data-action='duplicate']").addEventListener("click", () => onDuplicate(prompt.id));
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(prompt));
   card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(prompt));
   return card;
@@ -435,8 +529,10 @@ export function renderMainView({
   currentView,
   query,
   categoryFilter,
+  promptCategoryFilter,
   sortMode,
   selectedIds,
+  animate = false,
   handlers,
 }) {
   const { categories, tools, workspaces, prompts } = getState();
@@ -445,9 +541,15 @@ export function renderMainView({
   const subtitleEl = document.getElementById("viewSubtitle");
   const toolsFilterControls = document.getElementById("toolsFilterControls");
   const catFilterSelect = document.getElementById("categoryFilterSelect");
+  const searchInput = document.getElementById("inlineSearchInput");
   const q = query.trim().toLowerCase();
 
   root.innerHTML = "";
+  root.classList.remove("view-enter");
+  if (animate) {
+    void root.offsetWidth;
+    root.classList.add("view-enter");
+  }
 
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
   toolsFilterControls.classList.toggle("hidden", !isToolView);
@@ -468,56 +570,123 @@ export function renderMainView({
   if (currentView === "workspaces") {
     titleEl.textContent = "Workspaces Rápidos";
     subtitleEl.textContent = "Lança combinações de 2 a 4 ferramentas automaticamente alinhadas no ecrã.";
-    const filtered = workspaces.filter(
-      (ws) => !q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)
-    );
+    if (searchInput) searchInput.placeholder = "Filtrar workspaces por nome, descrição ou ferramenta...";
+
+    const filtered = workspaces.filter((ws) => {
+      if (!q) return true;
+      const toolNames = ws.toolIds
+        .map((id) => tools.find((t) => t.id === id)?.name || "")
+        .join(" ")
+        .toLowerCase();
+      return (
+        ws.name.toLowerCase().includes(q) ||
+        (ws.description || "").toLowerCase().includes(q) ||
+        toolNames.includes(q)
+      );
+    });
+
     if (!filtered.length) {
       root.innerHTML = '<div class="empty-state">Nenhum workspace encontrado. Cria um novo no botão "+ Workspace".</div>';
       return;
     }
+
     const grid = document.createElement("div");
-    grid.className = "workspaces-grid";
-    filtered.forEach((ws) => grid.appendChild(createWorkspaceCard(ws, tools, handlers.workspace)));
+    grid.className = `workspaces-grid${animate ? " cards-stagger" : ""}`;
+    filtered.forEach((ws, idx) => grid.appendChild(createWorkspaceCard(ws, tools, idx, handlers.workspace)));
     root.appendChild(grid);
     return;
   }
 
   if (currentView === "prompts") {
     titleEl.textContent = "Biblioteca de Prompts";
-    subtitleEl.textContent = "Prompts reutilizáveis com cópia instantânea e abertura direta na ferramenta preferida.";
-    const filtered = prompts.filter(
-      (p) =>
-        !q ||
+    subtitleEl.textContent = "Prompts reutilizáveis com variáveis {{dinâmicas}}, cópia instantânea e abertura direta.";
+    if (searchInput) searchInput.placeholder = "Filtrar prompts por título, categoria ou conteúdo...";
+
+    // Barra de categorias de prompts
+    const catCounts = new Map();
+    let pinnedCount = 0;
+    prompts.forEach((p) => {
+      if (p.pinned) pinnedCount += 1;
+      const cat = (p.category || "Geral").trim() || "Geral";
+      catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
+    });
+
+    const bar = document.createElement("div");
+    bar.className = "prompts-filter-pills";
+
+    const addPill = (id, label, count) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `prompt-cat-pill${promptCategoryFilter === id ? " active" : ""}`;
+      btn.innerHTML = `<span>${escapeHtml(label)}</span><span class="pill-count">${count}</span>`;
+      btn.addEventListener("click", () => handlers.prompt.onFilterCategory(id));
+      bar.appendChild(btn);
+    };
+
+    addPill("all", "Todos", prompts.length);
+    if (pinnedCount > 0 || promptCategoryFilter === "__pinned") {
+      addPill("__pinned", "Fixados", pinnedCount);
+    }
+    Array.from(catCounts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "pt"))
+      .forEach(([catName, count]) => addPill(catName, catName, count));
+
+    root.appendChild(bar);
+
+    let filtered = prompts.filter((p) => {
+      if (promptCategoryFilter === "__pinned" && !p.pinned) return false;
+      if (
+        promptCategoryFilter !== "all" &&
+        promptCategoryFilter !== "__pinned" &&
+        ((p.category || "Geral").trim() || "Geral") !== promptCategoryFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         p.title.toLowerCase().includes(q) ||
         p.content.toLowerCase().includes(q) ||
         (p.category || "").toLowerCase().includes(q)
-    );
+      );
+    });
+
+    // Fixados sempre primeiro na biblioteca de prompts
+    filtered = [...filtered].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+
     if (!filtered.length) {
-      root.innerHTML = '<div class="empty-state">Nenhum prompt guardado. Clica em "+ Prompt" para adicionar.</div>';
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = prompts.length
+        ? "Nenhum prompt corresponde ao filtro atual."
+        : 'Nenhum prompt guardado. Clica em "+ Prompt" para criar o primeiro.';
+      root.appendChild(empty);
       return;
     }
+
     const grid = document.createElement("div");
-    grid.className = "prompts-grid";
-    filtered.forEach((p) => grid.appendChild(createPromptCard(p, tools, handlers.prompt)));
+    grid.className = `prompts-grid${animate ? " cards-stagger" : ""}`;
+    filtered.forEach((p, idx) => grid.appendChild(createPromptCard(p, tools, idx, handlers.prompt)));
     root.appendChild(grid);
     return;
   }
 
+  // Vistas de Ferramentas
+  if (searchInput) searchInput.placeholder = "Filtrar por nome, domínio, categoria ou tag...";
   let filteredTools = tools.filter(matchesTool);
 
   if (currentView === "pinned") {
     titleEl.textContent = "Fixadas";
-    subtitleEl.textContent = "Ferramentas prioritárias · larga qualquer cartão em cima de outra caixa para trocar de posição.";
+    subtitleEl.textContent = "Ferramentas prioritárias · arrasta para reorganizar e mantém scroll fluido.";
     filteredTools = filteredTools.filter((t) => t.pinned);
   } else if (currentView.startsWith("cat:")) {
     const catId = currentView.slice(4);
     const cat = categories.find((c) => c.id === catId);
     titleEl.textContent = cat ? cat.name : "Categoria";
-    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para cima de outra caixa para reordenar.";
+    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para reorganizar.";
     filteredTools = filteredTools.filter((t) => t.category === catId);
   } else {
     titleEl.textContent = "Ferramentas";
-    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9, multi-janela e arrastar diretamente para outra caixa.`;
+    subtitleEl.textContent = `${tools.length} ferramentas · top 10 com atalhos automáticos 1–9 e 0 · arrasta para reorganizar.`;
     if (categoryFilter && categoryFilter !== "all") {
       filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
     }
@@ -533,26 +702,40 @@ export function renderMainView({
     return;
   }
 
-  const visibleIds = filteredTools.map((t) => t.id);
   const grid = document.createElement("div");
-  grid.className = "cards-grid";
-  filteredTools.forEach((tool) =>
+  grid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
+  filteredTools.forEach((tool, idx) =>
     grid.appendChild(
       createToolCard(tool, {
+        index: idx,
         isSelected: selectedIds.has(tool.id),
-        visibleIds,
         ...handlers.tool,
       })
     )
   );
   root.appendChild(grid);
+
+  const isLiveTopShortcuts =
+    currentView === "all" && !q && (!categoryFilter || categoryFilter === "all") && sortMode === "default";
+
+  attachGridDragReorder(grid, {
+    liveShortcuts: isLiveTopShortcuts,
+    onCommitOrder: (finalOrderedIds) => handlers.tool.onCommitOrder(finalOrderedIds),
+  });
 }
 
-/* ==================== MODAIS ==================== */
+/* ==================== MODAIS COM ANIMAÇÃO FLUIDA ==================== */
+let modalCloseTimer = null;
+
 export function openEditorModal(title, contentNode, { subtitle = "", wide = false } = {}) {
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
   const subEl = document.getElementById("editorModalSub");
+
+  if (modalCloseTimer) {
+    clearTimeout(modalCloseTimer);
+    modalCloseTimer = null;
+  }
 
   dialog.classList.toggle("modal-wide", Boolean(wide));
   document.getElementById("editorModalTitle").textContent = title;
@@ -567,11 +750,19 @@ export function openEditorModal(title, contentNode, { subtitle = "", wide = fals
   const body = document.getElementById("editorModalBody");
   body.innerHTML = "";
   body.appendChild(contentNode);
-  modal.classList.remove("hidden");
+
+  modal.classList.remove("hidden", "is-closing");
 }
 
 export function closeEditorModal() {
-  document.getElementById("editorModal").classList.add("hidden");
+  const modal = document.getElementById("editorModal");
+  if (modal.classList.contains("hidden") || modal.classList.contains("is-closing")) return;
+  modal.classList.add("is-closing");
+  modalCloseTimer = setTimeout(() => {
+    modal.classList.add("hidden");
+    modal.classList.remove("is-closing");
+    modalCloseTimer = null;
+  }, 170);
 }
 
 export function openPrefsModal({ onExport, onImport, onResetCatalog }) {
@@ -607,6 +798,10 @@ export function openToolModal(tool = null) {
     )
     .join("");
 
+  const autoShortcutInfo = tool?.shortcut
+    ? `Tecla ${tool.shortcut} (automático pela posição)`
+    : "Automático nas 10 primeiras posições (1–9, 0)";
+
   form.innerHTML = `
     <div class="field">
       <label for="toolName">Nome</label>
@@ -628,8 +823,8 @@ export function openToolModal(tool = null) {
         <select id="toolCategory" name="category">${catOptions}</select>
       </div>
       <div class="field">
-        <label for="toolShortcut">Atalho (1–9, opcional)</label>
-        <input id="toolShortcut" name="shortcut" maxlength="1" pattern="[1-9]?" value="${escapeHtml(tool?.shortcut || "")}" placeholder="Ex.: 9" />
+        <label>Atalho de teclado</label>
+        <input type="text" value="${escapeHtml(autoShortcutInfo)}" disabled class="input-muted" />
       </div>
     </div>
     <div class="form-row-2">
@@ -675,7 +870,6 @@ export function openToolModal(tool = null) {
       isDesktopApp: Boolean(protocolUrl),
       logo: logoPath || undefined,
       category: String(fd.get("category")),
-      shortcut: String(fd.get("shortcut") || "").trim(),
       color: tool?.color || "#2563eb",
       bannerBg: String(fd.get("bannerBg") || "#f4f6fb"),
       icon: tool?.icon,
@@ -702,7 +896,8 @@ export function openWorkspaceModal(ws = null) {
       (t) => `
       <label class="checkbox-pill">
         <input type="checkbox" name="toolIds" value="${escapeHtml(t.id)}" ${selected.has(t.id) ? "checked" : ""} />
-        <span>${escapeHtml(t.name)}</span>
+        ${renderToolMiniLogo(t, 18)}
+        <span class="checkbox-pill-label">${escapeHtml(t.name)}</span>
       </label>
     `
     )
@@ -738,6 +933,7 @@ export function openWorkspaceModal(ws = null) {
     </div>
   `;
 
+  bindLogoFallbacks(form);
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -758,14 +954,20 @@ export function openWorkspaceModal(ws = null) {
     showToast(isEdit ? "Workspace atualizado." : "Workspace criado.");
   });
 
-  openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form);
+  openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form, { wide: true });
 }
 
 export function openPromptModal(prompt = null) {
-  const { tools } = getState();
+  const { tools, prompts } = getState();
   const isEdit = Boolean(prompt);
   const form = document.createElement("form");
   form.className = "form-grid";
+
+  const existingCats = Array.from(
+    new Set(["Análise", "Código", "Escrita", "Estudo", "Investigação", "Produtividade", ...prompts.map((p) => p.category || "Geral")])
+  ).sort((a, b) => a.localeCompare(b, "pt"));
+
+  const catDatalist = existingCats.map((c) => `<option value="${escapeHtml(c)}"></option>`).join("");
 
   const toolOptions = [
     '<option value="">Nenhuma (apenas copiar)</option>',
@@ -779,11 +981,12 @@ export function openPromptModal(prompt = null) {
     <div class="form-row-2">
       <div class="field">
         <label for="prTitle">Título</label>
-        <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica" />
+        <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica de código" />
       </div>
       <div class="field">
         <label for="prCat">Categoria</label>
-        <input id="prCat" name="category" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
+        <input id="prCat" name="category" list="promptCatSuggestions" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
+        <datalist id="promptCatSuggestions">${catDatalist}</datalist>
       </div>
     </div>
     <div class="field">
@@ -791,14 +994,32 @@ export function openPromptModal(prompt = null) {
       <select id="prTool" name="defaultToolId">${toolOptions}</select>
     </div>
     <div class="field">
-      <label for="prContent">Texto do Prompt</label>
-      <textarea id="prContent" name="content" rows="5" required placeholder="Escreve o prompt reutilizável...">${escapeHtml(prompt?.content || "")}</textarea>
+      <div class="field-label-row">
+        <label for="prContent">Texto do Prompt</label>
+        <span class="field-hint" id="prVarHint">Usa {{variavel}} para campos preenchíveis</span>
+      </div>
+      <textarea id="prContent" name="content" rows="6" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
     </div>
+    <label class="select-toggle">
+      <input type="checkbox" name="pinned" ${prompt?.pinned ? "checked" : ""} />
+      <span>Fixar este prompt no topo da biblioteca</span>
+    </label>
     <div class="form-actions">
       <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
       <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
     </div>
   `;
+
+  const contentInput = form.querySelector("#prContent");
+  const varHint = form.querySelector("#prVarHint");
+  const syncVarHint = () => {
+    const vars = extractPromptVariables(contentInput.value);
+    varHint.textContent = vars.length
+      ? `Variáveis detetadas: ${vars.map((v) => `{{${v}}}`).join(", ")}`
+      : "Usa {{variavel}} para campos preenchíveis";
+  };
+  contentInput.addEventListener("input", syncVarHint);
+  syncVarHint();
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -807,28 +1028,120 @@ export function openPromptModal(prompt = null) {
     upsertPrompt({
       id: prompt?.id,
       title: String(fd.get("title")).trim(),
-      category: String(fd.get("category") || "Geral").trim(),
+      category: String(fd.get("category") || "Geral").trim() || "Geral",
       defaultToolId: String(fd.get("defaultToolId") || ""),
       content: String(fd.get("content")).trim(),
+      pinned: fd.get("pinned") === "on",
     });
     closeEditorModal();
     showToast(isEdit ? "Prompt atualizado." : "Prompt guardado.");
   });
 
-  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form);
+  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { wide: true });
+}
+
+export function openPromptRunnerModal(prompt, preferredTool, { onCopyRaw, onOpenWithText }) {
+  const { tools } = getState();
+  const vars = extractPromptVariables(prompt.content);
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const fieldsHtml = vars
+    .map(
+      (v, i) => `
+      <div class="field">
+        <label for="varInput_${i}">${escapeHtml(v)}</label>
+        <textarea id="varInput_${i}" data-var-name="${escapeHtml(v)}" rows="2" placeholder="Valor para {{${escapeHtml(v)}}}..."></textarea>
+      </div>
+    `
+    )
+    .join("");
+
+  const toolOptions = [
+    '<option value="">Apenas copiar (não abrir ferramenta)</option>',
+    ...tools.map(
+      (t) =>
+        `<option value="${escapeHtml(t.id)}" ${preferredTool?.id === t.id ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+    ),
+  ].join("");
+
+  form.innerHTML = `
+    ${fieldsHtml}
+    <div class="field">
+      <label for="runnerToolSelect">Abrir ferramenta após copiar</label>
+      <select id="runnerToolSelect">${toolOptions}</select>
+    </div>
+    <div class="field">
+      <label>Pré-visualização final</label>
+      <div class="prompt-body prompt-runner-preview" id="runnerPreview"></div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="runnerCopyOnlyBtn">Copiar Final</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="runnerLaunchBtn">Copiar + Abrir</button>
+    </div>
+  `;
+
+  const previewEl = form.querySelector("#runnerPreview");
+  const toolSelect = form.querySelector("#runnerToolSelect");
+  const launchBtn = form.querySelector("#runnerLaunchBtn");
+
+  const buildFinalText = () => {
+    let output = prompt.content;
+    form.querySelectorAll("[data-var-name]").forEach((input) => {
+      const name = input.dataset.varName;
+      const val = input.value;
+      if (val) {
+        const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        output = output.replace(new RegExp(`\\{\\{\\s*${escapedName}\\s*\\}\\}`, "g"), val);
+      }
+    });
+    return output;
+  };
+
+  const syncPreview = () => {
+    previewEl.innerHTML = formatPromptPreviewHtml(buildFinalText());
+    const chosen = tools.find((t) => t.id === toolSelect.value);
+    launchBtn.textContent = chosen ? `Copiar + ${chosen.name}` : "Copiar Final";
+  };
+
+  form.querySelectorAll("[data-var-name]").forEach((el) => el.addEventListener("input", syncPreview));
+  toolSelect.addEventListener("change", syncPreview);
+  syncPreview();
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.querySelector("#runnerCopyOnlyBtn").addEventListener("click", async () => {
+    await onCopyRaw(buildFinalText());
+    closeEditorModal();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const chosen = tools.find((t) => t.id === toolSelect.value) || null;
+    await onOpenWithText(buildFinalText(), chosen);
+    closeEditorModal();
+  });
+
+  openEditorModal(`Preencher: ${prompt.title}`, form, {
+    subtitle: "Substitui as variáveis dinâmicas e envia diretamente para a tua ferramenta.",
+    wide: true,
+  });
+
+  const firstInput = form.querySelector("[data-var-name]");
+  if (firstInput) setTimeout(() => firstInput.focus(), 40);
 }
 
 export function openWindowHelpModal() {
   const wrap = document.createElement("div");
   wrap.innerHTML = `
     <ul class="help-list">
-      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas web em simultâneo, o browser bloqueia a 2.ª janela por omissão. Permite sempre pop-ups para este domínio na barra de endereço.</li>
-      <li><strong>Apps Desktop & Deadliner:</strong> Cartões com <code>APP</code> ou <code>LOCAL</code> usam protocolos URI (<code>vscode://</code>, <code>claude://</code>, <code>antigravity://</code>, <code>zed://</code>, <code>deadliner://open</code>). Para o Deadliner arrancar automaticamente pelo site, executa <code>python3 manage.py install-deadliner-uri</code> uma única vez. Usa o ícone de globo para abrir o URL diretamente no browser.</li>
-      <li><strong>Reordenar por Caixa:</strong> Arrasta qualquer cartão e larga-o diretamente em cima da caixa de destino para ocupar essa posição exata.</li>
-      <li><strong>Controlo de Sessão:</strong> Todas as janelas web abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
+      <li><strong>Atalhos Automáticos (1–9 e 0):</strong> As 10 primeiras ferramentas da grelha recebem automaticamente os atalhos <code>1</code> a <code>9</code> e <code>0</code>. Basta arrastares uma ferramenta para as duas primeiras linhas para atualizar o seu número.</li>
+      <li><strong>Arrastar + Scroll Automático:</strong> Segura e arrasta qualquer cartão sobre os outros — a grelha reorganiza-se em tempo real com animação suave. Aproxima o cursor do topo ou do fundo do ecrã (ou usa a roda do rato) para fazer scroll enquanto seguras o cartão.</li>
+      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas web em simultâneo, permite sempre pop-ups para este domínio na barra de endereço.</li>
+      <li><strong>Apps Desktop & Deadliner:</strong> Cartões com <code>APP</code> ou <code>LOCAL</code> usam protocolos URI (<code>vscode://</code>, <code>claude://</code>, <code>antigravity://</code>, <code>zed://</code>, <code>deadliner://open</code>). Usa o ícone de globo para abrir diretamente no browser.</li>
     </ul>
   `;
-  openEditorModal("Modo Multi-Janela & Apps Locais", wrap);
+  openEditorModal("Modo Multi-Janela, Atalhos & Apps Locais", wrap);
 }
 
 export function confirmDeleteTool(tool) {
