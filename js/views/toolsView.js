@@ -1,5 +1,6 @@
 /**
- * Vista de Ferramentas: atalhos derivados da ordem global (1–9, 0), drag-and-drop e seleção pontual.
+ * Vista de Ferramentas: atalhos derivados (1–9, 0), contagem filtrada real,
+ * empty-state acionável, drag-and-drop e seleção pontual.
  */
 
 import { getPrefs } from "../prefs.js";
@@ -51,6 +52,22 @@ function sortToolsList(list, sortMode) {
     return copy.sort((a, b) => (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name, "pt"));
   }
   return copy;
+}
+
+function createEmptyState({ iconHref, title, desc, ctaLabel, onCta }) {
+  const box = document.createElement("div");
+  box.className = "empty-state";
+  box.innerHTML = `
+    <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="${iconHref}"></use></svg></span>
+    <strong class="empty-state-title">${escapeHtml(title)}</strong>
+    <p class="empty-state-desc">${escapeHtml(desc)}</p>
+    ${ctaLabel ? `<div class="empty-state-actions"><button type="button" class="btn btn-primary btn-sm" data-empty-cta>${escapeHtml(ctaLabel)}</button></div>` : ""}
+  `;
+  const btn = box.querySelector("[data-empty-cta]");
+  if (btn && typeof onCta === "function") {
+    btn.addEventListener("click", onCta);
+  }
+  return box;
 }
 
 function createToolCard(
@@ -201,33 +218,76 @@ export function renderToolsView({
     );
   };
 
-  let filteredTools = tools.filter(matchesTool);
-
+  // Base da vista (antes dos filtros de pesquisa/categoria inline)
+  let viewBaseTools = tools;
   if (currentView === "pinned") {
     titleEl.textContent = "Fixadas";
-    subtitleEl.textContent = "Ferramentas prioritárias · arrasta para reorganizar e mantém scroll fluido.";
-    filteredTools = filteredTools.filter((t) => t.pinned);
+    viewBaseTools = tools.filter((t) => t.pinned);
   } else if (currentView.startsWith("cat:")) {
     const catId = currentView.slice(4);
     const cat = categories.find((c) => c.id === catId);
     titleEl.textContent = cat ? cat.name : "Categoria";
-    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para reorganizar.";
-    filteredTools = filteredTools.filter((t) => t.category === catId);
+    viewBaseTools = tools.filter((t) => t.category === catId);
   } else {
     titleEl.textContent = "Ferramentas";
-    subtitleEl.textContent = `${tools.length} ferramentas · top 10 com atalhos automáticos 1–9 e 0 · arrasta para reorganizar.`;
-    if (categoryFilter && categoryFilter !== "all") {
-      filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
-    }
   }
 
+  const hasFilter =
+    Boolean(q) ||
+    (currentView === "all" && Boolean(categoryFilter) && categoryFilter !== "all");
+
+  let filteredTools = viewBaseTools.filter(matchesTool);
+  if (currentView === "all" && categoryFilter && categoryFilter !== "all") {
+    filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
+  }
   filteredTools = sortToolsList(filteredTools, sortMode);
 
+  const totalInView = viewBaseTools.length;
+  const shownCount = filteredTools.length;
+  const noun = totalInView === 1 ? "ferramenta" : "ferramentas";
+
+  if (hasFilter) {
+    subtitleEl.textContent = `${shownCount} de ${totalInView} ${noun}`;
+  } else if (currentView === "pinned") {
+    subtitleEl.textContent = `${totalInView} ${totalInView === 1 ? "ferramenta fixada" : "ferramentas fixadas"}`;
+  } else if (currentView.startsWith("cat:")) {
+    subtitleEl.textContent = `${totalInView} ${noun} nesta categoria`;
+  } else {
+    subtitleEl.textContent = `${totalInView} ${noun} · atalhos 1–0 no topo`;
+  }
+
   if (!filteredTools.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent = "Nenhuma ferramenta corresponde ao filtro atual.";
-    root.appendChild(empty);
+    if (hasFilter) {
+      root.appendChild(
+        createEmptyState({
+          iconHref: "#i-search",
+          title: "Sem resultados para o filtro atual",
+          desc: "Nenhuma ferramenta corresponde à pesquisa ou categoria selecionada.",
+          ctaLabel: "Limpar filtros",
+          onCta: handlers.onClearFilters,
+        })
+      );
+    } else if (currentView === "pinned") {
+      root.appendChild(
+        createEmptyState({
+          iconHref: "#i-star",
+          title: "Nenhuma ferramenta fixada",
+          desc: "Usa a estrela num cartão para manter aqui as tuas ferramentas prioritárias.",
+          ctaLabel: "Ver todas as ferramentas",
+          onCta: handlers.onGoAllTools,
+        })
+      );
+    } else {
+      root.appendChild(
+        createEmptyState({
+          iconHref: "#i-grid",
+          title: "Sem ferramentas nesta vista",
+          desc: "Adiciona uma nova ferramenta web ou aplicação local ao teu catálogo.",
+          ctaLabel: "+ Ferramenta",
+          onCta: handlers.onCreateNew,
+        })
+      );
+    }
     return;
   }
 

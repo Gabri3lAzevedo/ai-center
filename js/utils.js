@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "2.8.0";
+export const APP_VERSION = "3.0.0";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 
@@ -67,6 +67,26 @@ export function isValidHexColor(value) {
 export function sanitizeCssColor(value, fallback = "#2563eb") {
   if (isValidHexColor(value)) return value.trim();
   return fallback;
+}
+
+/**
+ * Calcula a cor de texto com maior contraste WCAG (#ffffff vs #0b0d12)
+ * sobre uma cor de fundo hexadecimal (ex.: --accent).
+ */
+export function getContrastColor(hexColor) {
+  if (!isValidHexColor(hexColor)) return "#ffffff";
+  let hex = hexColor.trim().slice(1);
+  if (hex.length === 3) {
+    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+  }
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const linearize = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
+  const contrastWhite = 1.05 / (lum + 0.05);
+  const contrastDark = (lum + 0.05) / 0.0532; // #0b0d12 relative luminance ~0.0032
+  return contrastDark > contrastWhite ? "#0b0d12" : "#ffffff";
 }
 
 export function isSafeWebUrl(rawUrl) {

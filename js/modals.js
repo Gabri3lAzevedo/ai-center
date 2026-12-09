@@ -27,13 +27,32 @@ import { renderPrefsContent } from "./views/prefsView.js";
 
 const modalCloseTimers = new WeakMap();
 
+const TOAST_ICONS = {
+  info: "#i-check",
+  warn: "#i-alert-triangle",
+  error: "#i-alert-circle",
+};
+
 export function showToast(message, type = "info") {
   const stack = document.getElementById("toastStack");
   if (!stack) return;
+  const normalizedType = TOAST_ICONS[type] ? type : "info";
   const el = document.createElement("div");
-  el.className = `toast ${type}`;
-  el.textContent = message;
+  el.className = `toast ${normalizedType}`;
+
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "toast-icon";
+  iconWrap.setAttribute("aria-hidden", "true");
+  iconWrap.innerHTML = `<svg class="icon"><use href="${TOAST_ICONS[normalizedType]}"></use></svg>`;
+
+  const msgSpan = document.createElement("span");
+  msgSpan.className = "toast-msg";
+  msgSpan.textContent = String(message || "");
+
+  el.appendChild(iconWrap);
+  el.appendChild(msgSpan);
   stack.appendChild(el);
+
   setTimeout(() => {
     el.classList.add("is-leaving");
     setTimeout(() => el.remove(), 220);
