@@ -16,16 +16,14 @@
         var raw = localStorage.getItem("ai_center_prefs_v21");
         var p = raw ? JSON.parse(raw) : {};
         var theme = p.theme || "amoled";
-        var isDark = theme !== "light" && theme !== "sepia" && theme !== "mint";
+        var isDark = typeof p.isDark === "boolean" ? p.isDark : theme !== "light" && theme !== "sepia" && theme !== "mint";
         var root = document.documentElement;
         root.classList.toggle("dark-mode", isDark);
         root.setAttribute("data-theme", theme);
-        var tcMap = {
-          amoled: "#000000", dark: "#090b13", nord: "#1e232e", dracula: "#21222c",
-          forest: "#101c17", espresso: "#1d1612", light: "#e3eaf6", sepia: "#ebe2d0", mint: "#dfeee7"
-        };
         var tcMeta = document.querySelector('meta[name="theme-color"]');
-        if (tcMeta) tcMeta.setAttribute("content", tcMap[theme] || "#000000");
+        if (tcMeta && /^#[0-9a-f]{6}$/i.test(p.themeColor || "")) {
+          tcMeta.setAttribute("content", p.themeColor);
+        }
         var accent = p.accent || "blue";
         root.setAttribute("data-accent", accent);
         if (accent === "custom" && /^#[0-9a-f]{6}$/i.test(p.customAccent || "")) {
@@ -94,7 +92,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v2.7</span>
+              <span class="version-chip">v2.8</span>
             </div>
           </div>
         </div>
@@ -206,7 +204,6 @@
             <div class="active-windows-chips" id="activeWindowsChips"></div>
           </div>
           <div class="active-windows-controls">
-            <button class="btn btn-outline btn-xs" id="retileWindowsBtn" type="button" title="Reorganizar janelas ativas lado a lado">Realinhar</button>
             <button class="btn btn-danger-ghost btn-xs" id="closeAllWindowsBtn" type="button">Fechar Todas</button>
           </div>
         </section>

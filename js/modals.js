@@ -15,6 +15,8 @@ import {
 import {
   escapeHtml,
   LAYOUT_LABELS,
+  MAX_PROMPT_LENGTH,
+  getToolShortcut,
   extractPromptVariables,
   formatPromptPreviewHtml,
   substitutePromptVariables,
@@ -117,7 +119,7 @@ export function openPrefsModal({ onExport, onImport, onResetCatalog }) {
 }
 
 export function openToolModal(tool = null) {
-  const { categories } = getState();
+  const { categories, tools } = getState();
   const isEdit = Boolean(tool);
   const form = document.createElement("form");
   form.className = "form-grid";
@@ -129,8 +131,9 @@ export function openToolModal(tool = null) {
     )
     .join("");
 
-  const autoShortcutInfo = tool?.shortcut
-    ? `Tecla ${tool.shortcut} (automático pela posição)`
+  const currentShortcut = tool ? getToolShortcut(tool.id, tools) : "";
+  const autoShortcutInfo = currentShortcut
+    ? `Tecla ${currentShortcut} (automático pela posição)`
     : "Automático nas 10 primeiras posições (1–9, 0)";
 
   form.innerHTML = `
@@ -274,19 +277,19 @@ export function openWorkspaceModal(ws = null) {
     e.preventDefault();
     const fd = new FormData(form);
     const toolIds = fd.getAll("toolIds").map(String);
-    if (!toolIds.length) {
-      showToast("Seleciona pelo menos uma ferramenta.", "warn");
-      return;
+    try {
+      upsertWorkspace({
+        id: ws?.id,
+        name: String(fd.get("name") || "").trim(),
+        description: String(fd.get("description") || "").trim(),
+        layout: String(fd.get("layout")),
+        toolIds,
+      });
+      closeEditorModal();
+      showToast(isEdit ? "Workspace atualizado." : "Workspace criado.");
+    } catch (err) {
+      showToast(err.message || "Dados inválidos no workspace.", "warn");
     }
-    upsertWorkspace({
-      id: ws?.id,
-      name: String(fd.get("name")).trim(),
-      description: String(fd.get("description") || "").trim(),
-      layout: String(fd.get("layout")),
-      toolIds,
-    });
-    closeEditorModal();
-    showToast(isEdit ? "Workspace atualizado." : "Workspace criado.");
   });
 
   openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form, { wide: true });
@@ -341,7 +344,7 @@ export function openPromptModal(prompt = null) {
         <label for="prContent">Texto do Prompt</label>
         <span class="field-hint" id="prVarHint">Usa {{variavel}} para campos preenchíveis</span>
       </div>
-      <textarea id="prContent" name="content" rows="6" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
+      <textarea id="prContent" name="content" rows="6" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
     </div>
     <label class="select-toggle">
       <input type="checkbox" name="pinned" ${prompt?.pinned ? "checked" : ""} />
@@ -368,16 +371,20 @@ export function openPromptModal(prompt = null) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const fd = new FormData(form);
-    upsertPrompt({
-      id: prompt?.id,
-      title: String(fd.get("title")).trim(),
-      category: String(fd.get("category") || "Geral").trim() || "Geral",
-      defaultToolId: String(fd.get("defaultToolId") || ""),
-      content: String(fd.get("content")).trim(),
-      pinned: fd.get("pinned") === "on",
-    });
-    closeEditorModal();
-    showToast(isEdit ? "Prompt atualizado." : "Prompt guardado.");
+    try {
+      upsertPrompt({
+        id: prompt?.id,
+        title: String(fd.get("title") || "").trim(),
+        category: String(fd.get("category") || "Geral").trim() || "Geral",
+        defaultToolId: String(fd.get("defaultToolId") || ""),
+        content: String(fd.get("content") || "").trim(),
+        pinned: fd.get("pinned") === "on",
+      });
+      closeEditorModal();
+      showToast(isEdit ? "Prompt atualizado." : "Prompt guardado.");
+    } catch (err) {
+      showToast(err.message || "Dados inválidos no prompt.", "warn");
+    }
   });
 
   openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { wide: true });

@@ -1,11 +1,12 @@
 /**
- * Vista de Ferramentas: filtragem, ordenação, drag-and-drop com cleanup e seleção pontual.
+ * Vista de Ferramentas: atalhos derivados da ordem global (1–9, 0), drag-and-drop e seleção pontual.
  */
 
 import { getPrefs } from "../prefs.js";
 import {
   escapeHtml,
   getDomain,
+  getToolShortcutByIndex,
   isLocalhostUrl,
   isSafeWebUrl,
   sanitizeCssColor,
@@ -54,7 +55,7 @@ function sortToolsList(list, sortMode) {
 
 function createToolCard(
   tool,
-  { index, isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }
+  { index, shortcutKey, isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }
 ) {
   const prefs = getPrefs();
   const card = document.createElement("article");
@@ -81,8 +82,8 @@ function createToolCard(
     ? `<p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>`
     : "";
 
-  const shortcutHtml = tool.shortcut
-    ? `<kbd class="shortcut-kbd" title="Atalho de teclado (${escapeHtml(tool.shortcut)})">${escapeHtml(tool.shortcut)}</kbd>`
+  const shortcutHtml = shortcutKey
+    ? `<kbd class="shortcut-kbd" title="Atalho de teclado (${escapeHtml(shortcutKey)})">${escapeHtml(shortcutKey)}</kbd>`
     : "";
 
   const badgeLabel = isLocalhostUrl(tool.url) ? "Local" : "App";
@@ -184,6 +185,11 @@ export function renderToolsView({
   cleanupToolsView();
   if (searchInput) searchInput.placeholder = "Filtrar por nome, domínio, categoria ou tag...";
 
+  const shortcutById = new Map();
+  tools.slice(0, 10).forEach((t, idx) => {
+    shortcutById.set(t.id, getToolShortcutByIndex(idx));
+  });
+
   const q = query.trim().toLowerCase();
   const matchesTool = (t) => {
     if (!q) return true;
@@ -232,6 +238,7 @@ export function renderToolsView({
     frag.appendChild(
       createToolCard(tool, {
         index: idx,
+        shortcutKey: shortcutById.get(tool.id) || "",
         isSelected: selectedIds.has(tool.id),
         ...handlers,
       })

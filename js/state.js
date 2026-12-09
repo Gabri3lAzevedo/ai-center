@@ -1,15 +1,16 @@
 import {
-  TOP_SHORTCUT_KEYS,
+  APP_VERSION,
+  MAX_IMPORT_BYTES,
+  MAX_PROMPT_LENGTH,
   sanitizeCatalog,
+  validateTool,
   slugify,
-  isSafeWebUrl,
-  isSafeDesktopProtocol,
-  isSafeAssetPath,
-  sanitizeCssColor,
   normalizeLayout,
 } from "./utils.js";
 
 const STORAGE_KEY = "ai_center_state_v1";
+const STORAGE_BACKUP_KEY = "ai_center_state_v1_backup";
+const REPO_FETCH_TIMEOUT_MS = 5000;
 
 let defaultCatalog = null;
 let loadedFromOfflineCache = false;
@@ -27,14 +28,34 @@ let state = {
 };
 
 const listeners = new Set();
+const storageErrorListeners = new Set();
+const offlineListeners = new Set();
 
 function notify() {
   for (const fn of listeners) fn(state);
 }
 
+function notifyStorageError(err) {
+  for (const fn of storageErrorListeners) fn(err);
+}
+
+function notifyOffline() {
+  for (const fn of offlineListeners) fn();
+}
+
 export function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+export function onStorageError(fn) {
+  storageErrorListeners.add(fn);
+  return () => storageErrorListeners.delete(fn);
+}
+
+export function onOfflineSyncFail(fn) {
+  offlineListeners.add(fn);
+  return () => offlineListeners.delete(fn);
 }
 
 export function getState() {
@@ -49,6 +70,10 @@ export function wasLoadedOffline() {
   return loadedFromOfflineCache;
 }
 
+export function canResetToDefaults() {
+  return Boolean(defaultCatalog);
+}
+
 function normalizeTombstones(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
@@ -58,32 +83,21 @@ function normalizeTombstones(raw) {
   };
 }
 
-function syncTopShortcuts(tools) {
-  let changed = false;
-  (tools || []).forEach((tool, idx) => {
-    const expected = idx < TOP_SHORTCUT_KEYS.length ? TOP_SHORTCUT_KEYS[idx] : "";
-    if ((tool.shortcut || "") !== expected) {
-      tool.shortcut = expected;
-      changed = true;
-    }
-  });
-  return changed;
-}
-
 function safeSaveToStorage(payload) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     return true;
   } catch (err) {
     console.warn("[AI Center] Falha ao persistir em localStorage:", err);
+    notifyStorageError(err);
     return false;
   }
 }
 
 function persistState() {
-  syncTopShortcuts(state.tools);
-  safeSaveToStorage(state);
+  const saved = safeSaveToStorage(state);
   notify();
+  return saved;
 }
 
 function compareSemver(a = "0.0.0", b = "0.0.0") {
@@ -153,7 +167,8 @@ function mergeRepoUpdates(saved, repo) {
     const repoMatch = repoToolsById.get(t.id);
     if (!repoMatch) return t;
     const patched = { ...t };
-    if (repoMatch.logo && patched.logo !== repoMatch.logo) {
+    // Nunca sobrescreve um logotipo editado manualmente pelo utilizador
+    if (!patched.customLogo && repoMatch.logo && patched.logo !== repoMatch.logo) {
       patched.logo = repoMatch.logo;
       changed = true;
     }
@@ -198,13 +213,12 @@ function mergeRepoUpdates(saved, repo) {
   }
 
   for (const migration of MIGRATIONS) {
-    if (compareSemver(migration.version, merged.version) > 0 && compareSemver(repo.version, migration.version) >= 0) {
+    if (
+      compareSemver(migration.version, merged.version) > 0 &&
+      compareSemver(repo.version, migration.version) >= 0
+    ) {
       if (migration.apply(merged, repo)) changed = true;
     }
-  }
-
-  if (syncTopShortcuts(merged.tools)) {
-    changed = true;
   }
 
   if (merged.version !== repo.version) {
@@ -216,64 +230,101 @@ function mergeRepoUpdates(saved, repo) {
 }
 
 function readCachedState() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    const clean = sanitizeCatalog(parsed, { strict: false });
+    const { catalog } = sanitizeCatalog(parsed, { strict: false });
     return {
-      ...clean,
+      ...catalog,
       tombstones: normalizeTombstones(parsed.tombstones),
     };
-  } catch {
+  } catch (err) {
+    console.warn("[AI Center] Cache local corrompida; a guardar backup antes de recuperar.", err);
+    if (raw) {
+      try {
+        localStorage.setItem(STORAGE_BACKUP_KEY, raw);
+      } catch {
+        // ignora se storage cheio
+      }
+    }
     return null;
   }
 }
 
-export async function initState() {
-  loadedFromOfflineCache = false;
-  const cached = readCachedState();
-
+async function fetchRepoCatalog(timeoutMs = REPO_FETCH_TIMEOUT_MS) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const response = await fetch("data/catalog.json", { cache: "no-store" });
+    const response = await fetch("data/catalog.json", {
+      cache: "no-store",
+      signal: controller?.signal,
+    });
     if (!response.ok) {
       throw new Error(`Falha ao carregar data/catalog.json (${response.status})`);
     }
     const rawRepo = await response.json();
-    defaultCatalog = sanitizeCatalog(rawRepo, { strict: false });
-    syncTopShortcuts(defaultCatalog.tools);
-  } catch (networkErr) {
-    if (cached) {
-      loadedFromOfflineCache = true;
-      state = cached;
-      syncTopShortcuts(state.tools);
-      notify();
-      return state;
-    }
-    throw networkErr;
+    const { catalog } = sanitizeCatalog(rawRepo, { strict: false });
+    return catalog;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * Arranque Stale-While-Revalidate:
+ * - Se existir cache local, renderiza de imediato e sincroniza com o repositório em background.
+ * - Sem cache local, aguarda o fetch inicial com timeout.
+ */
+export async function initState() {
+  loadedFromOfflineCache = false;
+  const cached = readCachedState();
 
   if (cached) {
-    const { merged, changed } = mergeRepoUpdates(cached, defaultCatalog);
-    state = merged;
-    if (changed) {
-      safeSaveToStorage(state);
-    }
+    state = cached;
     notify();
+
+    fetchRepoCatalog()
+      .then((repoCatalog) => {
+        defaultCatalog = repoCatalog;
+        const { merged, changed } = mergeRepoUpdates(state, defaultCatalog);
+        if (changed) {
+          state = merged;
+          safeSaveToStorage(state);
+          notify();
+        }
+      })
+      .catch(() => {
+        loadedFromOfflineCache = true;
+        notifyOffline();
+      });
+
     return state;
   }
 
+  defaultCatalog = await fetchRepoCatalog();
   state = {
     ...structuredClone(defaultCatalog),
     tombstones: { tools: [], workspaces: [], prompts: [] },
   };
-  syncTopShortcuts(state.tools);
   notify();
   return state;
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    const synced = readCachedState();
+    if (synced) {
+      state = synced;
+      notify();
+    }
+  });
+}
+
 export function resetToDefaults() {
-  if (!defaultCatalog) return;
+  if (!defaultCatalog) return false;
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -283,30 +334,46 @@ export function resetToDefaults() {
     ...structuredClone(defaultCatalog),
     tombstones: { tools: [], workspaces: [], prompts: [] },
   };
-  syncTopShortcuts(state.tools);
   notify();
+  return true;
 }
 
 export function exportCatalogJson() {
-  syncTopShortcuts(state.tools);
+  const cleanTools = state.tools.map((t) => {
+    const { customLogo: _cl, shortcut: _sc, ...rest } = t;
+    return rest;
+  });
   const cleanExport = {
-    version: state.version || defaultCatalog?.version || "2.7.0",
+    version: state.version || defaultCatalog?.version || APP_VERSION,
     categories: state.categories,
-    tools: state.tools,
+    tools: cleanTools,
     workspaces: state.workspaces,
     prompts: state.prompts,
   };
   return JSON.stringify(cleanExport, null, 2);
 }
 
-export function importCatalogJson(rawText) {
+export function previewImportCatalogJson(rawText) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    throw new Error("Ficheiro JSON vazio.");
+  }
+  if (rawText.length > MAX_IMPORT_BYTES) {
+    throw new Error("Ficheiro demasiado grande (máximo permitido: 2 MB).");
+  }
   const parsed = JSON.parse(rawText);
-  const clean = sanitizeCatalog(parsed, { strict: true });
+  const { catalog, discarded } = sanitizeCatalog(parsed, { strict: true });
+  const desktopProtocols = catalog.tools
+    .filter((t) => Boolean(t.protocolUrl))
+    .map((t) => ({ name: t.name, protocolUrl: t.protocolUrl }));
+  return { catalog, discarded, desktopProtocols };
+}
+
+export function commitImportedCatalog(catalog) {
   state = {
-    ...clean,
+    ...structuredClone(catalog),
     tombstones: { tools: [], workspaces: [], prompts: [] },
   };
-  persistState();
+  return persistState();
 }
 
 export function applyVisibleToolOrder(newVisibleIds) {
@@ -323,77 +390,42 @@ export function applyVisibleToolOrder(newVisibleIds) {
     return replacement || tool;
   });
 
-  persistState();
-  return true;
+  return persistState();
 }
 
 export function upsertTool(rawTool) {
-  const name = String(rawTool.name || "").trim();
-  const url = String(rawTool.url || "").trim();
-  if (!name) throw new Error("Nome da ferramenta é obrigatório.");
-  if (!isSafeWebUrl(url)) {
-    throw new Error("URL inválido: utiliza um endereço http:// ou https://.");
-  }
-
-  let protocolUrl;
-  if (rawTool.protocolUrl && String(rawTool.protocolUrl).trim()) {
-    const candidate = String(rawTool.protocolUrl).trim();
-    if (!isSafeDesktopProtocol(candidate)) {
-      throw new Error(`Protocolo local não permitido: "${candidate}".`);
-    }
-    protocolUrl = candidate;
-  }
-
-  let logo;
-  if (rawTool.logo && String(rawTool.logo).trim()) {
-    const candidateLogo = String(rawTool.logo).trim();
-    if (!isSafeAssetPath(candidateLogo)) {
-      throw new Error(`Caminho de logotipo inválido: "${candidateLogo}".`);
-    }
-    logo = candidateLogo;
-  }
-
-  const validCat = state.categories.some((c) => c.id === rawTool.category)
-    ? rawTool.category
-    : state.categories[0]?.id || "llm";
-
+  const validCategoryIds = new Set(state.categories.map((c) => c.id));
+  const defaultCategoryId = state.categories[0]?.id || "llm";
   const idx = rawTool.id ? state.tools.findIndex((t) => t.id === rawTool.id) : -1;
   const existing = idx >= 0 ? state.tools[idx] : null;
 
-  const nextTool = {
-    ...(existing || {}),
-    id: existing?.id || rawTool.id || `${slugify(name)}-${Date.now().toString(36)}`,
-    name,
-    url,
-    category: validCat,
-    description: String(rawTool.description || "").trim(),
-    color: sanitizeCssColor(rawTool.color, existing?.color || "#2563eb"),
-    bannerBg: sanitizeCssColor(rawTool.bannerBg, existing?.bannerBg || "#f4f6fb"),
-    pinned: rawTool.pinned !== undefined ? Boolean(rawTool.pinned) : Boolean(existing?.pinned),
-    tags: Array.isArray(rawTool.tags) ? rawTool.tags.filter(Boolean).slice(0, 12) : [],
-    isDesktopApp: Boolean(protocolUrl),
-  };
+  const cleanTool = validateTool(rawTool, {
+    validCategoryIds,
+    defaultCategoryId,
+    strict: true,
+    existingTool: existing,
+  });
 
-  if (protocolUrl) nextTool.protocolUrl = protocolUrl;
-  else delete nextTool.protocolUrl;
-
-  if (logo) nextTool.logo = logo;
-  else delete nextTool.logo;
-
-  if (idx >= 0) {
-    state.tools[idx] = nextTool;
+  if (existing) {
+    if ((cleanTool.logo || "") !== (existing.logo || "")) {
+      cleanTool.customLogo = true;
+    } else if (existing.customLogo) {
+      cleanTool.customLogo = true;
+    }
+    state.tools[idx] = cleanTool;
   } else {
-    state.tools.push(nextTool);
-    state.tombstones.tools = state.tombstones.tools.filter((id) => id !== nextTool.id);
+    if (cleanTool.logo) cleanTool.customLogo = true;
+    state.tools.push(cleanTool);
+    state.tombstones.tools = state.tombstones.tools.filter((id) => id !== cleanTool.id);
   }
-  persistState();
+  return persistState();
 }
 
 export function togglePinTool(toolId) {
   const tool = state.tools.find((t) => t.id === toolId);
-  if (!tool) return;
+  if (!tool) return false;
   tool.pinned = !tool.pinned;
-  persistState();
+  return persistState();
 }
 
 export function deleteTool(toolId) {
@@ -408,16 +440,25 @@ export function deleteTool(toolId) {
   if (!state.tombstones.tools.includes(toolId)) {
     state.tombstones.tools.push(toolId);
   }
-  persistState();
+  return persistState();
 }
 
 export function upsertWorkspace(ws) {
+  const name = String(ws?.name || "").trim();
+  if (!name) {
+    throw new Error("Nome do workspace é obrigatório.");
+  }
+
   const toolSet = new Set(state.tools.map((t) => t.id));
   const cleanIds = Array.from(new Set((ws.toolIds || []).map(String).filter((id) => toolSet.has(id))));
+  if (!cleanIds.length) {
+    throw new Error("Seleciona pelo menos uma ferramenta válida para o workspace.");
+  }
+
   const idx = ws.id ? state.workspaces.findIndex((w) => w.id === ws.id) : -1;
   const nextWs = {
-    id: idx >= 0 ? state.workspaces[idx].id : ws.id || `ws-${slugify(ws.name)}-${Date.now().toString(36)}`,
-    name: String(ws.name || "").trim(),
+    id: idx >= 0 ? state.workspaces[idx].id : ws.id || `ws-${slugify(name)}-${Date.now().toString(36)}`,
+    name,
     description: String(ws.description || "").trim(),
     layout: normalizeLayout(ws.layout, "split-50"),
     toolIds: cleanIds,
@@ -429,7 +470,7 @@ export function upsertWorkspace(ws) {
     state.workspaces.push(nextWs);
     state.tombstones.workspaces = state.tombstones.workspaces.filter((id) => id !== nextWs.id);
   }
-  persistState();
+  return persistState();
 }
 
 export function deleteWorkspace(wsId) {
@@ -437,20 +478,32 @@ export function deleteWorkspace(wsId) {
   if (!state.tombstones.workspaces.includes(wsId)) {
     state.tombstones.workspaces.push(wsId);
   }
-  persistState();
+  return persistState();
 }
 
 export function upsertPrompt(prompt) {
+  const title = String(prompt?.title || "").trim();
+  const content = String(prompt?.content || "").trim();
+  if (!title) {
+    throw new Error("Título do prompt é obrigatório.");
+  }
+  if (!content) {
+    throw new Error("Texto do prompt é obrigatório.");
+  }
+  if (content.length > MAX_PROMPT_LENGTH) {
+    throw new Error(`O prompt excede o limite de ${MAX_PROMPT_LENGTH} caracteres.`);
+  }
+
   const toolSet = new Set(state.tools.map((t) => t.id));
   const defaultToolId =
     prompt.defaultToolId && toolSet.has(prompt.defaultToolId) ? prompt.defaultToolId : "";
   const idx = prompt.id ? state.prompts.findIndex((p) => p.id === prompt.id) : -1;
   const nextPrompt = {
-    id: idx >= 0 ? state.prompts[idx].id : prompt.id || `pr-${slugify(prompt.title)}-${Date.now().toString(36)}`,
-    title: String(prompt.title || "").trim(),
+    id: idx >= 0 ? state.prompts[idx].id : prompt.id || `pr-${slugify(title)}-${Date.now().toString(36)}`,
+    title,
     category: String(prompt.category || "Geral").trim() || "Geral",
     defaultToolId,
-    content: String(prompt.content || "").trim(),
+    content,
     pinned: Boolean(prompt.pinned),
   };
 
@@ -460,14 +513,14 @@ export function upsertPrompt(prompt) {
     state.prompts.push(nextPrompt);
     state.tombstones.prompts = state.tombstones.prompts.filter((id) => id !== nextPrompt.id);
   }
-  persistState();
+  return persistState();
 }
 
 export function togglePinPrompt(promptId) {
   const p = state.prompts.find((item) => item.id === promptId);
-  if (!p) return;
+  if (!p) return false;
   p.pinned = !p.pinned;
-  persistState();
+  return persistState();
 }
 
 export function duplicatePrompt(promptId) {
@@ -490,5 +543,5 @@ export function deletePrompt(promptId) {
   if (!state.tombstones.prompts.includes(promptId)) {
     state.tombstones.prompts.push(promptId);
   }
-  persistState();
+  return persistState();
 }

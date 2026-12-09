@@ -1,7 +1,11 @@
 /**
  * Utilitários centrais de segurança, validação, formatação e layout.
- * Fonte única de verdade para evitar duplicação entre módulos.
+ * Fonte única de verdade partilhada por todo o projeto.
  */
+
+export const APP_VERSION = "2.8.0";
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_PROMPT_LENGTH = 50_000;
 
 export const TOP_SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
@@ -32,6 +36,10 @@ const DANGEROUS_PROTOCOLS = new Set([
   "about:",
   "filesystem:",
 ]);
+
+const SAFE_PROTOCOL_URI_RE = /^[a-z][a-z0-9+.-]*:\/\/(?:open\/?)?$/i;
+const IMAGE_EXT_RE = /\.(png|svg|webp|jpe?g|ico)$/i;
+const SAFE_RELATIVE_ASSET_RE = /^[a-zA-Z0-9_./-]+\.(png|svg|webp|jpe?g|ico)$/i;
 
 export const LAYOUT_LABELS = {
   auto: "Automático",
@@ -73,10 +81,14 @@ export function isSafeWebUrl(rawUrl) {
   }
 }
 
+/**
+ * Permite apenas protocolos desktop na allowlist e sem deep-links com ações/query
+ * (aceita apenas "esquema://" ou "esquema://open").
+ */
 export function isSafeDesktopProtocol(rawUri) {
   if (typeof rawUri !== "string") return false;
   const trimmed = rawUri.trim();
-  if (!trimmed) return false;
+  if (!trimmed || !SAFE_PROTOCOL_URI_RE.test(trimmed)) return false;
   try {
     const u = new URL(trimmed);
     const proto = u.protocol.toLowerCase();
@@ -94,10 +106,16 @@ export function isSafeAssetPath(rawPath) {
   if (/[\s"'<>\\;]/.test(trimmed)) return false;
   if (trimmed.includes("..")) return false;
   if (/^https:\/\//i.test(trimmed)) {
-    return isSafeWebUrl(trimmed);
+    if (!isSafeWebUrl(trimmed)) return false;
+    try {
+      const u = new URL(trimmed);
+      return IMAGE_EXT_RE.test(u.pathname);
+    } catch {
+      return false;
+    }
   }
   if (trimmed.includes(":") || trimmed.startsWith("/")) return false;
-  return /^[a-zA-Z0-9_./-]+\.(png|svg|webp|jpe?g|ico)$/i.test(trimmed);
+  return SAFE_RELATIVE_ASSET_RE.test(trimmed);
 }
 
 export function getDomain(url, { includePort = false } = {}) {
@@ -148,9 +166,15 @@ export function debounce(fn, delayMs = 140) {
   return debounced;
 }
 
-/**
- * Resolve o layout efetivo partilhado entre windowManager e workspacesView.
- */
+export function getToolShortcutByIndex(index) {
+  return index >= 0 && index < TOP_SHORTCUT_KEYS.length ? TOP_SHORTCUT_KEYS[index] : "";
+}
+
+export function getToolShortcut(toolId, tools = []) {
+  const idx = tools.findIndex((t) => t.id === toolId);
+  return getToolShortcutByIndex(idx);
+}
+
 export function resolveEffectiveLayout(layout = "auto", count = 1) {
   if (count <= 1) return "single";
   const normalized = VALID_LAYOUTS.has(layout) ? layout : "auto";
@@ -188,17 +212,14 @@ export function formatPromptPreviewHtml(content = "") {
 }
 
 /**
- * Substitui variáveis {{nome}} usando callback () => val para impedir
- * que sequências como "$&", "$$" ou "$1" corrompam código/texto inserido.
+ * Substituição em passagem única: impede que valores com {{outra}} ou padrões "$"
+ * sejam reprocessados ou corrompidos.
  */
 export function substitutePromptVariables(content = "", valuesByName = new Map()) {
-  let output = String(content);
-  for (const [name, val] of valuesByName.entries()) {
-    if (!val) continue;
-    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    output = output.replace(new RegExp(`\\{\\{\\s*${escapedName}\\s*\\}\\}`, "g"), () => val);
-  }
-  return output;
+  return String(content).replace(/\{\{\s*([^{}\n]+?)\s*\}\}/g, (match, rawName) => {
+    const val = valuesByName.get(rawName.trim());
+    return val ? val : match;
+  });
 }
 
 export function normalizeLayout(layout, fallback = "auto") {
@@ -206,7 +227,100 @@ export function normalizeLayout(layout, fallback = "auto") {
 }
 
 /**
- * Valida e higieniza um catálogo inteiro (importado ou carregado de localStorage).
+ * Validação centralizada de uma ferramenta (usada por sanitizeCatalog e upsertTool).
+ * Não persiste o campo derivado "shortcut".
+ */
+export function validateTool(
+  raw,
+  { validCategoryIds, defaultCategoryId = "llm", strict = false, existingTool = null } = {}
+) {
+  if (!raw || typeof raw !== "object") {
+    if (strict) throw new Error("Ferramenta inválida.");
+    return null;
+  }
+
+  const name = String(raw.name || "").trim();
+  const url = String(raw.url || "").trim();
+
+  if (!name) {
+    if (strict) throw new Error("Nome da ferramenta é obrigatório.");
+    return null;
+  }
+
+  if (!isSafeWebUrl(url)) {
+    if (strict) {
+      throw new Error(`Ferramenta "${name}" contém URL inválido (apenas http:// ou https://).`);
+    }
+    return null;
+  }
+
+  let protocolUrl;
+  if (typeof raw.protocolUrl === "string" && raw.protocolUrl.trim()) {
+    const candidate = raw.protocolUrl.trim();
+    if (isSafeDesktopProtocol(candidate)) {
+      protocolUrl = candidate;
+    } else if (strict) {
+      throw new Error(
+        `Protocolo não permitido em "${name}": "${candidate}" (apenas "esquema://" ou "esquema://open").`
+      );
+    }
+  }
+
+  let logo;
+  if (typeof raw.logo === "string" && raw.logo.trim()) {
+    const candidateLogo = raw.logo.trim();
+    if (isSafeAssetPath(candidateLogo)) {
+      logo = candidateLogo;
+    } else if (strict) {
+      throw new Error(`Caminho de logotipo inválido em "${name}": "${candidateLogo}".`);
+    }
+  }
+
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags.map((tag) => String(tag || "").trim()).filter(Boolean).slice(0, 12)
+    : [];
+
+  const category =
+    validCategoryIds && validCategoryIds.has(raw.category) ? raw.category : defaultCategoryId;
+
+  const id =
+    existingTool?.id ||
+    (typeof raw.id === "string" && raw.id.trim()) ||
+    `${slugify(name)}-${Date.now().toString(36)}`;
+
+  const cleanTool = {
+    id,
+    name,
+    url,
+    category,
+    description: String(raw.description || "").trim(),
+    color: sanitizeCssColor(raw.color, existingTool?.color || "#2563eb"),
+    bannerBg: sanitizeCssColor(raw.bannerBg, existingTool?.bannerBg || "#f4f6fb"),
+    pinned: raw.pinned !== undefined ? Boolean(raw.pinned) : Boolean(existingTool?.pinned),
+    tags,
+  };
+
+  const iconVal = typeof raw.icon === "string" && raw.icon.trim() ? raw.icon.trim() : existingTool?.icon;
+  if (iconVal) cleanTool.icon = iconVal;
+
+  if (logo) cleanTool.logo = logo;
+
+  if (protocolUrl) {
+    cleanTool.protocolUrl = protocolUrl;
+    cleanTool.isDesktopApp = true;
+  } else if (raw.isDesktopApp === false) {
+    cleanTool.isDesktopApp = false;
+  }
+
+  if (raw.customLogo === true) {
+    cleanTool.customLogo = true;
+  }
+
+  return cleanTool;
+}
+
+/**
+ * Valida e higieniza um catálogo inteiro, devolvendo { catalog, discarded }.
  */
 export function sanitizeCatalog(raw, { strict = false } = {}) {
   if (!raw || typeof raw !== "object") {
@@ -216,13 +330,27 @@ export function sanitizeCatalog(raw, { strict = false } = {}) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
 
+  const discarded = {
+    categories: 0,
+    tools: 0,
+    workspaces: 0,
+    prompts: 0,
+    total: 0,
+  };
+
   const seenCats = new Set();
   const categories = [];
   for (const c of raw.categories) {
-    if (!c || typeof c !== "object") continue;
+    if (!c || typeof c !== "object") {
+      discarded.categories += 1;
+      continue;
+    }
     const id = String(c.id || "").trim();
     const name = String(c.name || "").trim();
-    if (!id || !name || seenCats.has(id)) continue;
+    if (!id || !name || seenCats.has(id)) {
+      discarded.categories += 1;
+      continue;
+    }
     seenCats.add(id);
     categories.push({
       id,
@@ -240,79 +368,35 @@ export function sanitizeCatalog(raw, { strict = false } = {}) {
   const tools = [];
 
   for (const t of raw.tools) {
-    if (!t || typeof t !== "object") continue;
-    const id = String(t.id || "").trim() || slugify(t.name);
-    const name = String(t.name || "").trim();
-    const url = String(t.url || "").trim();
-
-    if (!id || !name || seenTools.has(id)) continue;
-    if (!isSafeWebUrl(url)) {
-      if (strict) {
-        throw new Error(`Ferramenta "${name}" contém URL inválido ou não permitido (apenas http/https).`);
-      }
+    const clean = validateTool(t, {
+      validCategoryIds: seenCats,
+      defaultCategoryId: defaultCatId,
+      strict,
+    });
+    if (!clean || seenTools.has(clean.id)) {
+      discarded.tools += 1;
       continue;
     }
-
-    let protocolUrl;
-    if (typeof t.protocolUrl === "string" && t.protocolUrl.trim()) {
-      const candidate = t.protocolUrl.trim();
-      if (isSafeDesktopProtocol(candidate)) {
-        protocolUrl = candidate;
-      } else if (strict) {
-        throw new Error(`Protocolo não permitido em "${name}": ${candidate}`);
-      }
-    }
-
-    let logo;
-    if (typeof t.logo === "string" && t.logo.trim()) {
-      const candidateLogo = t.logo.trim();
-      if (isSafeAssetPath(candidateLogo)) {
-        logo = candidateLogo;
-      } else if (strict) {
-        throw new Error(`Caminho de logotipo inválido em "${name}": ${candidateLogo}`);
-      }
-    }
-
-    const tags = Array.isArray(t.tags)
-      ? t.tags.map((tag) => String(tag || "").trim()).filter(Boolean).slice(0, 12)
-      : [];
-
-    seenTools.add(id);
-    const cleanTool = {
-      id,
-      name,
-      url,
-      category: seenCats.has(t.category) ? t.category : defaultCatId,
-      description: String(t.description || "").trim(),
-      shortcut: typeof t.shortcut === "string" ? t.shortcut.trim() : "",
-      color: sanitizeCssColor(t.color, "#2563eb"),
-      bannerBg: sanitizeCssColor(t.bannerBg, "#f4f6fb"),
-      pinned: Boolean(t.pinned),
-      tags,
-    };
-
-    if (typeof t.icon === "string" && t.icon.trim()) cleanTool.icon = t.icon.trim();
-    if (logo) cleanTool.logo = logo;
-    if (protocolUrl) {
-      cleanTool.protocolUrl = protocolUrl;
-      cleanTool.isDesktopApp = true;
-    } else if (t.isDesktopApp === false) {
-      cleanTool.isDesktopApp = false;
-    }
-
-    tools.push(cleanTool);
+    seenTools.add(clean.id);
+    tools.push(clean);
   }
 
   const seenWs = new Set();
   const workspaces = [];
   for (const w of Array.isArray(raw.workspaces) ? raw.workspaces : []) {
-    if (!w || typeof w !== "object") continue;
-    const id = String(w.id || "").trim() || `ws-${slugify(w.name)}`;
+    if (!w || typeof w !== "object") {
+      discarded.workspaces += 1;
+      continue;
+    }
     const name = String(w.name || "").trim();
-    if (!id || !name || seenWs.has(id)) continue;
+    const id = String(w.id || "").trim() || `ws-${slugify(name)}`;
     const toolIds = Array.isArray(w.toolIds)
       ? Array.from(new Set(w.toolIds.map(String).filter((tid) => seenTools.has(tid))))
       : [];
+    if (!id || !name || seenWs.has(id) || !toolIds.length) {
+      discarded.workspaces += 1;
+      continue;
+    }
     seenWs.add(id);
     workspaces.push({
       id,
@@ -326,11 +410,17 @@ export function sanitizeCatalog(raw, { strict = false } = {}) {
   const seenPr = new Set();
   const prompts = [];
   for (const p of Array.isArray(raw.prompts) ? raw.prompts : []) {
-    if (!p || typeof p !== "object") continue;
-    const id = String(p.id || "").trim() || `pr-${slugify(p.title)}`;
+    if (!p || typeof p !== "object") {
+      discarded.prompts += 1;
+      continue;
+    }
     const title = String(p.title || "").trim();
     const content = String(p.content || "").trim();
-    if (!id || !title || !content || seenPr.has(id)) continue;
+    const id = String(p.id || "").trim() || `pr-${slugify(title)}`;
+    if (!id || !title || !content || content.length > MAX_PROMPT_LENGTH || seenPr.has(id)) {
+      discarded.prompts += 1;
+      continue;
+    }
     seenPr.add(id);
     const defaultToolId =
       typeof p.defaultToolId === "string" && seenTools.has(p.defaultToolId)
@@ -346,11 +436,18 @@ export function sanitizeCatalog(raw, { strict = false } = {}) {
     });
   }
 
+  discarded.total =
+    discarded.categories + discarded.tools + discarded.workspaces + discarded.prompts;
+
   return {
-    version: typeof raw.version === "string" && raw.version.trim() ? raw.version.trim() : "2.7.0",
-    categories,
-    tools,
-    workspaces,
-    prompts,
+    catalog: {
+      version:
+        typeof raw.version === "string" && raw.version.trim() ? raw.version.trim() : APP_VERSION,
+      categories,
+      tools,
+      workspaces,
+      prompts,
+    },
+    discarded,
   };
 }

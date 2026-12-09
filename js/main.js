@@ -1,16 +1,19 @@
 import {
   initState,
   subscribe,
+  onStorageError,
+  onOfflineSyncFail,
   getState,
   getToolsMap,
-  wasLoadedOffline,
+  canResetToDefaults,
   togglePinTool,
   togglePinPrompt,
   duplicatePrompt,
   applyVisibleToolOrder,
   resetToDefaults,
   exportCatalogJson,
-  importCatalogJson,
+  previewImportCatalogJson,
+  commitImportedCatalog,
 } from "./state.js";
 
 import {
@@ -20,6 +23,7 @@ import {
   updatePrefs,
   toggleDarkLight,
   subscribePrefs,
+  onPrefsStorageError,
 } from "./prefs.js";
 
 import {
@@ -27,12 +31,18 @@ import {
   launchGroup,
   onWindowsChange,
   focusToolWindow,
-  retileActiveWindows,
   closeAllWindows,
   untrackToolWindow,
 } from "./windowManager.js";
 
-import { escapeHtml, debounce } from "./utils.js";
+import {
+  TOP_SHORTCUT_KEYS,
+  MAX_IMPORT_BYTES,
+  escapeHtml,
+  debounce,
+  getToolShortcutByIndex,
+  extractPromptVariables,
+} from "./utils.js";
 
 import {
   showToast,
@@ -123,15 +133,16 @@ function handleLaunchGroup(tools, layout = "auto") {
 }
 
 function handleCommitToolOrder(finalOrderedIds) {
-  if (sortMode !== "default") {
+  const wasSorted = sortMode !== "default";
+  if (wasSorted) {
     sortMode = "default";
     const sortSelect = document.getElementById("sortToolsSelect");
     if (sortSelect) sortSelect.value = "default";
-    applyVisibleToolOrder(finalOrderedIds);
-    showToast('Ordem guardada e atalhos 1–0 atualizados ("Padrão").');
-    return;
   }
   applyVisibleToolOrder(finalOrderedIds);
+  if (wasSorted) {
+    showToast('Ordem guardada e atalhos 1–0 atualizados ("Padrão").');
+  }
 }
 
 async function copyText(text) {
@@ -143,14 +154,43 @@ async function copyText(text) {
   }
 }
 
+function openPromptRunnerFlow(prompt, preferredTool) {
+  openPromptRunnerModal(prompt, preferredTool, {
+    onCopyRaw: async (text) => {
+      const ok = await copyText(text);
+      showToast(ok ? "Prompt preenchido copiado." : "Falha ao copiar prompt.", ok ? "info" : "error");
+    },
+    onOpenWithText: async (text, chosenTool) => {
+      const ok = await copyText(text);
+      if (chosenTool) {
+        handleOpenTool(chosenTool, false);
+        showToast(
+          ok
+            ? `Prompt preenchido copiado e ${chosenTool.name} aberto.`
+            : `${chosenTool.name} aberto, mas falhou ao copiar o prompt.`,
+          ok ? "info" : "warn"
+        );
+      } else {
+        showToast(
+          ok ? "Prompt preenchido copiado para o clipboard." : "Falha ao copiar prompt.",
+          ok ? "info" : "error"
+        );
+      }
+    },
+  });
+}
+
 function triggerExport() {
   const blob = new Blob([exportCatalogJson()], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = "catalog.json";
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast("catalog.json exportado. Substitui em data/catalog.json para sincronizar.");
 }
 
@@ -178,11 +218,18 @@ function resetTransientFilters() {
 }
 
 function triggerResetCatalog() {
+  if (!canResetToDefaults()) {
+    showToast("Impossível repor em modo offline: catálogo do repositório indisponível.", "warn");
+    return;
+  }
   if (confirm("Repor ferramentas, workspaces e prompts originais do repositório?")) {
-    resetToDefaults();
-    resetTransientFilters();
-    closeEditorModal();
-    showToast("Catálogo reposto para os valores originais.");
+    if (resetToDefaults()) {
+      resetTransientFilters();
+      closeEditorModal();
+      showToast("Catálogo reposto para os valores originais.");
+    } else {
+      showToast("Catálogo original indisponível.", "warn");
+    }
   }
 }
 
@@ -260,31 +307,7 @@ function renderContentOnly({ animate = false } = {}) {
             ok ? "info" : "warn"
           );
         },
-        onRunVariables: (prompt, preferredTool) => {
-          openPromptRunnerModal(prompt, preferredTool, {
-            onCopyRaw: async (text) => {
-              const ok = await copyText(text);
-              showToast(ok ? "Prompt preenchido copiado." : "Falha ao copiar prompt.", ok ? "info" : "error");
-            },
-            onOpenWithText: async (text, chosenTool) => {
-              const ok = await copyText(text);
-              if (chosenTool) {
-                handleOpenTool(chosenTool, false);
-                showToast(
-                  ok
-                    ? `Prompt preenchido copiado e ${chosenTool.name} aberto.`
-                    : `${chosenTool.name} aberto, mas falhou ao copiar o prompt.`,
-                  ok ? "info" : "warn"
-                );
-              } else {
-                showToast(
-                  ok ? "Prompt preenchido copiado para o clipboard." : "Falha ao copiar prompt.",
-                  ok ? "info" : "error"
-                );
-              }
-            },
-          });
-        },
+        onRunVariables: (prompt, preferredTool) => openPromptRunnerFlow(prompt, preferredTool),
         onPin: (id) => togglePinPrompt(id),
         onDuplicate: (id) => {
           const copy = duplicatePrompt(id);
@@ -356,27 +379,31 @@ function buildPaletteItems(query) {
   const { tools, workspaces, prompts } = getState();
   const toolsById = getToolsMap();
   const q = query.trim().toLowerCase();
-  const items = [];
 
-  for (const tool of tools) {
+  const toolItems = [];
+  const wsItems = [];
+  const promptItems = [];
+
+  tools.forEach((tool, idx) => {
     if (
       !q ||
       tool.name.toLowerCase().includes(q) ||
       (tool.description || "").toLowerCase().includes(q) ||
       (tool.tags || []).some((t) => t.toLowerCase().includes(q))
     ) {
-      items.push({
-        type: tool.shortcut ? `Tecla ${tool.shortcut}` : tool.isDesktopApp ? "App Local" : "Ferramenta",
+      const sc = getToolShortcutByIndex(idx);
+      toolItems.push({
+        type: sc ? `Tecla ${sc}` : tool.isDesktopApp ? "App Local" : "Ferramenta",
         title: tool.name,
         subtitle: tool.protocolUrl || tool.url,
         run: () => handleOpenTool(tool, false),
       });
     }
-  }
+  });
 
   for (const ws of workspaces) {
     if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
-      items.push({
+      wsItems.push({
         type: "Workspace",
         title: ws.name,
         subtitle: ws.description || `${ws.toolIds.length} ferramentas`,
@@ -390,11 +417,17 @@ function buildPaletteItems(query) {
 
   for (const p of prompts) {
     if (!q || p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q)) {
-      items.push({
+      const hasVars = extractPromptVariables(p.content).length > 0;
+      const defaultTool = p.defaultToolId ? toolsById.get(p.defaultToolId) || null : null;
+      promptItems.push({
         type: "Prompt",
         title: p.title,
-        subtitle: "Copiar para clipboard",
+        subtitle: hasVars ? "Preencher variáveis e copiar" : "Copiar para clipboard",
         run: async () => {
+          if (hasVars) {
+            openPromptRunnerFlow(p, defaultTool);
+            return;
+          }
           const ok = await copyText(p.content);
           showToast(
             ok ? `Prompt "${p.title}" copiado.` : "Falha ao copiar prompt.",
@@ -405,7 +438,28 @@ function buildPaletteItems(query) {
     }
   }
 
-  return items.slice(0, 14);
+  if (!q) {
+    return [
+      ...toolItems.slice(0, 7),
+      ...wsItems.slice(0, 4),
+      ...promptItems.slice(0, 4),
+    ];
+  }
+
+  const maxTotal = 16;
+  const reservedWs = wsItems.slice(0, 4);
+  const reservedPr = promptItems.slice(0, 4);
+  const toolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length);
+  const chosenTools = toolItems.slice(0, toolBudget);
+  const remaining = maxTotal - chosenTools.length - reservedWs.length - reservedPr.length;
+
+  return [
+    ...chosenTools,
+    ...reservedWs,
+    ...reservedPr,
+    ...(remaining > 0 ? wsItems.slice(4, 4 + remaining) : []),
+    ...(remaining > 0 ? promptItems.slice(4, 4 + remaining) : []),
+  ].slice(0, maxTotal);
 }
 
 function syncCmdActiveItem() {
@@ -530,10 +584,6 @@ function wireEvents() {
   document.getElementById("newPromptBtn").addEventListener("click", () => openPromptModal(null));
   document.getElementById("windowHelpBtn").addEventListener("click", openWindowHelpModal);
 
-  document.getElementById("retileWindowsBtn").addEventListener("click", () => {
-    retileActiveWindows();
-    showToast("Pedido de realinhamento enviado às janelas ativas.");
-  });
   document.getElementById("closeAllWindowsBtn").addEventListener("click", () => {
     const n = closeAllWindows();
     showToast(`${n} ${n === 1 ? "janela fechada" : "janelas fechadas"}.`);
@@ -563,11 +613,38 @@ function wireEvents() {
     const file = fileInput.files?.[0];
     if (!file) return;
     try {
+      if (file.size > MAX_IMPORT_BYTES) {
+        throw new Error("Ficheiro demasiado grande (máximo permitido: 2 MB).");
+      }
       const text = await file.text();
-      importCatalogJson(text);
+      const { catalog, discarded, desktopProtocols } = previewImportCatalogJson(text);
+
+      const summaryLines = [
+        `Substituir o catálogo atual por "${file.name}"?`,
+        `• ${catalog.tools.length} ferramentas, ${catalog.workspaces.length} workspaces e ${catalog.prompts.length} prompts.`,
+      ];
+      if (discarded.total > 0) {
+        summaryLines.push(
+          `• Aviso: ${discarded.total} registo(s) inválido(s) ou duplicado(s) serão descartados (${discarded.tools} ferr., ${discarded.workspaces} ws., ${discarded.prompts} prompts).`
+        );
+      }
+      if (desktopProtocols.length > 0) {
+        const listStr = desktopProtocols.map((d) => `${d.name} (${d.protocolUrl})`).join(", ");
+        summaryLines.push(`• Protocolos locais incluídos: ${listStr}`);
+      }
+
+      if (!confirm(summaryLines.join("\n"))) {
+        return;
+      }
+
+      commitImportedCatalog(catalog);
       resetTransientFilters();
       renderAll({ animate: true });
-      showToast("Catálogo importado com sucesso.");
+      if (discarded.total > 0) {
+        showToast(`Catálogo importado (${discarded.total} item(s) inválido(s) descartado(s)).`, "warn");
+      } else {
+        showToast("Catálogo importado com sucesso.");
+      }
     } catch (err) {
       showToast(err.message || "Erro ao importar JSON.", "error");
     } finally {
@@ -620,6 +697,18 @@ async function bootstrap() {
     firstRender = false;
   });
 
+  const handleStorageFailure = () => {
+    showToast(
+      "Não foi possível guardar no browser (armazenamento cheio ou modo privado). Exporta o catalog.json.",
+      "error"
+    );
+  };
+  onStorageError(handleStorageFailure);
+  onPrefsStorageError(handleStorageFailure);
+  onOfflineSyncFail(() => {
+    showToast("Sem ligação ao repositório: a usar catálogo local em cache.", "warn");
+  });
+
   subscribePrefs((prefs, changedKeys) => {
     if (!changedKeys) return;
     if (changedKeys.has("launchMode")) {
@@ -650,7 +739,8 @@ async function bootstrap() {
       setMobileSidebar(false);
     },
     onLaunchByNumber: (digit) => {
-      const tool = getState().tools.find((t) => String(t.shortcut) === digit);
+      const idx = TOP_SHORTCUT_KEYS.indexOf(digit);
+      const tool = idx >= 0 ? getState().tools[idx] : null;
       if (tool) handleOpenTool(tool, false);
     },
     isModalOpen: isAnyModalOpen,
@@ -658,9 +748,6 @@ async function bootstrap() {
 
   try {
     await initState();
-    if (wasLoadedOffline()) {
-      showToast("Sem ligação ao servidor: carregado catálogo local em cache.", "warn");
-    }
   } catch (err) {
     document.getElementById("contentRoot").innerHTML = `
       <div class="empty-state">
