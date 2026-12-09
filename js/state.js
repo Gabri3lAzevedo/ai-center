@@ -3,7 +3,7 @@ const TOP_SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
 let defaultCatalog = null;
 let state = {
-  version: "2.4.0",
+  version: "2.5.0",
   categories: [],
   tools: [],
   workspaces: [],
@@ -25,10 +25,6 @@ export function getState() {
   return state;
 }
 
-/**
- * Sincroniza automaticamente os atalhos 1,2,3,4,5,6,7,8,9,0 com as 10 primeiras ferramentas.
- * Qualquer ferramenta fora do top 10 fica sem número de atalho.
- */
 function syncTopShortcuts(tools) {
   let changed = false;
   (tools || []).forEach((tool, idx) => {
@@ -61,7 +57,18 @@ function mergeRepoUpdates(saved, repo) {
   let changed = false;
   const isUpgrade = compareSemver(repo.version, merged.version) > 0;
 
-  const catIds = new Set((merged.categories || []).map((c) => c.id));
+  const repoCatsById = new Map((repo.categories || []).map((c) => [c.id, c]));
+  const catIds = new Set();
+  merged.categories = (merged.categories || []).map((c) => {
+    catIds.add(c.id);
+    const repoCat = repoCatsById.get(c.id);
+    if (repoCat && repoCat.icon && (isUpgrade || !c.icon) && c.icon !== repoCat.icon) {
+      changed = true;
+      return { ...c, icon: repoCat.icon };
+    }
+    return c;
+  });
+
   for (const cat of repo.categories || []) {
     if (!catIds.has(cat.id)) {
       merged.categories.push(structuredClone(cat));
@@ -176,7 +183,7 @@ export function importCatalogJson(rawText) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
-    version: parsed.version || "2.4.0",
+    version: parsed.version || "2.5.0",
     categories: parsed.categories,
     tools: parsed.tools,
     workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
@@ -196,10 +203,6 @@ export function slugify(text) {
   );
 }
 
-/**
- * Aplica a nova ordem de um subconjunto (ou da lista completa) de IDs visíveis,
- * preservando a posição relativa das restantes ferramentas e recalculando os atalhos 1–0.
- */
 export function applyVisibleToolOrder(newVisibleIds) {
   if (!Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return false;
   const visibleSet = new Set(newVisibleIds);
@@ -218,9 +221,6 @@ export function applyVisibleToolOrder(newVisibleIds) {
   return true;
 }
 
-/**
- * Materializa uma ordenação visual (ex.: A-Z) como nova ordem base antes de aplicar drag.
- */
 export function commitToolOrder(orderedIds) {
   const map = new Map(state.tools.map((t) => [t.id, t]));
   const next = [];

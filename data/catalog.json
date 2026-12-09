@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.6.0",
   "categories": [
     {
       "id": "llm",
@@ -24,7 +24,7 @@
     {
       "id": "projects",
       "name": "Meus Projetos",
-      "icon": "folder"
+      "icon": "rocket"
     }
   ],
   "tools": [
