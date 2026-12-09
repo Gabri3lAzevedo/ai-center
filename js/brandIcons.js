@@ -1,5 +1,5 @@
 /**
- * Renderização do logotipo central dos cartões Hero e mini-logos (Workspaces, Prompts, Modais).
+ * Renderização do logotipo central dos cartões Hero e mini-logos com badge de contraste.
  * Prioridade:
  *   1. Logotipo oficial local definido em tool.logo (ex.: "assets/logos/ltdia-hub.png")
  *   2. Fallback SVG vetorial embutido
@@ -204,33 +204,35 @@ export function renderToolBannerVisual(tool) {
 }
 
 /**
- * Renderiza um mini-logotipo nítido da ferramenta (para Workspaces, Prompts, Modais e Chips).
+ * Renderiza um mini-logotipo nítido da ferramenta.
+ * Com framed = true (padrão), envolve num micro-badge com bannerBg para
+ * garantir contraste de logos escuros em temas AMOLED/Escuros e botões azuis.
  */
-export function renderToolMiniLogo(tool, size = 18) {
+export function renderToolMiniLogo(tool, size = 18, { framed = true } = {}) {
   const s = `${size}px`;
   const initials = getInitials(tool.name);
   const domain = getDomain(tool.url);
   const color = escapeAttr(tool.color || "#2563eb");
+  const bg = escapeAttr(tool.bannerBg || "rgba(255, 255, 255, 0.94)");
+  const cls = framed ? "tool-mini-logo is-framed" : "tool-mini-logo";
+  const style = framed ? `--ml-size:${s};--ml-bg:${bg}` : `--ml-size:${s}`;
 
   if (tool.logo) {
-    return `<span class="tool-mini-logo" style="--ml-size:${s}"><img src="${escapeAttr(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+    return `<span class="${cls}" style="${style}"><img src="${escapeAttr(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
   }
 
   if (tool.icon && SVG_ICONS[tool.icon]) {
-    return `<span class="tool-mini-logo tool-mini-svg" style="--ml-size:${s}">${SVG_ICONS[tool.icon]}</span>`;
+    return `<span class="${cls} tool-mini-svg" style="${style}">${SVG_ICONS[tool.icon]}</span>`;
   }
 
   if (domain && domain !== "localhost" && domain !== "127.0.0.1") {
     const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-    return `<span class="tool-mini-logo" style="--ml-size:${s}"><img src="${src}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+    return `<span class="${cls}" style="${style}"><img src="${src}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
   }
 
-  return `<span class="tool-mini-logo" style="--ml-size:${s}"><span class="tool-mini-fallback" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+  return `<span class="${cls}" style="${style}"><span class="tool-mini-fallback" style="color:${color}">${escapeAttr(initials)}</span></span>`;
 }
 
-/**
- * Liga handlers de erro de fallback em todos os mini-logos e logos principais dentro de um nó.
- */
 export function bindLogoFallbacks(container) {
   container.querySelectorAll(".banner-logo-img").forEach((img) => {
     const fallback = img.nextElementSibling;

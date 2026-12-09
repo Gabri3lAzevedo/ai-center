@@ -24,6 +24,18 @@ const LAYOUT_LABELS = {
   "grid-2x2": "Grelha 2×2",
 };
 
+const CATEGORY_ICON_SYMBOLS = {
+  sparkles: "#i-sparkles",
+  layers: "#i-layers",
+  "file-text": "#i-file-text",
+  code: "#i-code",
+  rocket: "#i-rocket",
+  folder: "#i-folder",
+  terminal: "#i-terminal",
+  grid: "#i-grid",
+  globe: "#i-globe",
+};
+
 const expandedPrompts = new Set();
 
 export function showToast(message, type = "info") {
@@ -55,6 +67,14 @@ function getDomain(url) {
   }
 }
 
+function resolveCategoryIconSymbol(cat) {
+  if (cat?.icon && CATEGORY_ICON_SYMBOLS[cat.icon]) {
+    return CATEGORY_ICON_SYMBOLS[cat.icon];
+  }
+  if (cat?.id === "projects") return "#i-rocket";
+  return "#i-folder";
+}
+
 export function extractPromptVariables(content = "") {
   const matches = String(content).matchAll(/\{\{\s*([^{}\n]+?)\s*\}\}/g);
   const unique = [];
@@ -77,6 +97,26 @@ function formatPromptPreviewHtml(content = "") {
   );
 }
 
+function syncTopbarPrimaryAction(currentView) {
+  const btnTool = document.getElementById("newToolBtn");
+  const btnWs = document.getElementById("newWorkspaceBtn");
+  const btnPrompt = document.getElementById("newPromptBtn");
+  if (!btnTool || !btnWs || !btnPrompt) return;
+
+  const activeBtn =
+    currentView === "workspaces"
+      ? btnWs
+      : currentView === "prompts"
+        ? btnPrompt
+        : btnTool;
+
+  [btnTool, btnWs, btnPrompt].forEach((btn) => {
+    const isPrimary = btn === activeBtn;
+    btn.classList.toggle("btn-primary", isPrimary);
+    btn.classList.toggle("btn-secondary", !isPrimary);
+  });
+}
+
 export function renderSidebar(currentView, onSelectView) {
   const { categories, tools, workspaces, prompts } = getState();
   const { launchMode } = getPrefs();
@@ -94,12 +134,13 @@ export function renderSidebar(currentView, onSelectView) {
   catList.innerHTML = "";
   categories.forEach((cat) => {
     const count = tools.filter((t) => t.category === cat.id).length;
+    const iconHref = resolveCategoryIconSymbol(cat);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `nav-item${currentView === `cat:${cat.id}` ? " active" : ""}`;
     btn.title = cat.name;
     btn.innerHTML = `
-      <svg class="icon nav-icon"><use href="#i-folder"></use></svg>
+      <svg class="icon nav-icon"><use href="${iconHref}"></use></svg>
       <span class="nav-item-text">${escapeHtml(cat.name)}</span>
       <span class="nav-count">${count}</span>
     `;
@@ -142,7 +183,7 @@ export function renderActiveWindows(activeTools, { onFocus }) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "win-chip";
-    chip.innerHTML = `${renderToolMiniLogo(tool, 15)}<span>${escapeHtml(tool.name)}</span>`;
+    chip.innerHTML = `${renderToolMiniLogo(tool, 14, { framed: true })}<span>${escapeHtml(tool.name)}</span>`;
     chip.title = `Focar janela de ${tool.name}`;
     chip.addEventListener("click", () => onFocus(tool.id));
     chips.appendChild(chip);
@@ -205,6 +246,8 @@ function createToolCard(
        </button>`
     : "";
 
+  const pinClass = tool.pinned ? "card-icon-btn pinned" : "card-icon-btn";
+
   card.innerHTML = `
     <div class="tool-card-top">
       <div class="tool-title-wrap">
@@ -216,7 +259,7 @@ function createToolCard(
       </div>
       <div class="tool-top-actions">
         ${shortcutHtml}
-        <button type="button" class="card-icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta" aria-label="Fixar ferramenta">
+        <button type="button" class="${pinClass}" data-action="pin" title="${tool.pinned ? "Desafixar ferramenta" : "Fixar ferramenta"}" aria-label="Fixar ferramenta">
           <svg class="icon"><use href="${tool.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
         </button>
         <button type="button" class="card-icon-btn" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
@@ -233,7 +276,7 @@ function createToolCard(
     ${tagsHtml}
 
     <div class="tool-card-footer">
-      <label class="select-toggle" title="Selecionar para abrir lado a lado">
+      <label class="select-toggle" title="Selecionar 2 ou mais ferramentas para abrir lado a lado">
         <input type="checkbox" ${isSelected ? "checked" : ""} />
         <span>Multi</span>
       </label>
@@ -300,7 +343,7 @@ function createWorkspaceCard(ws, allTools, index, { onLaunch, onEdit, onDelete }
         .map(
           (t) => `
           <div class="ws-preview-pane" style="--pane-bg:${escapeHtml(t.bannerBg || "#f4f6fb")}" title="${escapeHtml(t.name)}">
-            ${renderToolMiniLogo(t, resolvedTools.length >= 4 ? 32 : 40)}
+            ${renderToolMiniLogo(t, resolvedTools.length >= 4 ? 32 : 40, { framed: false })}
           </div>
         `
         )
@@ -310,7 +353,7 @@ function createWorkspaceCard(ws, allTools, index, { onLaunch, onEdit, onDelete }
   const chipsHtml = resolvedTools
     .map(
       (t) =>
-        `<span class="ws-tool-chip">${renderToolMiniLogo(t, 16)}<span>${escapeHtml(t.name)}</span></span>`
+        `<span class="ws-tool-chip">${renderToolMiniLogo(t, 14, { framed: true })}<span>${escapeHtml(t.name)}</span></span>`
     )
     .join("");
 
@@ -380,7 +423,7 @@ function createPromptCard(
   const isExpanded = expandedPrompts.has(prompt.id);
 
   const toolBadgeHtml = defaultTool
-    ? `<span class="prompt-tool-pill">${renderToolMiniLogo(defaultTool, 15)}<span>${escapeHtml(defaultTool.name)}</span></span>`
+    ? `<span class="prompt-tool-pill">${renderToolMiniLogo(defaultTool, 14, { framed: true })}<span>${escapeHtml(defaultTool.name)}</span></span>`
     : '<span class="prompt-meta-text">Qualquer ferramenta</span>';
 
   const varsBadgeHtml = vars.length
@@ -449,7 +492,7 @@ function createPromptCard(
         ${
           defaultTool
             ? `<button type="button" class="btn btn-primary btn-xs btn-pill prompt-open-btn" data-action="copy-open" title="Copiar e abrir ${escapeHtml(defaultTool.name)}">
-                 ${renderToolMiniLogo(defaultTool, 15)}
+                 ${renderToolMiniLogo(defaultTool, 14, { framed: true })}
                  <span class="prompt-open-label">Copiar + Abrir</span>
                  <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
                </button>`
@@ -544,6 +587,8 @@ export function renderMainView({
   const searchInput = document.getElementById("inlineSearchInput");
   const q = query.trim().toLowerCase();
 
+  syncTopbarPrimaryAction(currentView);
+
   root.innerHTML = "";
   root.classList.remove("view-enter");
   if (animate) {
@@ -602,7 +647,6 @@ export function renderMainView({
     subtitleEl.textContent = "Prompts reutilizáveis com variáveis {{dinâmicas}}, cópia instantânea e abertura direta.";
     if (searchInput) searchInput.placeholder = "Filtrar prompts por título, categoria ou conteúdo...";
 
-    // Barra de categorias de prompts
     const catCounts = new Map();
     let pinnedCount = 0;
     prompts.forEach((p) => {
@@ -650,7 +694,6 @@ export function renderMainView({
       );
     });
 
-    // Fixados sempre primeiro na biblioteca de prompts
     filtered = [...filtered].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
 
     if (!filtered.length) {
@@ -670,7 +713,6 @@ export function renderMainView({
     return;
   }
 
-  // Vistas de Ferramentas
   if (searchInput) searchInput.placeholder = "Filtrar por nome, domínio, categoria ou tag...";
   let filteredTools = tools.filter(matchesTool);
 
@@ -724,7 +766,7 @@ export function renderMainView({
   });
 }
 
-/* ==================== MODAIS COM ANIMAÇÃO FLUIDA ==================== */
+/* ==================== MODAIS ==================== */
 let modalCloseTimer = null;
 
 export function openEditorModal(title, contentNode, { subtitle = "", wide = false } = {}) {
@@ -896,7 +938,7 @@ export function openWorkspaceModal(ws = null) {
       (t) => `
       <label class="checkbox-pill">
         <input type="checkbox" name="toolIds" value="${escapeHtml(t.id)}" ${selected.has(t.id) ? "checked" : ""} />
-        ${renderToolMiniLogo(t, 18)}
+        ${renderToolMiniLogo(t, 16, { framed: true })}
         <span class="checkbox-pill-label">${escapeHtml(t.name)}</span>
       </label>
     `

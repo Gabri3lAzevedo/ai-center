@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v2.1 · Design Tokens (9 Temas, Padrão Meia-Noite + Azul Elétrico)
+   AI Center v2.6 · Design Tokens (9 Temas, 6 Acentos + Cor Livre, Escala, Raio)
    ========================================================================== */
 
 :root {
@@ -9,7 +9,8 @@
   --font: var(--font-system);
 
   --ease: cubic-bezier(0.25, 1, 0.5, 1);
-  --sidebar-width: 248px;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --sidebar-width: 264px;
   --sidebar-rail: 70px;
 
   --radius-sm: 8px;
@@ -17,7 +18,7 @@
   --radius-lg: 16px;
   --radius-xl: 20px;
 
-  /* Padrão: Meia-Noite (AMOLED — estilo do mockup) */
+  /* Padrão: Meia-Noite (AMOLED) */
   --bg-page: #000000;
   --bg-surface: #0b0d12;
   --bg-surface-alt: #13161f;
@@ -33,6 +34,7 @@
 
   --glow-1: rgba(37, 99, 235, 0.08);
   --glow-2: rgba(56, 189, 248, 0.05);
+  --sidebar-glow: var(--accent);
 
   --accent: #2563eb;
   --accent-hover: color-mix(in srgb, var(--accent) 84%, #ffffff);
@@ -57,6 +59,8 @@
 
   --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.32);
   --shadow-md: 0 18px 46px rgba(0, 0, 0, 0.62);
+
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 /* ==================== TEMAS ESCUROS ==================== */
@@ -73,6 +77,7 @@ html[data-theme="amoled"] {
   --text-muted: #76839a;
   --glow-1: rgba(37, 99, 235, 0.08);
   --glow-2: rgba(56, 189, 248, 0.05);
+  --sidebar-glow: var(--accent);
 }
 
 html[data-theme="dark"] {
@@ -88,6 +93,7 @@ html[data-theme="dark"] {
   --text-muted: #6c7894;
   --glow-1: rgba(56, 189, 248, 0.10);
   --glow-2: rgba(99, 102, 241, 0.08);
+  --sidebar-glow: #38bdf8;
 }
 
 html[data-theme="nord"] {
@@ -103,6 +109,7 @@ html[data-theme="nord"] {
   --text-muted: #8492aa;
   --glow-1: rgba(136, 192, 208, 0.10);
   --glow-2: rgba(129, 161, 193, 0.08);
+  --sidebar-glow: #88c0d0;
 }
 
 html[data-theme="dracula"] {
@@ -118,6 +125,7 @@ html[data-theme="dracula"] {
   --text-muted: #8b94bd;
   --glow-1: rgba(189, 147, 249, 0.12);
   --glow-2: rgba(255, 121, 198, 0.08);
+  --sidebar-glow: #bd93f9;
 }
 
 html[data-theme="forest"] {
@@ -133,6 +141,7 @@ html[data-theme="forest"] {
   --text-muted: #6f9484;
   --glow-1: rgba(52, 211, 153, 0.10);
   --glow-2: rgba(16, 185, 129, 0.07);
+  --sidebar-glow: #34d399;
 }
 
 html[data-theme="espresso"] {
@@ -148,6 +157,7 @@ html[data-theme="espresso"] {
   --text-muted: #98826e;
   --glow-1: rgba(245, 158, 11, 0.10);
   --glow-2: rgba(217, 119, 6, 0.07);
+  --sidebar-glow: #f59e0b;
 }
 
 /* ==================== TEMAS CLAROS (ANTI-BRILHO) ==================== */
@@ -189,6 +199,9 @@ html:not(.dark-mode) {
 
   --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 18px 42px rgba(15, 23, 42, 0.16);
+
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343536d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --sidebar-glow: #2563eb;
 }
 
 html[data-theme="sepia"] {
@@ -204,6 +217,7 @@ html[data-theme="sepia"] {
   --text-muted: #7c6850;
   --glow-1: rgba(180, 83, 9, 0.09);
   --glow-2: rgba(217, 119, 6, 0.06);
+  --sidebar-glow: #b45309;
 }
 
 html[data-theme="mint"] {
@@ -219,6 +233,7 @@ html[data-theme="mint"] {
   --text-muted: #5a7d73;
   --glow-1: rgba(13, 148, 136, 0.10);
   --glow-2: rgba(16, 185, 129, 0.07);
+  --sidebar-glow: #0d9488;
 }
 
 /* ==================== CORES DE DESTAQUE (ACCENTS) ==================== */
@@ -229,7 +244,7 @@ html[data-accent="emerald"] { --accent: #10b981; }
 html[data-accent="amber"]   { --accent: #d97706; }
 html[data-accent="rose"]    { --accent: #e11d48; }
 
-/* ==================== TIPOGRAFIA, ESCALA, LARGURA & CANTOS ==================== */
+/* ==================== TIPOGRAFIA, ESCALA & CANTOS ==================== */
 html[data-font-family="system"] { --font: var(--font-system); }
 html[data-font-family="serif"]  { --font: var(--font-serif); }
 html[data-font-family="mono"]   { --font: var(--font-mono); }
@@ -299,6 +314,7 @@ a { color: var(--accent-text); text-decoration: none; }
 .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .icon { width: 1.12em; height: 1.12em; flex-shrink: 0; }
 .icon-flip { transform: rotate(180deg); }
+.icon-flip-v { transform: rotate(180deg); }
 
 html.dark-mode .when-light,
 html:not(.dark-mode) .when-dark { display: none; }
