@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v2.7)
+AI Center — Utilitário CLI Local (manage.py v2.8)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -23,9 +23,10 @@ import http.server
 import json
 import os
 import platform
+import posixpath
 import re
-import shlex
 import shutil
+import socket
 import socketserver
 import stat
 import subprocess
@@ -58,22 +59,82 @@ ALLOWED_DESKTOP_PROTOCOLS = {
     "linear",
     "spotify",
 }
+ALLOWED_SERVE_FILES = {"/index.html", "/manifest.json"}
+ALLOWED_SERVE_PREFIXES = ("/css/", "/js/", "/data/", "/assets/")
+DEPLOY_PATHS = (
+    "index.html",
+    "manifest.json",
+    "manage.py",
+    "css",
+    "js",
+    "data",
+    "assets",
+    "README.md",
+    ".gitignore",
+    ".nojekyll",
+)
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+SAFE_PROTOCOL_URI_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://(?:open/?)?$")
+IMAGE_EXT_RE = re.compile(r"\.(?:png|svg|webp|jpe?g|ico)$", re.IGNORECASE)
+SAFE_HOST_RE = re.compile(r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$", re.IGNORECASE)
 
 DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado.\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef get_log_path() -> Path:\n    if platform.system() == "Windows":\n        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"\n    else:\n        base = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "ai-center"\n    base.mkdir(parents=True, exist_ok=True, mode=0o700)\n    return base / "deadliner.log"\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = get_log_path()\n    with log_path.open("a", encoding="utf-8") as log_fh:\n        kwargs: dict = {\n            "stdin": subprocess.DEVNULL,\n            "stdout": log_fh,\n            "stderr": subprocess.STDOUT,\n            "cwd": str(cwd) if cwd else None,\n            "close_fds": True,\n        }\n\n        if platform.system() == "Windows":\n            kwargs["creationflags"] = (\n                getattr(subprocess, "CREATE_NO_WINDOW", 0)\n                | getattr(subprocess, "DETACHED_PROCESS", 0)\n                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n            )\n        else:\n            kwargs["start_new_session"] = True\n\n        subprocess.Popen(argv, **kwargs)\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
-
 class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+    allow_reuse_address = platform.system() != "Windows"
     daemon_threads = True
 
+    def server_bind(self) -> None:
+        if platform.system() == "Windows" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
-class NoCacheHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
+
+class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
+    def _is_valid_host(self) -> bool:
+        host = (self.headers.get("Host") or "").strip()
+        return bool(SAFE_HOST_RE.match(host))
+
+    def _is_allowed_path(self) -> bool:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        norm = posixpath.normpath(urllib.parse.unquote(raw_path))
+        if norm == "/":
+            return True
+        if any(seg.startswith(".") for seg in norm.split("/") if seg):
+            return False
+        if norm in ALLOWED_SERVE_FILES:
+            return True
+        return any(norm.startswith(prefix) and not norm.endswith("/") for prefix in ALLOWED_SERVE_PREFIXES)
+
+    def _guard_request(self) -> bool:
+        if not self._is_valid_host():
+            self.send_error(403, "Forbidden Host")
+            return False
+        if not self._is_allowed_path():
+            self.send_error(403, "Forbidden Path")
+            return False
+        return True
+
+    def do_GET(self) -> None:
+        if not self._guard_request():
+            return
+        super().do_GET()
+
+    def do_HEAD(self) -> None:
+        if not self._guard_request():
+            return
+        super().do_HEAD()
+
+    def list_directory(self, path):  # noqa: ANN001, ANN201
+        self.send_error(403, "Directory listing disabled")
+        return None
+
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
+        self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
 
@@ -87,16 +148,51 @@ def resolve_within_root(rel_path: str) -> Path:
     return candidate
 
 
+def is_safe_asset_path(raw_path: str) -> bool:
+    if not isinstance(raw_path, str):
+        return False
+    trimmed = raw_path.strip()
+    if not trimmed or re.search(r'[\s"\'<>\\;]', trimmed) or ".." in trimmed:
+        return False
+    if trimmed.lower().startswith("https://"):
+        try:
+            u = urllib.parse.urlparse(trimmed)
+            return bool(u.netloc) and bool(IMAGE_EXT_RE.search(u.path))
+        except Exception:
+            return False
+    if ":" in trimmed or trimmed.startswith("/"):
+        return False
+    if not IMAGE_EXT_RE.search(trimmed):
+        return False
+    try:
+        resolve_within_root(trimmed)
+        return True
+    except ValueError:
+        return False
+
+
+def desktop_quote(arg: str) -> str:
+    """Quoting compatível com a Freedesktop Desktop Entry Specification (aspas duplas)."""
+    escaped = (
+        arg.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("`", "\\`")
+        .replace("$", "\\$")
+    )
+    return f'"{escaped}"'
+
+
 def load_catalog() -> dict:
     if not CATALOG_PATH.exists():
         sys.exit(f"[ERRO] Ficheiro não encontrado: {CATALOG_PATH}")
-    with CATALOG_PATH.open("r", encoding="utf-8") as fh:
-        return json.load(fh)
-
-
-def sync_top_shortcuts(tools: list[dict]) -> None:
-    for idx, tool in enumerate(tools):
-        tool["shortcut"] = TOP_SHORTCUT_KEYS[idx] if idx < len(TOP_SHORTCUT_KEYS) else ""
+    try:
+        with CATALOG_PATH.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except json.JSONDecodeError as exc:
+        sys.exit(f"[ERRO] JSON inválido em {CATALOG_PATH}: {exc}")
+    if not isinstance(data, dict):
+        sys.exit(f"[ERRO] Estrutura raiz inválida em {CATALOG_PATH}: objeto JSON esperado.")
+    return data
 
 
 def save_catalog(data: dict) -> None:
@@ -130,8 +226,13 @@ def is_safe_web_url(url: str) -> bool:
 
 
 def is_safe_desktop_protocol(uri: str) -> bool:
+    if not isinstance(uri, str):
+        return False
+    trimmed = uri.strip()
+    if not SAFE_PROTOCOL_URI_RE.match(trimmed):
+        return False
     try:
-        parsed = urllib.parse.urlparse(uri)
+        parsed = urllib.parse.urlparse(trimmed)
         return parsed.scheme.lower() in ALLOWED_DESKTOP_PROTOCOLS
     except Exception:
         return False
@@ -146,21 +247,21 @@ def bind_server_with_fallback(
             httpd = ReusableThreadingTCPServer(("127.0.0.1", port), handler_cls)
             return httpd, port
         except OSError as exc:
-            if exc.errno == errno.EADDRINUSE:
+            if exc.errno in (errno.EADDRINUSE, 10048, 10013):
                 continue
             raise
     sys.exit(f"[ERRO] Nenhuma porta livre encontrada entre {start_port} e {start_port + max_tries - 1}.")
 
 
 def cmd_serve(args: argparse.Namespace) -> None:
-    handler = functools.partial(NoCacheHTTPRequestHandler, directory=str(ROOT_DIR))
+    handler = functools.partial(SafeStaticHTTPRequestHandler, directory=str(ROOT_DIR))
     httpd, bound_port = bind_server_with_fallback(args.port, handler)
     url = f"http://127.0.0.1:{bound_port}"
 
     with httpd:
         if bound_port != args.port:
             print(f"[AI Center] Porta {args.port} ocupada. A usar automaticamente a porta {bound_port}.")
-        print(f"[AI Center] Servidor local ativo em {url}")
+        print(f"[AI Center] Servidor local seguro ativo em {url}")
         print("[AI Center] Prima Ctrl+C para terminar.")
         if not args.no_open:
             webbrowser.open(url)
@@ -170,13 +271,33 @@ def cmd_serve(args: argparse.Namespace) -> None:
             print("\n[AI Center] Servidor encerrado.")
 
 
-def validate_catalog_data(data: dict) -> list[str]:
+def validate_catalog_data(data: object) -> list[str]:
     errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["Estrutura raiz inválida: objeto JSON esperado."]
+
+    raw_cats = data.get("categories")
+    raw_tools = data.get("tools")
+    raw_ws = data.get("workspaces", [])
+    raw_prompts = data.get("prompts", [])
+
+    if not isinstance(raw_cats, list):
+        errors.append('Campo "categories" deve ser uma lista.')
+        raw_cats = []
+    if not isinstance(raw_tools, list):
+        errors.append('Campo "tools" deve ser uma lista.')
+        raw_tools = []
+    if not isinstance(raw_ws, list):
+        errors.append('Campo "workspaces" deve ser uma lista.')
+        raw_ws = []
+    if not isinstance(raw_prompts, list):
+        errors.append('Campo "prompts" deve ser uma lista.')
+        raw_prompts = []
 
     categories: set[str] = set()
-    for cat in data.get("categories", []):
-        if not isinstance(cat, dict) or not cat.get("id"):
-            errors.append("Categoria inválida ou sem campo id.")
+    for idx, cat in enumerate(raw_cats):
+        if not isinstance(cat, dict) or not isinstance(cat.get("id"), str) or not cat["id"].strip():
+            errors.append(f"Categoria inválida na posição {idx}.")
             continue
         cid = cat["id"]
         if cid in categories:
@@ -184,21 +305,21 @@ def validate_catalog_data(data: dict) -> list[str]:
         categories.add(cid)
 
     tool_ids: set[str] = set()
-    shortcuts: dict[str, str] = {}
-    tools = data.get("tools", [])
-
-    for idx, tool in enumerate(tools):
+    for idx, tool in enumerate(raw_tools):
         if not isinstance(tool, dict):
             errors.append(f"Ferramenta na posição {idx} não é um objeto JSON.")
             continue
 
         tid = tool.get("id")
         if not tid or not isinstance(tid, str):
-            errors.append("Ferramenta sem campo id.")
+            errors.append(f"Ferramenta na posição {idx} sem campo id.")
             continue
         if tid in tool_ids:
             errors.append(f"ID de ferramenta duplicado: {tid}")
         tool_ids.add(tid)
+
+        if not str(tool.get("name") or "").strip():
+            errors.append(f"Ferramenta {tid} sem nome.")
 
         if tool.get("category") not in categories:
             errors.append(f"Ferramenta {tid} referencia categoria inexistente: {tool.get('category')}")
@@ -217,41 +338,45 @@ def validate_catalog_data(data: dict) -> list[str]:
                 errors.append(f"Ferramenta {tid} tem cor inválida em {color_field}: {val}")
 
         logo_rel = tool.get("logo")
-        if logo_rel:
-            try:
-                resolve_within_root(str(logo_rel))
-            except ValueError as exc:
-                errors.append(f"Ferramenta {tid}: {exc}")
-
-        sc = str(tool.get("shortcut") or "").strip()
-        expected_sc = TOP_SHORTCUT_KEYS[idx] if idx < len(TOP_SHORTCUT_KEYS) else ""
-        if sc != expected_sc:
-            errors.append(
-                f"Ferramenta {tid} (pos. {idx + 1}) tem atalho {sc!r}, esperado {expected_sc!r} (regra top 10)."
-            )
-        if sc:
-            if sc in shortcuts:
-                errors.append(f"Atalho {sc} duplicado entre {shortcuts[sc]} e {tid}.")
-            shortcuts[sc] = tid
+        if logo_rel and not is_safe_asset_path(str(logo_rel)):
+            errors.append(f"Ferramenta {tid} tem caminho de logo inválido: {logo_rel}")
 
     ws_ids: set[str] = set()
-    for ws in data.get("workspaces", []):
-        ws_id = ws.get("id", "<sem-id>")
-        if ws_id in ws_ids:
+    for idx, ws in enumerate(raw_ws):
+        if not isinstance(ws, dict):
+            errors.append(f"Workspace na posição {idx} não é um objeto JSON.")
+            continue
+        ws_id = ws.get("id", f"<pos-{idx}>")
+        if not isinstance(ws_id, str) or not ws_id.strip():
+            errors.append(f"Workspace na posição {idx} sem id.")
+        elif ws_id in ws_ids:
             errors.append(f"ID de workspace duplicado: {ws_id}")
-        ws_ids.add(ws_id)
+        else:
+            ws_ids.add(ws_id)
+        if not str(ws.get("name") or "").strip():
+            errors.append(f"Workspace {ws_id} sem nome.")
         if ws.get("layout", "auto") not in VALID_LAYOUTS:
             errors.append(f"Workspace {ws_id} tem layout inválido: {ws.get('layout')}")
-        for ref_id in ws.get("toolIds", []):
+        t_ids = ws.get("toolIds")
+        if not isinstance(t_ids, list):
+            errors.append(f"Workspace {ws_id} tem toolIds inválido.")
+            continue
+        for ref_id in t_ids:
             if ref_id not in tool_ids:
                 errors.append(f"Workspace {ws_id} referencia ferramenta inexistente: {ref_id}")
 
     pr_ids: set[str] = set()
-    for pr in data.get("prompts", []):
-        pr_id = pr.get("id", "<sem-id>")
-        if pr_id in pr_ids:
+    for idx, pr in enumerate(raw_prompts):
+        if not isinstance(pr, dict):
+            errors.append(f"Prompt na posição {idx} não é um objeto JSON.")
+            continue
+        pr_id = pr.get("id", f"<pos-{idx}>")
+        if not isinstance(pr_id, str) or not pr_id.strip():
+            errors.append(f"Prompt na posição {idx} sem id.")
+        elif pr_id in pr_ids:
             errors.append(f"ID de prompt duplicado: {pr_id}")
-        pr_ids.add(pr_id)
+        else:
+            pr_ids.add(pr_id)
         if not str(pr.get("title") or "").strip() or not str(pr.get("content") or "").strip():
             errors.append(f"Prompt {pr_id} sem título ou conteúdo.")
         default_tid = str(pr.get("defaultToolId") or "").strip()
@@ -274,7 +399,7 @@ def cmd_validate(_args: argparse.Namespace) -> None:
     missing_logos = []
     for t in data.get("tools", []):
         logo_rel = t.get("logo")
-        if logo_rel:
+        if logo_rel and not str(logo_rel).lower().startswith("https://"):
             logo_path = resolve_within_root(str(logo_rel))
             if not logo_path.exists():
                 missing_logos.append(f"{t['id']} ({logo_rel})")
@@ -291,36 +416,64 @@ def cmd_validate(_args: argparse.Namespace) -> None:
 
 def cmd_list(_args: argparse.Namespace) -> None:
     data = load_catalog()
+    tools = data.get("tools") if isinstance(data.get("tools"), list) else []
+    workspaces = data.get("workspaces") if isinstance(data.get("workspaces"), list) else []
+    prompts = data.get("prompts") if isinstance(data.get("prompts"), list) else []
+
     print("=== Ferramentas ===")
-    for t in data.get("tools", []):
-        sc = f"[{t['shortcut']}]" if t.get("shortcut") else "[ ]"
+    for idx, t in enumerate(tools):
+        if not isinstance(t, dict):
+            continue
+        sc_key = TOP_SHORTCUT_KEYS[idx] if idx < len(TOP_SHORTCUT_KEYS) else " "
         pin = "*" if t.get("pinned") else " "
         proto = f" ({t['protocolUrl']})" if t.get("protocolUrl") else ""
-        print(f" {pin} {sc} {t['id']:16} | {t['name']:20} | {t['category']:12} | {t['url']}{proto}")
+        print(
+            f" {pin} [{sc_key}] {str(t.get('id', '?')):16} | {str(t.get('name', '?')):20} | "
+            f"{str(t.get('category', '?')):12} | {t.get('url', '')}{proto}"
+        )
 
     print("\n=== Workspaces Rápidos ===")
-    for ws in data.get("workspaces", []):
-        joined = ", ".join(ws.get("toolIds", []))
-        print(f" - {ws['id']:16} | {ws['name']:24} | {ws['layout']:11} | {joined}")
+    for ws in workspaces:
+        if not isinstance(ws, dict):
+            continue
+        t_ids = ws.get("toolIds") if isinstance(ws.get("toolIds"), list) else []
+        joined = ", ".join(str(x) for x in t_ids)
+        print(
+            f" - {str(ws.get('id', '?')):16} | {str(ws.get('name', '?')):24} | "
+            f"{str(ws.get('layout', 'auto')):11} | {joined}"
+        )
 
     print("\n=== Prompts ===")
-    for pr in data.get("prompts", []):
+    for pr in prompts:
+        if not isinstance(pr, dict):
+            continue
         pin = "*" if pr.get("pinned") else " "
         tool = pr.get("defaultToolId") or "-"
-        print(f" {pin} {pr['id']:16} | {pr['title']:28} | {pr.get('category', 'Geral'):14} | {tool}")
+        print(
+            f" {pin} {str(pr.get('id', '?')):16} | {str(pr.get('title', '?')):28} | "
+            f"{str(pr.get('category', 'Geral')):14} | {tool}"
+        )
 
 
 def cmd_add_tool(args: argparse.Namespace) -> None:
     data = load_catalog()
-    categories = {c["id"] for c in data.get("categories", [])}
+    cats_raw = data.get("categories")
+    tools_raw = data.get("tools")
+    if not isinstance(cats_raw, list) or not isinstance(tools_raw, list):
+        sys.exit("[ERRO] Estrutura de data/catalog.json inválida.")
+
+    categories = {c.get("id") for c in cats_raw if isinstance(c, dict) and c.get("id")}
     if args.category not in categories:
         sys.exit(f"[ERRO] Categoria {args.category} não existe. Disponíveis: {', '.join(sorted(categories))}")
+
+    if not args.name.strip():
+        sys.exit("[ERRO] Nome da ferramenta não pode estar vazio.")
 
     if not is_safe_web_url(args.url):
         sys.exit(f"[ERRO] URL inválido (apenas http:// ou https://): {args.url}")
 
     if args.protocol_url and not is_safe_desktop_protocol(args.protocol_url):
-        sys.exit(f"[ERRO] Protocolo não permitido: {args.protocol_url}")
+        sys.exit(f'[ERRO] Protocolo não permitido (usa apenas "esquema://" ou "esquema://open"): {args.protocol_url}')
 
     if not HEX_COLOR_RE.match(args.color):
         sys.exit(f"[ERRO] Cor hexadecimal inválida: {args.color}")
@@ -331,7 +484,7 @@ def cmd_add_tool(args: argparse.Namespace) -> None:
     tid = args.id or slugify(args.name)
     if not SAFE_ID_RE.match(tid):
         sys.exit(f"[ERRO] ID inválido (usa apenas a-z, 0-9, '-' e '_'): {tid}")
-    if any(t["id"] == tid for t in data["tools"]):
+    if any(isinstance(t, dict) and t.get("id") == tid for t in tools_raw):
         sys.exit(f"[ERRO] Já existe uma ferramenta com id {tid}.")
 
     new_tool = {
@@ -340,7 +493,6 @@ def cmd_add_tool(args: argparse.Namespace) -> None:
         "url": args.url.strip(),
         "category": args.category,
         "description": args.description.strip(),
-        "shortcut": "",
         "color": args.color,
         "bannerBg": args.banner_bg,
         "pinned": args.pinned,
@@ -350,29 +502,32 @@ def cmd_add_tool(args: argparse.Namespace) -> None:
         new_tool["protocolUrl"] = args.protocol_url.strip()
         new_tool["isDesktopApp"] = True
 
-    data["tools"].append(new_tool)
-    sync_top_shortcuts(data["tools"])
+    tools_raw.append(new_tool)
     save_catalog(data)
-    print(f"[OK] Ferramenta {args.name} ({tid}) adicionada a data/catalog.json (atalhos 1–0 sincronizados).")
+    print(f"[OK] Ferramenta {args.name.strip()} ({tid}) adicionada a data/catalog.json.")
 
 
 def cmd_remove_tool(args: argparse.Namespace) -> None:
     data = load_catalog()
-    before = len(data["tools"])
-    data["tools"] = [t for t in data["tools"] if t["id"] != args.id]
+    tools_raw = data.get("tools")
+    if not isinstance(tools_raw, list):
+        sys.exit("[ERRO] Campo tools inválido em data/catalog.json.")
+
+    before = len(tools_raw)
+    data["tools"] = [t for t in tools_raw if not (isinstance(t, dict) and t.get("id") == args.id)]
     if len(data["tools"]) == before:
         sys.exit(f"[ERRO] Ferramenta {args.id} não encontrada.")
 
     for ws in data.get("workspaces", []):
-        ws["toolIds"] = [tid for tid in ws.get("toolIds", []) if tid != args.id]
+        if isinstance(ws, dict) and isinstance(ws.get("toolIds"), list):
+            ws["toolIds"] = [tid for tid in ws["toolIds"] if tid != args.id]
 
     for pr in data.get("prompts", []):
-        if pr.get("defaultToolId") == args.id:
+        if isinstance(pr, dict) and pr.get("defaultToolId") == args.id:
             pr["defaultToolId"] = ""
 
-    sync_top_shortcuts(data["tools"])
     save_catalog(data)
-    print(f"[OK] Ferramenta {args.id} removida (workspaces, prompts e atalhos 1–0 atualizados).")
+    print(f"[OK] Ferramenta {args.id} removida (workspaces e prompts atualizados).")
 
 
 def cmd_set_logo(args: argparse.Namespace) -> None:
@@ -436,7 +591,8 @@ def cmd_set_tool_logo(args: argparse.Namespace) -> None:
         sys.exit(f"[ERRO] Imagem não encontrada: {src}")
 
     data = load_catalog()
-    target_tool = next((t for t in data.get("tools", []) if t["id"] == args.tool_id), None)
+    tools_raw = data.get("tools") if isinstance(data.get("tools"), list) else []
+    target_tool = next((t for t in tools_raw if isinstance(t, dict) and t.get("id") == args.tool_id), None)
     if not target_tool:
         sys.exit(f"[ERRO] Ferramenta com id {args.tool_id} não encontrada em data/catalog.json.")
 
@@ -498,7 +654,7 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
     script_path.write_text(handler_code, encoding="utf-8")
     script_path.chmod(stat.S_IRWXU)
 
-    exec_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(str(script_path))} %u"
+    exec_cmd = f"{desktop_quote(sys.executable)} {desktop_quote(str(script_path))} %u"
     desktop_path = apps_dir / "deadliner-uri.desktop"
     desktop_content = (
         "[Desktop Entry]\n"
@@ -544,21 +700,28 @@ def cmd_deploy(args: argparse.Namespace) -> None:
     if not (ROOT_DIR / ".git").exists():
         sys.exit("[ERRO] Esta pasta ainda não é um repositório Git. Inicializa primeiro o Git/GitHub.")
 
+    branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"], check=False).stdout.strip()
+    if not branch or branch == "HEAD":
+        sys.exit("[ERRO] HEAD solto (detached HEAD). Muda para um branch (ex.: git checkout main) antes de publicar.")
+
     remotes = run_git(["remote"], check=False).stdout.split()
     if "origin" not in remotes:
         sys.exit("[ERRO] Remote origin não configurado. Adiciona o repositório GitHub primeiro.")
 
-    run_git(["add", "-A"])
-    status = run_git(["status", "--porcelain"]).stdout.strip()
+    stage_targets = [p for p in DEPLOY_PATHS if (ROOT_DIR / p).exists()]
+    if not stage_targets:
+        sys.exit("[ERRO] Nenhum ficheiro do projeto encontrado para publicar.")
+
+    run_git(["add", "--all", "--", *stage_targets])
+    status = run_git(["diff", "--cached", "--name-only"]).stdout.strip()
     if status:
         res_commit = run_git(["commit", "-m", args.message], check=False)
         if res_commit.returncode != 0:
             sys.exit(f"[ERRO] Falha no git commit:\n{res_commit.stderr.strip()}")
-        print(f"[OK] Commit criado: {args.message}")
+        print(f"[OK] Commit criado em {branch}: {args.message}")
     else:
-        print("[INFO] Sem alterações locais para commit; a sincronizar push...")
+        print("[INFO] Sem alterações nos ficheiros do projeto; a sincronizar push...")
 
-    branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip() or "main"
     res_push = run_git(["push", "-u", "origin", branch], check=False)
     if res_push.returncode != 0:
         sys.exit(f"[ERRO] Falha no git push:\n{res_push.stderr.strip()}")
@@ -566,10 +729,10 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v2.7)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v2.8)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local sem cache (porta padrão 8090, sem conflito com Deadliner)")
+    p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
     p_serve.add_argument("--port", type=int, default=8090, help="Porta inicial (default: 8090)")
     p_serve.add_argument("--no-open", action="store_true", help="Não abrir browser automaticamente")
     p_serve.set_defaults(func=cmd_serve)
@@ -609,7 +772,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO")
     p_dl.set_defaults(func=cmd_install_deadliner_uri)
 
-    p_dep = sub.add_parser("deploy", help="Valida, faz commit e push para GitHub Pages")
+    p_dep = sub.add_parser("deploy", help="Valida, faz commit seletivo e push para GitHub Pages")
     p_dep.add_argument("-m", "--message", default="Update AI Center", help="Mensagem de commit")
     p_dep.set_defaults(func=cmd_deploy)
 

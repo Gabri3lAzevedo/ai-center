@@ -5,6 +5,8 @@ export function initShortcuts({
   isModalOpen,
 }) {
   window.addEventListener("keydown", (event) => {
+    if (event.repeat) return;
+
     const target = event.target;
     const isTyping =
       target &&
@@ -26,7 +28,7 @@ export function initShortcuts({
 
     if (isTyping || isModalOpen()) return;
 
-    // Atalhos automáticos 1-9 e 0 para as 10 primeiras ferramentas
+    // Atalhos automáticos 1–9 e 0 para as 10 primeiras ferramentas
     if (!event.ctrlKey && !event.altKey && !event.metaKey && /^[0-9]$/.test(event.key)) {
       event.preventDefault();
       onLaunchByNumber(event.key);

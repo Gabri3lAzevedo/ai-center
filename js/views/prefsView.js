@@ -12,7 +12,7 @@ import {
   persistCurrentPrefs,
   resetVisualPrefs,
 } from "../prefs.js";
-import { escapeHtml, isValidHexColor, debounce } from "../utils.js";
+import { escapeHtml, isValidHexColor, debounce, LAYOUT_LABELS } from "../utils.js";
 
 let activeModalTab = "appearance";
 
@@ -129,6 +129,13 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
       </div>
     `;
   } else if (activeModalTab === "workspace") {
+    const layoutOptionsHtml = Object.entries(LAYOUT_LABELS)
+      .map(([id, label]) => {
+        const display = id === "auto" ? `${label} (adapta ao n.º de ferramentas)` : label;
+        return `<option value="${escapeHtml(id)}" ${p.defaultLayout === id ? "selected" : ""}>${escapeHtml(display)}</option>`;
+      })
+      .join("");
+
     bodyHtml = `
       <div class="prefs-grid-2">
         ${buildSeg("Densidade dos cartões", "density", p.density, [
@@ -143,13 +150,7 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
 
       <div class="prefs-section">
         <h4 class="prefs-title">Layout padrão na seleção múltipla</h4>
-        <select id="prefDefaultLayout" class="control-select">
-          <option value="auto" ${p.defaultLayout === "auto" ? "selected" : ""}>Automático (adapta ao n.º de ferramentas)</option>
-          <option value="split-50" ${p.defaultLayout === "split-50" ? "selected" : ""}>50% / 50%</option>
-          <option value="split-60-40" ${p.defaultLayout === "split-60-40" ? "selected" : ""}>60% / 40%</option>
-          <option value="cols-3" ${p.defaultLayout === "cols-3" ? "selected" : ""}>3 Colunas</option>
-          <option value="grid-2x2" ${p.defaultLayout === "grid-2x2" ? "selected" : ""}>Grelha 2×2</option>
-        </select>
+        <select id="prefDefaultLayout" class="control-select">${layoutOptionsHtml}</select>
       </div>
 
       <div class="prefs-toggles">

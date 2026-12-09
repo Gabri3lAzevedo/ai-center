@@ -1,5 +1,6 @@
 /**
- * Gestão pura de preferências visuais e comportamentais (sem geração de HTML).
+ * Gestão pura de preferências visuais e comportamentais.
+ * Persiste isDark e themeColor para eliminar duplicação no script anti-FOUC de index.html.
  */
 
 import { isValidHexColor, normalizeLayout } from "./utils.js";
@@ -29,6 +30,8 @@ export const ACCENTS = [
 
 export const DEFAULT_PREFS = {
   theme: "amoled",
+  isDark: true,
+  themeColor: "#000000",
   lastDarkTheme: "amoled",
   lastLightTheme: "light",
   accent: "blue",
@@ -47,11 +50,17 @@ export const DEFAULT_PREFS = {
 };
 
 const listeners = new Set();
+const storageErrorListeners = new Set();
 let currentPrefs = { ...DEFAULT_PREFS };
 
 export function subscribePrefs(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+export function onPrefsStorageError(fn) {
+  storageErrorListeners.add(fn);
+  return () => storageErrorListeners.delete(fn);
 }
 
 function notifyPrefs(changedKeys) {
@@ -61,8 +70,11 @@ function notifyPrefs(changedKeys) {
 function safeSavePrefs(prefs) {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    return true;
   } catch (err) {
     console.warn("[AI Center] Falha ao guardar preferências:", err);
+    for (const fn of storageErrorListeners) fn(err);
+    return false;
   }
 }
 
@@ -78,6 +90,16 @@ export function getPrefs() {
   return currentPrefs;
 }
 
+function enrichThemeMetadata(prefs) {
+  const meta = getThemeMeta(prefs.theme);
+  return {
+    ...prefs,
+    theme: meta.id,
+    isDark: meta.isDark,
+    themeColor: meta.swatches[0],
+  };
+}
+
 export function loadPrefs() {
   let saved = {};
   try {
@@ -86,11 +108,11 @@ export function loadPrefs() {
   } catch {
     saved = {};
   }
-  currentPrefs = {
+  currentPrefs = enrichThemeMetadata({
     ...DEFAULT_PREFS,
     ...saved,
     defaultLayout: normalizeLayout(saved.defaultLayout, DEFAULT_PREFS.defaultLayout),
-  };
+  });
   return currentPrefs;
 }
 
@@ -124,10 +146,9 @@ export function applyPrefs(p = currentPrefs) {
 }
 
 export function updatePrefs(patch, { persist = true } = {}) {
-  const next = { ...currentPrefs, ...patch };
-  const meta = getThemeMeta(next.theme);
-  if (meta.isDark) next.lastDarkTheme = meta.id;
-  else next.lastLightTheme = meta.id;
+  const next = enrichThemeMetadata({ ...currentPrefs, ...patch });
+  if (next.isDark) next.lastDarkTheme = next.theme;
+  else next.lastLightTheme = next.theme;
 
   const changedKeys = new Set();
   for (const key of Object.keys(next)) {
@@ -142,28 +163,40 @@ export function updatePrefs(patch, { persist = true } = {}) {
 }
 
 export function persistCurrentPrefs() {
-  safeSavePrefs(currentPrefs);
+  return safeSavePrefs(currentPrefs);
 }
 
 export function toggleDarkLight() {
-  const isDark = getThemeMeta(currentPrefs.theme).isDark;
-  const nextTheme = isDark
-    ? getThemeMeta(currentPrefs.lastLightTheme).isDark
-      ? "light"
-      : currentPrefs.lastLightTheme
-    : getThemeMeta(currentPrefs.lastDarkTheme).isDark
-      ? currentPrefs.lastDarkTheme
-      : "amoled";
-  return updatePrefs({ theme: nextTheme });
+  const currentlyDark = getThemeMeta(currentPrefs.theme).isDark;
+  if (currentlyDark) {
+    const candidate = getThemeMeta(currentPrefs.lastLightTheme);
+    return updatePrefs({ theme: candidate.isDark ? "light" : candidate.id });
+  }
+  const candidate = getThemeMeta(currentPrefs.lastDarkTheme);
+  return updatePrefs({ theme: candidate.isDark ? candidate.id : "amoled" });
 }
 
 export function resetVisualPrefs() {
   const preservedLaunch = currentPrefs.launchMode;
-  const next = { ...DEFAULT_PREFS, launchMode: preservedLaunch };
+  const next = enrichThemeMetadata({ ...DEFAULT_PREFS, launchMode: preservedLaunch });
   const changedKeys = new Set(Object.keys(next));
   currentPrefs = next;
   safeSavePrefs(currentPrefs);
   applyPrefs(currentPrefs);
   notifyPrefs(changedKeys);
   return currentPrefs;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== PREFS_KEY) return;
+    const prev = currentPrefs;
+    const next = loadPrefs();
+    const changedKeys = new Set();
+    for (const key of Object.keys(next)) {
+      if (next[key] !== prev[key]) changedKeys.add(key);
+    }
+    applyPrefs(next);
+    if (changedKeys.size > 0) notifyPrefs(changedKeys);
+  });
 }

@@ -22,7 +22,7 @@ function ensurePolling() {
   }
   if (pollTimerId === null) {
     pollTimerId = setInterval(() => {
-      if (pruneClosed()) emitChange();
+      if (pruneClosed()) emitChange({ skipPrune: true });
     }, 1500);
   }
 }
@@ -31,13 +31,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopPolling();
   } else {
-    if (pruneClosed()) emitChange();
+    if (pruneClosed()) emitChange({ skipPrune: true });
     ensurePolling();
   }
 });
 
-function emitChange() {
-  pruneClosed();
+function emitChange({ skipPrune = false } = {}) {
+  if (!skipPrune) pruneClosed();
   ensurePolling();
   const list = Array.from(activeWindows.values()).map((entry) => entry.tool);
   for (const fn of changeListeners) fn(list);
@@ -68,7 +68,7 @@ export function pruneClosed() {
 
 export function untrackToolWindow(toolId) {
   if (activeWindows.delete(toolId)) {
-    emitChange();
+    emitChange({ skipPrune: true });
   }
 }
 
@@ -160,7 +160,7 @@ export function launchProtocolUri(uri) {
 }
 
 export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, silent = false } = {}) {
-  pruneClosed();
+  if (!silent) pruneClosed();
 
   if (!forceWeb && tool.protocolUrl) {
     if (!isSafeDesktopProtocol(tool.protocolUrl)) {
@@ -177,21 +177,13 @@ export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, 
 
   const existing = activeWindows.get(tool.id);
   if (existing && existing.ref && !existing.ref.closed) {
-    if (rect && mode === "popup") {
-      try {
-        existing.ref.resizeTo(rect.width, rect.height);
-        existing.ref.moveTo(rect.left, rect.top);
-      } catch {
-        // cross-origin / Wayland bloqueia resizeTo/moveTo — não recarregar janela existente
-      }
-    }
     try {
       existing.ref.focus();
     } catch {
       // ignora restrição de foco
     }
     existing.tool = tool;
-    if (!silent) emitChange();
+    if (!silent) emitChange({ skipPrune: true });
     return { ok: true, reused: true };
   }
 
@@ -216,21 +208,32 @@ export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, 
   }
 
   activeWindows.set(tool.id, { tool, ref: winRef });
-  if (!silent) emitChange();
+  if (!silent) emitChange({ skipPrune: true });
   return { ok: true, reused: false };
 }
 
 export function launchGroup(tools, { layout = "auto", mode = "popup" } = {}) {
   if (!tools.length) return { opened: 0, blocked: 0, desktop: 0, invalid: 0 };
+  pruneClosed();
 
-  const webTools = tools.filter((t) => !t.protocolUrl && isSafeWebUrl(t.url));
-  const desktopTools = tools.filter((t) => Boolean(t.protocolUrl));
+  const webTools = [];
+  const desktopTools = [];
+  let invalid = 0;
+
+  for (const t of tools) {
+    if (t.protocolUrl) {
+      desktopTools.push(t);
+    } else if (isSafeWebUrl(t.url)) {
+      webTools.push(t);
+    } else {
+      invalid += 1;
+    }
+  }
 
   const rects = computeRects(webTools.length || 1, layout);
   let opened = 0;
   let blocked = 0;
   let desktop = 0;
-  let invalid = 0;
 
   webTools.forEach((tool, idx) => {
     const res = openTool(tool, { mode, rect: rects[idx], silent: true });
@@ -245,7 +248,7 @@ export function launchGroup(tools, { layout = "auto", mode = "popup" } = {}) {
     else if (res.invalidUrl) invalid += 1;
   });
 
-  emitChange();
+  emitChange({ skipPrune: true });
   return { opened, blocked, desktop, invalid };
 }
 
@@ -253,7 +256,7 @@ export function focusToolWindow(toolId) {
   pruneClosed();
   const entry = activeWindows.get(toolId);
   if (!entry || !entry.ref || entry.ref.closed) {
-    emitChange();
+    emitChange({ skipPrune: true });
     return false;
   }
   try {
@@ -262,26 +265,6 @@ export function focusToolWindow(toolId) {
     // ignora
   }
   return true;
-}
-
-export function retileActiveWindows() {
-  pruneClosed();
-  const entries = Array.from(activeWindows.values());
-  if (!entries.length) return 0;
-
-  const rects = computeRects(entries.length, "auto");
-  let moved = 0;
-  entries.forEach((entry, idx) => {
-    try {
-      entry.ref.resizeTo(rects[idx].width, rects[idx].height);
-      entry.ref.moveTo(rects[idx].left, rects[idx].top);
-      entry.ref.focus();
-      moved += 1;
-    } catch {
-      // ignora restrições cross-origin / Wayland
-    }
-  });
-  return moved;
 }
 
 export function closeAllWindows() {
@@ -296,6 +279,6 @@ export function closeAllWindows() {
     }
   }
   activeWindows.clear();
-  emitChange();
+  emitChange({ skipPrune: true });
   return closedCount;
 }
