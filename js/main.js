@@ -3,6 +3,8 @@ import {
   subscribe,
   getState,
   togglePinTool,
+  reorderTool,
+  commitToolOrder,
   resetToDefaults,
   exportCatalogJson,
   importCatalogJson,
@@ -92,6 +94,19 @@ function handleLaunchGroup(tools, layout = "auto") {
   }
 }
 
+function handleReorderTool(draggedId, targetId, insertAfter, visibleIds) {
+  if (sortMode !== "default") {
+    commitToolOrder(visibleIds);
+    sortMode = "default";
+    const sortSelect = document.getElementById("sortToolsSelect");
+    if (sortSelect) sortSelect.value = "default";
+    reorderTool(draggedId, targetId, insertAfter);
+    showToast('Ordem atualizada (ordenação alterada para "Padrão").');
+    return;
+  }
+  reorderTool(draggedId, targetId, insertAfter);
+}
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -160,6 +175,7 @@ function renderAll() {
           else selectedIds.add(id);
           renderAll();
         },
+        onReorder: handleReorderTool,
       },
       workspace: {
         onLaunch: (ws, resolvedTools) => handleLaunchGroup(resolvedTools, ws.layout),
