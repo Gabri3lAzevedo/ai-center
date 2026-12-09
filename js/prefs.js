@@ -1,9 +1,9 @@
 /**
  * Gestão pura de preferências visuais e comportamentais.
- * Persiste isDark e themeColor para eliminar duplicação no script anti-FOUC de index.html.
+ * Persiste isDark, themeColor e accentContrast para eliminar duplicação em index.html.
  */
 
-import { isValidHexColor, normalizeLayout } from "./utils.js";
+import { isValidHexColor, getContrastColor, normalizeLayout } from "./utils.js";
 
 const PREFS_KEY = "ai_center_prefs_v21";
 
@@ -32,6 +32,7 @@ export const DEFAULT_PREFS = {
   theme: "amoled",
   isDark: true,
   themeColor: "#000000",
+  accentContrast: "#ffffff",
   lastDarkTheme: "amoled",
   lastLightTheme: "light",
   accent: "blue",
@@ -90,13 +91,22 @@ export function getPrefs() {
   return currentPrefs;
 }
 
+function resolveActiveAccentHex(prefs) {
+  if (prefs.accent === "custom" && isValidHexColor(prefs.customAccent)) {
+    return prefs.customAccent.trim();
+  }
+  return getAccentMeta(prefs.accent).color;
+}
+
 function enrichThemeMetadata(prefs) {
   const meta = getThemeMeta(prefs.theme);
+  const accentHex = resolveActiveAccentHex(prefs);
   return {
     ...prefs,
     theme: meta.id,
     isDark: meta.isDark,
     themeColor: meta.swatches[0],
+    accentContrast: getContrastColor(accentHex),
   };
 }
 
@@ -119,17 +129,20 @@ export function loadPrefs() {
 export function applyPrefs(p = currentPrefs) {
   const meta = getThemeMeta(p.theme);
   const root = document.documentElement;
+  const accentHex = resolveActiveAccentHex(p);
+  const contrastCol = getContrastColor(accentHex);
 
   root.classList.toggle("dark-mode", meta.isDark);
   root.setAttribute("data-theme", meta.id);
 
   if (p.accent === "custom" && isValidHexColor(p.customAccent)) {
     root.setAttribute("data-accent", "custom");
-    root.style.setProperty("--accent", p.customAccent);
+    root.style.setProperty("--accent", accentHex);
   } else {
     root.style.removeProperty("--accent");
     root.setAttribute("data-accent", getAccentMeta(p.accent).id);
   }
+  root.style.setProperty("--accent-contrast", contrastCol);
 
   root.setAttribute("data-density", p.density === "compact" ? "compact" : "comfortable");
   root.setAttribute("data-font-scale", p.fontScale || "normal");

@@ -1,5 +1,6 @@
 /**
- * Renderização da barra lateral, contadores O(N), barra de janelas ativas e barra de seleção.
+ * Renderização da barra lateral, contadores O(N), tooltips do modo carril,
+ * barra de janelas ativas e barra de seleção flutuante.
  */
 
 import { getState } from "../state.js";
@@ -19,12 +20,74 @@ const CATEGORY_ICON_SYMBOLS = {
   globe: "#i-globe",
 };
 
+let railTooltipsWired = false;
+
 function resolveCategoryIconSymbol(cat) {
   if (cat?.icon && CATEGORY_ICON_SYMBOLS[cat.icon]) {
     return CATEGORY_ICON_SYMBOLS[cat.icon];
   }
   if (cat?.id === "projects") return "#i-rocket";
   return "#i-folder";
+}
+
+export function initRailTooltips() {
+  if (railTooltipsWired) return;
+  railTooltipsWired = true;
+
+  const sidebar = document.getElementById("sidebar");
+  const tooltip = document.getElementById("railTooltip");
+  if (!sidebar || !tooltip) return;
+
+  const selector = ".nav-item, .cmd-trigger, #themeToggleBtn, #openPrefsBtn, .sidebar-util-btn";
+  let activeEl = null;
+
+  const hideTooltip = () => {
+    activeEl = null;
+    tooltip.classList.remove("visible");
+    tooltip.setAttribute("aria-hidden", "true");
+  };
+
+  const showTooltipFor = (target) => {
+    if (
+      !document.documentElement.classList.contains("sidebar-collapsed") ||
+      window.innerWidth < 900
+    ) {
+      hideTooltip();
+      return;
+    }
+    const label = target.dataset.tooltip || target.getAttribute("title") || target.getAttribute("aria-label");
+    if (!label) {
+      hideTooltip();
+      return;
+    }
+    activeEl = target;
+    tooltip.textContent = label;
+    const rect = target.getBoundingClientRect();
+    tooltip.style.left = `${Math.round(rect.right + 10)}px`;
+    tooltip.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+    tooltip.classList.add("visible");
+    tooltip.setAttribute("aria-hidden", "false");
+  };
+
+  sidebar.addEventListener("pointerenter", (e) => {
+    const el = e.target.closest?.(selector);
+    if (el && sidebar.contains(el)) showTooltipFor(el);
+  }, true);
+
+  sidebar.addEventListener("pointerleave", (e) => {
+    const el = e.target.closest?.(selector);
+    if (el && el === activeEl) hideTooltip();
+  }, true);
+
+  sidebar.addEventListener("focusin", (e) => {
+    const el = e.target.closest?.(selector);
+    if (el && sidebar.contains(el)) showTooltipFor(el);
+  });
+
+  sidebar.addEventListener("focusout", hideTooltip);
+  sidebar.addEventListener("click", hideTooltip);
+  sidebar.querySelector(".sidebar-scroll")?.addEventListener("scroll", hideTooltip, { passive: true });
+  window.addEventListener("resize", hideTooltip, { passive: true });
 }
 
 export function syncTopbarPrimaryAction(currentView) {
@@ -91,7 +154,8 @@ export function renderSidebar(currentView, onSelectView) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `nav-item${currentView === `cat:${cat.id}` ? " active" : ""}`;
-    btn.title = cat.name;
+    btn.dataset.tooltip = `${cat.name} (${count})`;
+    btn.setAttribute("aria-label", cat.name);
     btn.innerHTML = `
       <svg class="icon nav-icon"><use href="${iconHref}"></use></svg>
       <span class="nav-item-text">${escapeHtml(cat.name)}</span>

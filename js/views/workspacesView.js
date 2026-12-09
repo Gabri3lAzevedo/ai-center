@@ -1,5 +1,5 @@
 /**
- * Vista de Workspaces Rápidos: lookups O(1) via Map e layout partilhado via utils.js.
+ * Vista de Workspaces Rápidos: lookups O(1), contagem filtrada e empty-state acionável.
  */
 
 import {
@@ -109,7 +109,6 @@ export function renderWorkspacesView({
   handlers,
 }) {
   titleEl.textContent = "Workspaces Rápidos";
-  subtitleEl.textContent = "Lança combinações de 2 a 4 ferramentas automaticamente alinhadas no ecrã.";
   if (searchInput) searchInput.placeholder = "Filtrar workspaces por nome, descrição ou ferramenta...";
 
   const q = query.trim().toLowerCase();
@@ -126,8 +125,29 @@ export function renderWorkspacesView({
     );
   });
 
+  const total = workspaces.length;
+  const noun = total === 1 ? "workspace" : "workspaces";
+  subtitleEl.textContent = q
+    ? `${filtered.length} de ${total} ${noun}`
+    : `${total} ${noun} multi-janela`;
+
   if (!filtered.length) {
-    root.innerHTML = '<div class="empty-state">Nenhum workspace encontrado. Cria um novo no botão "+ Workspace".</div>';
+    const box = document.createElement("div");
+    box.className = "empty-state";
+    const isFiltered = Boolean(q);
+    box.innerHTML = `
+      <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="${isFiltered ? "#i-search" : "#i-layout"}"></use></svg></span>
+      <strong class="empty-state-title">${isFiltered ? "Nenhum workspace corresponde à pesquisa" : "Sem workspaces configurados"}</strong>
+      <p class="empty-state-desc">${isFiltered ? "Limpa a pesquisa para ver todas as combinações guardadas." : "Agrupa 2 a 4 ferramentas para as abrir lado a lado num clique."}</p>
+      <div class="empty-state-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-empty-cta>${isFiltered ? "Limpar filtros" : "+ Workspace"}</button>
+      </div>
+    `;
+    box.querySelector("[data-empty-cta]").addEventListener("click", () => {
+      if (isFiltered) handlers.onClearFilters?.();
+      else handlers.onCreateNew?.();
+    });
+    root.appendChild(box);
     return;
   }
 

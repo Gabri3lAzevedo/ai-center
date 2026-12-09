@@ -1,5 +1,6 @@
 /**
- * Vista da Biblioteca de Prompts: lookups O(1), timer de cópia cancelável e variáveis dinâmicas.
+ * Vista da Biblioteca de Prompts: lookups O(1), contagem filtrada,
+ * empty-state acionável e variáveis dinâmicas.
  */
 
 import {
@@ -180,7 +181,6 @@ export function renderPromptsView({
   handlers,
 }) {
   titleEl.textContent = "Biblioteca de Prompts";
-  subtitleEl.textContent = "Prompts reutilizáveis com variáveis {{dinâmicas}}, cópia instantânea e abertura direta.";
   if (searchInput) searchInput.placeholder = "Filtrar prompts por título, categoria ou conteúdo...";
 
   const q = query.trim().toLowerCase();
@@ -214,6 +214,8 @@ export function renderPromptsView({
 
   root.appendChild(bar);
 
+  const hasFilter = Boolean(q) || promptCategoryFilter !== "all";
+
   let filtered = prompts.filter((p) => {
     if (promptCategoryFilter === "__pinned" && !p.pinned) return false;
     if (
@@ -233,13 +235,29 @@ export function renderPromptsView({
 
   filtered = [...filtered].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
 
+  const total = prompts.length;
+  const noun = total === 1 ? "prompt" : "prompts";
+  subtitleEl.textContent = hasFilter
+    ? `${filtered.length} de ${total} ${noun}`
+    : `${total} ${noun} · suporta {{variáveis}}`;
+
   if (!filtered.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent = prompts.length
-      ? "Nenhum prompt corresponde ao filtro atual."
-      : 'Nenhum prompt guardado. Clica em "+ Prompt" para criar o primeiro.';
-    root.appendChild(empty);
+    const box = document.createElement("div");
+    box.className = "empty-state";
+    const isFiltered = prompts.length > 0 && hasFilter;
+    box.innerHTML = `
+      <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="${isFiltered ? "#i-search" : "#i-terminal"}"></use></svg></span>
+      <strong class="empty-state-title">${isFiltered ? "Nenhum prompt corresponde ao filtro" : "Biblioteca de prompts vazia"}</strong>
+      <p class="empty-state-desc">${isFiltered ? "Limpa a pesquisa ou a categoria ativa para ver os restantes prompts." : "Guarda prompts reutilizáveis com {{variáveis}} para copiar e lançar rapidamente."}</p>
+      <div class="empty-state-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-empty-cta>${isFiltered ? "Limpar filtros" : "+ Prompt"}</button>
+      </div>
+    `;
+    box.querySelector("[data-empty-cta]").addEventListener("click", () => {
+      if (isFiltered) handlers.onClearFilters?.();
+      else handlers.onCreateNew?.();
+    });
+    root.appendChild(box);
     return;
   }
 

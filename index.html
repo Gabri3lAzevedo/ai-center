@@ -29,6 +29,9 @@
         if (accent === "custom" && /^#[0-9a-f]{6}$/i.test(p.customAccent || "")) {
           root.style.setProperty("--accent", p.customAccent);
         }
+        if (p.accentContrast === "#ffffff" || p.accentContrast === "#0b0d12") {
+          root.style.setProperty("--accent-contrast", p.accentContrast);
+        }
         root.setAttribute("data-width", p.contentWidth || "wide");
         if (p.density) root.setAttribute("data-density", p.density);
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
@@ -71,12 +74,14 @@
     <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7.5"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-alert-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></symbol>
     <symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="M18.5 16.5 19.3 19l2.5.8-2.5.8-.8 2.5-.8-2.5-2.5-.8 2.5-.8.8-2.5Z"/></symbol>
     <symbol id="i-github" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
   </svg>
 
   <div class="app-shell">
-    <div id="sidebarOverlay" class="sidebar-overlay hidden" aria-hidden="true"></div>
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
 
     <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
       <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-label="Minimizar ou maximizar barra lateral" title="Minimizar / maximizar barra lateral">
@@ -92,12 +97,12 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v2.8</span>
+              <span class="version-chip">v3.0</span>
             </div>
           </div>
         </div>
 
-        <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" title="Pesquisa rápida (Ctrl+K)">
+        <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" data-tooltip="Pesquisa rápida (Ctrl+K)" aria-label="Pesquisa rápida (Ctrl+K)">
           <span class="cmd-trigger-left">
             <svg class="icon"><use href="#i-search"></use></svg>
             <span class="cmd-label">Pesquisar</span>
@@ -106,22 +111,22 @@
         </button>
 
         <nav class="nav-section" aria-label="Secções principais">
-          <button class="nav-item active" data-view="all" type="button" title="Ferramentas">
+          <button class="nav-item active" data-view="all" type="button" data-tooltip="Ferramentas" aria-label="Ferramentas">
             <svg class="icon nav-icon"><use href="#i-grid"></use></svg>
             <span class="nav-item-text">Ferramentas</span>
             <span class="nav-count" id="countAll">0</span>
           </button>
-          <button class="nav-item" data-view="pinned" type="button" title="Fixadas">
+          <button class="nav-item" data-view="pinned" type="button" data-tooltip="Fixadas" aria-label="Fixadas">
             <svg class="icon nav-icon"><use href="#i-star"></use></svg>
             <span class="nav-item-text">Fixadas</span>
             <span class="nav-count" id="countPinned">0</span>
           </button>
-          <button class="nav-item" data-view="workspaces" type="button" title="Workspaces Rápidos">
+          <button class="nav-item" data-view="workspaces" type="button" data-tooltip="Workspaces Rápidos" aria-label="Workspaces Rápidos">
             <svg class="icon nav-icon"><use href="#i-layout"></use></svg>
             <span class="nav-item-text">Workspaces Rápidos</span>
             <span class="nav-count" id="countWorkspaces">0</span>
           </button>
-          <button class="nav-item" data-view="prompts" type="button" title="Biblioteca de Prompts">
+          <button class="nav-item" data-view="prompts" type="button" data-tooltip="Biblioteca de Prompts" aria-label="Biblioteca de Prompts">
             <svg class="icon nav-icon"><use href="#i-terminal"></use></svg>
             <span class="nav-item-text">Biblioteca de Prompts</span>
             <span class="nav-count" id="countPrompts">0</span>
@@ -146,7 +151,7 @@
           </div>
 
           <div class="sidebar-footer-row">
-            <button id="themeToggleBtn" class="btn btn-ghost btn-sm btn-full" type="button" title="Alternar tema claro ou escuro">
+            <button id="themeToggleBtn" class="btn btn-ghost btn-sm btn-full" type="button" data-tooltip="Alternar claro / escuro" aria-label="Alternar tema claro ou escuro">
               <span class="theme-icon" aria-hidden="true">
                 <svg class="icon when-dark"><use href="#i-sun"></use></svg>
                 <svg class="icon when-light"><use href="#i-moon"></use></svg>
@@ -156,19 +161,19 @@
                 <span class="when-light">Modo Escuro</span>
               </span>
             </button>
-            <button id="openPrefsBtn" class="icon-btn" type="button" aria-label="Preferências e Temas" title="Preferências (9 temas, cor de destaque e aspeto)">
+            <button id="openPrefsBtn" class="icon-btn" type="button" data-tooltip="Preferências e Temas" aria-label="Preferências e Temas">
               <svg class="icon"><use href="#i-settings"></use></svg>
             </button>
           </div>
 
           <div class="sidebar-data-actions" role="group" aria-label="Utilitários">
-            <button class="sidebar-util-btn" id="exportDataBtn" type="button" title="Exportar catalog.json" aria-label="Exportar catalog.json">
+            <button class="sidebar-util-btn" id="exportDataBtn" type="button" data-tooltip="Exportar catalog.json" title="Exportar catalog.json" aria-label="Exportar catalog.json">
               <svg class="icon"><use href="#i-download"></use></svg>
             </button>
-            <button class="sidebar-util-btn" id="importDataBtn" type="button" title="Importar catalog.json" aria-label="Importar catalog.json">
+            <button class="sidebar-util-btn" id="importDataBtn" type="button" data-tooltip="Importar catalog.json" title="Importar catalog.json" aria-label="Importar catalog.json">
               <svg class="icon"><use href="#i-upload"></use></svg>
             </button>
-            <a class="sidebar-util-btn" href="https://github.com/Gabri3lAzevedo/ai-center" target="_blank" rel="noopener noreferrer" title="Repositório GitHub" aria-label="Repositório GitHub">
+            <a class="sidebar-util-btn" href="https://github.com/Gabri3lAzevedo/ai-center" target="_blank" rel="noopener noreferrer" data-tooltip="Repositório GitHub" title="Repositório GitHub" aria-label="Repositório GitHub">
               <svg class="icon"><use href="#i-github"></use></svg>
             </a>
             <input type="file" id="importFileInput" accept="application/json,.json" hidden />
@@ -186,7 +191,7 @@
             </button>
             <div>
               <h1 class="page-title" id="viewTitle">Ferramentas</h1>
-              <p class="page-subtitle" id="viewSubtitle">Top 10 com atalhos automáticos 1–9 e 0 · arrasta para reorganizar.</p>
+              <p class="page-subtitle" id="viewSubtitle">A carregar catálogo...</p>
             </div>
           </div>
 
@@ -205,24 +210,6 @@
           </div>
           <div class="active-windows-controls">
             <button class="btn btn-danger-ghost btn-xs" id="closeAllWindowsBtn" type="button">Fechar Todas</button>
-          </div>
-        </section>
-
-        <section class="selection-bar hidden" id="selectionBar">
-          <div class="selection-info">
-            <strong id="selectionCount">0 selecionadas</strong>
-            <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
-          </div>
-          <div class="selection-controls">
-            <select id="adhocLayoutSelect" class="control-select select-sm" aria-label="Layout ad-hoc">
-              <option value="auto">Automático</option>
-              <option value="split-50">50% / 50%</option>
-              <option value="split-60-40">60% / 40%</option>
-              <option value="cols-3">3 Colunas</option>
-              <option value="grid-2x2">Grelha 2×2</option>
-            </select>
-            <button class="btn btn-primary btn-xs btn-pill" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
-            <button class="btn btn-outline btn-xs" id="clearSelectionBtn" type="button">Limpar</button>
           </div>
         </section>
 
@@ -247,15 +234,36 @@
               <option value="category">Por categoria</option>
             </select>
           </div>
+          <button type="button" class="btn btn-outline btn-sm btn-clear-filters hidden" id="clearFiltersBtn">
+            Limpar filtros
+          </button>
         </section>
 
         <div id="contentRoot" class="content-root"></div>
+
+        <section class="selection-bar hidden" id="selectionBar" aria-live="polite">
+          <div class="selection-info">
+            <strong id="selectionCount">0 selecionadas</strong>
+            <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
+          </div>
+          <div class="selection-controls">
+            <select id="adhocLayoutSelect" class="control-select select-sm" aria-label="Layout ad-hoc">
+              <option value="auto">Automático</option>
+              <option value="split-50">50% / 50%</option>
+              <option value="split-60-40">60% / 40%</option>
+              <option value="cols-3">3 Colunas</option>
+              <option value="grid-2x2">Grelha 2×2</option>
+            </select>
+            <button class="btn btn-primary btn-xs btn-pill" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
+            <button class="btn btn-outline btn-xs" id="clearSelectionBtn" type="button">Limpar</button>
+          </div>
+        </section>
       </main>
     </div>
   </div>
 
   <!-- Command Palette -->
-  <div class="modal-backdrop hidden" id="cmdModal" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
+  <div class="modal-backdrop hidden" id="cmdModal" role="dialog" aria-modal="true" aria-label="Pesquisa rápida e comandos">
     <div class="cmd-dialog">
       <div class="cmd-input-row">
         <svg class="icon"><use href="#i-search"></use></svg>
@@ -291,6 +299,7 @@
     </div>
   </div>
 
+  <div id="railTooltip" class="rail-tooltip" role="tooltip" aria-hidden="true"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
   <script type="module" src="js/main.js"></script>

@@ -62,6 +62,7 @@ import {
 } from "./modals.js";
 
 import {
+  initRailTooltips,
   renderSidebar,
   renderActiveWindows,
   renderSelectionBar,
@@ -96,7 +97,45 @@ function getLaunchMode() {
 
 function setMobileSidebar(open) {
   document.getElementById("sidebar").classList.toggle("open", open);
-  document.getElementById("sidebarOverlay").classList.toggle("hidden", !open);
+  const overlay = document.getElementById("sidebarOverlay");
+  overlay.classList.toggle("open", open);
+  overlay.setAttribute("aria-hidden", String(!open));
+}
+
+function syncClearFiltersButton() {
+  const btn = document.getElementById("clearFiltersBtn");
+  if (!btn) return;
+  const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
+  const hasActiveFilter =
+    Boolean(searchQuery.trim()) ||
+    (currentView === "all" && categoryFilter !== "all") ||
+    (isToolView && sortMode !== "default") ||
+    (currentView === "prompts" && promptCategoryFilter !== "all");
+  btn.classList.toggle("hidden", !hasActiveFilter);
+}
+
+function clearActiveFilters() {
+  searchQuery = "";
+  const searchInput = document.getElementById("inlineSearchInput");
+  if (searchInput) searchInput.value = "";
+
+  if (currentView === "all") {
+    categoryFilter = "all";
+    const catSelect = document.getElementById("categoryFilterSelect");
+    if (catSelect) catSelect.value = "all";
+  }
+
+  if (currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:")) {
+    sortMode = "default";
+    const sortSelect = document.getElementById("sortToolsSelect");
+    if (sortSelect) sortSelect.value = "default";
+  }
+
+  if (currentView === "prompts") {
+    promptCategoryFilter = "all";
+  }
+
+  renderContentOnly({ animate: true });
 }
 
 function handleOpenTool(tool, forceWeb = false) {
@@ -244,6 +283,7 @@ function renderContentOnly({ animate = false } = {}) {
   const searchInput = document.getElementById("inlineSearchInput");
 
   syncTopbarPrimaryAction(currentView);
+  syncClearFiltersButton();
   cleanupToolsView();
 
   root.innerHTML = "";
@@ -273,6 +313,8 @@ function renderContentOnly({ animate = false } = {}) {
         onLaunch: (ws, resolvedTools) => handleLaunchGroup(resolvedTools, ws.layout),
         onEdit: (ws) => openWorkspaceModal(ws),
         onDelete: (ws) => confirmDeleteWorkspace(ws),
+        onClearFilters: clearActiveFilters,
+        onCreateNew: () => openWorkspaceModal(null),
       },
     });
     return;
@@ -315,6 +357,8 @@ function renderContentOnly({ animate = false } = {}) {
         },
         onEdit: (prompt) => openPromptModal(prompt),
         onDelete: (prompt) => confirmDeletePrompt(prompt),
+        onClearFilters: clearActiveFilters,
+        onCreateNew: () => openPromptModal(null),
       },
     });
     return;
@@ -353,6 +397,12 @@ function renderContentOnly({ animate = false } = {}) {
         renderSelectionBar(selectedIds);
       },
       onCommitOrder: handleCommitToolOrder,
+      onClearFilters: clearActiveFilters,
+      onCreateNew: () => openToolModal(null),
+      onGoAllTools: () => {
+        currentView = "all";
+        renderAll({ animate: true });
+      },
     },
   });
 }
@@ -566,8 +616,11 @@ function wireEvents() {
   const debouncedSearchRender = debounce(() => renderContentOnly(), 120);
   document.getElementById("inlineSearchInput").addEventListener("input", (e) => {
     searchQuery = e.target.value;
+    syncClearFiltersButton();
     debouncedSearchRender();
   });
+
+  document.getElementById("clearFiltersBtn").addEventListener("click", clearActiveFilters);
 
   document.getElementById("categoryFilterSelect").addEventListener("change", (e) => {
     categoryFilter = e.target.value;
@@ -690,6 +743,7 @@ function wireEvents() {
 async function bootstrap() {
   applyPrefs(loadPrefs());
   wireEvents();
+  initRailTooltips();
 
   let firstRender = true;
   subscribe(() => {
