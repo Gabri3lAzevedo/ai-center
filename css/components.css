@@ -1052,3 +1052,73 @@ html[data-density="compact"] .tool-desc {
   .theme-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prefs-grid-2, .form-row-2, .checkbox-list { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   V2.2 · LOGOTIPOS OFICIAIS LOCAIS & DRAG-AND-DROP DE REORDENAÇÃO
+   ========================================================================== */
+
+.banner-logo-img {
+  width: 82px;
+  height: 82px;
+  max-width: 68%;
+  max-height: 72%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  transition: transform 0.24s var(--ease);
+}
+
+html[data-density="compact"] .banner-logo-img {
+  width: 62px;
+  height: 62px;
+}
+
+.tool-card:hover .banner-logo-img {
+  transform: scale(1.06);
+}
+
+.banner-svg-fallback {
+  display: inline-grid;
+  place-items: center;
+}
+
+.tool-card[draggable="true"] {
+  cursor: grab;
+}
+
+.tool-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.tool-card.is-dragging {
+  opacity: 0.38;
+  transform: scale(0.97);
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+body.is-reordering-tools .tool-card:not(.is-dragging):hover {
+  transform: none;
+}
+
+.tool-card.drag-over-before::after,
+.tool-card.drag-over-after::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tool-card.drag-over-before::after {
+  left: -8px;
+}
+
+.tool-card.drag-over-after::after {
+  right: -8px;
+}

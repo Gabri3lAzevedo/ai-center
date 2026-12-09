@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "categories": [
     {
       "id": "llm",
@@ -38,7 +38,8 @@
         "ia"
       ],
       "icon": "gemini",
-      "bannerBg": "#ffffff"
+      "bannerBg": "#ffffff",
+      "logo": "assets/logos/gemini.png"
     },
     {
       "id": "aistudio",
@@ -56,7 +57,8 @@
         "api"
       ],
       "icon": "aistudio",
-      "bannerBg": "#f2f4ff"
+      "bannerBg": "#f2f4ff",
+      "logo": "assets/logos/aistudio.png"
     },
     {
       "id": "claude",
@@ -73,7 +75,8 @@
         "escrita"
       ],
       "icon": "claude",
-      "bannerBg": "#f7e5d5"
+      "bannerBg": "#f7e5d5",
+      "logo": "assets/logos/claude.png"
     },
     {
       "id": "chatgpt",
@@ -90,7 +93,8 @@
         "comparacao"
       ],
       "icon": "chatgpt",
-      "bannerBg": "#e6f2ec"
+      "bannerBg": "#e6f2ec",
+      "logo": "assets/logos/chatgpt.png"
     },
     {
       "id": "notebooklm",
@@ -108,7 +112,8 @@
         "audio"
       ],
       "icon": "notebooklm",
-      "bannerBg": "#f5f5f5"
+      "bannerBg": "#f5f5f5",
+      "logo": "assets/logos/notebooklm.png"
     },
     {
       "id": "google-flow",
@@ -126,7 +131,8 @@
         "labs"
       ],
       "icon": "flow",
-      "bannerBg": "#edf4ff"
+      "bannerBg": "#0f172a",
+      "logo": "assets/logos/google-flow.png"
     },
     {
       "id": "google-docs",
@@ -143,7 +149,8 @@
         "documentos"
       ],
       "icon": "docs",
-      "bannerBg": "#f2f6fc"
+      "bannerBg": "#f2f6fc",
+      "logo": "assets/logos/google-docs.png"
     },
     {
       "id": "google-sheets",
@@ -160,7 +167,8 @@
         "tabelas"
       ],
       "icon": "sheets",
-      "bannerBg": "#ecf7ef"
+      "bannerBg": "#ecf7ef",
+      "logo": "assets/logos/google-sheets.png"
     },
     {
       "id": "deepseek",
@@ -177,7 +185,8 @@
         "raciocinio",
         "matematica",
         "codigo"
-      ]
+      ],
+      "logo": "assets/logos/deepseek.png"
     },
     {
       "id": "grok",
@@ -194,7 +203,8 @@
         "x",
         "tempo-real",
         "pesquisa"
-      ]
+      ],
+      "logo": "assets/logos/grok.png"
     },
     {
       "id": "gamma",
@@ -211,7 +221,8 @@
         "apresentacoes",
         "decks",
         "visual"
-      ]
+      ],
+      "logo": "assets/logos/gamma.png"
     },
     {
       "id": "google-slides",
@@ -228,7 +239,8 @@
         "google",
         "slides",
         "apresentacoes"
-      ]
+      ],
+      "logo": "assets/logos/google-slides.png"
     },
     {
       "id": "google-drive",
@@ -245,7 +257,8 @@
         "google",
         "nuvem",
         "ficheiros"
-      ]
+      ],
+      "logo": "assets/logos/google-drive.png"
     },
     {
       "id": "github",
@@ -263,7 +276,8 @@
         "repos",
         "copilot",
         "pages"
-      ]
+      ],
+      "logo": "assets/logos/github.png"
     },
     {
       "id": "antigravity",
@@ -283,7 +297,8 @@
         "ide",
         "agentes",
         "app"
-      ]
+      ],
+      "logo": "assets/logos/antigravity.png"
     },
     {
       "id": "zed",
@@ -303,7 +318,8 @@
         "rust",
         "codigo",
         "app"
-      ]
+      ],
+      "logo": "assets/logos/zed.png"
     }
   ],
   "workspaces": [

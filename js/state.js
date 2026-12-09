@@ -2,7 +2,7 @@ const STORAGE_KEY = "ai_center_state_v1";
 
 let defaultCatalog = null;
 let state = {
-  version: "2.1.0",
+  version: "2.2.0",
   categories: [],
   tools: [],
   workspaces: [],
@@ -30,9 +30,9 @@ function persistState() {
 }
 
 /**
- * Sincronização inteligente: se data/catalog.json tiver versão mais recente,
- * acrescenta novas categorias/ferramentas/metadados visuais (icon, bannerBg)
- * sem apagar personalizações locais do utilizador.
+ * Sincroniza novidades vindas de data/catalog.json sem apagar a ordem manual
+ * nem personalizações do utilizador guardadas em localStorage.
+ * Propaga sempre o campo "logo" quando existir no catalog.json.
  */
 function mergeRepoUpdates(saved, repo) {
   const merged = structuredClone(saved);
@@ -55,6 +55,10 @@ function mergeRepoUpdates(saved, repo) {
     const repoMatch = repoToolsById.get(t.id);
     if (!repoMatch) return t;
     const patched = { ...t };
+    if (repoMatch.logo && patched.logo !== repoMatch.logo) {
+      patched.logo = repoMatch.logo;
+      changed = true;
+    }
     if (!patched.icon && repoMatch.icon) { patched.icon = repoMatch.icon; changed = true; }
     if (!patched.bannerBg && repoMatch.bannerBg) { patched.bannerBg = repoMatch.bannerBg; changed = true; }
     if (!patched.protocolUrl && repoMatch.protocolUrl) { patched.protocolUrl = repoMatch.protocolUrl; changed = true; }
@@ -132,7 +136,7 @@ export function importCatalogJson(rawText) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
-    version: parsed.version || "2.1.0",
+    version: parsed.version || "2.2.0",
     categories: parsed.categories,
     tools: parsed.tools,
     workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
@@ -150,6 +154,49 @@ export function slugify(text) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "") || `item-${Date.now()}`
   );
+}
+
+/**
+ * Reordena uma ferramenta arrastada para antes ou depois da ferramenta alvo.
+ */
+export function reorderTool(draggedId, targetId, insertAfter = false) {
+  if (!draggedId || !targetId || draggedId === targetId) return false;
+  const fromIdx = state.tools.findIndex((t) => t.id === draggedId);
+  if (fromIdx < 0) return false;
+
+  const [moved] = state.tools.splice(fromIdx, 1);
+  let targetIdx = state.tools.findIndex((t) => t.id === targetId);
+  if (targetIdx < 0) {
+    state.tools.splice(fromIdx, 0, moved);
+    return false;
+  }
+
+  if (insertAfter) targetIdx += 1;
+  state.tools.splice(targetIdx, 0, moved);
+  persistState();
+  return true;
+}
+
+/**
+ * Materializa uma ordenação visual (ex.: A-Z) como nova ordem base antes de arrastar.
+ */
+export function commitToolOrder(orderedIds) {
+  const map = new Map(state.tools.map((t) => [t.id, t]));
+  const next = [];
+  const seen = new Set();
+
+  for (const id of orderedIds) {
+    const item = map.get(id);
+    if (item && !seen.has(id)) {
+      next.push(item);
+      seen.add(id);
+    }
+  }
+  for (const item of state.tools) {
+    if (!seen.has(item.id)) next.push(item);
+  }
+  state.tools = next;
+  persistState();
 }
 
 export function upsertTool(tool) {

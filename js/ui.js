@@ -19,6 +19,9 @@ const LAYOUT_LABELS = {
   "grid-2x2": "Grelha 2×2",
 };
 
+let draggedToolId = null;
+let lastDropTimestamp = 0;
+
 export function showToast(message, type = "info") {
   const stack = document.getElementById("toastStack");
   const el = document.createElement("div");
@@ -131,10 +134,21 @@ export function renderSelectionBar(selectedIds) {
   countEl.textContent = `${selectedIds.size} selecionadas`;
 }
 
-function createToolCard(tool, { isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }) {
+function clearDropIndicators() {
+  document.querySelectorAll(".tool-card.drag-over-before, .tool-card.drag-over-after").forEach((el) => {
+    el.classList.remove("drag-over-before", "drag-over-after");
+  });
+}
+
+function createToolCard(
+  tool,
+  { isSelected, visibleIds, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin, onReorder }
+) {
   const prefs = getPrefs();
   const card = document.createElement("article");
   card.className = `tool-card${isSelected ? " selected" : ""}`;
+  card.draggable = true;
+  card.dataset.toolId = tool.id;
 
   const domain = tool.isDesktopApp && tool.protocolUrl
     ? `${getDomain(tool.url)} · ${tool.protocolUrl}`
@@ -188,7 +202,7 @@ function createToolCard(tool, { isSelected, onOpen, onOpenWeb, onToggleSelect, o
       </div>
     </div>
 
-    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)}">
+    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (ou arrasta o cartão para reordenar)">
       ${renderToolBannerVisual(tool)}
     </div>
 
@@ -213,6 +227,17 @@ function createToolCard(tool, { isSelected, onOpen, onOpenWeb, onToggleSelect, o
     </div>
   `;
 
+  // Fallback de logotipo oficial local -> SVG/favicon
+  const localLogo = card.querySelector(".banner-logo-img");
+  const svgFallback = card.querySelector(".banner-svg-fallback");
+  if (localLogo && svgFallback) {
+    localLogo.addEventListener("error", () => {
+      localLogo.classList.add("hidden");
+      svgFallback.classList.remove("hidden");
+    });
+  }
+
+  // Fallback de favicon remoto -> iniciais
   const img = card.querySelector(".banner-favicon");
   const fallback = card.querySelector(".banner-fallback");
   if (img && fallback) {
@@ -222,8 +247,62 @@ function createToolCard(tool, { isSelected, onOpen, onOpenWeb, onToggleSelect, o
     });
   }
 
+  // Drag & Drop nativo para reordenar cartões
+  card.addEventListener("dragstart", (e) => {
+    if (e.target.closest("button, input, label, a")) {
+      e.preventDefault();
+      return;
+    }
+    draggedToolId = tool.id;
+    card.classList.add("is-dragging");
+    document.body.classList.add("is-reordering-tools");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", tool.id);
+    }
+  });
+
+  card.addEventListener("dragover", (e) => {
+    if (!draggedToolId || draggedToolId === tool.id) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+
+    const rect = card.getBoundingClientRect();
+    const isAfter = e.clientX > rect.left + rect.width / 2;
+    card.classList.toggle("drag-over-before", !isAfter);
+    card.classList.toggle("drag-over-after", isAfter);
+  });
+
+  card.addEventListener("dragleave", (e) => {
+    if (!card.contains(e.relatedTarget)) {
+      card.classList.remove("drag-over-before", "drag-over-after");
+    }
+  });
+
+  card.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const sourceId = draggedToolId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+    const rect = card.getBoundingClientRect();
+    const insertAfter = e.clientX > rect.left + rect.width / 2;
+    clearDropIndicators();
+    if (sourceId && sourceId !== tool.id && typeof onReorder === "function") {
+      lastDropTimestamp = Date.now();
+      onReorder(sourceId, tool.id, insertAfter, visibleIds);
+    }
+  });
+
+  card.addEventListener("dragend", () => {
+    draggedToolId = null;
+    card.classList.remove("is-dragging");
+    document.body.classList.remove("is-reordering-tools");
+    clearDropIndicators();
+  });
+
   const banner = card.querySelector("[data-action='banner-open']");
-  banner.addEventListener("click", () => onOpen(tool));
+  banner.addEventListener("click", () => {
+    if (Date.now() - lastDropTimestamp < 250) return;
+    onOpen(tool);
+  });
   banner.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -418,17 +497,17 @@ export function renderMainView({
 
   if (currentView === "pinned") {
     titleEl.textContent = "Fixadas";
-    subtitleEl.textContent = "Ferramentas prioritárias para acesso imediato.";
+    subtitleEl.textContent = "Ferramentas prioritárias · arrasta qualquer cartão para reordenar.";
     filteredTools = filteredTools.filter((t) => t.pinned);
   } else if (currentView.startsWith("cat:")) {
     const catId = currentView.slice(4);
     const cat = categories.find((c) => c.id === catId);
     titleEl.textContent = cat ? cat.name : "Categoria";
-    subtitleEl.textContent = "Ferramentas filtradas por categoria.";
+    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para reordenar.";
     filteredTools = filteredTools.filter((t) => t.category === catId);
   } else {
     titleEl.textContent = "Ferramentas";
-    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9 e seleção múltipla lado a lado.`;
+    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9, multi-janela e arrastar para reordenar.`;
     if (categoryFilter && categoryFilter !== "all") {
       filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
     }
@@ -444,12 +523,14 @@ export function renderMainView({
     return;
   }
 
+  const visibleIds = filteredTools.map((t) => t.id);
   const grid = document.createElement("div");
   grid.className = "cards-grid";
   filteredTools.forEach((tool) =>
     grid.appendChild(
       createToolCard(tool, {
         isSelected: selectedIds.has(tool.id),
+        visibleIds,
         ...handlers.tool,
       })
     )
@@ -543,13 +624,17 @@ export function openToolModal(tool = null) {
     </div>
     <div class="form-row-2">
       <div class="field">
-        <label for="toolTags">Tags (separadas por vírgula)</label>
-        <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
+        <label for="toolLogo">Caminho do logotipo (opcional)</label>
+        <input id="toolLogo" name="logo" value="${escapeHtml(tool?.logo || "")}" placeholder="assets/logos/nome.png" />
       </div>
       <div class="field">
         <label for="toolBannerBg">Fundo do cartão (Hero)</label>
         <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(tool?.bannerBg || "#f4f6fb")}" style="height:40px;padding:4px" />
       </div>
+    </div>
+    <div class="field">
+      <label for="toolTags">Tags (separadas por vírgula)</label>
+      <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
     </div>
     <div class="field">
       <label for="toolDesc">Descrição</label>
@@ -570,6 +655,7 @@ export function openToolModal(tool = null) {
       .map((s) => s.trim())
       .filter(Boolean);
     const protocolUrl = String(fd.get("protocolUrl") || "").trim();
+    const logoPath = String(fd.get("logo") || "").trim();
 
     upsertTool({
       id: tool?.id,
@@ -577,6 +663,7 @@ export function openToolModal(tool = null) {
       url: String(fd.get("url")).trim(),
       protocolUrl: protocolUrl || undefined,
       isDesktopApp: Boolean(protocolUrl),
+      logo: logoPath || undefined,
       category: String(fd.get("category")),
       shortcut: String(fd.get("shortcut") || "").trim(),
       color: tool?.color || "#2563eb",
@@ -726,9 +813,9 @@ export function openWindowHelpModal() {
   wrap.innerHTML = `
     <ul class="help-list">
       <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas web em simultâneo, o browser bloqueia a 2.ª janela por omissão. Permite sempre pop-ups para este domínio na barra de endereço.</li>
-      <li><strong>Apps Desktop (Antigravity / Zed):</strong> Cartões marcados com <code>APP</code> abrem a aplicação local via protocolo URI (<code>antigravity://</code>, <code>zed://</code>) se estiver instalada e registada no sistema. Usa o ícone de globo no cartão para abrir o site oficial.</li>
+      <li><strong>Apps Desktop (Antigravity / Zed):</strong> Cartões marcados com <code>APP</code> abrem a aplicação local via protocolo URI (<code>antigravity://</code>, <code>zed://</code>). Usa o ícone de globo no cartão para abrir o site oficial.</li>
+      <li><strong>Reordenar Ferramentas:</strong> Arrasta qualquer cartão de ferramenta para o local pretendido. A nova ordem é guardada localmente no browser (usa "Exportar" se quiseres sincronizar com <code>data/catalog.json</code>).</li>
       <li><strong>Controlo de Sessão:</strong> Todas as janelas web abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
-      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas no browser. Usa "Exportar" para gerar um novo <code>catalog.json</code> e substituir em <code>data/catalog.json</code>.</li>
     </ul>
   `;
   openEditorModal("Modo Multi-Janela & Apps Locais", wrap);
