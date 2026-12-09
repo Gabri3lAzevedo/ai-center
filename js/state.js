@@ -2,7 +2,7 @@ const STORAGE_KEY = "ai_center_state_v1";
 
 let defaultCatalog = null;
 let state = {
-  version: "1.0.0",
+  version: "2.1.0",
   categories: [],
   tools: [],
   workspaces: [],
@@ -29,6 +29,55 @@ function persistState() {
   notify();
 }
 
+/**
+ * Sincronização inteligente: se data/catalog.json tiver versão mais recente,
+ * acrescenta novas categorias/ferramentas/metadados visuais (icon, bannerBg)
+ * sem apagar personalizações locais do utilizador.
+ */
+function mergeRepoUpdates(saved, repo) {
+  const merged = structuredClone(saved);
+  let changed = false;
+
+  const catIds = new Set((merged.categories || []).map((c) => c.id));
+  for (const cat of repo.categories || []) {
+    if (!catIds.has(cat.id)) {
+      merged.categories.push(structuredClone(cat));
+      catIds.add(cat.id);
+      changed = true;
+    }
+  }
+
+  const repoToolsById = new Map((repo.tools || []).map((t) => [t.id, t]));
+  const existingToolIds = new Set();
+
+  merged.tools = (merged.tools || []).map((t) => {
+    existingToolIds.add(t.id);
+    const repoMatch = repoToolsById.get(t.id);
+    if (!repoMatch) return t;
+    const patched = { ...t };
+    if (!patched.icon && repoMatch.icon) { patched.icon = repoMatch.icon; changed = true; }
+    if (!patched.bannerBg && repoMatch.bannerBg) { patched.bannerBg = repoMatch.bannerBg; changed = true; }
+    if (!patched.protocolUrl && repoMatch.protocolUrl) { patched.protocolUrl = repoMatch.protocolUrl; changed = true; }
+    if (patched.isDesktopApp === undefined && repoMatch.isDesktopApp) { patched.isDesktopApp = true; changed = true; }
+    return patched;
+  });
+
+  for (const repoTool of repo.tools || []) {
+    if (!existingToolIds.has(repoTool.id)) {
+      merged.tools.push(structuredClone(repoTool));
+      existingToolIds.add(repoTool.id);
+      changed = true;
+    }
+  }
+
+  if (merged.version !== repo.version) {
+    merged.version = repo.version;
+    changed = true;
+  }
+
+  return { merged, changed };
+}
+
 export async function initState() {
   const response = await fetch("data/catalog.json", { cache: "no-store" });
   if (!response.ok) {
@@ -41,13 +90,18 @@ export async function initState() {
     try {
       const parsed = JSON.parse(savedState);
       if (Array.isArray(parsed.tools) && Array.isArray(parsed.categories)) {
-        state = {
-          version: parsed.version || defaultCatalog.version,
+        const base = {
+          version: parsed.version || "1.0.0",
           categories: parsed.categories,
           tools: parsed.tools,
           workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
           prompts: Array.isArray(parsed.prompts) ? parsed.prompts : [],
         };
+        const { merged, changed } = mergeRepoUpdates(base, defaultCatalog);
+        state = merged;
+        if (changed) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
         notify();
         return state;
       }
@@ -78,7 +132,7 @@ export function importCatalogJson(rawText) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
-    version: parsed.version || "1.0.0",
+    version: parsed.version || "2.1.0",
     categories: parsed.categories,
     tools: parsed.tools,
     workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],

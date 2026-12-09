@@ -106,8 +106,26 @@ function buildFeatures(rect) {
   ].join(",");
 }
 
-export function openTool(tool, { mode = "popup", rect = null } = {}) {
+export function launchProtocolUri(uri) {
+  const link = document.createElement("a");
+  link.href = uri;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+export function openTool(tool, { mode = "popup", rect = null, forceWeb = false } = {}) {
   pruneClosed();
+
+  // Aplicações Desktop locais via protocolo URI (ex.: zed://, antigravity://)
+  const targetUri = !forceWeb && tool.protocolUrl ? tool.protocolUrl : tool.url;
+  const isCustomProtocol = Boolean(targetUri) && !/^https?:\/\//i.test(targetUri);
+
+  if (isCustomProtocol) {
+    launchProtocolUri(targetUri);
+    return { ok: true, desktop: true, protocol: targetUri };
+  }
 
   const existing = activeWindows.get(tool.id);
   if (existing && existing.ref && !existing.ref.closed) {
@@ -128,10 +146,10 @@ export function openTool(tool, { mode = "popup", rect = null } = {}) {
   let winRef = null;
 
   if (mode === "tab") {
-    winRef = window.open(tool.url, targetName);
+    winRef = window.open(targetUri, targetName);
   } else {
     const finalRect = rect || computeRects(1)[0];
-    winRef = window.open(tool.url, targetName, buildFeatures(finalRect));
+    winRef = window.open(targetUri, targetName, buildFeatures(finalRect));
   }
 
   if (!winRef) {
@@ -144,20 +162,29 @@ export function openTool(tool, { mode = "popup", rect = null } = {}) {
 }
 
 export function launchGroup(tools, { layout = "auto", mode = "popup" } = {}) {
-  if (!tools.length) return { opened: 0, blocked: 0 };
+  if (!tools.length) return { opened: 0, blocked: 0, desktop: 0 };
 
-  const rects = computeRects(tools.length, layout);
+  const webTools = tools.filter((t) => !t.protocolUrl && /^https?:\/\//i.test(t.url || ""));
+  const desktopTools = tools.filter((t) => Boolean(t.protocolUrl) || !/^https?:\/\//i.test(t.url || ""));
+
+  const rects = computeRects(webTools.length || 1, layout);
   let opened = 0;
   let blocked = 0;
+  let desktop = 0;
 
-  tools.forEach((tool, idx) => {
+  webTools.forEach((tool, idx) => {
     const res = openTool(tool, { mode, rect: rects[idx] });
     if (res.ok) opened += 1;
     else if (res.blocked) blocked += 1;
   });
 
+  desktopTools.forEach((tool) => {
+    const res = openTool(tool, { mode });
+    if (res.ok) desktop += 1;
+  });
+
   emitChange();
-  return { opened, blocked };
+  return { opened, blocked, desktop };
 }
 
 export function focusToolWindow(toolId) {

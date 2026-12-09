@@ -64,9 +64,11 @@ function setMobileSidebar(open) {
   document.getElementById("sidebarOverlay").classList.toggle("hidden", !open);
 }
 
-function handleOpenTool(tool) {
-  const res = openTool(tool, { mode: getLaunchMode() });
-  if (res.blocked) {
+function handleOpenTool(tool, forceWeb = false) {
+  const res = openTool(tool, { mode: getLaunchMode(), forceWeb });
+  if (res.desktop) {
+    showToast(`A invocar app local ${tool.name} (${res.protocol})...`);
+  } else if (res.blocked) {
     showToast("Pop-up bloqueado pelo browser. Permite pop-ups para este domínio.", "warn");
   }
 }
@@ -76,14 +78,17 @@ function handleLaunchGroup(tools, layout = "auto") {
     showToast("Nenhuma ferramenta válida neste workspace.", "warn");
     return;
   }
-  const { opened, blocked } = launchGroup(tools, { layout, mode: getLaunchMode() });
+  const { opened, blocked, desktop } = launchGroup(tools, { layout, mode: getLaunchMode() });
   if (blocked > 0) {
     showToast(
       `Abertas ${opened}, bloqueadas ${blocked}. Permite pop-ups na barra de endereço para abrir várias janelas em simultâneo.`,
       "warn"
     );
   } else {
-    showToast(`Workspace lançado (${opened} ${opened === 1 ? "janela" : "janelas"}).`);
+    const parts = [];
+    if (opened) parts.push(`${opened} ${opened === 1 ? "janela" : "janelas"}`);
+    if (desktop) parts.push(`${desktop} app local`);
+    showToast(`Workspace lançado (${parts.join(" + ")}).`);
   }
 }
 
@@ -142,7 +147,8 @@ function renderAll() {
     selectedIds,
     handlers: {
       tool: {
-        onOpen: handleOpenTool,
+        onOpen: (tool) => handleOpenTool(tool, false),
+        onOpenWeb: (tool) => handleOpenTool(tool, true),
         onPin: (id) => togglePinTool(id),
         onEdit: (tool) => openToolModal(tool),
         onDelete: (tool) => {
@@ -167,7 +173,7 @@ function renderAll() {
         },
         onCopyAndOpen: async (prompt, tool) => {
           await copyText(prompt.content);
-          handleOpenTool(tool);
+          handleOpenTool(tool, false);
           showToast(`Prompt copiado e ${tool.name} aberto.`);
         },
         onEdit: (prompt) => openPromptModal(prompt),
@@ -177,7 +183,6 @@ function renderAll() {
   });
 }
 
-/* Command Palette */
 function buildPaletteItems(query) {
   const { tools, workspaces, prompts } = getState();
   const q = query.trim().toLowerCase();
@@ -191,10 +196,10 @@ function buildPaletteItems(query) {
       (tool.tags || []).some((t) => t.toLowerCase().includes(q))
     ) {
       items.push({
-        type: tool.shortcut ? `Tecla ${tool.shortcut}` : "Ferramenta",
+        type: tool.isDesktopApp ? "App Local" : tool.shortcut ? `Tecla ${tool.shortcut}` : "Ferramenta",
         title: tool.name,
-        subtitle: tool.url,
-        run: () => handleOpenTool(tool),
+        subtitle: tool.protocolUrl || tool.url,
+        run: () => handleOpenTool(tool, false),
       });
     }
   });
@@ -296,7 +301,6 @@ function wireEvents() {
   });
 
   document.getElementById("mobileMenuBtn").addEventListener("click", () => setMobileSidebar(true));
-  document.getElementById("closeSidebarMobileBtn").addEventListener("click", () => setMobileSidebar(false));
   document.getElementById("sidebarOverlay").addEventListener("click", () => setMobileSidebar(false));
 
   document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {
@@ -307,9 +311,7 @@ function wireEvents() {
     });
   });
 
-  document.getElementById("themeToggleBtn").addEventListener("click", () => {
-    toggleDarkLight();
-  });
+  document.getElementById("themeToggleBtn").addEventListener("click", () => toggleDarkLight());
 
   document.getElementById("openPrefsBtn").addEventListener("click", () => {
     setMobileSidebar(false);
@@ -439,7 +441,7 @@ async function bootstrap() {
     },
     onLaunchByNumber: (digit) => {
       const tool = getState().tools.find((t) => String(t.shortcut) === digit);
-      if (tool) handleOpenTool(tool);
+      if (tool) handleOpenTool(tool, false);
     },
     isModalOpen: isAnyModalOpen,
   });

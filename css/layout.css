@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v2.0 · Layout, Sidebar Colapsável (Modo Carril) & Responsivo
+   AI Center v2.1 · Layout, Sidebar com Glow + Seta Colapsável (Sem Cruz)
    ========================================================================== */
 
 .app-shell {
@@ -15,8 +15,8 @@
   width: var(--sidebar-width);
   border-right: 1px solid var(--border-color);
   background:
-    radial-gradient(120% 220px at 50% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
-    radial-gradient(120% 200px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%),
+    radial-gradient(125% 240px at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    radial-gradient(125% 220px at 50% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
     var(--sidebar-base);
   transition: width 0.26s var(--ease), transform 0.26s var(--ease), visibility 0.26s;
 }
@@ -35,13 +35,13 @@
 .sidebar-toggle {
   position: absolute;
   top: 50%;
-  right: -10px;
+  right: -11px;
   z-index: 2;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 38px;
+  width: 22px;
+  height: 40px;
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 7px;
@@ -93,10 +93,10 @@
 }
 
 .brand-logo-wrap {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -130,37 +130,31 @@
 .version-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.08rem 0.44rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface-alt);
-  color: var(--text-muted);
+  background: var(--accent);
+  color: var(--accent-contrast);
   font-family: var(--font-mono);
-  font-size: 0.65rem;
-  font-weight: 650;
+  font-size: 0.64rem;
+  font-weight: 700;
   line-height: 1.3;
   flex-shrink: 0;
 }
 
-.nav-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
+.nav-section,
 .nav-dynamic {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.22rem;
 }
 
 .nav-label {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
-  padding: 0.2rem 0.6rem 0.15rem;
+  padding: 0.3rem 0.6rem 0.15rem;
 }
 
 .nav-item {
@@ -170,7 +164,7 @@
   align-items: center;
   gap: 0.6rem;
   min-height: 38px;
-  padding: 0.48rem 0.62rem;
+  padding: 0.48rem 0.65rem;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -188,15 +182,19 @@
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface));
   border-color: var(--accent-border);
-  color: var(--accent-text);
+  color: var(--text-primary);
   font-weight: 650;
 }
 
+.nav-item.active .nav-icon {
+  color: var(--accent-text);
+}
+
 .nav-icon {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
 }
 
@@ -210,15 +208,17 @@
 
 .nav-count {
   flex-shrink: 0;
-  min-width: 24px;
-  padding: 0.06rem 0.42rem;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 0.4rem;
   border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
   background: var(--bg-surface-alt);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 700;
-  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -267,21 +267,25 @@
 }
 
 .mobile-only {
-  display: none;
+  display: none !important;
 }
 
 .main-content {
   width: 100%;
-  max-width: 1220px;
+  max-width: 1460px;
   margin: 0 auto;
-  padding: 1.65rem 2rem 3.2rem;
+  padding: 1.55rem 2rem 3.2rem;
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
 }
 
+html[data-width="normal"] .main-content {
+  max-width: 1240px;
+}
+
 html[data-width="wide"] .main-content {
-  max-width: 1460px;
+  max-width: 1480px;
 }
 
 html[data-width="full"] .main-content {
@@ -303,16 +307,16 @@ html[data-width="full"] .main-content {
 }
 
 .page-title {
-  font-size: 1.6rem;
+  font-size: 1.65rem;
   font-weight: 800;
   letter-spacing: -0.028em;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
 .page-subtitle {
-  margin-top: 0.2rem;
+  margin-top: 0.22rem;
   color: var(--text-muted);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
 .topbar-actions {
@@ -328,48 +332,27 @@ html[data-width="full"] .main-content {
   gap: 1.35rem;
 }
 
-.section-block {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.section-title {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-}
-
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 0.95rem;
 }
 
 html[data-density="compact"] .cards-grid {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+  gap: 0.72rem;
 }
 
 .workspaces-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 0.85rem;
+  gap: 0.9rem;
 }
 
 .prompts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 0.85rem;
+  gap: 0.9rem;
 }
 
 /* ==================== MODO CARRIL (SIDEBAR RECOLHIDA DESKTOP) ==================== */
@@ -436,8 +419,9 @@ html[data-density="compact"] .cards-grid {
     top: 2px;
     right: 3px;
     min-width: 17px;
+    height: 16px;
     padding: 0 0.25rem;
-    font-size: 0.6rem;
+    font-size: 0.58rem;
   }
 
   .sidebar-collapsed .sidebar-footer {
@@ -463,7 +447,7 @@ html[data-density="compact"] .cards-grid {
 /* ==================== RESPONSIVO MOBILE / TABLET ==================== */
 @media (max-width: 899.98px) {
   .sidebar {
-    width: min(var(--sidebar-width), 86vw);
+    width: min(var(--sidebar-width), 84vw);
     transform: translateX(-100%);
     visibility: hidden;
   }
@@ -479,7 +463,7 @@ html[data-density="compact"] .cards-grid {
   }
 
   .mobile-only {
-    display: inline-flex;
+    display: inline-flex !important;
   }
 
   .main-wrapper {
