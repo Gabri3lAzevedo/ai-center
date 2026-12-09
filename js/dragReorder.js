@@ -1,16 +1,16 @@
 /**
- * Motor de Reordenação Fluida (Pointer Events + FLIP + Auto-Scroll)
- * - Arrasto suave sem ghost nativo do browser
- * - Auto-scroll automático junto às margens superior/inferior + suporte a roda do rato/trackpad
- * - Animação FLIP em tempo real: ao passar sobre outra caixa, os cartões deslizam suavemente
- * - Animação de assentamento ao largar + cancelamento limpo com Esc
+ * Motor de Reordenação Fluida (Pointer Events + FLIP + Auto-Scroll + rAF Batching)
+ * - Agrupa pointermove em requestAnimationFrame (evita thrashing em ratos 1000Hz)
+ * - Elimina múltiplos reflows síncronos em loop ao atualizar badges 1–0
+ * - Bloqueia novo drag durante o assentamento (200ms) e expõe cleanup() para desmontagem segura
  */
+
+import { TOP_SHORTCUT_KEYS } from "./utils.js";
 
 const DRAG_THRESHOLD = 7;
 const EDGE_ZONE = 115;
 const MAX_SCROLL_SPEED = 22;
 const SWAP_COOLDOWN_MS = 135;
-const SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
 let lastDragEndTs = 0;
 
@@ -19,35 +19,48 @@ export function wasRecentlyDragged() {
 }
 
 export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrder }) {
-  if (!grid) return;
+  if (!grid) return () => {};
 
   let session = null;
-  let rafId = null;
+  let scrollRafId = null;
+  let moveRafId = null;
+  let settleTimerId = null;
+  let isSettling = false;
   let lastSwapTs = 0;
   const cleanupTimers = new WeakMap();
 
-  function cancelSession(restoreOriginal = false) {
-    if (!session) return;
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-
-    const s = session;
-    session = null;
-
+  function detachWindowListeners() {
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);
     window.removeEventListener("pointercancel", onPointerCancel);
     window.removeEventListener("scroll", onWindowScroll, true);
     window.removeEventListener("keydown", onKeyDown);
+  }
+
+  function stopLoops() {
+    if (scrollRafId !== null) {
+      cancelAnimationFrame(scrollRafId);
+      scrollRafId = null;
+    }
+    if (moveRafId !== null) {
+      cancelAnimationFrame(moveRafId);
+      moveRafId = null;
+    }
+  }
+
+  function cancelSession(restoreOriginal = false, immediate = false) {
+    if (!session) return;
+    stopLoops();
+    detachWindowListeners();
+
+    const s = session;
+    session = null;
 
     if (!s.active) return;
 
     document.body.classList.remove("is-reordering-tools");
 
-    if (restoreOriginal) {
-      // Repõe a ordem inicial antes de animar de volta
+    if (restoreOriginal && grid.isConnected) {
       const byId = new Map(Array.from(grid.children).map((el) => [el.dataset.toolId, el]));
       s.initialOrder.forEach((id) => {
         const node = byId.get(id);
@@ -56,18 +69,28 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
       if (liveShortcuts) refreshLiveShortcutBadges(grid, s.ghost, s.card);
     }
 
-    const targetRect = s.card.getBoundingClientRect();
     const ghost = s.ghost;
+    if (immediate || !grid.isConnected) {
+      if (ghost) ghost.remove();
+      s.card.classList.remove("tool-card-placeholder");
+      isSettling = false;
+      return;
+    }
+
+    isSettling = true;
+    const targetRect = s.card.getBoundingClientRect();
     ghost.classList.remove("is-lifted");
     ghost.classList.add("is-settling");
     ghost.style.transform = `translate3d(${targetRect.left}px, ${targetRect.top}px, 0) scale(1)`;
 
-    const finalize = () => {
+    settleTimerId = setTimeout(() => {
+      settleTimerId = null;
+      isSettling = false;
       ghost.remove();
       s.card.classList.remove("tool-card-placeholder");
       lastDragEndTs = Date.now();
 
-      if (!restoreOriginal) {
+      if (!restoreOriginal && grid.isConnected) {
         const finalOrder = Array.from(grid.children)
           .map((el) => el.dataset.toolId)
           .filter(Boolean);
@@ -78,23 +101,10 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
           onCommitOrder(finalOrder);
         }
       }
-    };
-
-    setTimeout(finalize, 200);
+    }, 200);
   }
 
-  function refreshLiveShortcutBadges(container, ghostEl, placeholderCard) {
-    const cards = Array.from(container.children);
-    cards.forEach((el, idx) => {
-      const key = idx < SHORTCUT_KEYS.length ? SHORTCUT_KEYS[idx] : "";
-      updateCardShortcutBadge(el, key);
-      if (el === placeholderCard && ghostEl) {
-        updateCardShortcutBadge(ghostEl, key);
-      }
-    });
-  }
-
-  function updateCardShortcutBadge(cardEl, key) {
+  function applyShortcutText(cardEl, key, changedKbds) {
     const topActions = cardEl.querySelector(".tool-top-actions");
     if (!topActions) return;
     let kbd = topActions.querySelector("kbd.shortcut-kbd");
@@ -111,8 +121,25 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
       kbd.textContent = key;
       kbd.title = `Atalho de teclado (${key})`;
       kbd.classList.remove("kbd-pop");
-      void kbd.offsetWidth;
-      kbd.classList.add("kbd-pop");
+      changedKbds.push(kbd);
+    }
+  }
+
+  function refreshLiveShortcutBadges(container, ghostEl, placeholderCard) {
+    const cards = Array.from(container.children);
+    const changedKbds = [];
+
+    cards.forEach((el, idx) => {
+      const key = idx < TOP_SHORTCUT_KEYS.length ? TOP_SHORTCUT_KEYS[idx] : "";
+      applyShortcutText(el, key, changedKbds);
+      if (el === placeholderCard && ghostEl) {
+        applyShortcutText(ghostEl, key, changedKbds);
+      }
+    });
+
+    if (changedKbds.length) {
+      void container.offsetWidth;
+      changedKbds.forEach((kbd) => kbd.classList.add("kbd-pop"));
     }
   }
 
@@ -151,7 +178,6 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     });
 
     if (movedEls.length) {
-      // Force single layout reflow for batch FLIP
       void grid.offsetHeight;
       movedEls.forEach((el) => {
         el.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
@@ -198,7 +224,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
 
   function autoScrollLoop() {
     if (!session || !session.active) {
-      rafId = null;
+      scrollRafId = null;
       return;
     }
 
@@ -222,7 +248,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
       }
     }
 
-    rafId = requestAnimationFrame(autoScrollLoop);
+    scrollRafId = requestAnimationFrame(autoScrollLoop);
   }
 
   function activateDrag(e) {
@@ -253,7 +279,16 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     s.card.classList.add("tool-card-placeholder");
     document.body.classList.add("is-reordering-tools");
 
-    rafId = requestAnimationFrame(autoScrollLoop);
+    scrollRafId = requestAnimationFrame(autoScrollLoop);
+  }
+
+  function flushPointerMove() {
+    moveRafId = null;
+    if (!session || !session.active || !session.ghost) return;
+    const x = session.lastClientX - session.offsetX;
+    const y = session.lastClientY - session.offsetY;
+    session.ghost.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.03)`;
+    checkSwapAtPoint(session.lastClientX, session.lastClientY);
   }
 
   function onPointerMove(e) {
@@ -268,15 +303,14 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     }
 
     e.preventDefault();
-    const x = e.clientX - session.offsetX;
-    const y = e.clientY - session.offsetY;
-    session.ghost.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.03)`;
-    checkSwapAtPoint(e.clientX, e.clientY);
+    if (moveRafId === null) {
+      moveRafId = requestAnimationFrame(flushPointerMove);
+    }
   }
 
   function onWindowScroll() {
-    if (session && session.active) {
-      checkSwapAtPoint(session.lastClientX, session.lastClientY);
+    if (session && session.active && moveRafId === null) {
+      moveRafId = requestAnimationFrame(flushPointerMove);
     }
   }
 
@@ -297,7 +331,8 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     }
   }
 
-  grid.addEventListener("pointerdown", (e) => {
+  function onPointerDown(e) {
+    if (isSettling || session) return;
     if (e.button !== 0) return;
     if (e.target.closest("button, input, label, a, select, textarea")) return;
     const card = e.target.closest(".tool-card");
@@ -323,5 +358,21 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("scroll", onWindowScroll, true);
     window.addEventListener("keydown", onKeyDown);
-  });
+  }
+
+  grid.addEventListener("pointerdown", onPointerDown);
+
+  return function cleanup() {
+    grid.removeEventListener("pointerdown", onPointerDown);
+    if (settleTimerId !== null) {
+      clearTimeout(settleTimerId);
+      settleTimerId = null;
+    }
+    if (session) {
+      cancelSession(false, true);
+    }
+    document.querySelectorAll(".tool-card-ghost").forEach((el) => el.remove());
+    document.body.classList.remove("is-reordering-tools");
+    isSettling = false;
+  };
 }

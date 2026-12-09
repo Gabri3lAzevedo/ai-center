@@ -1,0 +1,251 @@
+/**
+ * Vista de Ferramentas: filtragem, ordenação, drag-and-drop com cleanup e seleção pontual.
+ */
+
+import { getPrefs } from "../prefs.js";
+import {
+  escapeHtml,
+  getDomain,
+  isLocalhostUrl,
+  isSafeWebUrl,
+  sanitizeCssColor,
+} from "../utils.js";
+import { renderToolBannerVisual, bindLogoFallbacks } from "../brandIcons.js";
+import { attachGridDragReorder, wasRecentlyDragged } from "../dragReorder.js";
+
+let activeDragCleanup = null;
+
+export function cleanupToolsView() {
+  if (typeof activeDragCleanup === "function") {
+    activeDragCleanup();
+    activeDragCleanup = null;
+  }
+}
+
+export function updateToolCardSelectionDom(toolId, isSelected) {
+  const card = document.querySelector(`.tool-card[data-tool-id="${CSS.escape(toolId)}"]`);
+  if (!card) return;
+  card.classList.toggle("selected", isSelected);
+  const checkbox = card.querySelector("input[type='checkbox']");
+  if (checkbox) checkbox.checked = isSelected;
+}
+
+export function clearToolSelectionsDom() {
+  document.querySelectorAll(".tool-card.selected").forEach((card) => {
+    card.classList.remove("selected");
+    const cb = card.querySelector("input[type='checkbox']");
+    if (cb) cb.checked = false;
+  });
+}
+
+function sortToolsList(list, sortMode) {
+  const copy = [...list];
+  if (sortMode === "pinned") {
+    return copy.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || a.name.localeCompare(b.name, "pt"));
+  }
+  if (sortMode === "az") {
+    return copy.sort((a, b) => a.name.localeCompare(b.name, "pt"));
+  }
+  if (sortMode === "category") {
+    return copy.sort((a, b) => (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name, "pt"));
+  }
+  return copy;
+}
+
+function createToolCard(
+  tool,
+  { index, isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }
+) {
+  const prefs = getPrefs();
+  const card = document.createElement("article");
+  card.className = `tool-card${isSelected ? " selected" : ""}`;
+  card.dataset.toolId = tool.id;
+  card.style.setProperty("--i", String(index));
+
+  const domainStr = getDomain(tool.url, { includePort: true });
+  const domain = tool.isDesktopApp && tool.protocolUrl
+    ? `${domainStr} · ${tool.protocolUrl}`
+    : domainStr;
+
+  const bannerBg = sanitizeCssColor(tool.bannerBg, "#f4f6fb");
+
+  const tagsHtml =
+    prefs.showTags && (tool.tags || []).length
+      ? `<div class="tool-tags">${(tool.tags || [])
+          .slice(0, 4)
+          .map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`)
+          .join("")}</div>`
+      : "";
+
+  const descHtml = prefs.showDescriptions
+    ? `<p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>`
+    : "";
+
+  const shortcutHtml = tool.shortcut
+    ? `<kbd class="shortcut-kbd" title="Atalho de teclado (${escapeHtml(tool.shortcut)})">${escapeHtml(tool.shortcut)}</kbd>`
+    : "";
+
+  const badgeLabel = isLocalhostUrl(tool.url) ? "Local" : "App";
+  const desktopBadge = tool.isDesktopApp
+    ? `<span class="desktop-pill" title="Lançado via protocolo local (${escapeHtml(tool.protocolUrl || "URI")})">${badgeLabel}</span>`
+    : "";
+
+  const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && isSafeWebUrl(tool.url)
+    ? `<button type="button" class="card-icon-btn" data-action="open-web" title="Abrir diretamente no browser (${escapeHtml(domainStr)})" aria-label="Abrir no browser">
+         <svg class="icon"><use href="#i-globe"></use></svg>
+       </button>`
+    : "";
+
+  const pinClass = tool.pinned ? "card-icon-btn pinned" : "card-icon-btn";
+
+  card.innerHTML = `
+    <div class="tool-card-top">
+      <div class="tool-title-wrap">
+        <div class="tool-name-row">
+          <h3 class="tool-name">${escapeHtml(tool.name)}</h3>
+          ${desktopBadge}
+        </div>
+        <div class="tool-domain" title="${escapeHtml(domain)}">${escapeHtml(domain)}</div>
+      </div>
+      <div class="tool-top-actions">
+        ${shortcutHtml}
+        <button type="button" class="${pinClass}" data-action="pin" title="${tool.pinned ? "Desafixar ferramenta" : "Fixar ferramenta"}" aria-label="Fixar ferramenta">
+          <svg class="icon"><use href="${tool.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="tool-banner" style="--banner-bg:${bannerBg}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
+      ${renderToolBannerVisual(tool)}
+    </div>
+
+    ${descHtml}
+    ${tagsHtml}
+
+    <div class="tool-card-footer">
+      <label class="select-toggle" title="Selecionar 2 ou mais ferramentas para abrir lado a lado">
+        <input type="checkbox" ${isSelected ? "checked" : ""} />
+        <span>Multi</span>
+      </label>
+      <div class="card-btn-group">
+        ${webFallbackBtn}
+        <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+        </button>
+        <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="open">
+          <span>Abrir</span>
+          <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+        </button>
+      </div>
+    </div>
+  `;
+
+  const banner = card.querySelector("[data-action='banner-open']");
+  banner.addEventListener("click", () => {
+    if (wasRecentlyDragged()) return;
+    onOpen(tool);
+  });
+  banner.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpen(tool);
+    }
+  });
+
+  card.querySelector("[data-action='open']").addEventListener("click", () => onOpen(tool));
+  const webBtn = card.querySelector("[data-action='open-web']");
+  if (webBtn) webBtn.addEventListener("click", () => onOpenWeb(tool));
+  card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(tool.id));
+  card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(tool));
+  card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(tool));
+  card.querySelector("input[type='checkbox']").addEventListener("change", () => onToggleSelect(tool.id));
+
+  return card;
+}
+
+export function renderToolsView({
+  root,
+  titleEl,
+  subtitleEl,
+  searchInput,
+  currentView,
+  query,
+  categoryFilter,
+  sortMode,
+  selectedIds,
+  animate,
+  categories,
+  tools,
+  handlers,
+}) {
+  cleanupToolsView();
+  if (searchInput) searchInput.placeholder = "Filtrar por nome, domínio, categoria ou tag...";
+
+  const q = query.trim().toLowerCase();
+  const matchesTool = (t) => {
+    if (!q) return true;
+    return (
+      t.name.toLowerCase().includes(q) ||
+      (t.description || "").toLowerCase().includes(q) ||
+      t.url.toLowerCase().includes(q) ||
+      (t.tags || []).some((tag) => tag.toLowerCase().includes(q))
+    );
+  };
+
+  let filteredTools = tools.filter(matchesTool);
+
+  if (currentView === "pinned") {
+    titleEl.textContent = "Fixadas";
+    subtitleEl.textContent = "Ferramentas prioritárias · arrasta para reorganizar e mantém scroll fluido.";
+    filteredTools = filteredTools.filter((t) => t.pinned);
+  } else if (currentView.startsWith("cat:")) {
+    const catId = currentView.slice(4);
+    const cat = categories.find((c) => c.id === catId);
+    titleEl.textContent = cat ? cat.name : "Categoria";
+    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para reorganizar.";
+    filteredTools = filteredTools.filter((t) => t.category === catId);
+  } else {
+    titleEl.textContent = "Ferramentas";
+    subtitleEl.textContent = `${tools.length} ferramentas · top 10 com atalhos automáticos 1–9 e 0 · arrasta para reorganizar.`;
+    if (categoryFilter && categoryFilter !== "all") {
+      filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
+    }
+  }
+
+  filteredTools = sortToolsList(filteredTools, sortMode);
+
+  if (!filteredTools.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "Nenhuma ferramenta corresponde ao filtro atual.";
+    root.appendChild(empty);
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
+  const frag = document.createDocumentFragment();
+  filteredTools.forEach((tool, idx) =>
+    frag.appendChild(
+      createToolCard(tool, {
+        index: idx,
+        isSelected: selectedIds.has(tool.id),
+        ...handlers,
+      })
+    )
+  );
+  grid.appendChild(frag);
+  bindLogoFallbacks(grid);
+  root.appendChild(grid);
+
+  const isLiveTopShortcuts =
+    currentView === "all" && !q && (!categoryFilter || categoryFilter === "all") && sortMode === "default";
+
+  activeDragCleanup = attachGridDragReorder(grid, {
+    liveShortcuts: isLiveTopShortcuts,
+    onCommitOrder: (finalOrderedIds) => handlers.onCommitOrder(finalOrderedIds),
+  });
+}

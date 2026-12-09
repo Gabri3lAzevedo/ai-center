@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v2.3)
+AI Center — Utilitário CLI Local (manage.py v2.7)
 
 Comandos:
-    python3 manage.py serve [--port 8080] [--no-open]
+    python3 manage.py serve [--port 8090] [--no-open]
     python3 manage.py validate
     python3 manage.py list
     python3 manage.py add-tool --name "Perplexity" --url "https://www.perplexity.ai/" --category llm
@@ -24,18 +24,44 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import socketserver
 import stat
 import subprocess
 import sys
+import tempfile
+import unicodedata
+import urllib.parse
 import webbrowser
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT_DIR / "data" / "catalog.json"
 
-DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado (logs em /tmp/deadliner.log).\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport tempfile\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = Path(tempfile.gettempdir()) / "deadliner.log"\n    log_fh = log_path.open("a", encoding="utf-8")\n\n    kwargs: dict = {\n        "stdin": subprocess.DEVNULL,\n        "stdout": log_fh,\n        "stderr": subprocess.STDOUT,\n        "cwd": str(cwd) if cwd else None,\n        "close_fds": True,\n    }\n\n    if platform.system() == "Windows":\n        kwargs["creationflags"] = (\n            getattr(subprocess, "CREATE_NO_WINDOW", 0)\n            | getattr(subprocess, "DETACHED_PROCESS", 0)\n            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n        )\n    else:\n        kwargs["start_new_session"] = True\n\n    subprocess.Popen(argv, **kwargs)\n    log_fh.close()\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
+TOP_SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+VALID_LAYOUTS = {"auto", "split-50", "split-60-40", "cols-3", "grid-2x2"}
+ALLOWED_DESKTOP_PROTOCOLS = {
+    "vscode",
+    "vscode-insiders",
+    "zed",
+    "claude",
+    "antigravity",
+    "deadliner",
+    "obsidian",
+    "cursor",
+    "windsurf",
+    "figma",
+    "notion",
+    "slack",
+    "discord",
+    "linear",
+    "spotify",
+}
+HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado.\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef get_log_path() -> Path:\n    if platform.system() == "Windows":\n        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"\n    else:\n        base = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "ai-center"\n    base.mkdir(parents=True, exist_ok=True, mode=0o700)\n    return base / "deadliner.log"\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = get_log_path()\n    with log_path.open("a", encoding="utf-8") as log_fh:\n        kwargs: dict = {\n            "stdin": subprocess.DEVNULL,\n            "stdout": log_fh,\n            "stderr": subprocess.STDOUT,\n            "cwd": str(cwd) if cwd else None,\n            "close_fds": True,\n        }\n\n        if platform.system() == "Windows":\n            kwargs["creationflags"] = (\n                getattr(subprocess, "CREATE_NO_WINDOW", 0)\n                | getattr(subprocess, "DETACHED_PROCESS", 0)\n                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n            )\n        else:\n            kwargs["start_new_session"] = True\n\n        subprocess.Popen(argv, **kwargs)\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
 
 class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
@@ -51,6 +77,16 @@ class NoCacheHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+def resolve_within_root(rel_path: str) -> Path:
+    if not rel_path or rel_path.startswith("/") or ".." in Path(rel_path).parts:
+        raise ValueError(f"Caminho fora do projeto: {rel_path}")
+    root_resolved = ROOT_DIR.resolve()
+    candidate = (root_resolved / rel_path).resolve()
+    if not candidate.is_relative_to(root_resolved):
+        raise ValueError(f"Path traversal detetado: {rel_path}")
+    return candidate
+
+
 def load_catalog() -> dict:
     if not CATALOG_PATH.exists():
         sys.exit(f"[ERRO] Ficheiro não encontrado: {CATALOG_PATH}")
@@ -58,15 +94,47 @@ def load_catalog() -> dict:
         return json.load(fh)
 
 
+def sync_top_shortcuts(tools: list[dict]) -> None:
+    for idx, tool in enumerate(tools):
+        tool["shortcut"] = TOP_SHORTCUT_KEYS[idx] if idx < len(TOP_SHORTCUT_KEYS) else ""
+
+
 def save_catalog(data: dict) -> None:
-    with CATALOG_PATH.open("w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
+    CATALOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    serialized = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".catalog.", suffix=".tmp", dir=str(CATALOG_PATH.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(serialized)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, CATALOG_PATH)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    normalized = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")
     return slug or "tool"
+
+
+def is_safe_web_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+        return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+    except Exception:
+        return False
+
+
+def is_safe_desktop_protocol(uri: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(uri)
+        return parsed.scheme.lower() in ALLOWED_DESKTOP_PROTOCOLS
+    except Exception:
+        return False
 
 
 def bind_server_with_fallback(
@@ -105,13 +173,27 @@ def cmd_serve(args: argparse.Namespace) -> None:
 def validate_catalog_data(data: dict) -> list[str]:
     errors: list[str] = []
 
-    categories = {c.get("id") for c in data.get("categories", []) if isinstance(c, dict)}
+    categories: set[str] = set()
+    for cat in data.get("categories", []):
+        if not isinstance(cat, dict) or not cat.get("id"):
+            errors.append("Categoria inválida ou sem campo id.")
+            continue
+        cid = cat["id"]
+        if cid in categories:
+            errors.append(f"ID de categoria duplicado: {cid}")
+        categories.add(cid)
+
     tool_ids: set[str] = set()
     shortcuts: dict[str, str] = {}
+    tools = data.get("tools", [])
 
-    for tool in data.get("tools", []):
+    for idx, tool in enumerate(tools):
+        if not isinstance(tool, dict):
+            errors.append(f"Ferramenta na posição {idx} não é um objeto JSON.")
+            continue
+
         tid = tool.get("id")
-        if not tid:
+        if not tid or not isinstance(tid, str):
             errors.append("Ferramenta sem campo id.")
             continue
         if tid in tool_ids:
@@ -121,21 +203,60 @@ def validate_catalog_data(data: dict) -> list[str]:
         if tool.get("category") not in categories:
             errors.append(f"Ferramenta {tid} referencia categoria inexistente: {tool.get('category')}")
 
-        url = tool.get("url", "")
-        if not (url.startswith("https://") or url.startswith("http://")):
-            errors.append(f"Ferramenta {tid} tem URL inválido: {url}")
+        url = str(tool.get("url") or "")
+        if not is_safe_web_url(url):
+            errors.append(f"Ferramenta {tid} tem URL inválido ou não permitido: {url}")
+
+        proto = tool.get("protocolUrl")
+        if proto and not is_safe_desktop_protocol(str(proto)):
+            errors.append(f"Ferramenta {tid} tem protocolUrl não permitido: {proto}")
+
+        for color_field in ("color", "bannerBg"):
+            val = tool.get(color_field)
+            if val and not HEX_COLOR_RE.match(str(val)):
+                errors.append(f"Ferramenta {tid} tem cor inválida em {color_field}: {val}")
+
+        logo_rel = tool.get("logo")
+        if logo_rel:
+            try:
+                resolve_within_root(str(logo_rel))
+            except ValueError as exc:
+                errors.append(f"Ferramenta {tid}: {exc}")
 
         sc = str(tool.get("shortcut") or "").strip()
+        expected_sc = TOP_SHORTCUT_KEYS[idx] if idx < len(TOP_SHORTCUT_KEYS) else ""
+        if sc != expected_sc:
+            errors.append(
+                f"Ferramenta {tid} (pos. {idx + 1}) tem atalho {sc!r}, esperado {expected_sc!r} (regra top 10)."
+            )
         if sc:
             if sc in shortcuts:
                 errors.append(f"Atalho {sc} duplicado entre {shortcuts[sc]} e {tid}.")
             shortcuts[sc] = tid
 
+    ws_ids: set[str] = set()
     for ws in data.get("workspaces", []):
         ws_id = ws.get("id", "<sem-id>")
+        if ws_id in ws_ids:
+            errors.append(f"ID de workspace duplicado: {ws_id}")
+        ws_ids.add(ws_id)
+        if ws.get("layout", "auto") not in VALID_LAYOUTS:
+            errors.append(f"Workspace {ws_id} tem layout inválido: {ws.get('layout')}")
         for ref_id in ws.get("toolIds", []):
             if ref_id not in tool_ids:
                 errors.append(f"Workspace {ws_id} referencia ferramenta inexistente: {ref_id}")
+
+    pr_ids: set[str] = set()
+    for pr in data.get("prompts", []):
+        pr_id = pr.get("id", "<sem-id>")
+        if pr_id in pr_ids:
+            errors.append(f"ID de prompt duplicado: {pr_id}")
+        pr_ids.add(pr_id)
+        if not str(pr.get("title") or "").strip() or not str(pr.get("content") or "").strip():
+            errors.append(f"Prompt {pr_id} sem título ou conteúdo.")
+        default_tid = str(pr.get("defaultToolId") or "").strip()
+        if default_tid and default_tid not in tool_ids:
+            errors.append(f"Prompt {pr_id} referencia ferramenta inexistente em defaultToolId: {default_tid}")
 
     return errors
 
@@ -153,11 +274,14 @@ def cmd_validate(_args: argparse.Namespace) -> None:
     missing_logos = []
     for t in data.get("tools", []):
         logo_rel = t.get("logo")
-        if logo_rel and not (ROOT_DIR / logo_rel).exists():
-            missing_logos.append(f"{t['id']} ({logo_rel})")
+        if logo_rel:
+            logo_path = resolve_within_root(str(logo_rel))
+            if not logo_path.exists():
+                missing_logos.append(f"{t['id']} ({logo_rel})")
 
     print(
-        f"[OK] catalog.json válido: {len(data.get('categories', []))} categorias, "
+        f"[OK] catalog.json válido (v{data.get('version', '?')}): "
+        f"{len(data.get('categories', []))} categorias, "
         f"{len(data.get('tools', []))} ferramentas, {len(data.get('workspaces', []))} workspaces, "
         f"{len(data.get('prompts', []))} prompts."
     )
@@ -179,6 +303,12 @@ def cmd_list(_args: argparse.Namespace) -> None:
         joined = ", ".join(ws.get("toolIds", []))
         print(f" - {ws['id']:16} | {ws['name']:24} | {ws['layout']:11} | {joined}")
 
+    print("\n=== Prompts ===")
+    for pr in data.get("prompts", []):
+        pin = "*" if pr.get("pinned") else " "
+        tool = pr.get("defaultToolId") or "-"
+        print(f" {pin} {pr['id']:16} | {pr['title']:28} | {pr.get('category', 'Geral'):14} | {tool}")
+
 
 def cmd_add_tool(args: argparse.Namespace) -> None:
     data = load_catalog()
@@ -186,24 +316,44 @@ def cmd_add_tool(args: argparse.Namespace) -> None:
     if args.category not in categories:
         sys.exit(f"[ERRO] Categoria {args.category} não existe. Disponíveis: {', '.join(sorted(categories))}")
 
+    if not is_safe_web_url(args.url):
+        sys.exit(f"[ERRO] URL inválido (apenas http:// ou https://): {args.url}")
+
+    if args.protocol_url and not is_safe_desktop_protocol(args.protocol_url):
+        sys.exit(f"[ERRO] Protocolo não permitido: {args.protocol_url}")
+
+    if not HEX_COLOR_RE.match(args.color):
+        sys.exit(f"[ERRO] Cor hexadecimal inválida: {args.color}")
+
+    if not HEX_COLOR_RE.match(args.banner_bg):
+        sys.exit(f"[ERRO] Cor banner-bg hexadecimal inválida: {args.banner_bg}")
+
     tid = args.id or slugify(args.name)
+    if not SAFE_ID_RE.match(tid):
+        sys.exit(f"[ERRO] ID inválido (usa apenas a-z, 0-9, '-' e '_'): {tid}")
     if any(t["id"] == tid for t in data["tools"]):
         sys.exit(f"[ERRO] Já existe uma ferramenta com id {tid}.")
 
     new_tool = {
         "id": tid,
-        "name": args.name,
-        "url": args.url,
+        "name": args.name.strip(),
+        "url": args.url.strip(),
         "category": args.category,
-        "description": args.description,
-        "shortcut": args.shortcut,
+        "description": args.description.strip(),
+        "shortcut": "",
         "color": args.color,
+        "bannerBg": args.banner_bg,
         "pinned": args.pinned,
         "tags": [tag.strip() for tag in args.tags.split(",") if tag.strip()],
     }
+    if args.protocol_url:
+        new_tool["protocolUrl"] = args.protocol_url.strip()
+        new_tool["isDesktopApp"] = True
+
     data["tools"].append(new_tool)
+    sync_top_shortcuts(data["tools"])
     save_catalog(data)
-    print(f"[OK] Ferramenta {args.name} ({tid}) adicionada a data/catalog.json.")
+    print(f"[OK] Ferramenta {args.name} ({tid}) adicionada a data/catalog.json (atalhos 1–0 sincronizados).")
 
 
 def cmd_remove_tool(args: argparse.Namespace) -> None:
@@ -216,8 +366,13 @@ def cmd_remove_tool(args: argparse.Namespace) -> None:
     for ws in data.get("workspaces", []):
         ws["toolIds"] = [tid for tid in ws.get("toolIds", []) if tid != args.id]
 
+    for pr in data.get("prompts", []):
+        if pr.get("defaultToolId") == args.id:
+            pr["defaultToolId"] = ""
+
+    sync_top_shortcuts(data["tools"])
     save_catalog(data)
-    print(f"[OK] Ferramenta {args.id} removida de data/catalog.json.")
+    print(f"[OK] Ferramenta {args.id} removida (workspaces, prompts e atalhos 1–0 atualizados).")
 
 
 def cmd_set_logo(args: argparse.Namespace) -> None:
@@ -236,38 +391,46 @@ def cmd_set_logo(args: argparse.Namespace) -> None:
     if ext not in mime_map:
         sys.exit(f"[ERRO] Formato não suportado ({ext}). Usa .png, .webp, .jpg ou .svg.")
 
-    dest_rel = f"assets/logo{ext}"
-    dest = ROOT_DIR / dest_rel
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dest)
+    assets_dir = ROOT_DIR / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+
+    if ext == ".svg":
+        dest_rel = "assets/favicon.svg"
+        shutil.copy2(src, resolve_within_root(dest_rel))
+        sidebar_src = f"{dest_rel}?v=4"
+    else:
+        try:
+            from PIL import Image  # type: ignore
+
+            with Image.open(src) as im:
+                rgba = im.convert("RGBA")
+                for sz in (32, 192, 512):
+                    resized = rgba.resize((sz, sz), Image.Resampling.LANCZOS)
+                    resized.save(assets_dir / f"icon-{sz}.png", format="PNG", optimize=True)
+            sidebar_src = "assets/icon-192.png?v=4"
+        except Exception:
+            dest_rel = f"assets/logo{ext}"
+            shutil.copy2(src, resolve_within_root(dest_rel))
+            sidebar_src = f"{dest_rel}?v=4"
 
     index_path = ROOT_DIR / "index.html"
     if index_path.exists():
         html = index_path.read_text(encoding="utf-8")
         html = re.sub(
-            r'<link rel="icon"[^>]*>',
-            f'<link rel="icon" type="{mime_map[ext]}" href="{dest_rel}" />',
-            html,
-            count=1,
-        )
-        html = re.sub(
             r'(<img[^>]*id="brandLogoImg"[^>]*src=")[^"]*(")',
-            rf"\g<1>{dest_rel}\g<2>",
+            rf"\g<1>{sidebar_src}\g<2>",
             html,
             count=1,
         )
         index_path.write_text(html, encoding="utf-8")
 
-    manifest_path = ROOT_DIR / "manifest.json"
-    if manifest_path.exists():
-        mf = json.loads(manifest_path.read_text(encoding="utf-8"))
-        mf["icons"] = [{"src": dest_rel, "sizes": "512x512" if ext != ".svg" else "any", "type": mime_map[ext]}]
-        manifest_path.write_text(json.dumps(mf, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    print(f"[OK] Logotipo principal aplicado em {dest_rel}, index.html e manifest.json.")
+    print(f"[OK] Logotipo principal atualizado ({sidebar_src}) preservando conjunto multi-ícone.")
 
 
 def cmd_set_tool_logo(args: argparse.Namespace) -> None:
+    if not SAFE_ID_RE.match(args.tool_id):
+        sys.exit(f"[ERRO] ID de ferramenta inválido: {args.tool_id}")
+
     src = Path(args.image).expanduser().resolve()
     if not src.exists():
         sys.exit(f"[ERRO] Imagem não encontrada: {src}")
@@ -278,7 +441,7 @@ def cmd_set_tool_logo(args: argparse.Namespace) -> None:
         sys.exit(f"[ERRO] Ferramenta com id {args.tool_id} não encontrada em data/catalog.json.")
 
     dest_rel = f"assets/logos/{args.tool_id}.png"
-    dest = ROOT_DIR / dest_rel
+    dest = resolve_within_root(dest_rel)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
     normalized = False
@@ -326,7 +489,6 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
         print(f"[OK] Protocolo deadliner:// registado no Windows ({script_path}).")
         return
 
-    # Linux (CachyOS / KDE / XDG)
     bin_dir = Path.home() / ".local" / "bin"
     apps_dir = Path.home() / ".local" / "share" / "applications"
     bin_dir.mkdir(parents=True, exist_ok=True)
@@ -334,14 +496,15 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
 
     script_path = bin_dir / "ai-center-deadliner-handler.py"
     script_path.write_text(handler_code, encoding="utf-8")
-    script_path.chmod(script_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    script_path.chmod(stat.S_IRWXU)
 
+    exec_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(str(script_path))} %u"
     desktop_path = apps_dir / "deadliner-uri.desktop"
     desktop_content = (
         "[Desktop Entry]\n"
         "Type=Application\n"
         "Name=Deadliner URI Handler\n"
-        f"Exec={sys.executable} {script_path} %u\n"
+        f"Exec={exec_cmd}\n"
         "Terminal=false\n"
         "NoDisplay=true\n"
         "MimeType=x-scheme-handler/deadliner;\n"
@@ -354,9 +517,9 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
     )
     subprocess.run(["update-desktop-database", str(apps_dir)], check=False)
 
-    print(f"[OK] Handler instalado em: {script_path}")
+    print(f"[OK] Handler instalado em: {script_path} (chmod 700)")
     print(f"[OK] Desktop entry registado em: {desktop_path}")
-    print("[OK] Protocolo deadliner:// pronto. Testa no terminal com: xdg-open deadliner://open")
+    print("[OK] Logs em ~/.local/state/ai-center/deadliner.log · testa com: xdg-open deadliner://open")
 
 
 def run_git(git_args: list[str], check: bool = True) -> subprocess.CompletedProcess:
@@ -403,28 +566,29 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v2.7)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local sem cache (com fallback de porta)")
-    p_serve.add_argument("--port", type=int, default=8080, help="Porta inicial (default: 8080)")
+    p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local sem cache (porta padrão 8090, sem conflito com Deadliner)")
+    p_serve.add_argument("--port", type=int, default=8090, help="Porta inicial (default: 8090)")
     p_serve.add_argument("--no-open", action="store_true", help="Não abrir browser automaticamente")
     p_serve.set_defaults(func=cmd_serve)
 
-    p_val = sub.add_parser("validate", help="Valida integridade de data/catalog.json")
+    p_val = sub.add_parser("validate", help="Valida integridade, esquemas e referências de data/catalog.json")
     p_val.set_defaults(func=cmd_validate)
 
-    p_list = sub.add_parser("list", help="Lista ferramentas e workspaces configurados")
+    p_list = sub.add_parser("list", help="Lista ferramentas, workspaces e prompts configurados")
     p_list.set_defaults(func=cmd_list)
 
     p_add = sub.add_parser("add-tool", help="Adiciona uma ferramenta ao data/catalog.json")
     p_add.add_argument("--id", default="", help="ID único (opcional, gerado do nome)")
     p_add.add_argument("--name", required=True, help="Nome visível")
     p_add.add_argument("--url", required=True, help="URL completo (https://...)")
+    p_add.add_argument("--protocol-url", default="", help="Protocolo local opcional (ex.: vscode://)")
     p_add.add_argument("--category", default="llm", help="ID da categoria")
     p_add.add_argument("--description", default="", help="Descrição curta")
-    p_add.add_argument("--shortcut", default="", help="Tecla de atalho 1-9")
     p_add.add_argument("--color", default="#38bdf8", help="Cor hexadecimal")
+    p_add.add_argument("--banner-bg", default="#f4f6fb", help="Cor de fundo Hero hexadecimal")
     p_add.add_argument("--tags", default="", help="Tags separadas por vírgula")
     p_add.add_argument("--pinned", action="store_true", help="Fixar no topo")
     p_add.set_defaults(func=cmd_add_tool)
@@ -433,7 +597,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rem.add_argument("--id", required=True, help="ID da ferramenta a remover")
     p_rem.set_defaults(func=cmd_remove_tool)
 
-    p_logo = sub.add_parser("set-logo", help="Aplica uma imagem como logotipo principal e favicon do AI Center")
+    p_logo = sub.add_parser("set-logo", help="Aplica uma imagem como logotipo principal sem destruir multi-ícones")
     p_logo.add_argument("image", help="Caminho para o ficheiro do logotipo")
     p_logo.set_defaults(func=cmd_set_logo)
 
@@ -442,7 +606,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tlogo.add_argument("image", help="Caminho para o ficheiro de imagem")
     p_tlogo.set_defaults(func=cmd_set_tool_logo)
 
-    p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO para arrancar/focar o Deadliner")
+    p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO")
     p_dl.set_defaults(func=cmd_install_deadliner_uri)
 
     p_dep = sub.add_parser("deploy", help="Valida, faz commit e push para GitHub Pages")

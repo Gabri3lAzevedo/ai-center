@@ -1,8 +1,44 @@
+import {
+  isSafeWebUrl,
+  isSafeDesktopProtocol,
+  resolveEffectiveLayout,
+} from "./utils.js";
+
 const activeWindows = new Map();
 const changeListeners = new Set();
+let pollTimerId = null;
+
+function stopPolling() {
+  if (pollTimerId !== null) {
+    clearInterval(pollTimerId);
+    pollTimerId = null;
+  }
+}
+
+function ensurePolling() {
+  if (activeWindows.size === 0 || document.hidden) {
+    stopPolling();
+    return;
+  }
+  if (pollTimerId === null) {
+    pollTimerId = setInterval(() => {
+      if (pruneClosed()) emitChange();
+    }, 1500);
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopPolling();
+  } else {
+    if (pruneClosed()) emitChange();
+    ensurePolling();
+  }
+});
 
 function emitChange() {
   pruneClosed();
+  ensurePolling();
   const list = Array.from(activeWindows.values()).map((entry) => entry.tool);
   for (const fn of changeListeners) fn(list);
 }
@@ -15,17 +51,26 @@ export function onWindowsChange(fn) {
 export function pruneClosed() {
   let changed = false;
   for (const [id, entry] of activeWindows.entries()) {
-    if (!entry.ref || entry.ref.closed) {
+    let isClosed = true;
+    try {
+      isClosed = !entry.ref || entry.ref.closed;
+    } catch {
+      isClosed = true;
+    }
+    if (isClosed) {
       activeWindows.delete(id);
       changed = true;
     }
   }
+  if (activeWindows.size === 0) stopPolling();
   return changed;
 }
 
-setInterval(() => {
-  if (pruneClosed()) emitChange();
-}, 1500);
+export function untrackToolWindow(toolId) {
+  if (activeWindows.delete(toolId)) {
+    emitChange();
+  }
+}
 
 function getScreenBounds() {
   const left = typeof window.screen.availLeft === "number" ? window.screen.availLeft : 0;
@@ -38,8 +83,9 @@ function getScreenBounds() {
 function computeRects(count, layout = "auto") {
   const s = getScreenBounds();
   const gap = 8;
+  const effectiveLayout = resolveEffectiveLayout(layout, count);
 
-  if (count <= 1) {
+  if (effectiveLayout === "single") {
     const w = Math.round(s.width * 0.78);
     const h = Math.round(s.height * 0.88);
     return [
@@ -52,13 +98,6 @@ function computeRects(count, layout = "auto") {
     ];
   }
 
-  let effectiveLayout = layout;
-  if (effectiveLayout === "auto") {
-    if (count === 2) effectiveLayout = "split-50";
-    else if (count === 3) effectiveLayout = "cols-3";
-    else effectiveLayout = "grid-2x2";
-  }
-
   if (effectiveLayout === "split-60-40" && count === 2) {
     const w1 = Math.floor((s.width - gap) * 0.6);
     const w2 = s.width - gap - w1;
@@ -68,7 +107,7 @@ function computeRects(count, layout = "auto") {
     ];
   }
 
-  if (effectiveLayout === "grid-2x2" || count >= 4) {
+  if (effectiveLayout === "grid-2x2") {
     const cols = 2;
     const rows = Math.ceil(count / 2);
     const cellW = Math.floor((s.width - gap * (cols - 1)) / cols);
@@ -107,39 +146,53 @@ function buildFeatures(rect) {
 }
 
 export function launchProtocolUri(uri) {
+  if (!isSafeDesktopProtocol(uri)) {
+    return false;
+  }
   const link = document.createElement("a");
   link.href = uri;
+  link.rel = "noopener noreferrer";
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   link.remove();
+  return true;
 }
 
-export function openTool(tool, { mode = "popup", rect = null, forceWeb = false } = {}) {
+export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, silent = false } = {}) {
   pruneClosed();
 
-  // Aplicações Desktop locais via protocolo URI (ex.: zed://, antigravity://)
-  const targetUri = !forceWeb && tool.protocolUrl ? tool.protocolUrl : tool.url;
-  const isCustomProtocol = Boolean(targetUri) && !/^https?:\/\//i.test(targetUri);
+  if (!forceWeb && tool.protocolUrl) {
+    if (!isSafeDesktopProtocol(tool.protocolUrl)) {
+      return { ok: false, invalidUrl: true, protocol: tool.protocolUrl };
+    }
+    launchProtocolUri(tool.protocolUrl);
+    return { ok: true, desktop: true, protocol: tool.protocolUrl };
+  }
 
-  if (isCustomProtocol) {
-    launchProtocolUri(targetUri);
-    return { ok: true, desktop: true, protocol: targetUri };
+  const targetUri = tool.url;
+  if (!isSafeWebUrl(targetUri)) {
+    return { ok: false, invalidUrl: true };
   }
 
   const existing = activeWindows.get(tool.id);
   if (existing && existing.ref && !existing.ref.closed) {
-    try {
-      if (rect && mode === "popup") {
+    if (rect && mode === "popup") {
+      try {
         existing.ref.resizeTo(rect.width, rect.height);
         existing.ref.moveTo(rect.left, rect.top);
+      } catch {
+        // cross-origin / Wayland bloqueia resizeTo/moveTo — não recarregar janela existente
       }
-      existing.ref.focus();
-      emitChange();
-      return { ok: true, reused: true };
-    } catch {
-      // cross-origin pode bloquear resizeTo/moveTo
     }
+    try {
+      existing.ref.focus();
+    } catch {
+      // ignora restrição de foco
+    }
+    existing.tool = tool;
+    if (!silent) emitChange();
+    return { ok: true, reused: true };
   }
 
   const targetName = `aicenter_${tool.id}`;
@@ -156,35 +209,44 @@ export function openTool(tool, { mode = "popup", rect = null, forceWeb = false }
     return { ok: false, blocked: true };
   }
 
+  try {
+    winRef.opener = null;
+  } catch {
+    // ignora se já navegou para cross-origin
+  }
+
   activeWindows.set(tool.id, { tool, ref: winRef });
-  emitChange();
+  if (!silent) emitChange();
   return { ok: true, reused: false };
 }
 
 export function launchGroup(tools, { layout = "auto", mode = "popup" } = {}) {
-  if (!tools.length) return { opened: 0, blocked: 0, desktop: 0 };
+  if (!tools.length) return { opened: 0, blocked: 0, desktop: 0, invalid: 0 };
 
-  const webTools = tools.filter((t) => !t.protocolUrl && /^https?:\/\//i.test(t.url || ""));
-  const desktopTools = tools.filter((t) => Boolean(t.protocolUrl) || !/^https?:\/\//i.test(t.url || ""));
+  const webTools = tools.filter((t) => !t.protocolUrl && isSafeWebUrl(t.url));
+  const desktopTools = tools.filter((t) => Boolean(t.protocolUrl));
 
   const rects = computeRects(webTools.length || 1, layout);
   let opened = 0;
   let blocked = 0;
   let desktop = 0;
+  let invalid = 0;
 
   webTools.forEach((tool, idx) => {
-    const res = openTool(tool, { mode, rect: rects[idx] });
+    const res = openTool(tool, { mode, rect: rects[idx], silent: true });
     if (res.ok) opened += 1;
     else if (res.blocked) blocked += 1;
+    else if (res.invalidUrl) invalid += 1;
   });
 
   desktopTools.forEach((tool) => {
-    const res = openTool(tool, { mode });
+    const res = openTool(tool, { mode, silent: true });
     if (res.ok) desktop += 1;
+    else if (res.invalidUrl) invalid += 1;
   });
 
   emitChange();
-  return { opened, blocked, desktop };
+  return { opened, blocked, desktop, invalid };
 }
 
 export function focusToolWindow(toolId) {
@@ -194,7 +256,11 @@ export function focusToolWindow(toolId) {
     emitChange();
     return false;
   }
-  entry.ref.focus();
+  try {
+    entry.ref.focus();
+  } catch {
+    // ignora
+  }
   return true;
 }
 
@@ -212,7 +278,7 @@ export function retileActiveWindows() {
       entry.ref.focus();
       moved += 1;
     } catch {
-      // ignora restrições do compositor (ex.: Wayland)
+      // ignora restrições cross-origin / Wayland
     }
   });
   return moved;

@@ -2,11 +2,12 @@ import {
   initState,
   subscribe,
   getState,
+  getToolsMap,
+  wasLoadedOffline,
   togglePinTool,
   togglePinPrompt,
   duplicatePrompt,
   applyVisibleToolOrder,
-  commitToolOrder,
   resetToDefaults,
   exportCatalogJson,
   importCatalogJson,
@@ -28,14 +29,16 @@ import {
   focusToolWindow,
   retileActiveWindows,
   closeAllWindows,
+  untrackToolWindow,
 } from "./windowManager.js";
 
+import { escapeHtml, debounce } from "./utils.js";
+
 import {
-  escapeHtml,
-  renderSidebar,
-  renderMainView,
-  renderActiveWindows,
-  renderSelectionBar,
+  showToast,
+  showModalBackdrop,
+  hideModalBackdrop,
+  isAnyModalOpen,
   openPrefsModal,
   openToolModal,
   openWorkspaceModal,
@@ -46,9 +49,25 @@ import {
   confirmDeleteTool,
   confirmDeleteWorkspace,
   confirmDeletePrompt,
-  showToast,
-} from "./ui.js";
+} from "./modals.js";
 
+import {
+  renderSidebar,
+  renderActiveWindows,
+  renderSelectionBar,
+  syncTopbarPrimaryAction,
+  syncLaunchModeButtons,
+} from "./views/sidebarView.js";
+
+import {
+  renderToolsView,
+  cleanupToolsView,
+  updateToolCardSelectionDom,
+  clearToolSelectionsDom,
+} from "./views/toolsView.js";
+
+import { renderWorkspacesView } from "./views/workspacesView.js";
+import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
 import { initShortcuts } from "./shortcuts.js";
 
 let currentView = "all";
@@ -60,7 +79,6 @@ const selectedIds = new Set();
 
 let cmdActiveIndex = 0;
 let cmdItems = [];
-let cmdCloseTimer = null;
 
 function getLaunchMode() {
   return getPrefs().launchMode;
@@ -73,7 +91,9 @@ function setMobileSidebar(open) {
 
 function handleOpenTool(tool, forceWeb = false) {
   const res = openTool(tool, { mode: getLaunchMode(), forceWeb });
-  if (res.desktop) {
+  if (res.invalidUrl) {
+    showToast(`URL ou protocolo bloqueado por segurança em "${tool.name}".`, "error");
+  } else if (res.desktop) {
     showToast(`A invocar ${tool.name} (${res.protocol})...`);
   } else if (res.blocked) {
     showToast("Pop-up bloqueado pelo browser. Permite pop-ups para este domínio.", "warn");
@@ -85,13 +105,16 @@ function handleLaunchGroup(tools, layout = "auto") {
     showToast("Nenhuma ferramenta válida neste workspace.", "warn");
     return;
   }
-  const { opened, blocked, desktop } = launchGroup(tools, { layout, mode: getLaunchMode() });
+  const { opened, blocked, desktop, invalid } = launchGroup(tools, { layout, mode: getLaunchMode() });
+  if (invalid > 0) {
+    showToast(`Ignoradas ${invalid} ferramentas com URL/protocolo não permitido.`, "error");
+  }
   if (blocked > 0) {
     showToast(
       `Abertas ${opened}, bloqueadas ${blocked}. Permite pop-ups na barra de endereço para abrir várias janelas em simultâneo.`,
       "warn"
     );
-  } else {
+  } else if (opened > 0 || desktop > 0) {
     const parts = [];
     if (opened) parts.push(`${opened} ${opened === 1 ? "janela" : "janelas"}`);
     if (desktop) parts.push(`${desktop} app local`);
@@ -101,10 +124,10 @@ function handleLaunchGroup(tools, layout = "auto") {
 
 function handleCommitToolOrder(finalOrderedIds) {
   if (sortMode !== "default") {
-    commitToolOrder(finalOrderedIds);
     sortMode = "default";
     const sortSelect = document.getElementById("sortToolsSelect");
     if (sortSelect) sortSelect.value = "default";
+    applyVisibleToolOrder(finalOrderedIds);
     showToast('Ordem guardada e atalhos 1–0 atualizados ("Padrão").');
     return;
   }
@@ -135,13 +158,180 @@ function triggerImport() {
   document.getElementById("importFileInput").click();
 }
 
+function resetTransientFilters() {
+  const { categories, prompts } = getState();
+  selectedIds.clear();
+  clearExpandedPrompts();
+  if (categoryFilter !== "all" && !categories.some((c) => c.id === categoryFilter)) {
+    categoryFilter = "all";
+  }
+  if (
+    promptCategoryFilter !== "all" &&
+    promptCategoryFilter !== "__pinned" &&
+    !prompts.some((p) => ((p.category || "Geral").trim() || "Geral") === promptCategoryFilter)
+  ) {
+    promptCategoryFilter = "all";
+  }
+  if (currentView.startsWith("cat:") && !categories.some((c) => c.id === currentView.slice(4))) {
+    currentView = "all";
+  }
+}
+
 function triggerResetCatalog() {
   if (confirm("Repor ferramentas, workspaces e prompts originais do repositório?")) {
-    selectedIds.clear();
     resetToDefaults();
+    resetTransientFilters();
     closeEditorModal();
     showToast("Catálogo reposto para os valores originais.");
   }
+}
+
+function renderContentOnly({ animate = false } = {}) {
+  const { categories, tools, workspaces, prompts } = getState();
+  const toolsById = getToolsMap();
+  const root = document.getElementById("contentRoot");
+  const titleEl = document.getElementById("viewTitle");
+  const subtitleEl = document.getElementById("viewSubtitle");
+  const toolsFilterControls = document.getElementById("toolsFilterControls");
+  const catFilterSelect = document.getElementById("categoryFilterSelect");
+  const searchInput = document.getElementById("inlineSearchInput");
+
+  syncTopbarPrimaryAction(currentView);
+  cleanupToolsView();
+
+  root.innerHTML = "";
+  root.classList.remove("view-enter");
+  if (animate) {
+    void root.offsetWidth;
+    root.classList.add("view-enter");
+  }
+
+  const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
+  toolsFilterControls.classList.toggle("hidden", !isToolView);
+  if (catFilterSelect) {
+    catFilterSelect.classList.toggle("hidden", currentView.startsWith("cat:"));
+  }
+
+  if (currentView === "workspaces") {
+    renderWorkspacesView({
+      root,
+      titleEl,
+      subtitleEl,
+      searchInput,
+      query: searchQuery,
+      animate,
+      toolsById,
+      workspaces,
+      handlers: {
+        onLaunch: (ws, resolvedTools) => handleLaunchGroup(resolvedTools, ws.layout),
+        onEdit: (ws) => openWorkspaceModal(ws),
+        onDelete: (ws) => confirmDeleteWorkspace(ws),
+      },
+    });
+    return;
+  }
+
+  if (currentView === "prompts") {
+    renderPromptsView({
+      root,
+      titleEl,
+      subtitleEl,
+      searchInput,
+      query: searchQuery,
+      promptCategoryFilter,
+      animate,
+      toolsById,
+      prompts,
+      handlers: {
+        onFilterCategory: (cat) => {
+          promptCategoryFilter = cat;
+          renderContentOnly({ animate: true });
+        },
+        onCopy: async (prompt) => {
+          const ok = await copyText(prompt.content);
+          showToast(ok ? "Prompt copiado para o clipboard." : "Falha ao copiar prompt.", ok ? "info" : "error");
+          return ok;
+        },
+        onCopyAndOpen: async (prompt, tool) => {
+          const ok = await copyText(prompt.content);
+          handleOpenTool(tool, false);
+          showToast(
+            ok ? `Prompt copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar o prompt.`,
+            ok ? "info" : "warn"
+          );
+        },
+        onRunVariables: (prompt, preferredTool) => {
+          openPromptRunnerModal(prompt, preferredTool, {
+            onCopyRaw: async (text) => {
+              const ok = await copyText(text);
+              showToast(ok ? "Prompt preenchido copiado." : "Falha ao copiar prompt.", ok ? "info" : "error");
+            },
+            onOpenWithText: async (text, chosenTool) => {
+              const ok = await copyText(text);
+              if (chosenTool) {
+                handleOpenTool(chosenTool, false);
+                showToast(
+                  ok
+                    ? `Prompt preenchido copiado e ${chosenTool.name} aberto.`
+                    : `${chosenTool.name} aberto, mas falhou ao copiar o prompt.`,
+                  ok ? "info" : "warn"
+                );
+              } else {
+                showToast(
+                  ok ? "Prompt preenchido copiado para o clipboard." : "Falha ao copiar prompt.",
+                  ok ? "info" : "error"
+                );
+              }
+            },
+          });
+        },
+        onPin: (id) => togglePinPrompt(id),
+        onDuplicate: (id) => {
+          const copy = duplicatePrompt(id);
+          if (copy) showToast(`Prompt duplicado: "${copy.title}".`);
+        },
+        onEdit: (prompt) => openPromptModal(prompt),
+        onDelete: (prompt) => confirmDeletePrompt(prompt),
+      },
+    });
+    return;
+  }
+
+  renderToolsView({
+    root,
+    titleEl,
+    subtitleEl,
+    searchInput,
+    currentView,
+    query: searchQuery,
+    categoryFilter,
+    sortMode,
+    selectedIds,
+    animate,
+    categories,
+    tools,
+    handlers: {
+      onOpen: (tool) => handleOpenTool(tool, false),
+      onOpenWeb: (tool) => handleOpenTool(tool, true),
+      onPin: (id) => togglePinTool(id),
+      onEdit: (tool) => openToolModal(tool),
+      onDelete: (tool) => {
+        if (confirmDeleteTool(tool)) {
+          selectedIds.delete(tool.id);
+          untrackToolWindow(tool.id);
+          renderSelectionBar(selectedIds);
+        }
+      },
+      onToggleSelect: (id) => {
+        const nowSelected = !selectedIds.has(id);
+        if (nowSelected) selectedIds.add(id);
+        else selectedIds.delete(id);
+        updateToolCardSelectionDom(id, nowSelected);
+        renderSelectionBar(selectedIds);
+      },
+      onCommitOrder: handleCommitToolOrder,
+    },
+  });
 }
 
 function renderAll({ animate = false } = {}) {
@@ -158,87 +348,17 @@ function renderAll({ animate = false } = {}) {
   }
 
   renderSelectionBar(selectedIds);
-
-  renderMainView({
-    currentView,
-    query: searchQuery,
-    categoryFilter,
-    promptCategoryFilter,
-    sortMode,
-    selectedIds,
-    animate,
-    handlers: {
-      tool: {
-        onOpen: (tool) => handleOpenTool(tool, false),
-        onOpenWeb: (tool) => handleOpenTool(tool, true),
-        onPin: (id) => togglePinTool(id),
-        onEdit: (tool) => openToolModal(tool),
-        onDelete: (tool) => {
-          selectedIds.delete(tool.id);
-          confirmDeleteTool(tool);
-        },
-        onToggleSelect: (id) => {
-          if (selectedIds.has(id)) selectedIds.delete(id);
-          else selectedIds.add(id);
-          renderAll();
-        },
-        onCommitOrder: handleCommitToolOrder,
-      },
-      workspace: {
-        onLaunch: (ws, resolvedTools) => handleLaunchGroup(resolvedTools, ws.layout),
-        onEdit: (ws) => openWorkspaceModal(ws),
-        onDelete: (ws) => confirmDeleteWorkspace(ws),
-      },
-      prompt: {
-        onFilterCategory: (cat) => {
-          promptCategoryFilter = cat;
-          renderAll({ animate: true });
-        },
-        onCopy: async (prompt) => {
-          const ok = await copyText(prompt.content);
-          showToast(ok ? "Prompt copiado para o clipboard." : "Falha ao copiar prompt.", ok ? "info" : "error");
-          return ok;
-        },
-        onCopyAndOpen: async (prompt, tool) => {
-          await copyText(prompt.content);
-          handleOpenTool(tool, false);
-          showToast(`Prompt copiado e ${tool.name} aberto.`);
-        },
-        onRunVariables: (prompt, preferredTool) => {
-          openPromptRunnerModal(prompt, preferredTool, {
-            onCopyRaw: async (text) => {
-              const ok = await copyText(text);
-              showToast(ok ? "Prompt preenchido copiado." : "Falha ao copiar prompt.", ok ? "info" : "error");
-            },
-            onOpenWithText: async (text, chosenTool) => {
-              await copyText(text);
-              if (chosenTool) {
-                handleOpenTool(chosenTool, false);
-                showToast(`Prompt preenchido copiado e ${chosenTool.name} aberto.`);
-              } else {
-                showToast("Prompt preenchido copiado para o clipboard.");
-              }
-            },
-          });
-        },
-        onPin: (id) => togglePinPrompt(id),
-        onDuplicate: (id) => {
-          const copy = duplicatePrompt(id);
-          if (copy) showToast(`Prompt duplicado: "${copy.title}".`);
-        },
-        onEdit: (prompt) => openPromptModal(prompt),
-        onDelete: (prompt) => confirmDeletePrompt(prompt),
-      },
-    },
-  });
+  renderContentOnly({ animate });
 }
 
+/* ==================== COMMAND PALETTE ==================== */
 function buildPaletteItems(query) {
   const { tools, workspaces, prompts } = getState();
+  const toolsById = getToolsMap();
   const q = query.trim().toLowerCase();
   const items = [];
 
-  tools.forEach((tool) => {
+  for (const tool of tools) {
     if (
       !q ||
       tool.name.toLowerCase().includes(q) ||
@@ -252,37 +372,50 @@ function buildPaletteItems(query) {
         run: () => handleOpenTool(tool, false),
       });
     }
-  });
+  }
 
-  workspaces.forEach((ws) => {
+  for (const ws of workspaces) {
     if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
       items.push({
         type: "Workspace",
         title: ws.name,
         subtitle: ws.description || `${ws.toolIds.length} ferramentas`,
         run: () => {
-          const resolved = ws.toolIds.map((id) => tools.find((t) => t.id === id)).filter(Boolean);
+          const resolved = ws.toolIds.map((id) => toolsById.get(id)).filter(Boolean);
           handleLaunchGroup(resolved, ws.layout);
         },
       });
     }
-  });
+  }
 
-  prompts.forEach((p) => {
+  for (const p of prompts) {
     if (!q || p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q)) {
       items.push({
         type: "Prompt",
         title: p.title,
         subtitle: "Copiar para clipboard",
         run: async () => {
-          await copyText(p.content);
-          showToast(`Prompt "${p.title}" copiado.`);
+          const ok = await copyText(p.content);
+          showToast(
+            ok ? `Prompt "${p.title}" copiado.` : "Falha ao copiar prompt.",
+            ok ? "info" : "error"
+          );
         },
       });
     }
-  });
+  }
 
   return items.slice(0, 14);
+}
+
+function syncCmdActiveItem() {
+  const list = document.getElementById("cmdResults");
+  const buttons = list.querySelectorAll(".cmd-item");
+  buttons.forEach((btn, idx) => {
+    const active = idx === cmdActiveIndex;
+    btn.classList.toggle("active", active);
+    if (active) btn.scrollIntoView({ block: "nearest" });
+  });
 }
 
 function renderCmdPalette() {
@@ -297,6 +430,7 @@ function renderCmdPalette() {
     return;
   }
 
+  const frag = document.createDocumentFragment();
   cmdItems.forEach((item, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -308,22 +442,25 @@ function renderCmdPalette() {
       </div>
       <span class="cmd-type-badge">${escapeHtml(item.type)}</span>
     `;
+    btn.addEventListener("mouseenter", () => {
+      if (cmdActiveIndex !== idx) {
+        cmdActiveIndex = idx;
+        syncCmdActiveItem();
+      }
+    });
     btn.addEventListener("click", () => {
       closeCmdPalette();
       item.run();
     });
-    list.appendChild(btn);
+    frag.appendChild(btn);
   });
+  list.appendChild(frag);
 }
 
 function openCmdPalette() {
   const modal = document.getElementById("cmdModal");
   const input = document.getElementById("cmdInput");
-  if (cmdCloseTimer) {
-    clearTimeout(cmdCloseTimer);
-    cmdCloseTimer = null;
-  }
-  modal.classList.remove("hidden", "is-closing");
+  showModalBackdrop(modal);
   input.value = "";
   cmdActiveIndex = 0;
   renderCmdPalette();
@@ -331,23 +468,10 @@ function openCmdPalette() {
 }
 
 function closeCmdPalette() {
-  const modal = document.getElementById("cmdModal");
-  if (modal.classList.contains("hidden") || modal.classList.contains("is-closing")) return;
-  modal.classList.add("is-closing");
-  cmdCloseTimer = setTimeout(() => {
-    modal.classList.add("hidden");
-    modal.classList.remove("is-closing");
-    cmdCloseTimer = null;
-  }, 160);
+  hideModalBackdrop(document.getElementById("cmdModal"), 160);
 }
 
-function isAnyModalOpen() {
-  return (
-    !document.getElementById("cmdModal").classList.contains("hidden") ||
-    !document.getElementById("editorModal").classList.contains("hidden")
-  );
-}
-
+/* ==================== EVENTOS ==================== */
 function wireEvents() {
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -385,19 +509,20 @@ function wireEvents() {
     });
   });
 
+  const debouncedSearchRender = debounce(() => renderContentOnly(), 120);
   document.getElementById("inlineSearchInput").addEventListener("input", (e) => {
     searchQuery = e.target.value;
-    renderAll();
+    debouncedSearchRender();
   });
 
   document.getElementById("categoryFilterSelect").addEventListener("change", (e) => {
     categoryFilter = e.target.value;
-    renderAll({ animate: true });
+    renderContentOnly({ animate: true });
   });
 
   document.getElementById("sortToolsSelect").addEventListener("change", (e) => {
     sortMode = e.target.value;
-    renderAll({ animate: true });
+    renderContentOnly({ animate: true });
   });
 
   document.getElementById("newToolBtn").addEventListener("click", () => openToolModal(null));
@@ -426,7 +551,8 @@ function wireEvents() {
   });
   document.getElementById("clearSelectionBtn").addEventListener("click", () => {
     selectedIds.clear();
-    renderAll();
+    clearToolSelectionsDom();
+    renderSelectionBar(selectedIds);
   });
 
   document.getElementById("exportDataBtn").addEventListener("click", triggerExport);
@@ -439,6 +565,8 @@ function wireEvents() {
     try {
       const text = await file.text();
       importCatalogJson(text);
+      resetTransientFilters();
+      renderAll({ animate: true });
       showToast("Catálogo importado com sucesso.");
     } catch (err) {
       showToast(err.message || "Erro ao importar JSON.", "error");
@@ -458,11 +586,11 @@ function wireEvents() {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       cmdActiveIndex = (cmdActiveIndex + 1) % cmdItems.length;
-      renderCmdPalette();
+      syncCmdActiveItem();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       cmdActiveIndex = (cmdActiveIndex - 1 + cmdItems.length) % cmdItems.length;
-      renderCmdPalette();
+      syncCmdActiveItem();
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = cmdItems[cmdActiveIndex];
@@ -491,7 +619,22 @@ async function bootstrap() {
     renderAll({ animate: firstRender });
     firstRender = false;
   });
-  subscribePrefs(() => renderAll());
+
+  subscribePrefs((prefs, changedKeys) => {
+    if (!changedKeys) return;
+    if (changedKeys.has("launchMode")) {
+      syncLaunchModeButtons();
+    }
+    if (changedKeys.has("defaultLayout")) {
+      const layoutSelect = document.getElementById("adhocLayoutSelect");
+      if (layoutSelect && !layoutSelect.dataset.userTouched) {
+        layoutSelect.value = prefs.defaultLayout || "auto";
+      }
+    }
+    if (changedKeys.has("showDescriptions") || changedKeys.has("showTags")) {
+      renderContentOnly();
+    }
+  });
 
   onWindowsChange((activeTools) =>
     renderActiveWindows(activeTools, {
@@ -515,6 +658,9 @@ async function bootstrap() {
 
   try {
     await initState();
+    if (wasLoadedOffline()) {
+      showToast("Sem ligação ao servidor: carregado catálogo local em cache.", "warn");
+    }
   } catch (err) {
     document.getElementById("contentRoot").innerHTML = `
       <div class="empty-state">
