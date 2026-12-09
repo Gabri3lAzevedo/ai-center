@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v1.1)
+AI Center — Utilitário CLI Local (manage.py v2.0)
 
 Comandos:
     python3 manage.py serve [--port 8080] [--no-open]
@@ -8,6 +8,7 @@ Comandos:
     python3 manage.py list
     python3 manage.py add-tool --name "Perplexity" --url "https://www.perplexity.ai/" --category llm
     python3 manage.py remove-tool --id perplexity
+    python3 manage.py set-logo /caminho/para/logo.png
     python3 manage.py deploy [-m "Mensagem de commit"]
 """
 
@@ -19,6 +20,7 @@ import functools
 import http.server
 import json
 import re
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -156,7 +158,7 @@ def cmd_list(_args: argparse.Namespace) -> None:
         pin = "*" if t.get("pinned") else " "
         print(f" {pin} {sc} {t['id']:16} | {t['name']:20} | {t['category']:12} | {t['url']}")
 
-    print("\n=== Workspaces ===")
+    print("\n=== Workspaces Rápidos ===")
     for ws in data.get("workspaces", []):
         joined = ", ".join(ws.get("toolIds", []))
         print(f" - {ws['id']:16} | {ws['name']:24} | {ws['layout']:11} | {joined}")
@@ -200,6 +202,55 @@ def cmd_remove_tool(args: argparse.Namespace) -> None:
 
     save_catalog(data)
     print(f"[OK] Ferramenta {args.id} removida de data/catalog.json.")
+
+
+def cmd_set_logo(args: argparse.Namespace) -> None:
+    src = Path(args.image).expanduser().resolve()
+    if not src.exists():
+        sys.exit(f"[ERRO] Ficheiro de imagem não encontrado: {src}")
+
+    ext = src.suffix.lower()
+    mime_map = {
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".svg": "image/svg+xml",
+    }
+    if ext not in mime_map:
+        sys.exit(f"[ERRO] Formato não suportado ({ext}). Usa .png, .webp, .jpg ou .svg.")
+
+    dest_rel = f"assets/logo{ext}"
+    dest = ROOT_DIR / dest_rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+
+    # Atualizar index.html (favicon + logo da sidebar)
+    index_path = ROOT_DIR / "index.html"
+    if index_path.exists():
+        html = index_path.read_text(encoding="utf-8")
+        html = re.sub(
+            r'<link rel="icon"[^>]*>',
+            f'<link rel="icon" type="{mime_map[ext]}" href="{dest_rel}" />',
+            html,
+            count=1,
+        )
+        html = re.sub(
+            r'(<img[^>]*id="brandLogoImg"[^>]*src=")[^"]*(")',
+            rf"\g<1>{dest_rel}\g<2>",
+            html,
+            count=1,
+        )
+        index_path.write_text(html, encoding="utf-8")
+
+    # Atualizar manifest.json
+    manifest_path = ROOT_DIR / "manifest.json"
+    if manifest_path.exists():
+        mf = json.loads(manifest_path.read_text(encoding="utf-8"))
+        mf["icons"] = [{"src": dest_rel, "sizes": "512x512" if ext != ".svg" else "any", "type": mime_map[ext]}]
+        manifest_path.write_text(json.dumps(mf, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(f"[OK] Logotipo aplicado em {dest_rel}, index.html e manifest.json.")
 
 
 def run_git(git_args: list[str], check: bool = True) -> subprocess.CompletedProcess:
@@ -275,6 +326,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_rem = sub.add_parser("remove-tool", help="Remove uma ferramenta pelo ID")
     p_rem.add_argument("--id", required=True, help="ID da ferramenta a remover")
     p_rem.set_defaults(func=cmd_remove_tool)
+
+    p_logo = sub.add_parser("set-logo", help="Aplica uma imagem (.png/.webp/.svg) como logotipo e favicon")
+    p_logo.add_argument("image", help="Caminho para o ficheiro do logotipo gerado")
+    p_logo.set_defaults(func=cmd_set_logo)
 
     p_dep = sub.add_parser("deploy", help="Valida, faz commit e push para GitHub Pages")
     p_dep.add_argument("-m", "--message", default="Update AI Center", help="Mensagem de commit")

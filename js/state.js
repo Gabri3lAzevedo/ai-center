@@ -1,5 +1,4 @@
 const STORAGE_KEY = "ai_center_state_v1";
-const PREFS_KEY = "ai_center_prefs_v1";
 
 let defaultCatalog = null;
 let state = {
@@ -10,14 +9,10 @@ let state = {
   prompts: [],
 };
 
-let prefs = {
-  launchMode: "popup",
-};
-
 const listeners = new Set();
 
 function notify() {
-  for (const fn of listeners) fn(state, prefs);
+  for (const fn of listeners) fn(state);
 }
 
 export function subscribe(fn) {
@@ -29,31 +24,12 @@ export function getState() {
   return state;
 }
 
-export function getPrefs() {
-  return prefs;
-}
-
-export function setLaunchMode(mode) {
-  prefs.launchMode = mode === "tab" ? "tab" : "popup";
-  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-  notify();
-}
-
 function persistState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   notify();
 }
 
 export async function initState() {
-  const savedPrefs = localStorage.getItem(PREFS_KEY);
-  if (savedPrefs) {
-    try {
-      prefs = { ...prefs, ...JSON.parse(savedPrefs) };
-    } catch {
-      // ignora preferências corrompidas
-    }
-  }
-
   const response = await fetch("data/catalog.json", { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Falha ao carregar data/catalog.json (${response.status})`);
@@ -99,7 +75,7 @@ export function exportCatalogJson() {
 export function importCatalogJson(rawText) {
   const parsed = JSON.parse(rawText);
   if (!Array.isArray(parsed.tools) || !Array.isArray(parsed.categories)) {
-    throw new Error("JSON inválido: faltam os arrays obrigatórios \"categories\" e \"tools\".");
+    throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
     version: parsed.version || "1.0.0",

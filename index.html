@@ -1,192 +1,294 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-PT" class="dark-mode" data-theme="dark" data-accent="cyan">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AI Center — Mission Control</title>
   <meta name="description" content="Hub pessoal para lançar e organizar ferramentas de IA e produtividade em multi-janela." />
+  <meta name="theme-color" content="#090b13" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="manifest" href="manifest.json" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("ai_center_prefs_v2");
+        var p = raw ? JSON.parse(raw) : {};
+        var theme = p.theme || "dark";
+        var isDark = theme !== "light" && theme !== "sepia" && theme !== "mint";
+        var root = document.documentElement;
+        root.classList.toggle("dark-mode", isDark);
+        root.setAttribute("data-theme", theme);
+        var tcMap = {
+          dark: "#090b13", amoled: "#000000", nord: "#1e232e", dracula: "#21222c",
+          forest: "#101c17", espresso: "#1d1612", light: "#e3eaf6", sepia: "#ebe2d0", mint: "#dfeee7"
+        };
+        var tcMeta = document.querySelector('meta[name="theme-color"]');
+        if (tcMeta) tcMeta.setAttribute("content", tcMap[theme] || "#090b13");
+        var accent = p.accent || "cyan";
+        root.setAttribute("data-accent", accent);
+        if (accent === "custom" && /^#[0-9a-f]{6}$/i.test(p.customAccent || "")) {
+          root.style.setProperty("--accent", p.customAccent);
+        }
+        if (p.density) root.setAttribute("data-density", p.density);
+        if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
+        if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
+        if (p.contentWidth) root.setAttribute("data-width", p.contentWidth);
+        if (p.radius) root.setAttribute("data-radius", p.radius);
+        if (p.reduceMotion) root.setAttribute("data-motion", "reduced");
+        if (p.sidebarCollapsed) root.classList.add("sidebar-collapsed");
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/components.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="18" rx="1.5"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-          </svg>
-        </div>
-        <div class="brand-meta">
-          <span class="brand-title">AI Center</span>
-          <span class="badge-version">v1.0</span>
-        </div>
-      </div>
+  <!-- Sprite de ícones SVG unificados -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9L12 3.5Z"/></symbol>
+    <symbol id="i-star-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9L12 3.5Z"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12 17h7"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 21h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14 20 4M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-github" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </svg>
 
-      <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" title="Abrir pesquisa rápida (Ctrl+K)">
-        <span class="cmd-trigger-left">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.3-4.3"></path>
-          </svg>
-          <span>Pesquisar...</span>
-        </span>
-        <kbd>Ctrl+K</kbd>
+  <div class="app-shell">
+    <div id="sidebarOverlay" class="sidebar-overlay hidden" aria-hidden="true"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+      <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-label="Recolher ou expandir barra lateral" title="Recolher / expandir barra lateral">
+        <span class="toggle-collapse" aria-hidden="true"><svg class="icon icon-flip"><use href="#i-chevron-right"></use></svg></span>
+        <span class="toggle-expand" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
       </button>
 
-      <nav class="nav-section" aria-label="Navegação principal">
-        <div class="nav-label">Vistas</div>
-        <button class="nav-item active" data-view="all" type="button">
-          <span>Todas as Ferramentas</span>
-          <span class="nav-count" id="countAll">0</span>
-        </button>
-        <button class="nav-item" data-view="pinned" type="button">
-          <span>Fixadas</span>
-          <span class="nav-count" id="countPinned">0</span>
-        </button>
-        <button class="nav-item" data-view="workspaces" type="button">
-          <span>Workspaces Multi-Janela</span>
-          <span class="nav-count" id="countWorkspaces">0</span>
-        </button>
-        <button class="nav-item" data-view="prompts" type="button">
-          <span>Biblioteca de Prompts</span>
-          <span class="nav-count" id="countPrompts">0</span>
-        </button>
-      </nav>
-
-      <nav class="nav-section" aria-label="Categorias">
-        <div class="nav-label">Categorias</div>
-        <div id="categoryNavList" class="nav-dynamic"></div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="launch-mode-card">
-          <div class="launch-mode-header">
-            <span>Modo de Abertura</span>
-            <button class="icon-btn-xs" id="windowHelpBtn" type="button" title="Informações sobre janelas e pop-ups">?</button>
+      <div class="sidebar-scroll">
+        <div class="sidebar-header">
+          <div class="brand">
+            <div class="brand-logo-wrap">
+              <img class="brand-logo-img" id="brandLogoImg" src="assets/favicon.svg" alt="Logo AI Center" />
+            </div>
+            <div class="brand-meta">
+              <span class="brand-title">AI Center</span>
+              <span class="version-chip">v2.0</span>
+            </div>
           </div>
-          <div class="segmented" role="group" aria-label="Modo de abertura de ferramentas">
-            <button type="button" class="seg-btn" data-launch-mode="popup">Janelas</button>
-            <button type="button" class="seg-btn" data-launch-mode="tab">Separadores</button>
-          </div>
+          <button id="closeSidebarMobileBtn" class="icon-btn icon-btn-subtle mobile-only" type="button" aria-label="Fechar menu">
+            <svg class="icon"><use href="#i-close"></use></svg>
+          </button>
         </div>
 
-        <div class="footer-actions">
-          <button class="btn-ghost btn-sm" id="exportDataBtn" type="button" title="Exportar catalog.json">Exportar</button>
-          <button class="btn-ghost btn-sm" id="importDataBtn" type="button" title="Importar catalog.json">Importar</button>
-          <input type="file" id="importFileInput" accept="application/json,.json" hidden />
-        </div>
-        <button class="btn-ghost btn-sm btn-full" id="resetDataBtn" type="button" title="Repor catálogo original do repositório">
-          Repor Predefinições
+        <button class="cmd-trigger" id="openCmdPaletteBtn" type="button" title="Pesquisa rápida (Ctrl+K)">
+          <span class="cmd-trigger-left">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <span class="cmd-label">Pesquisar</span>
+          </span>
+          <kbd class="sidebar-kbd">Ctrl+K</kbd>
         </button>
+
+        <nav class="nav-section" aria-label="Secções principais">
+          <button class="nav-item active" data-view="all" type="button" title="Ferramentas">
+            <svg class="icon nav-icon"><use href="#i-grid"></use></svg>
+            <span class="nav-item-text">Ferramentas</span>
+            <span class="nav-count" id="countAll">0</span>
+          </button>
+          <button class="nav-item" data-view="pinned" type="button" title="Fixadas">
+            <svg class="icon nav-icon"><use href="#i-star"></use></svg>
+            <span class="nav-item-text">Fixadas</span>
+            <span class="nav-count" id="countPinned">0</span>
+          </button>
+          <button class="nav-item" data-view="workspaces" type="button" title="Workspaces Rápidos">
+            <svg class="icon nav-icon"><use href="#i-layout"></use></svg>
+            <span class="nav-item-text">Workspaces Rápidos</span>
+            <span class="nav-count" id="countWorkspaces">0</span>
+          </button>
+          <button class="nav-item" data-view="prompts" type="button" title="Biblioteca de Prompts">
+            <svg class="icon nav-icon"><use href="#i-terminal"></use></svg>
+            <span class="nav-item-text">Biblioteca de Prompts</span>
+            <span class="nav-count" id="countPrompts">0</span>
+          </button>
+        </nav>
+
+        <nav class="nav-section" aria-label="Categorias">
+          <div class="nav-label">Categorias</div>
+          <div id="categoryNavList" class="nav-dynamic"></div>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="launch-mode-card">
+            <div class="launch-mode-header">
+              <span>Modo de Abertura</span>
+              <button class="icon-btn-xs" id="windowHelpBtn" type="button" title="Informações sobre janelas e pop-ups">?</button>
+            </div>
+            <div class="seg-control" role="group" aria-label="Modo de abertura de ferramentas">
+              <button type="button" class="seg-btn" data-launch-mode="popup">Janelas</button>
+              <button type="button" class="seg-btn" data-launch-mode="tab">Separadores</button>
+            </div>
+          </div>
+
+          <div class="sidebar-footer-row">
+            <button id="themeToggleBtn" class="btn btn-ghost btn-sm btn-full" type="button" title="Alternar tema claro ou escuro">
+              <span class="theme-icon" aria-hidden="true">
+                <svg class="icon when-dark"><use href="#i-sun"></use></svg>
+                <svg class="icon when-light"><use href="#i-moon"></use></svg>
+              </span>
+              <span class="theme-label">
+                <span class="when-dark">Modo Claro</span>
+                <span class="when-light">Modo Escuro</span>
+              </span>
+            </button>
+            <button id="openPrefsBtn" class="icon-btn" type="button" aria-label="Preferências e Temas" title="Preferências (9 temas, cor de destaque e aspeto)">
+              <svg class="icon"><use href="#i-settings"></use></svg>
+            </button>
+          </div>
+
+          <div class="sidebar-data-actions" role="group" aria-label="Utilitários">
+            <button class="sidebar-util-btn" id="exportDataBtn" type="button" title="Exportar catalog.json" aria-label="Exportar catalog.json">
+              <svg class="icon"><use href="#i-download"></use></svg>
+            </button>
+            <button class="sidebar-util-btn" id="importDataBtn" type="button" title="Importar catalog.json" aria-label="Importar catalog.json">
+              <svg class="icon"><use href="#i-upload"></use></svg>
+            </button>
+            <a class="sidebar-util-btn" href="https://github.com/Gabri3lAzevedo/ai-center" target="_blank" rel="noopener noreferrer" title="Repositório GitHub" aria-label="Repositório GitHub">
+              <svg class="icon"><use href="#i-github"></use></svg>
+            </a>
+            <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+          </div>
+        </div>
       </div>
     </aside>
 
-    <main class="main-content">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Abrir menu">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
-          <div>
-            <h1 class="page-title" id="viewTitle">Todas as Ferramentas</h1>
-            <p class="page-subtitle" id="viewSubtitle">Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.</p>
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-btn mobile-only" id="mobileMenuBtn" type="button" aria-label="Abrir menu">
+              <svg class="icon"><use href="#i-menu"></use></svg>
+            </button>
+            <div>
+              <h1 class="page-title" id="viewTitle">Ferramentas</h1>
+              <p class="page-subtitle" id="viewSubtitle">Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.</p>
+            </div>
           </div>
-        </div>
 
-        <div class="topbar-actions">
-          <button class="btn-secondary" id="newWorkspaceBtn" type="button">+ Workspace</button>
-          <button class="btn-secondary" id="newPromptBtn" type="button">+ Prompt</button>
-          <button class="btn-primary" id="newToolBtn" type="button">+ Ferramenta</button>
-        </div>
-      </header>
+          <div class="topbar-actions">
+            <button class="btn btn-secondary btn-sm" id="newWorkspaceBtn" type="button">+ Workspace</button>
+            <button class="btn btn-secondary btn-sm" id="newPromptBtn" type="button">+ Prompt</button>
+            <button class="btn btn-primary btn-sm" id="newToolBtn" type="button">+ Ferramenta</button>
+          </div>
+        </header>
 
-      <section class="active-windows-bar hidden" id="activeWindowsBar" aria-live="polite">
-        <div class="active-windows-info">
-          <span class="pulse-dot"></span>
-          <span id="activeWindowsLabel">0 janelas ativas</span>
-          <div class="active-windows-chips" id="activeWindowsChips"></div>
-        </div>
-        <div class="active-windows-controls">
-          <button class="btn-ghost btn-xs" id="retileWindowsBtn" type="button" title="Reorganizar janelas ativas lado a lado">Realinhar</button>
-          <button class="btn-danger-ghost btn-xs" id="closeAllWindowsBtn" type="button">Fechar Todas</button>
-        </div>
-      </section>
+        <!-- Barra de Janelas Ativas -->
+        <section class="active-windows-bar hidden" id="activeWindowsBar" aria-live="polite">
+          <div class="active-windows-info">
+            <span class="pulse-dot"></span>
+            <span id="activeWindowsLabel">0 janelas ativas</span>
+            <div class="active-windows-chips" id="activeWindowsChips"></div>
+          </div>
+          <div class="active-windows-controls">
+            <button class="btn btn-outline btn-xs" id="retileWindowsBtn" type="button" title="Reorganizar janelas ativas lado a lado">Realinhar</button>
+            <button class="btn btn-danger-ghost btn-xs" id="closeAllWindowsBtn" type="button">Fechar Todas</button>
+          </div>
+        </section>
 
-      <section class="selection-bar hidden" id="selectionBar">
-        <div class="selection-info">
-          <strong id="selectionCount">0 selecionadas</strong>
-          <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
-        </div>
-        <div class="selection-controls">
-          <select id="adhocLayoutSelect" class="select-sm" aria-label="Layout ad-hoc">
-            <option value="auto">Automático</option>
-            <option value="split-50">50% / 50%</option>
-            <option value="split-60-40">60% / 40%</option>
-            <option value="cols-3">3 Colunas</option>
-            <option value="grid-2x2">Grelha 2×2</option>
-          </select>
-          <button class="btn-primary btn-sm" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
-          <button class="btn-ghost btn-sm" id="clearSelectionBtn" type="button">Limpar</button>
-        </div>
-      </section>
+        <!-- Barra Multi-Seleção (Ad-Hoc Tiling) -->
+        <section class="selection-bar hidden" id="selectionBar">
+          <div class="selection-info">
+            <strong id="selectionCount">0 selecionadas</strong>
+            <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
+          </div>
+          <div class="selection-controls">
+            <select id="adhocLayoutSelect" class="control-select select-sm" aria-label="Layout ad-hoc">
+              <option value="auto">Automático</option>
+              <option value="split-50">50% / 50%</option>
+              <option value="split-60-40">60% / 40%</option>
+              <option value="cols-3">3 Colunas</option>
+              <option value="grid-2x2">Grelha 2×2</option>
+            </select>
+            <button class="btn btn-primary btn-xs" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
+            <button class="btn btn-outline btn-xs" id="clearSelectionBtn" type="button">Limpar</button>
+          </div>
+        </section>
 
-      <section class="filter-bar" id="filterBar">
-        <div class="search-input-wrap">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <path d="m21 21-4.3-4.3"></path>
-          </svg>
-          <input
-            type="search"
-            id="inlineSearchInput"
-            placeholder="Filtrar por nome, categoria ou tag..."
-            autocomplete="off"
-          />
-        </div>
-        <div class="filter-hints">
-          <span><kbd>1</kbd>–<kbd>9</kbd> abrir rápido</span>
-          <span><kbd>Ctrl+K</kbd> comandos</span>
-        </div>
-      </section>
+        <!-- Barra de Pesquisa e Ordenação -->
+        <section class="filter-bar" id="filterBar">
+          <div class="search-input-wrap">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <input
+              type="search"
+              id="inlineSearchInput"
+              placeholder="Filtrar por nome, domínio, categoria ou tag..."
+              autocomplete="off"
+            />
+          </div>
+          <div class="filter-controls" id="toolsFilterControls">
+            <select id="categoryFilterSelect" class="control-select" aria-label="Filtrar por categoria">
+              <option value="all">Categoria: Todas</option>
+            </select>
+            <select id="sortToolsSelect" class="control-select" aria-label="Ordenar ferramentas">
+              <option value="default">Ordenar: Padrão</option>
+              <option value="pinned">Fixadas primeiro</option>
+              <option value="az">Nome (A–Z)</option>
+              <option value="category">Por categoria</option>
+            </select>
+          </div>
+        </section>
 
-      <div id="contentRoot" class="content-root"></div>
-    </main>
+        <!-- Conteúdo Principal -->
+        <div id="contentRoot" class="content-root"></div>
+      </main>
+    </div>
   </div>
 
+  <!-- Modal Command Palette (Ctrl+K) -->
   <div class="modal-backdrop hidden" id="cmdModal" role="dialog" aria-modal="true" aria-labelledby="cmdInput">
     <div class="cmd-dialog">
       <div class="cmd-input-row">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle>
-          <path d="m21 21-4.3-4.3"></path>
-        </svg>
+        <svg class="icon"><use href="#i-search"></use></svg>
         <input
           type="text"
           id="cmdInput"
-          placeholder="Escreve para abrir ferramenta, lançar workspace ou copiar prompt..."
+          placeholder="Abrir ferramenta, lançar workspace ou copiar prompt..."
           autocomplete="off"
         />
         <kbd>Esc</kbd>
       </div>
       <div class="cmd-results" id="cmdResults"></div>
+      <div class="cmd-foot">
+        <span><kbd>↑↓</kbd> navegar · <kbd>Enter</kbd> executar</span>
+        <span>Atalho global: <kbd>Ctrl+K</kbd></span>
+      </div>
     </div>
   </div>
 
+  <!-- Modal Genérico (CRUD / Ajuda) -->
   <div class="modal-backdrop hidden" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
-    <div class="modal-dialog">
+    <div class="modal-dialog" id="editorModalDialog">
       <div class="modal-header">
-        <h2 id="editorModalTitle">Editor</h2>
-        <button class="icon-btn" id="closeEditorModalBtn" type="button" aria-label="Fechar">✕</button>
+        <div>
+          <h2 id="editorModalTitle">Editor</h2>
+          <p class="modal-sub hidden" id="editorModalSub"></p>
+        </div>
+        <button class="icon-btn icon-btn-subtle" id="closeEditorModalBtn" type="button" aria-label="Fechar">
+          <svg class="icon"><use href="#i-close"></use></svg>
+        </button>
       </div>
       <div class="modal-body" id="editorModalBody"></div>
     </div>

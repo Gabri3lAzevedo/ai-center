@@ -1,6 +1,5 @@
 import {
   getState,
-  getPrefs,
   upsertTool,
   deleteTool,
   upsertWorkspace,
@@ -8,6 +7,8 @@ import {
   upsertPrompt,
   deletePrompt,
 } from "./state.js";
+
+import { getPrefs, renderPrefsContent } from "./prefs.js";
 
 const LAYOUT_LABELS = {
   auto: "Automático",
@@ -78,10 +79,26 @@ export function renderSidebar(currentView, onSelectView) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `nav-item${currentView === `cat:${cat.id}` ? " active" : ""}`;
-    btn.innerHTML = `<span>${escapeHtml(cat.name)}</span><span class="nav-count">${count}</span>`;
+    btn.title = cat.name;
+    btn.innerHTML = `
+      <svg class="icon nav-icon"><use href="#i-folder"></use></svg>
+      <span class="nav-item-text">${escapeHtml(cat.name)}</span>
+      <span class="nav-count">${count}</span>
+    `;
     btn.addEventListener("click", () => onSelectView(`cat:${cat.id}`));
     catList.appendChild(btn);
   });
+
+  // Atualizar dropdown de categorias na barra de filtro
+  const catSelect = document.getElementById("categoryFilterSelect");
+  if (catSelect) {
+    const prevVal = catSelect.value;
+    catSelect.innerHTML = [
+      '<option value="all">Categoria: Todas</option>',
+      ...categories.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`),
+    ].join("");
+    catSelect.value = categories.some((c) => c.id === prevVal) ? prevVal : "all";
+  }
 
   document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.launchMode === launchMode);
@@ -129,6 +146,7 @@ export function renderSelectionBar(selectedIds) {
 }
 
 function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDelete, onPin }) {
+  const prefs = getPrefs();
   const card = document.createElement("article");
   card.className = `tool-card${isSelected ? " selected" : ""}`;
 
@@ -137,10 +155,17 @@ function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDe
   const initials = getInitials(tool.name);
   const accent = tool.color || "#38bdf8";
 
-  const tagsHtml = (tool.tags || [])
-    .slice(0, 4)
-    .map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`)
-    .join("");
+  const tagsHtml =
+    prefs.showTags && (tool.tags || []).length
+      ? `<div class="tool-tags">${(tool.tags || [])
+          .slice(0, 4)
+          .map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`)
+          .join("")}</div>`
+      : "";
+
+  const descHtml = prefs.showDescriptions
+    ? `<p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>`
+    : "";
 
   const shortcutHtml = tool.shortcut ? `<kbd title="Atalho de teclado">${escapeHtml(tool.shortcut)}</kbd>` : "";
 
@@ -158,14 +183,17 @@ function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDe
       </div>
       <div class="tool-top-actions">
         ${shortcutHtml}
-        <button type="button" class="icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta">★</button>
-        <button type="button" class="icon-btn" data-action="edit" title="Editar ferramenta">✎</button>
+        <button type="button" class="icon-btn${tool.pinned ? " pinned" : ""}" data-action="pin" title="Fixar ferramenta" aria-label="Fixar ferramenta">
+          <svg class="icon"><use href="${tool.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
+        </button>
+        <button type="button" class="icon-btn action-secondary" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
       </div>
     </div>
 
-    <p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>
-
-    <div class="tool-tags">${tagsHtml}</div>
+    ${descHtml}
+    ${tagsHtml}
 
     <div class="tool-card-footer">
       <label class="select-toggle" title="Selecionar para abrir lado a lado">
@@ -173,8 +201,13 @@ function createToolCard(tool, { isSelected, onOpen, onToggleSelect, onEdit, onDe
         <span>Multi</span>
       </label>
       <div class="card-btn-group">
-        <button type="button" class="btn-ghost btn-xs" data-action="delete" title="Remover ferramenta">Apagar</button>
-        <button type="button" class="btn-primary btn-xs" data-action="open">Abrir</button>
+        <button type="button" class="icon-btn action-secondary" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta" style="width:28px;height:28px;">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+        </button>
+        <button type="button" class="btn btn-primary btn-xs" data-action="open">
+          <span>Abrir</span>
+          <svg class="icon"><use href="#i-external"></use></svg>
+        </button>
       </div>
     </div>
   `;
@@ -223,10 +256,10 @@ function createWorkspaceCard(ws, allTools, { onLaunch, onEdit, onDelete }) {
 
     <div class="tool-card-footer">
       <div class="card-btn-group">
-        <button type="button" class="btn-ghost btn-xs" data-action="edit">Editar</button>
-        <button type="button" class="btn-ghost btn-xs" data-action="delete">Apagar</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="edit">Editar</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="delete">Apagar</button>
       </div>
-      <button type="button" class="btn-primary btn-xs" data-action="launch">Lançar (${resolvedTools.length})</button>
+      <button type="button" class="btn btn-primary btn-xs" data-action="launch">Lançar (${resolvedTools.length})</button>
     </div>
   `;
 
@@ -254,14 +287,17 @@ function createPromptCard(prompt, allTools, { onCopy, onCopyAndOpen, onEdit, onD
 
     <div class="tool-card-footer">
       <div class="card-btn-group">
-        <button type="button" class="btn-ghost btn-xs" data-action="edit">Editar</button>
-        <button type="button" class="btn-ghost btn-xs" data-action="delete">Apagar</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="edit">Editar</button>
+        <button type="button" class="btn btn-outline btn-xs" data-action="delete">Apagar</button>
       </div>
       <div class="card-btn-group">
-        <button type="button" class="btn-secondary btn-xs" data-action="copy">Copiar</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-action="copy">
+          <svg class="icon"><use href="#i-copy"></use></svg>
+          <span>Copiar</span>
+        </button>
         ${
           defaultTool
-            ? `<button type="button" class="btn-primary btn-xs" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
+            ? `<button type="button" class="btn btn-primary btn-xs" data-action="copy-open">Copiar + ${escapeHtml(defaultTool.name)}</button>`
             : ""
         }
       </div>
@@ -278,9 +314,25 @@ function createPromptCard(prompt, allTools, { onCopy, onCopyAndOpen, onEdit, onD
   return card;
 }
 
+function sortToolsList(list, sortMode) {
+  const copy = [...list];
+  if (sortMode === "pinned") {
+    return copy.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || a.name.localeCompare(b.name, "pt"));
+  }
+  if (sortMode === "az") {
+    return copy.sort((a, b) => a.name.localeCompare(b.name, "pt"));
+  }
+  if (sortMode === "category") {
+    return copy.sort((a, b) => (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name, "pt"));
+  }
+  return copy;
+}
+
 export function renderMainView({
   currentView,
   query,
+  categoryFilter,
+  sortMode,
   selectedIds,
   handlers,
 }) {
@@ -288,9 +340,17 @@ export function renderMainView({
   const root = document.getElementById("contentRoot");
   const titleEl = document.getElementById("viewTitle");
   const subtitleEl = document.getElementById("viewSubtitle");
+  const toolsFilterControls = document.getElementById("toolsFilterControls");
+  const catFilterSelect = document.getElementById("categoryFilterSelect");
   const q = query.trim().toLowerCase();
 
   root.innerHTML = "";
+
+  const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
+  toolsFilterControls.classList.toggle("hidden", !isToolView);
+  if (catFilterSelect) {
+    catFilterSelect.classList.toggle("hidden", currentView.startsWith("cat:"));
+  }
 
   const matchesTool = (t) => {
     if (!q) return true;
@@ -303,8 +363,8 @@ export function renderMainView({
   };
 
   if (currentView === "workspaces") {
-    titleEl.textContent = "Workspaces Multi-Janela";
-    subtitleEl.textContent = "Abre combinações de 2 a 4 ferramentas automaticamente alinhadas no ecrã.";
+    titleEl.textContent = "Workspaces Rápidos";
+    subtitleEl.textContent = "Lança combinações de 2 a 4 ferramentas automaticamente alinhadas no ecrã.";
     const filtered = workspaces.filter(
       (ws) => !q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)
     );
@@ -340,11 +400,12 @@ export function renderMainView({
     return;
   }
 
+  // Vistas de ferramentas (Foco 100% nas ferramentas disponíveis, sem blocos de Workspaces no topo)
   let filteredTools = tools.filter(matchesTool);
 
   if (currentView === "pinned") {
-    titleEl.textContent = "Ferramentas Fixadas";
-    subtitleEl.textContent = "As tuas ferramentas de acesso prioritário.";
+    titleEl.textContent = "Fixadas";
+    subtitleEl.textContent = "Ferramentas prioritárias para acesso imediato.";
     filteredTools = filteredTools.filter((t) => t.pinned);
   } else if (currentView.startsWith("cat:")) {
     const catId = currentView.slice(4);
@@ -353,24 +414,14 @@ export function renderMainView({
     subtitleEl.textContent = "Ferramentas filtradas por categoria.";
     filteredTools = filteredTools.filter((t) => t.category === catId);
   } else {
-    titleEl.textContent = "Todas as Ferramentas";
-    subtitleEl.textContent = "Acesso rápido, atalhos 1–9 e abertura coordenada multi-janela.";
+    titleEl.textContent = "Ferramentas";
+    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9 e seleção múltipla lado a lado.`;
+    if (categoryFilter && categoryFilter !== "all") {
+      filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
+    }
   }
 
-  if (currentView === "all" && !q && workspaces.length) {
-    const wsSection = document.createElement("section");
-    wsSection.className = "section-block";
-    wsSection.innerHTML = `
-      <div class="section-header">
-        <h2 class="section-title">Workspaces Rápidos</h2>
-      </div>
-    `;
-    const wsGrid = document.createElement("div");
-    wsGrid.className = "workspaces-grid";
-    workspaces.slice(0, 4).forEach((ws) => wsGrid.appendChild(createWorkspaceCard(ws, tools, handlers.workspace)));
-    wsSection.appendChild(wsGrid);
-    root.appendChild(wsSection);
-  }
+  filteredTools = sortToolsList(filteredTools, sortMode);
 
   if (!filteredTools.length) {
     const empty = document.createElement("div");
@@ -380,13 +431,6 @@ export function renderMainView({
     return;
   }
 
-  const toolsSection = document.createElement("section");
-  toolsSection.className = "section-block";
-  toolsSection.innerHTML = `
-    <div class="section-header">
-      <h2 class="section-title">Ferramentas (${filteredTools.length})</h2>
-    </div>
-  `;
   const grid = document.createElement("div");
   grid.className = "cards-grid";
   filteredTools.forEach((tool) =>
@@ -397,13 +441,25 @@ export function renderMainView({
       })
     )
   );
-  toolsSection.appendChild(grid);
-  root.appendChild(toolsSection);
+  root.appendChild(grid);
 }
 
-export function openEditorModal(title, contentNode) {
+/* ==================== MODAIS ==================== */
+export function openEditorModal(title, contentNode, { subtitle = "", wide = false } = {}) {
   const modal = document.getElementById("editorModal");
+  const dialog = document.getElementById("editorModalDialog");
+  const subEl = document.getElementById("editorModalSub");
+
+  dialog.classList.toggle("modal-wide", Boolean(wide));
   document.getElementById("editorModalTitle").textContent = title;
+  if (subtitle) {
+    subEl.textContent = subtitle;
+    subEl.classList.remove("hidden");
+  } else {
+    subEl.textContent = "";
+    subEl.classList.add("hidden");
+  }
+
   const body = document.getElementById("editorModalBody");
   body.innerHTML = "";
   body.appendChild(contentNode);
@@ -412,6 +468,26 @@ export function openEditorModal(title, contentNode) {
 
 export function closeEditorModal() {
   document.getElementById("editorModal").classList.add("hidden");
+}
+
+export function openPrefsModal({ onExport, onImport, onResetCatalog }) {
+  const { tools, workspaces, prompts } = getState();
+  const wrap = document.createElement("div");
+  renderPrefsContent(wrap, {
+    stats: {
+      tools: tools.length,
+      workspaces: workspaces.length,
+      prompts: prompts.length,
+    },
+    onExport,
+    onImport,
+    onResetCatalog,
+    onToast: showToast,
+  });
+  openEditorModal("Preferências", wrap, {
+    subtitle: "Temas visuais, cor de destaque, densidade e gestão de dados locais.",
+    wide: true,
+  });
 }
 
 export function openToolModal(tool = null) {
@@ -461,8 +537,8 @@ export function openToolModal(tool = null) {
       <textarea id="toolDesc" name="description" rows="2" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
     </div>
     <div class="form-actions">
-      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
-      <button type="submit" class="btn-primary">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
     </div>
   `;
 
@@ -536,8 +612,8 @@ export function openWorkspaceModal(ws = null) {
       <div class="checkbox-list">${checkboxes}</div>
     </div>
     <div class="form-actions">
-      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
-      <button type="submit" class="btn-primary">${isEdit ? "Guardar Workspace" : "Criar Workspace"}</button>
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Workspace" : "Criar Workspace"}</button>
     </div>
   `;
 
@@ -598,8 +674,8 @@ export function openPromptModal(prompt = null) {
       <textarea id="prContent" name="content" rows="5" required placeholder="Escreve o prompt reutilizável...">${escapeHtml(prompt?.content || "")}</textarea>
     </div>
     <div class="form-actions">
-      <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
-      <button type="submit" class="btn-primary">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
     </div>
   `;
 
@@ -625,10 +701,10 @@ export function openWindowHelpModal() {
   const wrap = document.createElement("div");
   wrap.innerHTML = `
     <ul class="help-list">
-      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas em simultâneo, o Chrome bloqueia a 2.ª janela por omissão. Clica no ícone de pop-up bloqueado na barra de endereço e seleciona "Permitir sempre" para este site.</li>
-      <li><strong>Janelas vs. Separadores:</strong> O modo "Janelas" abre janelas limpas sem barra de separadores e calcula a largura/altura para tiling lado a lado. Em Wayland (Linux), o compositor pode gerir a posição final da janela automaticamente.</li>
+      <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas em simultâneo, o browser bloqueia a 2.ª janela por omissão. Clica no ícone de pop-up bloqueado na barra de endereço e seleciona "Permitir sempre" para este domínio.</li>
+      <li><strong>Janelas vs. Separadores:</strong> O modo "Janelas" abre janelas limpas sem barra de separadores e calcula largura/altura para tiling lado a lado. Em Wayland (Linux), o compositor pode gerir a posição final automaticamente.</li>
       <li><strong>Controlo de Sessão:</strong> Todas as janelas abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
-      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas localmente no browser. Usa "Exportar" para gerar um novo <code>catalog.json</code> e substituir em <code>data/catalog.json</code> no repositório.</li>
+      <li><strong>Sincronização GitHub Pages:</strong> Alterações feitas na interface ficam guardadas no browser. Usa "Exportar" (ícone de descarga ou Preferências → Dados e Sistema) para substituir <code>data/catalog.json</code> no repositório.</li>
     </ul>
   `;
   openEditorModal("Como funciona o Modo Multi-Janela", wrap);

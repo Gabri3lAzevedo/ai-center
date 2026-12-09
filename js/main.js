@@ -2,13 +2,20 @@ import {
   initState,
   subscribe,
   getState,
-  getPrefs,
-  setLaunchMode,
   togglePinTool,
   resetToDefaults,
   exportCatalogJson,
   importCatalogJson,
 } from "./state.js";
+
+import {
+  loadPrefs,
+  applyPrefs,
+  getPrefs,
+  updatePrefs,
+  toggleDarkLight,
+  subscribePrefs,
+} from "./prefs.js";
 
 import {
   openTool,
@@ -25,6 +32,7 @@ import {
   renderMainView,
   renderActiveWindows,
   renderSelectionBar,
+  openPrefsModal,
   openToolModal,
   openWorkspaceModal,
   openPromptModal,
@@ -40,6 +48,8 @@ import { initShortcuts } from "./shortcuts.js";
 
 let currentView = "all";
 let searchQuery = "";
+let categoryFilter = "all";
+let sortMode = "default";
 const selectedIds = new Set();
 
 let cmdActiveIndex = 0;
@@ -47,6 +57,11 @@ let cmdItems = [];
 
 function getLaunchMode() {
   return getPrefs().launchMode;
+}
+
+function setMobileSidebar(open) {
+  document.getElementById("sidebar").classList.toggle("open", open);
+  document.getElementById("sidebarOverlay").classList.toggle("hidden", !open);
 }
 
 function handleOpenTool(tool) {
@@ -81,18 +96,49 @@ async function copyText(text) {
   }
 }
 
+function triggerExport() {
+  const blob = new Blob([exportCatalogJson()], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "catalog.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("catalog.json exportado. Substitui em data/catalog.json para sincronizar.");
+}
+
+function triggerImport() {
+  document.getElementById("importFileInput").click();
+}
+
+function triggerResetCatalog() {
+  if (confirm("Repor ferramentas, workspaces e prompts originais do repositório?")) {
+    selectedIds.clear();
+    resetToDefaults();
+    closeEditorModal();
+    showToast("Catálogo reposto para os valores originais.");
+  }
+}
+
 function renderAll() {
   renderSidebar(currentView, (nextView) => {
     currentView = nextView;
-    document.getElementById("sidebar").classList.remove("open");
+    setMobileSidebar(false);
     renderAll();
   });
+
+  const layoutSelect = document.getElementById("adhocLayoutSelect");
+  if (layoutSelect && !layoutSelect.dataset.userTouched) {
+    layoutSelect.value = getPrefs().defaultLayout || "auto";
+  }
 
   renderSelectionBar(selectedIds);
 
   renderMainView({
     currentView,
     query: searchQuery,
+    categoryFilter,
+    sortMode,
     selectedIds,
     handlers: {
       tool: {
@@ -131,24 +177,11 @@ function renderAll() {
   });
 }
 
+/* Command Palette */
 function buildPaletteItems(query) {
   const { tools, workspaces, prompts } = getState();
   const q = query.trim().toLowerCase();
   const items = [];
-
-  workspaces.forEach((ws) => {
-    if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
-      items.push({
-        type: "Workspace",
-        title: ws.name,
-        subtitle: ws.description || `${ws.toolIds.length} ferramentas`,
-        run: () => {
-          const resolved = ws.toolIds.map((id) => tools.find((t) => t.id === id)).filter(Boolean);
-          handleLaunchGroup(resolved, ws.layout);
-        },
-      });
-    }
-  });
 
   tools.forEach((tool) => {
     if (
@@ -162,6 +195,20 @@ function buildPaletteItems(query) {
         title: tool.name,
         subtitle: tool.url,
         run: () => handleOpenTool(tool),
+      });
+    }
+  });
+
+  workspaces.forEach((ws) => {
+    if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
+      items.push({
+        type: "Workspace",
+        title: ws.name,
+        subtitle: ws.description || `${ws.toolIds.length} ferramentas`,
+        run: () => {
+          const resolved = ws.toolIds.map((id) => tools.find((t) => t.id === id)).filter(Boolean);
+          handleLaunchGroup(resolved, ws.layout);
+        },
       });
     }
   });
@@ -239,19 +286,37 @@ function wireEvents() {
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentView = btn.dataset.view;
-      document.getElementById("sidebar").classList.remove("open");
+      setMobileSidebar(false);
       renderAll();
     });
   });
 
+  document.getElementById("sidebarToggleBtn").addEventListener("click", () => {
+    updatePrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed });
+  });
+
+  document.getElementById("mobileMenuBtn").addEventListener("click", () => setMobileSidebar(true));
+  document.getElementById("closeSidebarMobileBtn").addEventListener("click", () => setMobileSidebar(false));
+  document.getElementById("sidebarOverlay").addEventListener("click", () => setMobileSidebar(false));
+
   document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      setLaunchMode(btn.dataset.launchMode);
-      showToast(
-        btn.dataset.launchMode === "popup"
-          ? "Modo ativo: Janelas (Tiling)."
-          : "Modo ativo: Separadores normais."
-      );
+      const mode = btn.dataset.launchMode;
+      updatePrefs({ launchMode: mode });
+      showToast(mode === "popup" ? "Modo ativo: Janelas (Tiling)." : "Modo ativo: Separadores normais.");
+    });
+  });
+
+  document.getElementById("themeToggleBtn").addEventListener("click", () => {
+    toggleDarkLight();
+  });
+
+  document.getElementById("openPrefsBtn").addEventListener("click", () => {
+    setMobileSidebar(false);
+    openPrefsModal({
+      onExport: triggerExport,
+      onImport: triggerImport,
+      onResetCatalog: triggerResetCatalog,
     });
   });
 
@@ -260,14 +325,20 @@ function wireEvents() {
     renderAll();
   });
 
+  document.getElementById("categoryFilterSelect").addEventListener("change", (e) => {
+    categoryFilter = e.target.value;
+    renderAll();
+  });
+
+  document.getElementById("sortToolsSelect").addEventListener("change", (e) => {
+    sortMode = e.target.value;
+    renderAll();
+  });
+
   document.getElementById("newToolBtn").addEventListener("click", () => openToolModal(null));
   document.getElementById("newWorkspaceBtn").addEventListener("click", () => openWorkspaceModal(null));
   document.getElementById("newPromptBtn").addEventListener("click", () => openPromptModal(null));
   document.getElementById("windowHelpBtn").addEventListener("click", openWindowHelpModal);
-
-  document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.toggle("open");
-  });
 
   document.getElementById("retileWindowsBtn").addEventListener("click", () => {
     retileActiveWindows();
@@ -278,30 +349,25 @@ function wireEvents() {
     showToast(`${n} ${n === 1 ? "janela fechada" : "janelas fechadas"}.`);
   });
 
+  const layoutSelect = document.getElementById("adhocLayoutSelect");
+  layoutSelect.addEventListener("change", () => {
+    layoutSelect.dataset.userTouched = "1";
+  });
+
   document.getElementById("launchSelectedBtn").addEventListener("click", () => {
     const { tools } = getState();
     const chosen = tools.filter((t) => selectedIds.has(t.id));
-    const layout = document.getElementById("adhocLayoutSelect").value;
-    handleLaunchGroup(chosen, layout);
+    handleLaunchGroup(chosen, layoutSelect.value);
   });
   document.getElementById("clearSelectionBtn").addEventListener("click", () => {
     selectedIds.clear();
     renderAll();
   });
 
-  document.getElementById("exportDataBtn").addEventListener("click", () => {
-    const blob = new Blob([exportCatalogJson()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "catalog.json";
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast("catalog.json exportado. Substitui em data/catalog.json para sincronizar.");
-  });
+  document.getElementById("exportDataBtn").addEventListener("click", triggerExport);
+  document.getElementById("importDataBtn").addEventListener("click", triggerImport);
 
   const fileInput = document.getElementById("importFileInput");
-  document.getElementById("importDataBtn").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
@@ -313,14 +379,6 @@ function wireEvents() {
       showToast(err.message || "Erro ao importar JSON.", "error");
     } finally {
       fileInput.value = "";
-    }
-  });
-
-  document.getElementById("resetDataBtn").addEventListener("click", () => {
-    if (confirm("Repor ferramentas, workspaces e prompts originais do repositório?")) {
-      selectedIds.clear();
-      resetToDefaults();
-      showToast("Catálogo reposto para os valores originais.");
     }
   });
 
@@ -360,9 +418,12 @@ function wireEvents() {
 }
 
 async function bootstrap() {
+  applyPrefs(loadPrefs());
   wireEvents();
 
   subscribe(() => renderAll());
+  subscribePrefs(() => renderAll());
+
   onWindowsChange((activeTools) =>
     renderActiveWindows(activeTools, {
       onFocus: (id) => focusToolWindow(id),
@@ -374,6 +435,7 @@ async function bootstrap() {
     onCloseModals: () => {
       closeCmdPalette();
       closeEditorModal();
+      setMobileSidebar(false);
     },
     onLaunchByNumber: (digit) => {
       const tool = getState().tools.find((t) => String(t.shortcut) === digit);
@@ -388,7 +450,7 @@ async function bootstrap() {
     document.getElementById("contentRoot").innerHTML = `
       <div class="empty-state">
         <strong>Erro ao iniciar o AI Center:</strong> ${escapeHtml(err.message)}<br />
-        Certifica-te de que estás a correr via servidor HTTP local (<code>python3 manage.py serve</code>) ou GitHub Pages, e não via <code>file://</code>.
+        Executa via servidor local (<code>python3 manage.py serve</code>) ou GitHub Pages.
       </div>
     `;
   }
