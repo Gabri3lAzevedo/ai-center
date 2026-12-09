@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "categories": [
     {
       "id": "llm",
@@ -199,7 +199,7 @@
       "url": "https://grok.com/",
       "category": "llm",
       "description": "Assistente com acesso em tempo real a tendências e publicações da rede X.",
-      "shortcut": "",
+      "shortcut": "0",
       "color": "#e2e8f0",
       "bannerBg": "#f4f4f5",
       "icon": "grok",

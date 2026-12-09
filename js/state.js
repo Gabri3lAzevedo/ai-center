@@ -1,8 +1,9 @@
 const STORAGE_KEY = "ai_center_state_v1";
+const TOP_SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
 let defaultCatalog = null;
 let state = {
-  version: "2.3.0",
+  version: "2.4.0",
   categories: [],
   tools: [],
   workspaces: [],
@@ -24,7 +25,24 @@ export function getState() {
   return state;
 }
 
+/**
+ * Sincroniza automaticamente os atalhos 1,2,3,4,5,6,7,8,9,0 com as 10 primeiras ferramentas.
+ * Qualquer ferramenta fora do top 10 fica sem número de atalho.
+ */
+function syncTopShortcuts(tools) {
+  let changed = false;
+  (tools || []).forEach((tool, idx) => {
+    const expected = idx < TOP_SHORTCUT_KEYS.length ? TOP_SHORTCUT_KEYS[idx] : "";
+    if ((tool.shortcut || "") !== expected) {
+      tool.shortcut = expected;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
 function persistState() {
+  syncTopShortcuts(state.tools);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   notify();
 }
@@ -38,10 +56,6 @@ function compareSemver(a = "0.0.0", b = "0.0.0") {
   return 0;
 }
 
-/**
- * Sincroniza novidades vindas de data/catalog.json sem apagar a ordem manual
- * nem personalizações do utilizador guardadas em localStorage.
- */
 function mergeRepoUpdates(saved, repo) {
   const merged = structuredClone(saved);
   let changed = false;
@@ -73,7 +87,6 @@ function mergeRepoUpdates(saved, repo) {
     if (!patched.protocolUrl && repoMatch.protocolUrl) { patched.protocolUrl = repoMatch.protocolUrl; changed = true; }
     if (patched.isDesktopApp === undefined && repoMatch.isDesktopApp) { patched.isDesktopApp = true; changed = true; }
 
-    // Migração v2.3: separar "antigravity" (web) de "antigravity-ide" (desktop app)
     if (isUpgrade && t.id === "antigravity" && repoMatch.isDesktopApp === false) {
       if (patched.isDesktopApp !== false || patched.protocolUrl) {
         patched.isDesktopApp = false;
@@ -93,6 +106,10 @@ function mergeRepoUpdates(saved, repo) {
     }
   }
 
+  if (syncTopShortcuts(merged.tools)) {
+    changed = true;
+  }
+
   if (merged.version !== repo.version) {
     merged.version = repo.version;
     changed = true;
@@ -107,6 +124,7 @@ export async function initState() {
     throw new Error(`Falha ao carregar data/catalog.json (${response.status})`);
   }
   defaultCatalog = await response.json();
+  syncTopShortcuts(defaultCatalog.tools);
 
   const savedState = localStorage.getItem(STORAGE_KEY);
   if (savedState) {
@@ -134,6 +152,7 @@ export async function initState() {
   }
 
   state = structuredClone(defaultCatalog);
+  syncTopShortcuts(state.tools);
   notify();
   return state;
 }
@@ -142,10 +161,12 @@ export function resetToDefaults() {
   if (!defaultCatalog) return;
   localStorage.removeItem(STORAGE_KEY);
   state = structuredClone(defaultCatalog);
+  syncTopShortcuts(state.tools);
   notify();
 }
 
 export function exportCatalogJson() {
+  syncTopShortcuts(state.tools);
   return JSON.stringify(state, null, 2);
 }
 
@@ -155,7 +176,7 @@ export function importCatalogJson(rawText) {
     throw new Error('JSON inválido: faltam os arrays obrigatórios "categories" e "tools".');
   }
   state = {
-    version: parsed.version || "2.3.0",
+    version: parsed.version || "2.4.0",
     categories: parsed.categories,
     tools: parsed.tools,
     workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
@@ -176,22 +197,29 @@ export function slugify(text) {
 }
 
 /**
- * Coloca a ferramenta arrastada exatamente na posição (caixa) da ferramenta alvo.
+ * Aplica a nova ordem de um subconjunto (ou da lista completa) de IDs visíveis,
+ * preservando a posição relativa das restantes ferramentas e recalculando os atalhos 1–0.
  */
-export function reorderTool(draggedId, targetId) {
-  if (!draggedId || !targetId || draggedId === targetId) return false;
-  const fromIdx = state.tools.findIndex((t) => t.id === draggedId);
-  const targetIdx = state.tools.findIndex((t) => t.id === targetId);
-  if (fromIdx < 0 || targetIdx < 0) return false;
+export function applyVisibleToolOrder(newVisibleIds) {
+  if (!Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return false;
+  const visibleSet = new Set(newVisibleIds);
+  const byId = new Map(state.tools.map((t) => [t.id, t]));
+  const orderedSubset = newVisibleIds.map((id) => byId.get(id)).filter(Boolean);
 
-  const [moved] = state.tools.splice(fromIdx, 1);
-  state.tools.splice(targetIdx, 0, moved);
+  let subsetCursor = 0;
+  state.tools = state.tools.map((tool) => {
+    if (!visibleSet.has(tool.id)) return tool;
+    const replacement = orderedSubset[subsetCursor];
+    subsetCursor += 1;
+    return replacement || tool;
+  });
+
   persistState();
   return true;
 }
 
 /**
- * Materializa uma ordenação visual (ex.: A-Z) como nova ordem base antes de arrastar.
+ * Materializa uma ordenação visual (ex.: A-Z) como nova ordem base antes de aplicar drag.
  */
 export function commitToolOrder(orderedIds) {
   const map = new Map(state.tools.map((t) => [t.id, t]));
@@ -258,9 +286,35 @@ export function upsertPrompt(prompt) {
   if (idx >= 0) {
     state.prompts[idx] = { ...state.prompts[idx], ...prompt };
   } else {
-    state.prompts.push({ ...prompt, id: prompt.id || `pr-${slugify(prompt.title)}-${Date.now().toString(36)}` });
+    state.prompts.push({
+      pinned: false,
+      ...prompt,
+      id: prompt.id || `pr-${slugify(prompt.title)}-${Date.now().toString(36)}`,
+    });
   }
   persistState();
+}
+
+export function togglePinPrompt(promptId) {
+  const p = state.prompts.find((item) => item.id === promptId);
+  if (!p) return;
+  p.pinned = !p.pinned;
+  persistState();
+}
+
+export function duplicatePrompt(promptId) {
+  const orig = state.prompts.find((item) => item.id === promptId);
+  if (!orig) return null;
+  const copy = {
+    ...structuredClone(orig),
+    id: `pr-${slugify(orig.title)}-${Date.now().toString(36)}`,
+    title: `${orig.title} (Cópia)`,
+    pinned: false,
+  };
+  const idx = state.prompts.findIndex((item) => item.id === promptId);
+  state.prompts.splice(idx + 1, 0, copy);
+  persistState();
+  return copy;
 }
 
 export function deletePrompt(promptId) {

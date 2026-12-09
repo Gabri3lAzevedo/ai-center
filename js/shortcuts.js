@@ -26,7 +26,8 @@ export function initShortcuts({
 
     if (isTyping || isModalOpen()) return;
 
-    if (!event.ctrlKey && !event.altKey && !event.metaKey && /^[1-9]$/.test(event.key)) {
+    // Atalhos automáticos 1-9 e 0 para as 10 primeiras ferramentas
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && /^[0-9]$/.test(event.key)) {
       event.preventDefault();
       onLaunchByNumber(event.key);
     }
