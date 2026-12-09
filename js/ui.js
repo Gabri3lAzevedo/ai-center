@@ -20,6 +20,7 @@ const LAYOUT_LABELS = {
 };
 
 let draggedToolId = null;
+let currentDropTargetId = null;
 let lastDropTimestamp = 0;
 
 export function showToast(message, type = "info") {
@@ -43,7 +44,8 @@ export function escapeHtml(str = "") {
 
 function getDomain(url) {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    const u = new URL(url);
+    return u.port ? `${u.hostname}:${u.port}` : u.hostname.replace(/^www\./, "");
   } catch {
     return url;
   }
@@ -135,9 +137,17 @@ export function renderSelectionBar(selectedIds) {
 }
 
 function clearDropIndicators() {
-  document.querySelectorAll(".tool-card.drag-over-before, .tool-card.drag-over-after").forEach((el) => {
-    el.classList.remove("drag-over-before", "drag-over-after");
+  currentDropTargetId = null;
+  document.querySelectorAll(".tool-card.drag-over-box").forEach((el) => {
+    el.classList.remove("drag-over-box");
   });
+}
+
+function setDropTarget(card, toolId) {
+  if (currentDropTargetId === toolId) return;
+  clearDropIndicators();
+  currentDropTargetId = toolId;
+  if (card) card.classList.add("drag-over-box");
 }
 
 function createToolCard(
@@ -173,11 +183,11 @@ function createToolCard(
     : "";
 
   const desktopBadge = tool.isDesktopApp
-    ? '<span class="desktop-pill" title="Aplicação instalada localmente via protocolo URI">App</span>'
+    ? `<span class="desktop-pill" title="Lançado via protocolo local (${escapeHtml(tool.protocolUrl || "URI")})">${tool.id === "deadliner" ? "Local" : "App"}</span>`
     : "";
 
   const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && /^https?:\/\//i.test(tool.url || "")
-    ? `<button type="button" class="card-icon-btn" data-action="open-web" title="Abrir site oficial (${escapeHtml(getDomain(tool.url))})" aria-label="Abrir site oficial">
+    ? `<button type="button" class="card-icon-btn" data-action="open-web" title="Abrir diretamente no browser (${escapeHtml(getDomain(tool.url))})" aria-label="Abrir no browser">
          <svg class="icon"><use href="#i-globe"></use></svg>
        </button>`
     : "";
@@ -202,7 +212,7 @@ function createToolCard(
       </div>
     </div>
 
-    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (ou arrasta o cartão para reordenar)">
+    <div class="tool-banner" style="--banner-bg:${escapeHtml(bannerBg)}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (ou arrasta o cartão para outra caixa)">
       ${renderToolBannerVisual(tool)}
     </div>
 
@@ -247,7 +257,7 @@ function createToolCard(
     });
   }
 
-  // Drag & Drop nativo para reordenar cartões
+  // Drag & Drop por caixa-alvo direta (largar em cima do cartão coloca-o nessa posição)
   card.addEventListener("dragstart", (e) => {
     if (e.target.closest("button, input, label, a")) {
       e.preventDefault();
@@ -262,32 +272,32 @@ function createToolCard(
     }
   });
 
+  card.addEventListener("dragenter", (e) => {
+    if (!draggedToolId || draggedToolId === tool.id) return;
+    e.preventDefault();
+    setDropTarget(card, tool.id);
+  });
+
   card.addEventListener("dragover", (e) => {
     if (!draggedToolId || draggedToolId === tool.id) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-
-    const rect = card.getBoundingClientRect();
-    const isAfter = e.clientX > rect.left + rect.width / 2;
-    card.classList.toggle("drag-over-before", !isAfter);
-    card.classList.toggle("drag-over-after", isAfter);
+    setDropTarget(card, tool.id);
   });
 
   card.addEventListener("dragleave", (e) => {
-    if (!card.contains(e.relatedTarget)) {
-      card.classList.remove("drag-over-before", "drag-over-after");
+    if (!card.contains(e.relatedTarget) && currentDropTargetId === tool.id) {
+      clearDropIndicators();
     }
   });
 
   card.addEventListener("drop", (e) => {
     e.preventDefault();
     const sourceId = draggedToolId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
-    const rect = card.getBoundingClientRect();
-    const insertAfter = e.clientX > rect.left + rect.width / 2;
     clearDropIndicators();
     if (sourceId && sourceId !== tool.id && typeof onReorder === "function") {
       lastDropTimestamp = Date.now();
-      onReorder(sourceId, tool.id, insertAfter, visibleIds);
+      onReorder(sourceId, tool.id, visibleIds);
     }
   });
 
@@ -497,17 +507,17 @@ export function renderMainView({
 
   if (currentView === "pinned") {
     titleEl.textContent = "Fixadas";
-    subtitleEl.textContent = "Ferramentas prioritárias · arrasta qualquer cartão para reordenar.";
+    subtitleEl.textContent = "Ferramentas prioritárias · larga qualquer cartão em cima de outra caixa para trocar de posição.";
     filteredTools = filteredTools.filter((t) => t.pinned);
   } else if (currentView.startsWith("cat:")) {
     const catId = currentView.slice(4);
     const cat = categories.find((c) => c.id === catId);
     titleEl.textContent = cat ? cat.name : "Categoria";
-    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para reordenar.";
+    subtitleEl.textContent = "Ferramentas filtradas por categoria · arrasta para cima de outra caixa para reordenar.";
     filteredTools = filteredTools.filter((t) => t.category === catId);
   } else {
     titleEl.textContent = "Ferramentas";
-    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9, multi-janela e arrastar para reordenar.`;
+    subtitleEl.textContent = `${tools.length} ferramentas disponíveis · atalhos 1–9, multi-janela e arrastar diretamente para outra caixa.`;
     if (categoryFilter && categoryFilter !== "all") {
       filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
     }
@@ -609,7 +619,7 @@ export function openToolModal(tool = null) {
       </div>
       <div class="field">
         <label for="toolProtocol">Protocolo App Local (opcional)</label>
-        <input id="toolProtocol" name="protocolUrl" value="${escapeHtml(tool?.protocolUrl || "")}" placeholder="Ex.: zed:// ou antigravity://" />
+        <input id="toolProtocol" name="protocolUrl" value="${escapeHtml(tool?.protocolUrl || "")}" placeholder="Ex.: vscode://, claude://, deadliner://open" />
       </div>
     </div>
     <div class="form-row-2">
@@ -813,8 +823,8 @@ export function openWindowHelpModal() {
   wrap.innerHTML = `
     <ul class="help-list">
       <li><strong>Permissão de Pop-ups (1 vez):</strong> Para lançar 2 ou mais ferramentas web em simultâneo, o browser bloqueia a 2.ª janela por omissão. Permite sempre pop-ups para este domínio na barra de endereço.</li>
-      <li><strong>Apps Desktop (Antigravity / Zed):</strong> Cartões marcados com <code>APP</code> abrem a aplicação local via protocolo URI (<code>antigravity://</code>, <code>zed://</code>). Usa o ícone de globo no cartão para abrir o site oficial.</li>
-      <li><strong>Reordenar Ferramentas:</strong> Arrasta qualquer cartão de ferramenta para o local pretendido. A nova ordem é guardada localmente no browser (usa "Exportar" se quiseres sincronizar com <code>data/catalog.json</code>).</li>
+      <li><strong>Apps Desktop & Deadliner:</strong> Cartões com <code>APP</code> ou <code>LOCAL</code> usam protocolos URI (<code>vscode://</code>, <code>claude://</code>, <code>antigravity://</code>, <code>zed://</code>, <code>deadliner://open</code>). Para o Deadliner arrancar automaticamente pelo site, executa <code>python3 manage.py install-deadliner-uri</code> uma única vez. Usa o ícone de globo para abrir o URL diretamente no browser.</li>
+      <li><strong>Reordenar por Caixa:</strong> Arrasta qualquer cartão e larga-o diretamente em cima da caixa de destino para ocupar essa posição exata.</li>
       <li><strong>Controlo de Sessão:</strong> Todas as janelas web abertas a partir desta página aparecem na barra superior, permitindo focar ou fechar todas num clique.</li>
     </ul>
   `;

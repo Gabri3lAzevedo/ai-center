@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v2.0)
+AI Center — Utilitário CLI Local (manage.py v2.3)
 
 Comandos:
     python3 manage.py serve [--port 8080] [--no-open]
@@ -9,6 +9,8 @@ Comandos:
     python3 manage.py add-tool --name "Perplexity" --url "https://www.perplexity.ai/" --category llm
     python3 manage.py remove-tool --id perplexity
     python3 manage.py set-logo /caminho/para/logo.png
+    python3 manage.py set-tool-logo <tool_id> /caminho/para/imagem.png
+    python3 manage.py install-deadliner-uri
     python3 manage.py deploy [-m "Mensagem de commit"]
 """
 
@@ -19,9 +21,12 @@ import errno
 import functools
 import http.server
 import json
+import os
+import platform
 import re
 import shutil
 import socketserver
+import stat
 import subprocess
 import sys
 import webbrowser
@@ -29,6 +34,8 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT_DIR / "data" / "catalog.json"
+
+DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado (logs em /tmp/deadliner.log).\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport tempfile\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = Path(tempfile.gettempdir()) / "deadliner.log"\n    log_fh = log_path.open("a", encoding="utf-8")\n\n    kwargs: dict = {\n        "stdin": subprocess.DEVNULL,\n        "stdout": log_fh,\n        "stderr": subprocess.STDOUT,\n        "cwd": str(cwd) if cwd else None,\n        "close_fds": True,\n    }\n\n    if platform.system() == "Windows":\n        kwargs["creationflags"] = (\n            getattr(subprocess, "CREATE_NO_WINDOW", 0)\n            | getattr(subprocess, "DETACHED_PROCESS", 0)\n            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n        )\n    else:\n        kwargs["start_new_session"] = True\n\n    subprocess.Popen(argv, **kwargs)\n    log_fh.close()\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
 
 class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
@@ -143,11 +150,19 @@ def cmd_validate(_args: argparse.Namespace) -> None:
             print(f"  - {err}")
         sys.exit(1)
 
+    missing_logos = []
+    for t in data.get("tools", []):
+        logo_rel = t.get("logo")
+        if logo_rel and not (ROOT_DIR / logo_rel).exists():
+            missing_logos.append(f"{t['id']} ({logo_rel})")
+
     print(
         f"[OK] catalog.json válido: {len(data.get('categories', []))} categorias, "
         f"{len(data.get('tools', []))} ferramentas, {len(data.get('workspaces', []))} workspaces, "
         f"{len(data.get('prompts', []))} prompts."
     )
+    if missing_logos:
+        print(f"[AVISO] Logos ainda não presentes em disco (a usar fallback SVG): {', '.join(missing_logos)}")
 
 
 def cmd_list(_args: argparse.Namespace) -> None:
@@ -156,7 +171,8 @@ def cmd_list(_args: argparse.Namespace) -> None:
     for t in data.get("tools", []):
         sc = f"[{t['shortcut']}]" if t.get("shortcut") else "[ ]"
         pin = "*" if t.get("pinned") else " "
-        print(f" {pin} {sc} {t['id']:16} | {t['name']:20} | {t['category']:12} | {t['url']}")
+        proto = f" ({t['protocolUrl']})" if t.get("protocolUrl") else ""
+        print(f" {pin} {sc} {t['id']:16} | {t['name']:20} | {t['category']:12} | {t['url']}{proto}")
 
     print("\n=== Workspaces Rápidos ===")
     for ws in data.get("workspaces", []):
@@ -225,7 +241,6 @@ def cmd_set_logo(args: argparse.Namespace) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
 
-    # Atualizar index.html (favicon + logo da sidebar)
     index_path = ROOT_DIR / "index.html"
     if index_path.exists():
         html = index_path.read_text(encoding="utf-8")
@@ -243,14 +258,105 @@ def cmd_set_logo(args: argparse.Namespace) -> None:
         )
         index_path.write_text(html, encoding="utf-8")
 
-    # Atualizar manifest.json
     manifest_path = ROOT_DIR / "manifest.json"
     if manifest_path.exists():
         mf = json.loads(manifest_path.read_text(encoding="utf-8"))
         mf["icons"] = [{"src": dest_rel, "sizes": "512x512" if ext != ".svg" else "any", "type": mime_map[ext]}]
         manifest_path.write_text(json.dumps(mf, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print(f"[OK] Logotipo aplicado em {dest_rel}, index.html e manifest.json.")
+    print(f"[OK] Logotipo principal aplicado em {dest_rel}, index.html e manifest.json.")
+
+
+def cmd_set_tool_logo(args: argparse.Namespace) -> None:
+    src = Path(args.image).expanduser().resolve()
+    if not src.exists():
+        sys.exit(f"[ERRO] Imagem não encontrada: {src}")
+
+    data = load_catalog()
+    target_tool = next((t for t in data.get("tools", []) if t["id"] == args.tool_id), None)
+    if not target_tool:
+        sys.exit(f"[ERRO] Ferramenta com id {args.tool_id} não encontrada em data/catalog.json.")
+
+    dest_rel = f"assets/logos/{args.tool_id}.png"
+    dest = ROOT_DIR / dest_rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    normalized = False
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(src) as im:
+            im = im.convert("RGBA")
+            alpha = im.split()[3]
+            bbox = alpha.point(lambda p: 255 if p > 10 else 0).getbbox()
+            if bbox:
+                im = im.crop(bbox)
+            im.thumbnail((208, 208), Image.Resampling.LANCZOS)
+            canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+            canvas.paste(im, ((256 - im.width) // 2, (256 - im.height) // 2), im)
+            canvas.save(dest, format="PNG", optimize=True)
+            normalized = True
+    except Exception:
+        shutil.copy2(src, dest)
+
+    target_tool["logo"] = dest_rel
+    save_catalog(data)
+    mode = "normalizado para 256x256 RGBA" if normalized else "copiado diretamente"
+    print(f"[OK] Logo de {args.tool_id} {mode} em {dest_rel} e registado em data/catalog.json.")
+
+
+def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
+    handler_code = DEADLINER_HANDLER_TEMPLATE.replace("__AI_CENTER_DIR__", repr(str(ROOT_DIR)))
+
+    if platform.system() == "Windows":
+        install_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
+        install_dir.mkdir(parents=True, exist_ok=True)
+        script_path = install_dir / "deadliner_uri_handler.py"
+        script_path.write_text(handler_code, encoding="utf-8")
+
+        import winreg  # type: ignore
+
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        py_cmd = str(pythonw if pythonw.exists() else Path(sys.executable))
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\deadliner") as key:
+            winreg.SetValue(key, "", winreg.REG_SZ, "URL:Deadliner Protocol")
+            winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\deadliner\shell\open\command") as key:
+            winreg.SetValue(key, "", winreg.REG_SZ, f'"{py_cmd}" "{script_path}" "%1"')
+        print(f"[OK] Protocolo deadliner:// registado no Windows ({script_path}).")
+        return
+
+    # Linux (CachyOS / KDE / XDG)
+    bin_dir = Path.home() / ".local" / "bin"
+    apps_dir = Path.home() / ".local" / "share" / "applications"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    apps_dir.mkdir(parents=True, exist_ok=True)
+
+    script_path = bin_dir / "ai-center-deadliner-handler.py"
+    script_path.write_text(handler_code, encoding="utf-8")
+    script_path.chmod(script_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    desktop_path = apps_dir / "deadliner-uri.desktop"
+    desktop_content = (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=Deadliner URI Handler\n"
+        f"Exec={sys.executable} {script_path} %u\n"
+        "Terminal=false\n"
+        "NoDisplay=true\n"
+        "MimeType=x-scheme-handler/deadliner;\n"
+    )
+    desktop_path.write_text(desktop_content, encoding="utf-8")
+
+    subprocess.run(
+        ["xdg-mime", "default", "deadliner-uri.desktop", "x-scheme-handler/deadliner"],
+        check=False,
+    )
+    subprocess.run(["update-desktop-database", str(apps_dir)], check=False)
+
+    print(f"[OK] Handler instalado em: {script_path}")
+    print(f"[OK] Desktop entry registado em: {desktop_path}")
+    print("[OK] Protocolo deadliner:// pronto. Testa no terminal com: xdg-open deadliner://open")
 
 
 def run_git(git_args: list[str], check: bool = True) -> subprocess.CompletedProcess:
@@ -315,7 +421,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--id", default="", help="ID único (opcional, gerado do nome)")
     p_add.add_argument("--name", required=True, help="Nome visível")
     p_add.add_argument("--url", required=True, help="URL completo (https://...)")
-    p_add.add_argument("--category", default="llm", help="ID da categoria (llm, research, productivity)")
+    p_add.add_argument("--category", default="llm", help="ID da categoria")
     p_add.add_argument("--description", default="", help="Descrição curta")
     p_add.add_argument("--shortcut", default="", help="Tecla de atalho 1-9")
     p_add.add_argument("--color", default="#38bdf8", help="Cor hexadecimal")
@@ -327,9 +433,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_rem.add_argument("--id", required=True, help="ID da ferramenta a remover")
     p_rem.set_defaults(func=cmd_remove_tool)
 
-    p_logo = sub.add_parser("set-logo", help="Aplica uma imagem (.png/.webp/.svg) como logotipo e favicon")
-    p_logo.add_argument("image", help="Caminho para o ficheiro do logotipo gerado")
+    p_logo = sub.add_parser("set-logo", help="Aplica uma imagem como logotipo principal e favicon do AI Center")
+    p_logo.add_argument("image", help="Caminho para o ficheiro do logotipo")
     p_logo.set_defaults(func=cmd_set_logo)
+
+    p_tlogo = sub.add_parser("set-tool-logo", help="Define e normaliza (256x256 RGBA) o logotipo de uma ferramenta")
+    p_tlogo.add_argument("tool_id", help="ID da ferramenta (ex.: vscode, ltdia-hub, deadliner)")
+    p_tlogo.add_argument("image", help="Caminho para o ficheiro de imagem")
+    p_tlogo.set_defaults(func=cmd_set_tool_logo)
+
+    p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO para arrancar/focar o Deadliner")
+    p_dl.set_defaults(func=cmd_install_deadliner_uri)
 
     p_dep = sub.add_parser("deploy", help="Valida, faz commit e push para GitHub Pages")
     p_dep.add_argument("-m", "--message", default="Update AI Center", help="Mensagem de commit")
