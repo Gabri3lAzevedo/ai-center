@@ -1,10 +1,18 @@
 /**
  * Renderização do logotipo central dos cartões Hero e mini-logos com badge de contraste.
  * Prioridade:
- *   1. Logotipo oficial local definido em tool.logo (ex.: "assets/logos/ltdia-hub.png")
+ *   1. Logotipo oficial local validado em tool.logo
  *   2. Fallback SVG vetorial embutido
  *   3. Fallback para favicon remoto / monograma
  */
+
+import {
+  escapeHtml,
+  getDomain,
+  isLocalhostUrl,
+  isSafeAssetPath,
+  sanitizeCssColor,
+} from "./utils.js";
 
 const SVG_ICONS = {
   gemini: `
@@ -148,21 +156,7 @@ const SVG_ICONS = {
   `,
 };
 
-function escapeAttr(str = "") {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function getDomain(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
+const delegatedContainers = new WeakSet();
 
 function getInitials(name = "AI") {
   return (name || "AI")
@@ -179,23 +173,24 @@ function getFallbackVisual(tool) {
   }
   const domain = getDomain(tool.url);
   const initials = getInitials(tool.name);
+  const color = sanitizeCssColor(tool.color, "#2563eb");
 
-  if (domain && domain !== "localhost" && domain !== "127.0.0.1") {
+  if (domain && !isLocalhostUrl(tool.url)) {
     const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
     return `
       <img class="banner-favicon" src="${src}" alt="" loading="lazy" draggable="false" />
-      <span class="banner-fallback hidden" style="color:${escapeAttr(tool.color || "#2563eb")}">${escapeAttr(initials)}</span>
+      <span class="banner-fallback hidden" style="color:${color}">${escapeHtml(initials)}</span>
     `;
   }
-  return `<span class="banner-fallback" style="color:${escapeAttr(tool.color || "#2563eb")}">${escapeAttr(initials)}</span>`;
+  return `<span class="banner-fallback" style="color:${color}">${escapeHtml(initials)}</span>`;
 }
 
 export function renderToolBannerVisual(tool) {
   const fallbackHtml = getFallbackVisual(tool);
 
-  if (tool.logo) {
+  if (tool.logo && isSafeAssetPath(tool.logo)) {
     return `
-      <img class="banner-logo-img" src="${escapeAttr(tool.logo)}" alt="${escapeAttr(tool.name)}" loading="lazy" draggable="false" />
+      <img class="banner-logo-img" src="${escapeHtml(tool.logo)}" alt="${escapeHtml(tool.name)}" loading="lazy" draggable="false" />
       <span class="banner-svg-fallback hidden">${fallbackHtml}</span>
     `;
   }
@@ -203,64 +198,56 @@ export function renderToolBannerVisual(tool) {
   return fallbackHtml;
 }
 
-/**
- * Renderiza um mini-logotipo nítido da ferramenta.
- * Com framed = true (padrão), envolve num micro-badge com bannerBg para
- * garantir contraste de logos escuros em temas AMOLED/Escuros e botões azuis.
- */
 export function renderToolMiniLogo(tool, size = 18, { framed = true } = {}) {
-  const s = `${size}px`;
+  const safeSize = Math.max(10, Math.min(96, Number(size) || 18));
+  const s = `${safeSize}px`;
   const initials = getInitials(tool.name);
   const domain = getDomain(tool.url);
-  const color = escapeAttr(tool.color || "#2563eb");
-  const bg = escapeAttr(tool.bannerBg || "rgba(255, 255, 255, 0.94)");
+  const color = sanitizeCssColor(tool.color, "#2563eb");
+  const bg = tool.bannerBg ? sanitizeCssColor(tool.bannerBg, "#f4f6fb") : "rgba(255, 255, 255, 0.94)";
   const cls = framed ? "tool-mini-logo is-framed" : "tool-mini-logo";
   const style = framed ? `--ml-size:${s};--ml-bg:${bg}` : `--ml-size:${s}`;
 
-  if (tool.logo) {
-    return `<span class="${cls}" style="${style}"><img src="${escapeAttr(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+  if (tool.logo && isSafeAssetPath(tool.logo)) {
+    return `<span class="${cls}" style="${style}"><img src="${escapeHtml(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeHtml(initials)}</span></span>`;
   }
 
   if (tool.icon && SVG_ICONS[tool.icon]) {
     return `<span class="${cls} tool-mini-svg" style="${style}">${SVG_ICONS[tool.icon]}</span>`;
   }
 
-  if (domain && domain !== "localhost" && domain !== "127.0.0.1") {
+  if (domain && !isLocalhostUrl(tool.url)) {
     const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-    return `<span class="${cls}" style="${style}"><img src="${src}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+    return `<span class="${cls}" style="${style}"><img src="${src}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeHtml(initials)}</span></span>`;
   }
 
-  return `<span class="${cls}" style="${style}"><span class="tool-mini-fallback" style="color:${color}">${escapeAttr(initials)}</span></span>`;
+  return `<span class="${cls}" style="${style}"><span class="tool-mini-fallback" style="color:${color}">${escapeHtml(initials)}</span></span>`;
 }
 
+/**
+ * Delegação única em fase de captura para todos os fallbacks de imagem dentro de um contentor.
+ */
 export function bindLogoFallbacks(container) {
-  container.querySelectorAll(".banner-logo-img").forEach((img) => {
-    const fallback = img.nextElementSibling;
-    if (fallback && fallback.classList.contains("banner-svg-fallback")) {
-      img.addEventListener("error", () => {
-        img.classList.add("hidden");
-        fallback.classList.remove("hidden");
-      });
-    }
-  });
+  if (!container || delegatedContainers.has(container)) return;
+  delegatedContainers.add(container);
 
-  container.querySelectorAll(".banner-favicon").forEach((img) => {
-    const fallback = img.nextElementSibling;
-    if (fallback && fallback.classList.contains("banner-fallback")) {
-      img.addEventListener("error", () => {
-        img.classList.add("hidden");
-        fallback.classList.remove("hidden");
-      });
-    }
-  });
+  container.addEventListener(
+    "error",
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      const fallback = img.nextElementSibling;
+      if (!fallback) return;
 
-  container.querySelectorAll(".tool-mini-logo img").forEach((img) => {
-    const fallback = img.nextElementSibling;
-    if (fallback && fallback.classList.contains("tool-mini-fallback")) {
-      img.addEventListener("error", () => {
+      if (
+        (img.classList.contains("banner-logo-img") && fallback.classList.contains("banner-svg-fallback")) ||
+        (img.classList.contains("banner-favicon") && fallback.classList.contains("banner-fallback")) ||
+        (img.parentElement?.classList.contains("tool-mini-logo") && fallback.classList.contains("tool-mini-fallback"))
+      ) {
         img.classList.add("hidden");
         fallback.classList.remove("hidden");
-      });
-    }
-  });
+      }
+    },
+    true
+  );
 }
