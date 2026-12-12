@@ -2543,3 +2543,125 @@ body.lab-stage-open {
   border-color: color-mix(in srgb, var(--warning-fill) 40%, transparent);
   color: var(--warning);
 }
+
+
+/* ==================== ARENA 1-CLICK GERAR & ESTADO "A AGUARDAR BUILD" (v4.7) ==================== */
+.lab-slot-head-status {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lab-row-plat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-size: 0.69rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.lab-row-plat-btn .icon {
+  width: 11px;
+  height: 11px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lab-row-plat-btn:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+}
+
+.lab-dropzone-gen-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.34rem;
+  width: 100%;
+  padding-bottom: 0.42rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.lab-gen-btn {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.lab-gen-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab-gen-attach-btn {
+  flex-shrink: 0;
+  padding-inline: 0.56rem;
+}
+
+/* Slot marcado como "A aguardar build" depois de clicar em Gerar */
+.lab-arena-card.is-empty-slot.is-awaiting-build {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-surface));
+  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 24px -14px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.lab-arena-card.is-empty-slot.is-awaiting-build .lab-dropzone-plus {
+  border-style: solid;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.lab-arena-card.is-empty-slot.is-awaiting-build .lab-dropzone-copy {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.lab-awaiting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.lab-awaiting-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent-text);
+  animation: status-pulse 1.8s ease-out infinite;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lab-awaiting-pill:hover {
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger-fill) 45%, transparent);
+    color: var(--danger);
+  }
+}
+
+.btn.is-awaiting-cta {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}

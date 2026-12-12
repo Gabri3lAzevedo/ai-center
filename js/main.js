@@ -568,6 +568,32 @@ function renderContentOnly({ animate = false } = {}) {
             ok ? "info" : "warn"
           );
         },
+        onGenerateSlot: async ({ challenge, effort, platform, tool }) => {
+          const ok = await copyText(challenge.prompt);
+          handleOpenTool(tool, false);
+          const platName = tool?.name || platform?.name || "Modelo";
+          const effSuffix = effort?.label ? ` · ${effort.label}` : "";
+          const att = challenge.attachment;
+          const msg = ok
+            ? `Prompt ${challenge.code} copiado · ${platName} aberto${effSuffix}. Quando gerar, volta aqui e faz Ctrl+V.`
+            : `${platName} aberto, mas falhou ao copiar o prompt.`;
+          const toastOpts =
+            ok && att?.filename
+              ? {
+                  actionLabel: `Baixar ${att.filename.endsWith(".zip") ? "ZIP" : "JSON"}`,
+                  durationMs: 6500,
+                  onAction: async () => {
+                    try {
+                      const res = await downloadChallengeAttachment(challenge.id);
+                      showToast(`Ficheiro ${res.filename} descarregado.`);
+                    } catch (err) {
+                      showToast(err.message || "Falha ao descarregar anexo.", "error");
+                    }
+                  },
+                }
+              : { durationMs: 5200 };
+          showToast(msg, ok ? "info" : "warn", toastOpts);
+        },
         onOpenDesafiosFolder: async (subpath = "") => {
           const res = await openDesafiosFolder(subpath);
           if (res.mode === "local-api") {

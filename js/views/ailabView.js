@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.4 — GitHub Pages Bridge & Arena):
+ * Vista "AI Lab" (v4.7 — Arena 1-Click Gerar + Ctrl+V & GitHub Pages Bridge):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -40,7 +40,7 @@ import {
   parseSlotKey,
   releaseLabPreviewUrls,
 } from "../ailab.js";
-import { openArenaStageModal, openArenaDuelModal } from "./ailabStage.js";
+import { openArenaStageModal, openArenaDuelModal, isArenaStageOpen } from "./ailabStage.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
@@ -51,16 +51,83 @@ const EFFORT_COLORS = {
   "extra-high": "#f97316",
 };
 
+const PLATFORM_FALLBACK_TOOLS = {
+  "gemini-web": { id: "gemini", name: "Gemini Web", url: "https://gemini.google.com/app" },
+  "ai-studio": { id: "aistudio", name: "Google AI Studio", url: "https://aistudio.google.com/" },
+  antigravity: {
+    id: "antigravity",
+    name: "Antigravity",
+    url: "https://antigravity.google/",
+    protocolUrl: "antigravity://",
+    isDesktopApp: true,
+  },
+  "claude-desktop": {
+    id: "claude-desktop",
+    name: "Claude Desktop",
+    url: "https://claude.ai/",
+    protocolUrl: "claude://",
+    isDesktopApp: true,
+  },
+  "zed-max": {
+    id: "zed",
+    name: "Zed",
+    url: "https://zed.dev/",
+    protocolUrl: "zed://",
+    isDesktopApp: true,
+  },
+};
+
 let activeResizeObserver = null;
+let activeArenaPasteHandler = null;
+let pendingGenSlotKey = "";
 
 export function cleanupAiLabView({ revokeBlobs = false } = {}) {
   if (activeResizeObserver) {
     activeResizeObserver.disconnect();
     activeResizeObserver = null;
   }
+  if (activeArenaPasteHandler) {
+    window.removeEventListener("paste", activeArenaPasteHandler);
+    activeArenaPasteHandler = null;
+  }
   if (revokeBlobs) {
     releaseLabPreviewUrls();
   }
+}
+
+function resolveToolForModel(model, platforms, tools) {
+  const plat = getPlatformMeta(platforms, model?.defaultPlatform);
+  const byToolId = plat.toolId ? tools.find((t) => t.id === plat.toolId) : null;
+  if (byToolId) return { platform: plat, tool: byToolId };
+
+  // Fallback por fornecedor caso o modelo seja de outro provider (OpenAI, DeepSeek, Grok)
+  const hay = `${model?.provider || ""} ${model?.name || ""}`.toLowerCase();
+  if (hay.includes("openai") || hay.includes("chatgpt") || hay.includes("gpt-")) {
+    const t = tools.find((x) => x.id === "chatgpt");
+    if (t) return { platform: plat, tool: t };
+  }
+  if (hay.includes("deepseek")) {
+    const t = tools.find((x) => x.id === "deepseek");
+    if (t) return { platform: plat, tool: t };
+  }
+  if (hay.includes("grok") || hay.includes("xai")) {
+    const t = tools.find((x) => x.id === "grok");
+    if (t) return { platform: plat, tool: t };
+  }
+
+  const fallback = PLATFORM_FALLBACK_TOOLS[plat.id] || PLATFORM_FALLBACK_TOOLS["gemini-web"];
+  return { platform: plat, tool: fallback };
+}
+
+function isClipboardStillChallengePrompt(text, challengeId) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return false;
+  const ch = getLabState().challenges.find((c) => c.id === challengeId);
+  if (!ch || !ch.prompt) return false;
+  const promptTrimmed = ch.prompt.trim();
+  if (trimmed === promptTrimmed) return true;
+  if (promptTrimmed.length > 140 && trimmed.startsWith(promptTrimmed.slice(0, 140))) return true;
+  return false;
 }
 
 function getPlatformMeta(platforms, id) {
@@ -258,8 +325,15 @@ function renderConnectionBadge(conn) {
 }
 
 function renderArenaTab(lab, container) {
-  const { ui, challenges, effortLevels } = lab;
+  const { ui, challenges, effortLevels, platforms } = lab;
   const activeCh = challenges.find((c) => c.id === ui.arenaChallengeId) || challenges[0];
+  if (pendingGenSlotKey) {
+    const pSlot = parseSlotKey(pendingGenSlotKey);
+    const existingArt = getLocalArtifact(pSlot.challengeId, pSlot.modelId, pSlot.effortId);
+    if (existingArt?.exists) {
+      pendingGenSlotKey = "";
+    }
+  }
   const isD3 = activeCh?.id === "d3-forensics";
   const conn = getArenaConnectionInfo();
   const blindMode = Boolean(ui.blindMode);
@@ -404,8 +478,19 @@ function renderArenaTab(lab, container) {
             effortDeltaHtml = `<span class="lab-effort-delta-pill ${cls}" title="Evolução da nota com o nível de Effort">${escapeHtml(first.effort.label)} ${formatScore(first.metrics.sum)} → ${escapeHtml(last.effort.label)} ${formatScore(last.metrics.sum)} (${sign}${formatScore(delta)})</span>`;
           }
 
+          const rowPlat = getPlatformMeta(platforms, group.model.defaultPlatform);
           const cardsHtml = group.slots
-            .map((s) => renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }))
+            .map((s) =>
+              renderArenaSlotCard(s, {
+                vis,
+                isD3,
+                compareSlots,
+                conn,
+                matchingDl,
+                platforms,
+                blindMode,
+              })
+            )
             .join("");
 
           return `
@@ -415,6 +500,14 @@ function renderArenaTab(lab, container) {
                   ${vis.dotHtml}
                   <strong>${escapeHtml(vis.name)}</strong>
                   ${vis.plan ? `<span class="lab-plan-badge">${escapeHtml(vis.plan)}</span>` : ""}
+                  ${
+                    !blindMode
+                      ? `<button type="button" class="lab-row-plat-btn" data-lab-edit-model="${escapeHtml(group.model.id)}" title="Plataforma usada pelo botão Gerar (clica para alterar)">
+                           <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+                           <span>${escapeHtml(rowPlat.short || rowPlat.name)}</span>
+                         </button>`
+                      : ""
+                  }
                   ${effortDeltaHtml}
                 </div>
                 <span class="lab-matrix-row-count">${readyInRow}/${group.slots.length} prontos</span>
@@ -451,38 +544,85 @@ function renderArenaTab(lab, container) {
   hydrateArenaThumbnails(container);
 }
 
-function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }) {
+function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, platforms = [], blindMode = false }) {
   const { slotKey, challenge, model, effort, artifact, d3Result, metrics } = s;
   const isSelectedForDuel = compareSlots.has(slotKey);
 
   if (!artifact) {
+    const isAwaiting = pendingGenSlotKey === slotKey;
+    const plat = getPlatformMeta(platforms, model.defaultPlatform);
+    const platShort = plat.short || plat.name || "Modelo";
+    const genLabel = blindMode ? "Gerar Build" : `Gerar · ${platShort}`;
+    const genTitle = blindMode
+      ? `Copiar prompt do ${challenge.code} e abrir plataforma deste candidato (${effort.label})`
+      : `Copiar prompt do ${challenge.code} e abrir ${plat.name} (Effort: ${effort.label})`;
+    const att = challenge.attachment;
+    const attShort = att?.filename?.endsWith(".zip") ? "ZIP" : "JSON";
     const dlHint = conn.canImportDownloads
       ? matchingDl
         ? `Importar ${matchingDl.name}`
         : "Importar último ficheiro de ~/Downloads"
       : 'Requer Ponte Local ("python3 manage.py install-bridge")';
+
+    const headerRightHtml = isAwaiting
+      ? `<button type="button" class="lab-awaiting-pill" data-arena-cancel-await="${escapeHtml(slotKey)}" title="A aguardar código (Ctrl+V cola aqui) · Clica para cancelar">
+           <span class="lab-awaiting-dot" aria-hidden="true"></span>
+           <span>A gerar…</span>
+         </button>`
+      : metrics
+        ? `<span class="lab-score-pill ${scoreToneClass(metrics.pct)}">${formatScore(metrics.sum)}/50</span>`
+        : '<span class="lab-slot-empty-tag">Vazio</span>';
+
     return `
-      <article class="lab-arena-card is-empty-slot" data-drop-slot="${escapeHtml(slotKey)}">
+      <article class="lab-arena-card is-empty-slot${isAwaiting ? " is-awaiting-build" : ""}" data-drop-slot="${escapeHtml(slotKey)}">
         <div class="lab-arena-card-head">
           <div class="lab-arena-card-meta">
             ${renderEffortBars(effort.id)}
             <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
           </div>
-          ${
-            metrics
-              ? `<span class="lab-score-pill ${scoreToneClass(metrics.pct)}">${formatScore(metrics.sum)}/50</span>`
-              : '<span class="lab-slot-empty-tag">Vazio</span>'
-          }
+          <div class="lab-slot-head-status">${headerRightHtml}</div>
         </div>
 
         <div class="lab-dropzone-body">
           <div class="lab-dropzone-idle" aria-hidden="true">
-            <span class="lab-dropzone-plus"><svg class="icon"><use href="#i-plus"></use></svg></span>
-            <span class="lab-dropzone-copy">Arrastar ou Colar <code>${isD3 ? ".py" : ".html"}</code></span>
+            <span class="lab-dropzone-plus">
+              <svg class="icon"><use href="${isAwaiting ? "#i-clipboard" : "#i-plus"}"></use></svg>
+            </span>
+            <span class="lab-dropzone-copy">
+              ${
+                isAwaiting
+                  ? `Pronto para colar <kbd>Ctrl+V</kbd>`
+                  : `Arrastar ou Colar <code>${isD3 ? ".py" : ".html"}</code>`
+              }
+            </span>
           </div>
           <div class="lab-dropzone-reveal">
+            <div class="lab-dropzone-gen-row">
+              <button
+                type="button"
+                class="btn btn-primary btn-xs lab-gen-btn"
+                data-arena-generate="${escapeHtml(slotKey)}"
+                title="${escapeHtml(genTitle)}"
+              >
+                <svg class="icon"><use href="#i-sparkles"></use></svg>
+                <span>${escapeHtml(genLabel)}</span>
+              </button>
+              ${
+                att
+                  ? `<button
+                       type="button"
+                       class="btn btn-secondary btn-xs lab-gen-attach-btn"
+                       data-lab-download-att="${escapeHtml(challenge.id)}"
+                       title="${escapeHtml(`Descarregar ${att.filename} para anexar na IA`)}"
+                     >
+                       <svg class="icon"><use href="#i-paperclip"></use></svg>
+                       <span>${attShort}</span>
+                     </button>`
+                  : ""
+              }
+            </div>
             <div class="lab-dropzone-actions">
-              <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
+              <button type="button" class="btn btn-secondary btn-xs${isAwaiting ? " is-awaiting-cta" : ""}" data-arena-paste="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
                 <svg class="icon"><use href="#i-clipboard"></use></svg>
                 <span>Colar Código</span>
               </button>
@@ -1753,6 +1893,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         filename: file.name,
         content,
       });
+      if (pendingGenSlotKey === pendingFileSlotKey) pendingGenSlotKey = "";
       handlers.onToast(`Ficheiro "${file.name}" guardado na Arena!`);
     } catch (err) {
       handlers.onToast(err.message || "Falha ao carregar ficheiro.", "error");
@@ -1795,6 +1936,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         filename: file.name,
         content,
       });
+      if (pendingGenSlotKey === card.dataset.dropSlot) pendingGenSlotKey = "";
       handlers.onToast(`"${file.name}" gravado diretamente no slot!`);
     } catch (err) {
       handlers.onToast(err.message || "Erro ao gravar ficheiro largado.", "error");
@@ -1906,14 +2048,85 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       return;
     }
 
+    const genBtn = e.target.closest("[data-arena-generate]");
+    if (genBtn) {
+      e.stopPropagation();
+      const slotKey = genBtn.dataset.arenaGenerate;
+      const { challengeId, modelId, effortId } = parseSlotKey(slotKey);
+      const st = getLabState();
+      const ch = st.challenges.find((c) => c.id === challengeId);
+      const mdl = st.models.find((m) => m.id === modelId);
+      const eff = st.effortLevels.find((lv) => lv.id === effortId) || { id: effortId, label: effortId };
+      if (!ch || !mdl) return;
+
+      pendingGenSlotKey = slotKey;
+      // Atualiza visualmente os cartões vazios in-place sem recarregar thumbnails
+      bodyEl.querySelectorAll(".lab-arena-card.is-empty-slot").forEach((card) => {
+        const isTarget = card.dataset.dropSlot === slotKey;
+        card.classList.toggle("is-awaiting-build", isTarget);
+        const statusWrap = card.querySelector(".lab-slot-head-status");
+        if (statusWrap) {
+          if (isTarget) {
+            statusWrap.innerHTML = `<button type="button" class="lab-awaiting-pill" data-arena-cancel-await="${escapeHtml(slotKey)}" title="A aguardar código (Ctrl+V cola aqui) · Clica para cancelar"><span class="lab-awaiting-dot" aria-hidden="true"></span><span>A gerar…</span></button>`;
+          } else if (statusWrap.querySelector(".lab-awaiting-pill")) {
+            statusWrap.innerHTML = '<span class="lab-slot-empty-tag">Vazio</span>';
+          }
+        }
+        const idleIcon = card.querySelector(".lab-dropzone-plus use");
+        if (idleIcon) idleIcon.setAttribute("href", isTarget ? "#i-clipboard" : "#i-plus");
+        const idleCopy = card.querySelector(".lab-dropzone-copy");
+        if (idleCopy) {
+          idleCopy.innerHTML = isTarget
+            ? "Pronto para colar <kbd>Ctrl+V</kbd>"
+            : `Arrastar ou Colar <code>${ch.id === "d3-forensics" ? ".py" : ".html"}</code>`;
+        }
+        card.querySelector("[data-arena-paste]")?.classList.toggle("is-awaiting-cta", isTarget);
+      });
+
+      const { platform, tool } = resolveToolForModel(mdl, st.platforms, tools);
+      if (handlers.onGenerateSlot) {
+        await handlers.onGenerateSlot({ challenge: ch, model: mdl, effort: eff, platform, tool });
+      } else if (handlers.onCopyAndOpen) {
+        await handlers.onCopyAndOpen(ch.prompt, tool, ch.code);
+      }
+      return;
+    }
+
+    const cancelAwaitBtn = e.target.closest("[data-arena-cancel-await]");
+    if (cancelAwaitBtn) {
+      e.stopPropagation();
+      const slotKey = cancelAwaitBtn.dataset.arenaCancelAwait;
+      if (pendingGenSlotKey === slotKey) pendingGenSlotKey = "";
+      const card = cancelAwaitBtn.closest(".lab-arena-card.is-empty-slot");
+      if (card) {
+        const { challengeId } = parseSlotKey(slotKey);
+        card.classList.remove("is-awaiting-build");
+        const statusWrap = card.querySelector(".lab-slot-head-status");
+        if (statusWrap) statusWrap.innerHTML = '<span class="lab-slot-empty-tag">Vazio</span>';
+        const idleIcon = card.querySelector(".lab-dropzone-plus use");
+        if (idleIcon) idleIcon.setAttribute("href", "#i-plus");
+        const idleCopy = card.querySelector(".lab-dropzone-copy");
+        if (idleCopy) {
+          idleCopy.innerHTML = `Arrastar ou Colar <code>${challengeId === "d3-forensics" ? ".py" : ".html"}</code>`;
+        }
+        card.querySelector("[data-arena-paste]")?.classList.remove("is-awaiting-cta");
+      }
+      return;
+    }
+
     const pasteBtn = e.target.closest("[data-arena-paste]");
     if (pasteBtn) {
       e.stopPropagation();
-      const { challengeId, modelId, effortId } = parseSlotKey(pasteBtn.dataset.arenaPaste);
+      const slotKey = pasteBtn.dataset.arenaPaste;
+      const { challengeId, modelId, effortId } = parseSlotKey(slotKey);
       try {
         const clipText = await navigator.clipboard.readText();
         if (!clipText || !clipText.trim()) {
           handlers.onToast("Clipboard vazio. Copia primeiro o código HTML/Python gerado pela IA.", "warn");
+          return;
+        }
+        if (isClipboardStillChallengePrompt(clipText, challengeId)) {
+          handlers.onToast("O clipboard ainda tem o prompt do desafio — copia primeiro o código gerado pela IA.", "warn");
           return;
         }
         const res = await saveLocalArtifact({
@@ -1923,6 +2136,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
           effortId,
           content: clipText,
         });
+        if (pendingGenSlotKey === slotKey) pendingGenSlotKey = "";
         handlers.onToast(`Código guardado como ${res.savedAs} (${formatBytesCompact(res.bytes)})!`);
       } catch (err) {
         handlers.onToast(err.message || "Falha ao ler clipboard ou gravar ficheiro.", "error");
@@ -1933,7 +2147,8 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     const importDlBtn = e.target.closest("[data-arena-import-dl]");
     if (importDlBtn) {
       e.stopPropagation();
-      const { challengeId, modelId, effortId } = parseSlotKey(importDlBtn.dataset.arenaImportDl);
+      const slotKey = importDlBtn.dataset.arenaImportDl;
+      const { challengeId, modelId, effortId } = parseSlotKey(slotKey);
       try {
         const res = await saveLocalArtifact({
           mode: "import-download",
@@ -1941,6 +2156,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
           modelId,
           effortId,
         });
+        if (pendingGenSlotKey === slotKey) pendingGenSlotKey = "";
         handlers.onToast(`Importado "${res.importedFrom}" -> ${res.savedAs}!`);
       } catch (err) {
         handlers.onToast(err.message || "Nenhum ficheiro recente em ~/Downloads.", "warn");
@@ -2112,6 +2328,54 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       }
     }
   });
+
+  // Colagem rápida global (Ctrl+V) diretamente para o slot marcado por "Gerar"
+  if (ui.tab === "arena") {
+    activeArenaPasteHandler = async (e) => {
+      if (!pendingGenSlotKey) return;
+      if (isArenaStageOpen() || document.querySelector(".modal-backdrop:not(.hidden)")) return;
+      const tag = document.activeElement?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        document.activeElement?.isContentEditable
+      ) {
+        return;
+      }
+      const st = getLabState();
+      const { challengeId, modelId, effortId } = parseSlotKey(pendingGenSlotKey);
+      if (challengeId !== st.ui.arenaChallengeId) return;
+      if (!getArenaConnectionInfo().canWrite) return;
+
+      const pasted = e.clipboardData?.getData("text/plain") || "";
+      if (!pasted.trim()) return;
+      e.preventDefault();
+
+      if (isClipboardStillChallengePrompt(pasted, challengeId)) {
+        handlers.onToast("O clipboard ainda tem o prompt do desafio — copia primeiro o código gerado pela IA.", "warn");
+        return;
+      }
+
+      try {
+        const res = await saveLocalArtifact({
+          mode: "paste",
+          challengeId,
+          modelId,
+          effortId,
+          content: pasted,
+        });
+        pendingGenSlotKey = "";
+        const mdl = st.models.find((m) => m.id === modelId);
+        const eff = getEffortLabel(st.effortLevels, effortId);
+        const targetLabel = st.ui.blindMode ? eff : `${mdl?.name || modelId} (${eff})`;
+        handlers.onToast(`Colado em ${targetLabel} → ${res.savedAs} (${formatBytesCompact(res.bytes)})!`);
+      } catch (err) {
+        handlers.onToast(err.message || "Falha ao gravar código colado.", "error");
+      }
+    };
+    window.addEventListener("paste", activeArenaPasteHandler);
+  }
 
   // Keyboard accessibility on expandable rows
   bodyEl.addEventListener("keydown", (e) => {

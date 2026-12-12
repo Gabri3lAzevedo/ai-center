@@ -1,5 +1,5 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.6):
+ * AI Lab — Motor de Benchmarks & Arena (v4.7):
  * - Ligação Híbrida para GitHub Pages & Localhost:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
  *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
@@ -91,7 +91,7 @@ let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.6.0",
+  version: "4.7.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
@@ -404,7 +404,7 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "4.6.0",
+    version: baseData.version || "4.7.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()
