@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v4.0 · AI Lab (Rankings, Radar SVG, Comparador & Desafios)
+   AI Center v4.1 · AI Lab (Rankings, Radar SVG, Comparador & Desafios)
    ========================================================================== */
 
 .lab-shell {
@@ -1209,7 +1209,7 @@
 
 
 /* ==========================================================================
-   AI Center v4.0 · AI Lab Arena (ClearBench Matrix, Previews, Scoreboard & Stage)
+   AI Center v4.1 · AI Lab Arena (ClearBench Matrix, Previews, Scoreboard & Stage)
    ========================================================================== */
 
 body.lab-stage-open {
@@ -1249,51 +1249,6 @@ body.lab-stage-open {
 .lab-signal-bars.lv-2 i:nth-child(-n+2) { background: #38bdf8; }
 .lab-signal-bars.lv-3 i:nth-child(-n+3) { background: #a855f7; }
 .lab-signal-bars.lv-4 i:nth-child(-n+4) { background: #f97316; }
-
-/* Live Timer Widget in AI Lab Topbar */
-.lab-timer-widget {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.34rem;
-  height: 36px;
-  padding: 0 0.45rem 0 0.62rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-primary);
-}
-
-.lab-timer-widget.is-running {
-  border-color: color-mix(in srgb, var(--success-fill) 52%, var(--border-color));
-  background: color-mix(in srgb, var(--success-fill) 10%, var(--bg-surface));
-}
-
-.lab-timer-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--text-muted);
-}
-
-.lab-timer-widget.is-running .lab-timer-dot {
-  background: var(--success-fill);
-  animation: status-pulse 1.8s ease-out infinite;
-}
-
-.lab-timer-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
 
 /* Arena Notice & Toolbar */
 .lab-arena-notice {
@@ -1830,74 +1785,6 @@ body.lab-stage-open {
   text-align: right;
 }
 
-/* One Clock Timeline */
-.lab-clock-ruler {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 58px 0.3rem 190px;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  border-bottom: 1px dashed var(--border-color);
-}
-
-.lab-clock-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.lab-clock-row {
-  display: grid;
-  grid-template-columns: 180px 1fr 56px;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.lab-clock-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--text-primary);
-}
-
-.lab-clock-label span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-
-.lab-clock-label small {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.lab-clock-track {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-color);
-  overflow: hidden;
-}
-
-.lab-clock-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 300ms var(--ease-spring);
-}
-
-.lab-clock-val {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-primary);
-}
-
 /* ==================== FULLSCREEN STAGE & 50/50 DUEL ==================== */
 .lab-stage-backdrop {
   position: fixed;
@@ -2214,11 +2101,6 @@ body.lab-stage-open {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .lab-timer-btn:hover {
-    background: var(--bg-surface-alt);
-    color: var(--text-primary);
-  }
-
   .lab-mini-pill:hover:not(.active) {
     border-color: var(--border-strong);
     color: var(--text-primary);
@@ -2264,17 +2146,112 @@ body.lab-stage-open {
     max-height: 46vh;
   }
 
-  .lab-clock-ruler {
-    display: none;
-  }
-
-  .lab-clock-row {
-    grid-template-columns: 130px 1fr 52px;
-  }
 }
 
 @media (max-width: 640px) {
   .lab-matrix-cards.cols-4 {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==================== HYBRID BRIDGE & CHROME FOLDER STATUS (v4.1) ==================== */
+.lab-arena-connect-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.72rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-surface));
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+}
+
+.lab-arena-connect-bar.is-prompt {
+  border-color: color-mix(in srgb, var(--warning-fill) 48%, var(--border-color));
+  background: color-mix(in srgb, var(--warning-fill) 10%, var(--bg-surface));
+}
+
+.lab-arena-connect-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  flex: 1 1 320px;
+  line-height: 1.42;
+}
+
+.lab-arena-connect-copy .icon {
+  color: var(--accent-text);
+  width: 17px;
+  height: 17px;
+}
+
+.lab-arena-connect-copy code {
+  font-family: var(--font-mono);
+  padding: 0.04rem 0.32rem;
+  border-radius: 4px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.lab-arena-connect-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.lab-conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+}
+
+.lab-conn-badge.is-bridge {
+  border-color: color-mix(in srgb, var(--success-fill) 44%, var(--border-color));
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.lab-conn-badge.is-fs {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.lab-conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  display: inline-block;
+}
+
+.lab-conn-disconnect {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 0.1rem;
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lab-conn-disconnect:hover {
+    opacity: 1;
   }
 }

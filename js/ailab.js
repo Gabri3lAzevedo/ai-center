@@ -1,17 +1,30 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.0):
- * - Matriz Modelo × Effort com previews ao vivo e ingestão 1-clique via manage.py local
- * - Cronómetro integrado (auto-início ao copiar prompt + captura automática de tempo)
- * - Modo Cego (Blind Mode) com nomes anónimos baralhados
- * - Scoreboard com badges automáticos (MAIS RÁPIDO / MELHOR NOTA / COMPACTO) + Timeline "One Clock"
- * - Auto-Runner de 8 testes para o Desafio 3 (Forensics)
+ * AI Lab — Motor de Benchmarks & Arena (v4.1):
+ * - Ligação Híbrida para GitHub Pages & Localhost:
+ *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
+ *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
+ * - Matriz Modelo × Effort com previews ao vivo (Blob URL seguro em HTTPS + JSON shim D1),
+ *   ingestão 1-clique, Modo Cego, Duelo 50/50, Scoreboard e Auto-Runner de 8 testes do Desafio 3.
  */
 
 import { slugify, sanitizeCssColor, isSafeAssetPath } from "./utils.js";
+import {
+  hasFileSystemAccessSupport,
+  saveDirectoryHandle,
+  loadSavedDirectoryHandle,
+  clearSavedDirectoryHandle,
+  queryHandlePermission,
+  requestHandlePermission,
+  scanDirectoryHandle,
+  writeSlotFileViaHandle,
+  deleteSlotFileViaHandle,
+  buildPreviewBlobUrl,
+} from "./localFsBridge.js";
 
 const LAB_STORAGE_KEY = "ai_center_ailab_v1";
 const LAB_BACKUP_KEY = "ai_center_ailab_v1_backup";
 const FETCH_TIMEOUT_MS = 5000;
+const BRIDGE_CANDIDATE_BASES = ["http://127.0.0.1:8090"];
 
 const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
 const DEFAULT_DESAFIOS_DIR = "/home/gabriel/OneDrive/!Iscte Sintra/zExtra e Projetos (uni)/AI Center/Desafios/";
@@ -55,35 +68,6 @@ export function parseSlotKey(key) {
   return { challengeId, modelId, effortId };
 }
 
-export function formatDuration(totalSec) {
-  if (totalSec === null || totalSec === undefined || !Number.isFinite(Number(totalSec))) return "—";
-  const s = Math.max(0, Math.round(Number(totalSec)));
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  if (mins === 0) return `${rem}s`;
-  return `${mins}m ${String(rem).padStart(2, "0")}s`;
-}
-
-export function formatClockMMSS(totalSec) {
-  const s = Math.max(0, Math.floor(Number(totalSec) || 0));
-  const mins = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-}
-
-export function parseDurationInput(raw) {
-  const txt = String(raw || "").trim().toLowerCase();
-  if (!txt) return null;
-  if (/^\d+$/.test(txt)) return Math.min(86400, Number(txt));
-  const mmss = txt.match(/^(\d{1,3}):(\d{1,2})$/);
-  if (mmss) return Math.min(86400, Number(mmss[1]) * 60 + Number(mmss[2]));
-  const ms = txt.match(/(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/);
-  if (ms && (ms[1] || ms[2])) {
-    return Math.min(86400, (Number(ms[1]) || 0) * 60 + (Number(ms[2]) || 0));
-  }
-  return null;
-}
-
 export function formatBytesCompact(bytes) {
   const b = Number(bytes) || 0;
   if (b < 1024) return `${b} B`;
@@ -93,13 +77,17 @@ export function formatBytesCompact(bytes) {
 
 let defaultLabData = null;
 let labInitialized = false;
-let localArenaOnline = false;
+
+// Connection state: "offline" | "local-origin" | "github-bridge" | "fs-api" | "fs-needs-permission"
+let connectionMode = "offline";
+let activeBridgeBase = "";
+let activeFsHandle = null;
 let artifactsMap = {};
 let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.0.0",
+  version: "4.1.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
@@ -112,17 +100,10 @@ let labState = {
     arenaProviderFilter: "all",
     arenaEffortFilter: "all",
     arenaOnlyWithFiles: false,
-    arenaScoreboardSort: "score", // "score" | "time" | "size" | "model"
-    arenaCompareSlots: [], // up to 2 slotKeys for 50/50 Split-Screen Duel
+    arenaScoreboardSort: "score", // "score" | "size" | "model"
+    arenaCompareSlots: [],
     blindMode: false,
     blindSeed: 1,
-    timer: {
-      running: false,
-      startedAt: null,
-      accumulatedSec: 0,
-      challengeId: "d1-web-visual",
-      label: "",
-    },
     rankingScope: "global",
     globalSort: "avg",
     providerFilter: "all",
@@ -158,8 +139,18 @@ export function isLabLoaded() {
   return labInitialized;
 }
 
-export function isLocalArenaConnected() {
-  return localArenaOnline;
+export function getArenaConnectionInfo() {
+  const isBridge = connectionMode === "local-origin" || connectionMode === "github-bridge";
+  const isFs = connectionMode === "fs-api";
+  return {
+    mode: connectionMode,
+    bridgeBase: activeBridgeBase,
+    canWrite: isBridge || isFs,
+    canImportDownloads: isBridge,
+    canRunD3: isBridge,
+    hasSavedFsHandle: Boolean(activeFsHandle),
+    supportsFsApi: hasFileSystemAccessSupport(),
+  };
 }
 
 export function getLocalArtifacts() {
@@ -227,12 +218,6 @@ function normalizeRun(raw, modelIds, challengeMap, platformIds) {
     String(raw.id || "").trim() ||
     `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-  const rawDur = raw.durationSec;
-  const durationSec =
-    rawDur !== null && rawDur !== undefined && Number.isFinite(Number(rawDur)) && Number(rawDur) >= 0
-      ? Math.round(Number(rawDur))
-      : null;
-
   return {
     id,
     modelId,
@@ -241,7 +226,6 @@ function normalizeRun(raw, modelIds, challengeMap, platformIds) {
     effort,
     isOfficial: Boolean(raw.isOfficial),
     firstTryOk: Boolean(raw.firstTryOk),
-    durationSec,
     scores,
     notes: String(raw.notes || "").trim(),
     createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : new Date().toISOString(),
@@ -349,10 +333,8 @@ function hydrateLab(baseData, saved) {
     .filter((id) => modelIds.has(id))
     .slice(0, 4);
 
-  const savedTimer = savedUi.timer && typeof savedUi.timer === "object" ? savedUi.timer : {};
-
   labState = {
-    version: baseData.version || "4.0.0",
+    version: baseData.version || "4.1.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()
@@ -376,7 +358,7 @@ function hydrateLab(baseData, saved) {
           ? savedUi.arenaEffortFilter
           : "all",
       arenaOnlyWithFiles: Boolean(savedUi.arenaOnlyWithFiles),
-      arenaScoreboardSort: ["score", "time", "size", "model"].includes(savedUi.arenaScoreboardSort)
+      arenaScoreboardSort: ["score", "size", "model"].includes(savedUi.arenaScoreboardSort)
         ? savedUi.arenaScoreboardSort
         : "score",
       arenaCompareSlots: Array.isArray(savedUi.arenaCompareSlots)
@@ -384,17 +366,6 @@ function hydrateLab(baseData, saved) {
         : [],
       blindMode: Boolean(savedUi.blindMode),
       blindSeed: Number.isFinite(Number(savedUi.blindSeed)) ? Number(savedUi.blindSeed) : 1,
-      timer: {
-        running: Boolean(savedTimer.running),
-        startedAt: Number.isFinite(Number(savedTimer.startedAt)) ? Number(savedTimer.startedAt) : null,
-        accumulatedSec: Number.isFinite(Number(savedTimer.accumulatedSec))
-          ? Math.max(0, Number(savedTimer.accumulatedSec))
-          : 0,
-        challengeId: challengeMap.has(savedTimer.challengeId)
-          ? savedTimer.challengeId
-          : challenges[0]?.id || "d1-web-visual",
-        label: typeof savedTimer.label === "string" ? savedTimer.label : "",
-      },
       rankingScope:
         savedUi.rankingScope === "global" || challengeMap.has(savedUi.rankingScope)
           ? savedUi.rankingScope
@@ -483,42 +454,176 @@ if (typeof window !== "undefined") {
   });
 }
 
-/* ==================== LOCAL ARENA API (manage.py serve) ==================== */
-function applyScanPayload(data) {
+/* ==================== HYBRID LOCAL ARENA ENGINE ==================== */
+function applyBridgeScanPayload(data, baseUrl) {
   if (!data || !data.ok) return;
-  localArenaOnline = true;
+  activeBridgeBase = baseUrl;
+  connectionMode = isLocalArenaOrigin() ? "local-origin" : "github-bridge";
   artifactsMap = data.artifacts && typeof data.artifacts === "object" ? data.artifacts : {};
   recentDownloads = Array.isArray(data.downloads) ? data.downloads : [];
   notify();
 }
 
-export async function scanLocalArtifacts() {
-  if (!isLocalArenaOrigin()) {
-    localArenaOnline = false;
+async function tryProbeBridge(baseUrl, timeoutMs = 1500) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/lab/scan`, {
+      cache: "no-cache",
+      signal: controller?.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.ok ? data : null;
+  } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
+}
+
+export async function scanLocalArtifacts() {
   if (scanInFlight) return scanInFlight;
   scanInFlight = (async () => {
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
-    try {
-      const res = await fetch("/api/lab/scan", {
-        cache: "no-cache",
-        signal: controller?.signal,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      applyScanPayload(data);
-      return data;
-    } catch {
-      localArenaOnline = false;
-      return null;
-    } finally {
-      if (timer) clearTimeout(timer);
-      scanInFlight = null;
+    // 1. Tenta primeiro a Ponte Local ("" em localhost, "http://127.0.0.1:8090" no GitHub Pages)
+    const bases = isLocalArenaOrigin() ? [""] : BRIDGE_CANDIDATE_BASES;
+    for (const base of bases) {
+      const data = await tryProbeBridge(base, isLocalArenaOrigin() ? 3000 : 1400);
+      if (data) {
+        applyBridgeScanPayload(data, base);
+        return { mode: connectionMode, artifacts: artifactsMap };
+      }
     }
+
+    // 2. Fallback: Pasta ligada via Chrome File System Access API (IndexedDB)
+    activeBridgeBase = "";
+    recentDownloads = [];
+    if (hasFileSystemAccessSupport()) {
+      const savedHandle = activeFsHandle || (await loadSavedDirectoryHandle());
+      if (savedHandle) {
+        activeFsHandle = savedHandle;
+        const perm = await queryHandlePermission(savedHandle, "readwrite");
+        if (perm === "granted") {
+          artifactsMap = await scanDirectoryHandle(savedHandle, labState);
+          connectionMode = "fs-api";
+          notify();
+          return { mode: connectionMode, artifacts: artifactsMap };
+        }
+        connectionMode = "fs-needs-permission";
+        artifactsMap = {};
+        notify();
+        return null;
+      }
+    }
+
+    connectionMode = "offline";
+    artifactsMap = {};
+    notify();
+    return null;
   })();
-  return scanInFlight;
+  try {
+    return await scanInFlight;
+  } finally {
+    scanInFlight = null;
+  }
+}
+
+/**
+ * Liga (ou reativa com 1 clique) a pasta local "Desafios/" via Chrome File System Access API.
+ */
+export async function connectLocalFolderViaChrome({ forceNewPicker = false } = {}) {
+  if (!hasFileSystemAccessSupport()) {
+    throw new Error("Este browser não suporta File System Access API. Usa o Google Chrome.");
+  }
+
+  let handle = !forceNewPicker ? activeFsHandle || (await loadSavedDirectoryHandle()) : null;
+  if (handle) {
+    const perm = await requestHandlePermission(handle, "readwrite");
+    if (perm !== "granted") {
+      handle = null;
+    }
+  }
+
+  if (!handle) {
+    handle = await window.showDirectoryPicker({
+      id: "ai-center-desafios",
+      mode: "readwrite",
+    });
+    await saveDirectoryHandle(handle);
+  }
+
+  activeFsHandle = handle;
+  artifactsMap = await scanDirectoryHandle(handle, labState);
+  connectionMode = "fs-api";
+  notify();
+  return {
+    folderName: handle.name,
+    count: Object.values(artifactsMap).filter((a) => a?.exists).length,
+  };
+}
+
+export async function disconnectLocalFolder() {
+  activeFsHandle = null;
+  await clearSavedDirectoryHandle();
+  if (connectionMode === "fs-api" || connectionMode === "fs-needs-permission") {
+    connectionMode = "offline";
+    artifactsMap = {};
+    notify();
+  }
+}
+
+/**
+ * Devolve uma URL segura pronta para <iframe src="...">:
+ * - Em localhost direto: "/desafios/..."
+ * - No GitHub Pages com Ponte Local: fetch CORS do HTML -> Blob URL (evita bloqueio Mixed Content + injeta JSON D1!)
+ * - Em Modo Pasta Chrome (FS-API): textContent -> Blob URL (+ injeta JSON D1!)
+ */
+export async function resolveArtifactPreviewUrl(challengeId, modelId, effortId, { forceFresh = false } = {}) {
+  const slotKey = makeSlotKey(challengeId, modelId, effortId);
+  const art = artifactsMap[slotKey];
+  if (!art || !art.exists) return "";
+
+  const ch = labState.challenges.find((c) => c.id === challengeId);
+
+  if (connectionMode === "local-origin" && art.relUrl) {
+    return forceFresh ? `${art.relUrl}?t=${Date.now()}` : art.relUrl;
+  }
+
+  if (art.source === "fs-api" && typeof art.textContent === "string") {
+    const sig = forceFresh ? `${art.modifiedAt}:${Date.now()}` : art.modifiedAt;
+    return buildPreviewBlobUrl(slotKey, art.textContent, ch, sig);
+  }
+
+  if (connectionMode === "github-bridge" && art.relUrl) {
+    const url = `${activeBridgeBase}${art.relUrl}`;
+    const res = await fetch(url, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`Falha ao ler preview (HTTP ${res.status}).`);
+    const html = await res.text();
+    const sig = forceFresh ? `${art.modifiedAt}:${Date.now()}` : art.modifiedAt;
+    return buildPreviewBlobUrl(slotKey, html, ch, sig);
+  }
+
+  return "";
+}
+
+export async function resolveArtifactRawText(challengeId, modelId, effortId) {
+  const art = getLocalArtifact(challengeId, modelId, effortId);
+  if (!art || !art.exists) return "";
+  if (typeof art.textContent === "string") return art.textContent;
+  if (art.relUrl) {
+    const res = await fetch(`${activeBridgeBase}${art.relUrl}`, { cache: "no-cache" });
+    if (res.ok) return await res.text();
+  }
+  return "";
+}
+
+export function getArtifactExternalUrl(challengeId, modelId, effortId) {
+  const art = getLocalArtifact(challengeId, modelId, effortId);
+  if (!art || !art.exists) return "";
+  if (art.relUrl) {
+    return `${activeBridgeBase}${art.relUrl}`;
+  }
+  return "";
 }
 
 export async function saveLocalArtifact({
@@ -529,44 +634,75 @@ export async function saveLocalArtifact({
   content = "",
   filename = "",
   downloadFilename = "",
-  durationSec = null,
 }) {
-  if (!isLocalArenaOrigin()) {
-    throw new Error('A gravação automática requer o servidor local ("python3 manage.py serve").');
-  }
+  const ch = labState.challenges.find((c) => c.id === challengeId);
   const mdl = labState.models.find((m) => m.id === modelId);
-  const res = await fetch("/api/lab/artifact", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-AI-Center-Action": "lab-artifact",
-    },
-    body: JSON.stringify({
-      mode,
+
+  if (connectionMode === "local-origin" || connectionMode === "github-bridge") {
+    const res = await fetch(`${activeBridgeBase}/api/lab/artifact`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-AI-Center-Action": "lab-artifact",
+      },
+      body: JSON.stringify({
+        mode,
+        challengeId,
+        modelId,
+        modelName: mdl?.name || "",
+        effortId,
+        content,
+        filename,
+        downloadFilename,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `Falha ao guardar ficheiro (HTTP ${res.status}).`);
+    }
+    if (data.scan) applyBridgeScanPayload(data.scan, activeBridgeBase);
+    return data;
+  }
+
+  if (connectionMode === "fs-api" && activeFsHandle && ch && mdl) {
+    if (mode === "import-download") {
+      throw new Error('Importar direto de ~/Downloads requer a Ponte Local ("python3 manage.py install-bridge").');
+    }
+    if (mode === "delete") {
+      const existing = getLocalArtifact(challengeId, modelId, effortId);
+      await deleteSlotFileViaHandle(activeFsHandle, {
+        challengeId,
+        challengeCode: ch.code,
+        modelName: mdl.name,
+        effortId,
+        filename: existing?.filename,
+      });
+      artifactsMap = await scanDirectoryHandle(activeFsHandle, labState);
+      notify();
+      return { ok: true, deleted: true };
+    }
+    const saved = await writeSlotFileViaHandle(activeFsHandle, {
       challengeId,
-      modelId,
-      modelName: mdl?.name || "",
+      challengeCode: ch.code,
+      modelName: mdl.name,
       effortId,
       content,
-      filename,
-      downloadFilename,
-      durationSec,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) {
-    throw new Error(data.error || `Falha ao guardar ficheiro (HTTP ${res.status}).`);
+      mode,
+    });
+    artifactsMap = await scanDirectoryHandle(activeFsHandle, labState);
+    notify();
+    return saved;
   }
-  if (data.scan) applyScanPayload(data.scan);
-  return data;
+
+  throw new Error('Liga primeiro a pasta "Desafios" (ou ativa a Ponte Local) para gravar ficheiros.');
 }
 
 export async function runDesafio3Tests(modelId, effortId) {
-  if (!isLocalArenaOrigin()) {
-    throw new Error('O executor automático do Desafio 3 requer "python3 manage.py serve".');
+  if (connectionMode !== "local-origin" && connectionMode !== "github-bridge") {
+    throw new Error('Correr os 8 testes Python requer a Ponte Local ativa ("python3 manage.py install-bridge").');
   }
   const mdl = labState.models.find((m) => m.id === modelId);
-  const res = await fetch("/api/lab/run-d3", {
+  const res = await fetch(`${activeBridgeBase}/api/lab/run-d3`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -582,65 +718,14 @@ export async function runDesafio3Tests(modelId, effortId) {
   if (!res.ok || !data.ok) {
     throw new Error(data.error || `Falha ao correr testes (HTTP ${res.status}).`);
   }
-  if (data.scan) applyScanPayload(data.scan);
+  if (data.scan) applyBridgeScanPayload(data.scan, activeBridgeBase);
   return data.result;
-}
-
-/* ==================== STOPWATCH / CRONÓMETRO ==================== */
-export function getLabTimerElapsedSec() {
-  const t = labState.ui.timer || {};
-  let sec = Number(t.accumulatedSec) || 0;
-  if (t.running && t.startedAt) {
-    sec += Math.max(0, Math.floor((Date.now() - t.startedAt) / 1000));
-  }
-  return sec;
-}
-
-export function startLabTimer({ challengeId, label = "", reset = false } = {}) {
-  const cur = labState.ui.timer || {};
-  const acc = reset ? 0 : getLabTimerElapsedSec();
-  updateLabUi({
-    timer: {
-      running: true,
-      startedAt: Date.now(),
-      accumulatedSec: acc,
-      challengeId: challengeId || cur.challengeId || labState.ui.arenaChallengeId,
-      label: label || cur.label || "",
-    },
-  });
-}
-
-export function pauseLabTimer() {
-  const cur = labState.ui.timer || {};
-  const acc = getLabTimerElapsedSec();
-  updateLabUi({
-    timer: {
-      ...cur,
-      running: false,
-      startedAt: null,
-      accumulatedSec: acc,
-    },
-  });
-}
-
-export function resetLabTimer() {
-  const cur = labState.ui.timer || {};
-  updateLabUi({
-    timer: {
-      ...cur,
-      running: false,
-      startedAt: null,
-      accumulatedSec: 0,
-      label: "",
-    },
-  });
 }
 
 /* ==================== BLIND MODE (MODO CEGO) ==================== */
 export function getBlindDisplayMap() {
   const models = labState.models || [];
   const seed = labState.ui.blindSeed || 1;
-  // Deterministic Fisher-Yates shuffle based on blindSeed
   const ids = models.map((m) => m.id);
   let s = (seed * 9301 + 49297) % 233280;
   for (let i = ids.length - 1; i > 0; i -= 1) {
@@ -665,7 +750,7 @@ export function toggleBlindMode() {
   const next = !labState.ui.blindMode;
   updateLabUi({
     blindMode: next,
-    blindSeed: next ? ((labState.ui.blindSeed || 1) + 1) : labState.ui.blindSeed,
+    blindSeed: next ? (labState.ui.blindSeed || 1) + 1 : labState.ui.blindSeed,
   });
 }
 
@@ -775,17 +860,6 @@ export function upsertLabRun(raw) {
     labState.runs.unshift(clean);
   }
 
-  // Sync durationSec to local slot meta if server is active
-  if (clean.durationSec !== null && isLocalArenaOrigin()) {
-    saveLocalArtifact({
-      mode: "meta",
-      challengeId: clean.challengeId,
-      modelId: clean.modelId,
-      effortId: clean.effort,
-      durationSec: clean.durationSec,
-    }).catch(() => {});
-  }
-
   saveLabLocal();
   notify();
   return clean;
@@ -885,8 +959,6 @@ export function buildArenaSessions(challengeId, { providerFilter = "all", effort
       const artifact = artifactsMap[slotKey] || null;
       const run = getRunForSlot(model.id, challengeId, effort.id);
       const metrics = run ? computeRunMetrics(run, challenge) : null;
-      const durationSec =
-        run?.durationSec ?? (artifact?.durationSec !== undefined ? artifact.durationSec : null);
 
       sessions.push({
         slotKey,
@@ -897,15 +969,10 @@ export function buildArenaSessions(challengeId, { providerFilter = "all", effort
         d3Result: artifact?.d3Result || null,
         run,
         metrics,
-        durationSec,
         hasContent: Boolean(artifact?.exists || run),
       });
     }
   }
-
-  // Compute automatic ClearBench-style winner badges across populated sessions
-  const withTime = sessions.filter((s) => s.durationSec !== null && s.durationSec > 0);
-  const fastestSec = withTime.length ? Math.min(...withTime.map((s) => s.durationSec)) : null;
 
   const withScore = sessions.filter((s) => s.metrics);
   const bestScore = withScore.length ? Math.max(...withScore.map((s) => s.metrics.sum)) : null;
@@ -914,7 +981,6 @@ export function buildArenaSessions(challengeId, { providerFilter = "all", effort
   const smallestBytes = withSize.length ? Math.min(...withSize.map((s) => s.artifact.bytes)) : null;
 
   for (const s of sessions) {
-    s.isFastest = fastestSec !== null && s.durationSec === fastestSec && withTime.length >= 2;
     s.isBestScore = bestScore !== null && s.metrics?.sum === bestScore && withScore.length >= 2;
     s.isSmallest = smallestBytes !== null && s.artifact?.bytes === smallestBytes && withSize.length >= 2;
   }
@@ -1151,7 +1217,7 @@ export async function downloadChallengeAttachment(challengeId) {
     return { filename: att.filename, source: "offline" };
   }
 
-  throw new Error("Não foi possível descarregar o ficheiro (servidor local inativo).");
+  throw new Error("Não foi possível descarregar o ficheiro.");
 }
 
 function triggerUriProtocol(uri) {
@@ -1169,11 +1235,11 @@ export async function openDesafiosFolder(subpath = "") {
   const basePath = (labState.desafiosDir || DEFAULT_DESAFIOS_DIR).replace(/\/+$/, "");
   const displayPath = cleanSub ? `${basePath}/${cleanSub}/` : `${basePath}/`;
 
-  if (isLocalArenaOrigin()) {
+  if (connectionMode === "local-origin" || connectionMode === "github-bridge") {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
     try {
-      const res = await fetch("/api/open-desafios", {
+      const res = await fetch(`${activeBridgeBase}/api/open-desafios`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

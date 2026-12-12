@@ -588,7 +588,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
 }
 
 
-export function openLabRunModal({ labState, modelId = "", challengeId = "", effortId = "", durationSec = null, run = null, onSave }) {
+export function openLabRunModal({ labState, modelId = "", challengeId = "", effortId = "", run = null, onSave }) {
   const { models, challenges, platforms, effortLevels } = labState;
   const isEdit = Boolean(run);
   const initialModelId = run?.modelId || modelId || models[0]?.id || "";
@@ -596,11 +596,6 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   const initialModel = models.find((m) => m.id === initialModelId);
   const initialPlatformId = run?.platformId || initialModel?.defaultPlatform || platforms[0]?.id || "gemini-web";
   const initialEffort = run?.effort || effortId || "high";
-  const initDurVal = run?.durationSec ?? durationSec;
-  const initDurStr =
-    initDurVal !== null && initDurVal !== undefined && Number.isFinite(Number(initDurVal))
-      ? `${String(Math.floor(Number(initDurVal) / 60)).padStart(2, "0")}:${String(Math.round(Number(initDurVal) % 60)).padStart(2, "0")}`
-      : "";
 
   const form = document.createElement("form");
   form.className = "form-grid";
@@ -678,11 +673,6 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     </div>
 
     <div class="field">
-      <label for="labRunDuration">Tempo de geração (opcional · mm:ss ou segundos)</label>
-      <input id="labRunDuration" name="duration" value="${escapeHtml(initDurStr)}" placeholder="Ex.: 02:15 ou 135" />
-    </div>
-
-    <div class="field">
       <label for="labRunNotes">Observações (opcional)</label>
       <textarea id="labRunNotes" name="notes" rows="2" placeholder="O que impressionou ou o que falhou?">${escapeHtml(run?.notes || "")}</textarea>
     </div>
@@ -755,14 +745,6 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
       scores[inp.dataset.catId] = Number(inp.value) || 0;
     });
-    const rawDur = String(fd.get("duration") || "").trim();
-    let parsedDur = null;
-    if (/^\d+$/.test(rawDur)) {
-      parsedDur = Number(rawDur);
-    } else {
-      const mDur = rawDur.match(/^(\d{1,3}):(\d{1,2})$/);
-      if (mDur) parsedDur = Number(mDur[1]) * 60 + Number(mDur[2]);
-    }
     try {
       onSave({
         id: run?.id,
@@ -772,7 +754,6 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
         effort: String(fd.get("effort")),
         firstTryOk: fd.get("firstTryOk") === "on",
         isOfficial: fd.get("isOfficial") === "on",
-        durationSec: parsedDur,
         scores,
         notes: String(fd.get("notes") || "").trim(),
         createdAt: run?.createdAt || new Date().toISOString(),

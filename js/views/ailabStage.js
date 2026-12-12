@@ -1,13 +1,13 @@
 /**
- * AI Lab Stage (v4.0):
- * - Palco Interativo Fullscreen ("Testar & Avaliar"): iframe ao vivo (Desktop/Tablet/Mobile)
- *   ou leitor de código + Auto-Runner de 8 testes (Desafio 3) ao lado da gaveta de avaliação (5 sliders).
- * - Duelo Split-Screen 50/50 ("Comparar 2 Lado a Lado"): compara quaisquer 2 modelos ou níveis de Effort
- *   em simultâneo com recarga sincronizada, Modo Cego e avaliação direta.
+ * AI Lab Stage (v4.1):
+ * - Palco Interativo Fullscreen ("Testar & Avaliar") com suporte 100% nativo em GitHub Pages
+ *   (via Ponte Local ou Pasta Chrome) e gaveta lateral de 5 sliders (0–10).
+ * - Duelo Split-Screen 50/50 ("Comparar 2 Lado a Lado") sem Mixed Content.
  */
 
 import {
   getLabState,
+  getArenaConnectionInfo,
   getLocalArtifact,
   getRunForSlot,
   getBlindDisplayMap,
@@ -16,12 +16,10 @@ import {
   saveLocalArtifact,
   runDesafio3Tests,
   computeRunMetrics,
-  formatDuration,
-  formatClockMMSS,
-  parseDurationInput,
   formatBytesCompact,
-  getLabTimerElapsedSec,
-  pauseLabTimer,
+  resolveArtifactPreviewUrl,
+  resolveArtifactRawText,
+  getArtifactExternalUrl,
 } from "../ailab.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
 
@@ -71,18 +69,10 @@ function renderModelBrandBadge(model, blindMap, blindMode) {
 function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onToast }) {
   const lab = getLabState();
   const existingRun = getRunForSlot(model.id, challenge.id, effortId);
-  const artifact = getLocalArtifact(challenge.id, model.id, effortId);
   const blindMap = getBlindDisplayMap();
   const blindMode = lab.ui.blindMode;
 
   const initialPlatform = existingRun?.platformId || model.defaultPlatform || lab.platforms[0]?.id || "gemini-web";
-  const timerElapsed = getLabTimerElapsedSec();
-  const initialDurSec =
-    existingRun?.durationSec ??
-    artifact?.durationSec ??
-    (timerElapsed > 0 ? timerElapsed : null);
-  const initialDurStr = initialDurSec !== null ? formatClockMMSS(initialDurSec) : "";
-
   const platOpts = lab.platforms
     .map(
       (p) =>
@@ -103,15 +93,9 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
     </div>
 
     <form class="lab-stage-form" id="stageRateForm">
-      <div class="form-row-2">
-        <div class="field">
-          <label for="stagePlatformSel">Plataforma</label>
-          <select id="stagePlatformSel" name="platformId">${platOpts}</select>
-        </div>
-        <div class="field">
-          <label for="stageDurationInp">Tempo (mm:ss)</label>
-          <input id="stageDurationInp" name="duration" value="${escapeHtml(initialDurStr)}" placeholder="Ex.: 02:15" />
-        </div>
+      <div class="field">
+        <label for="stagePlatformSel">Plataforma</label>
+        <select id="stagePlatformSel" name="platformId">${platOpts}</select>
       </div>
 
       <div class="lab-sliders-stack" id="stageSliders">
@@ -184,7 +168,6 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
     form.querySelectorAll("input[type='range']").forEach((inp) => {
       scores[inp.dataset.catId] = Number(inp.value) || 0;
     });
-    const parsedDur = parseDurationInput(fd.get("duration"));
     try {
       const saved = upsertLabRun({
         id: existingRun?.id,
@@ -194,12 +177,10 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
         effort: effortId,
         firstTryOk: fd.get("firstTryOk") === "on",
         isOfficial: fd.get("isOfficial") === "on",
-        durationSec: parsedDur,
         scores,
         notes: String(fd.get("notes") || "").trim(),
         createdAt: existingRun?.createdAt || new Date().toISOString(),
       });
-      if (getLabState().ui.timer?.running) pauseLabTimer();
       onToast(`Avaliação de ${displayName} (${effLabel}) guardada!`);
       if (onSaved) onSaved(saved);
     } catch (err) {
@@ -209,7 +190,10 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
 }
 
 function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
+  const conn = getArenaConnectionInfo();
   const d3Res = artifact?.d3Result || null;
+  const extUrl = getArtifactExternalUrl("d3-forensics", model.id, effortId);
+
   const checksHtml = d3Res?.checks?.length
     ? `
       <div class="lab-d3-checks-grid">
@@ -228,7 +212,11 @@ function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
       </div>
     `
     : `<div class="lab-d3-placeholder">
-         Clica em <strong>"Correr 8 Testes Forensics"</strong> para extrair o projeto quebrado para <code>/tmp</code>, aplicar o <code>fix_forensics.py</code> deste modelo (2x para testar idempotência) e validar os 8 bugs automaticamente.
+         ${
+           conn.canRunD3
+             ? 'Clica em <strong>"Correr 8 Testes Forensics"</strong> para extrair o projeto quebrado para <code>/tmp</code>, aplicar o <code>fix_forensics.py</code> deste modelo (2x para testar idempotência) e validar os 8 bugs automaticamente.'
+             : 'Para correr os 8 testes Python automaticamente a partir do GitHub Pages, ativa a Ponte Local uma vez no CachyOS com <code>python3 manage.py install-bridge</code>.'
+         }
        </div>`;
 
   paneEl.innerHTML = `
@@ -240,12 +228,12 @@ function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
           ${
             d3Res
               ? `<span class="lab-d3-score-badge ${d3Res.passedCount >= 7 ? "is-high" : d3Res.passedCount >= 4 ? "is-mid" : "is-low"}">
-                   ${d3Res.passedCount} / ${d3Res.totalCount} passaram · ${d3Res.idempotent ? "Idempotente ✓" : "Não idempotente"} · ${d3Res.durationMs}ms
+                   ${d3Res.passedCount} / ${d3Res.totalCount} passaram · ${d3Res.idempotent ? "Idempotente ✓" : "Não idempotente"}
                  </span>`
               : ""
           }
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="stageRunD3Btn">
+        <button type="button" class="btn btn-primary btn-sm" id="stageRunD3Btn" ${conn.canRunD3 ? "" : "disabled"}>
           <svg class="icon"><use href="#i-play"></use></svg>
           <span>Correr 8 Testes Forensics</span>
         </button>
@@ -262,22 +250,19 @@ function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
       <div class="lab-d3-code-box">
         <div class="lab-d3-code-head">
           <span>Código do Script (${escapeHtml(artifact?.filename || "fix_forensics.py")})</span>
-          <a class="bp-mini-link" href="${escapeHtml(artifact?.relUrl || "#")}" target="_blank" rel="noopener noreferrer">Abrir bruto ↗</a>
+          ${extUrl ? `<a class="bp-mini-link" href="${escapeHtml(extUrl)}" target="_blank" rel="noopener noreferrer">Abrir bruto ↗</a>` : ""}
         </div>
         <pre class="lab-d3-code-pre" id="stageD3CodePre">A carregar código...</pre>
       </div>
     </div>
   `;
 
-  if (artifact?.relUrl) {
-    fetch(artifact.relUrl, { cache: "no-cache" })
-      .then((r) => (r.ok ? r.text() : "Falha ao carregar ficheiro."))
-      .then((txt) => {
-        const pre = paneEl.querySelector("#stageD3CodePre");
-        if (pre) pre.textContent = txt;
-      })
-      .catch(() => {});
-  }
+  resolveArtifactRawText("d3-forensics", model.id, effortId)
+    .then((txt) => {
+      const pre = paneEl.querySelector("#stageD3CodePre");
+      if (pre) pre.textContent = txt || "Ficheiro vazio.";
+    })
+    .catch(() => {});
 
   const runBtn = paneEl.querySelector("#stageRunD3Btn");
   runBtn?.addEventListener("click", async () => {
@@ -308,16 +293,28 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
     return;
   }
 
-  let viewport = "desktop"; // "desktop" | "tablet" | "mobile"
+  let viewport = "desktop";
   let drawerOpen = true;
   const effLabel = getEffortLabel(lab.effortLevels, effortId);
   const isD3 = challenge.id === "d3-forensics" || artifact.kind === "python";
+  const extUrl = getArtifactExternalUrl(challengeId, modelId, effortId);
 
   const overlay = document.createElement("div");
   overlay.id = STAGE_ID;
   overlay.className = "lab-stage-backdrop";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
+
+  const loadIframe = async (forceFresh = false) => {
+    const ifr = overlay.querySelector("#stageLiveIframe");
+    if (!ifr) return;
+    try {
+      const src = await resolveArtifactPreviewUrl(challengeId, modelId, effortId, { forceFresh });
+      if (src && ifr.isConnected) ifr.src = src;
+    } catch (err) {
+      onToast(err.message || "Erro ao carregar preview.", "error");
+    }
+  };
 
   const renderChrome = () => {
     const st = getLabState();
@@ -332,7 +329,7 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
             ${headerBrand}
             <span class="lab-tag-chip is-effort">${renderEffortBars(effortId)} ${escapeHtml(effLabel)}</span>
             <span class="lab-tag-chip">${escapeHtml(challenge.code)} · ${escapeHtml(challenge.shortName)}</span>
-            <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)} · ${artifact.lines} ln${artifact.durationSec ? ` · ${formatDuration(artifact.durationSec)}` : ""}</span>
+            <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)} · ${artifact.lines} ln</span>
           </div>
 
           <div class="lab-stage-controls">
@@ -344,7 +341,7 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
                      <button type="button" class="seg-btn${viewport === "mobile" ? " active" : ""}" data-vp="mobile" title="Telemóvel (410px)"><svg class="icon"><use href="#i-smartphone"></use></svg></button>
                    </div>
                    <button type="button" class="icon-btn" id="stageReloadBtn" title="Recarregar preview"><svg class="icon"><use href="#i-refresh"></use></svg></button>
-                   <a class="icon-btn" href="${escapeHtml(artifact.relUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></a>`
+                   <button type="button" class="icon-btn" id="stageOpenTabBtn" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>`
                 : ""
             }
             <button type="button" class="btn btn-secondary btn-xs${blindMode ? " is-blind-active" : ""}" id="stageBlindBtn" title="Alternar Modo Cego">
@@ -372,7 +369,6 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
                 : `<iframe
                      id="stageLiveIframe"
                      class="lab-stage-iframe"
-                     src="${escapeHtml(artifact.relUrl)}?t=${Date.now()}"
                      sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock"
                      title="Preview ao vivo"
                    ></iframe>`
@@ -388,7 +384,10 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
 
     if (isD3) {
       renderD3StageContent(mainPane, { model, effortId, artifact, onToast });
+    } else {
+      loadIframe(false);
     }
+
     if (drawerOpen) {
       mountRatingDrawer(drawerEl, { challenge, model, effortId, onToast });
     }
@@ -411,9 +410,10 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
       }
     });
 
-    overlay.querySelector("#stageReloadBtn")?.addEventListener("click", () => {
-      const ifr = overlay.querySelector("#stageLiveIframe");
-      if (ifr) ifr.src = `${artifact.relUrl}?t=${Date.now()}`;
+    overlay.querySelector("#stageReloadBtn")?.addEventListener("click", () => loadIframe(true));
+    overlay.querySelector("#stageOpenTabBtn")?.addEventListener("click", async () => {
+      const targetUrl = extUrl || (await resolveArtifactPreviewUrl(challengeId, modelId, effortId));
+      if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
     });
 
     overlay.querySelectorAll("[data-vp]").forEach((btn) => {
@@ -475,13 +475,24 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
     return;
   }
 
-  let activeRateSide = null; // null | "A" | "B"
+  let activeRateSide = null;
 
   const overlay = document.createElement("div");
   overlay.id = STAGE_ID;
   overlay.className = "lab-stage-backdrop";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
+
+  const loadDuelIframes = async (forceFresh = false) => {
+    const ia = overlay.querySelector('[data-duel-iframe="A"]');
+    const ib = overlay.querySelector('[data-duel-iframe="B"]');
+    const [urlA, urlB] = await Promise.all([
+      resolveArtifactPreviewUrl(a.challengeId, a.modelId, a.effortId, { forceFresh }).catch(() => ""),
+      resolveArtifactPreviewUrl(b.challengeId, b.modelId, b.effortId, { forceFresh }).catch(() => ""),
+    ]);
+    if (ia && ia.isConnected && urlA) ia.src = urlA;
+    if (ib && ib.isConnected && urlB) ib.src = urlB;
+  };
 
   const renderDuel = () => {
     const st = getLabState();
@@ -530,14 +541,13 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
                   ${renderModelBrandBadge(a.model, blindMap, blindMode)}
                   <span class="lab-tag-chip is-effort">${renderEffortBars(a.effortId)} ${escapeHtml(effA)}</span>
                   ${metA ? `<span class="lab-score-pill">${metA.sum}/50</span>` : ""}
-                  ${a.artifact.durationSec ? `<span class="lab-tag-chip">${formatDuration(a.artifact.durationSec)}</span>` : ""}
                 </div>
                 <div class="lab-duel-pane-actions">
                   <button type="button" class="btn btn-primary btn-xs" data-duel-rate="A">Avaliar</button>
-                  <a class="icon-btn" href="${escapeHtml(a.artifact.relUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></a>
+                  <button type="button" class="icon-btn" data-duel-open-tab="A" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
                 </div>
               </div>
-              <iframe class="lab-stage-iframe" data-duel-iframe="A" src="${escapeHtml(a.artifact.relUrl)}?t=${Date.now()}" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
+              <iframe class="lab-stage-iframe" data-duel-iframe="A" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
             </section>
 
             <section class="lab-duel-pane">
@@ -546,14 +556,13 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
                   ${renderModelBrandBadge(b.model, blindMap, blindMode)}
                   <span class="lab-tag-chip is-effort">${renderEffortBars(b.effortId)} ${escapeHtml(effB)}</span>
                   ${metB ? `<span class="lab-score-pill">${metB.sum}/50</span>` : ""}
-                  ${b.artifact.durationSec ? `<span class="lab-tag-chip">${formatDuration(b.artifact.durationSec)}</span>` : ""}
                 </div>
                 <div class="lab-duel-pane-actions">
                   <button type="button" class="btn btn-primary btn-xs" data-duel-rate="B">Avaliar</button>
-                  <a class="icon-btn" href="${escapeHtml(b.artifact.relUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></a>
+                  <button type="button" class="icon-btn" data-duel-open-tab="B" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
                 </div>
               </div>
-              <iframe class="lab-stage-iframe" data-duel-iframe="B" src="${escapeHtml(b.artifact.relUrl)}?t=${Date.now()}" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
+              <iframe class="lab-stage-iframe" data-duel-iframe="B" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
             </section>
           </div>
 
@@ -561,6 +570,8 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
         </div>
       </div>
     `;
+
+    loadDuelIframes(false);
 
     const drawerEl = overlay.querySelector("#duelRatingDrawer");
     const openSideDrawer = (side) => {
@@ -587,15 +598,18 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
       toggleBlindMode();
       renderDuel();
     });
-    overlay.querySelector("#duelReloadBothBtn").addEventListener("click", () => {
-      const ts = Date.now();
-      const ia = overlay.querySelector('[data-duel-iframe="A"]');
-      const ib = overlay.querySelector('[data-duel-iframe="B"]');
-      if (ia) ia.src = `${a.artifact.relUrl}?t=${ts}`;
-      if (ib) ib.src = `${b.artifact.relUrl}?t=${ts}`;
-    });
+    overlay.querySelector("#duelReloadBothBtn").addEventListener("click", () => loadDuelIframes(true));
     overlay.querySelectorAll("[data-duel-rate]").forEach((btn) => {
       btn.addEventListener("click", () => openSideDrawer(btn.dataset.duelRate));
+    });
+    overlay.querySelectorAll("[data-duel-open-tab]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const t = btn.dataset.duelOpenTab === "A" ? a : b;
+        const url =
+          getArtifactExternalUrl(t.challengeId, t.modelId, t.effortId) ||
+          (await resolveArtifactPreviewUrl(t.challengeId, t.modelId, t.effortId));
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+      });
     });
   };
 

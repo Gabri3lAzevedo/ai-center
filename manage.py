@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v4.0)
+AI Center — Utilitário CLI Local (manage.py v4.1)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -12,6 +12,8 @@ Comandos:
     python3 manage.py set-tool-logo <tool_id> /caminho/para/imagem.png
     python3 manage.py install-deadliner-uri
     python3 manage.py install-aicenter-uri
+    python3 manage.py install-bridge
+    python3 manage.py uninstall-bridge
     python3 manage.py sync-desafios
     python3 manage.py deploy [-m "Mensagem de commit"]
 """
@@ -83,6 +85,9 @@ SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 SAFE_PROTOCOL_URI_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://(?:open/?)?$")
 IMAGE_EXT_RE = re.compile(r"\.(?:png|svg|webp|jpe?g|ico)$", re.IGNORECASE)
 SAFE_HOST_RE = re.compile(r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$", re.IGNORECASE)
+TRUSTED_CORS_ORIGINS = {
+    "https://gabri3lazevedo.github.io",
+}
 
 DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado.\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef get_log_path() -> Path:\n    if platform.system() == "Windows":\n        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"\n    else:\n        base = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "ai-center"\n    base.mkdir(parents=True, exist_ok=True, mode=0o700)\n    return base / "deadliner.log"\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = get_log_path()\n    with log_path.open("a", encoding="utf-8") as log_fh:\n        kwargs: dict = {\n            "stdin": subprocess.DEVNULL,\n            "stdout": log_fh,\n            "stderr": subprocess.STDOUT,\n            "cwd": str(cwd) if cwd else None,\n            "close_fds": True,\n        }\n\n        if platform.system() == "Windows":\n            kwargs["creationflags"] = (\n                getattr(subprocess, "CREATE_NO_WINDOW", 0)\n                | getattr(subprocess, "DETACHED_PROCESS", 0)\n                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n            )\n        else:\n            kwargs["start_new_session"] = True\n\n        subprocess.Popen(argv, **kwargs)\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
@@ -371,22 +376,20 @@ def scan_lab_artifacts() -> dict:
                         "kind": "python" if primary.suffix.lower() == ".py" else "html",
                         "extraFilesCount": extra_count,
                         "modifiedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime)),
-                        "durationSec": meta.get("durationSec"),
                         "d3Result": meta.get("d3Result"),
                     }
-                elif meta:
+                elif meta.get("d3Result"):
                     artifacts[key] = {
                         "exists": False,
                         "challengeId": ch_id,
                         "modelId": m_id,
                         "effortId": eff_id,
-                        "durationSec": meta.get("durationSec"),
                         "d3Result": meta.get("d3Result"),
                     }
 
     return {
         "ok": True,
-        "serverVersion": "4.0.0",
+        "serverVersion": "4.1.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -680,17 +683,52 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
         super().do_HEAD()
 
-    def _is_loopback_origin(self) -> bool:
-        for hdr in ("Origin", "Referer"):
-            val = (self.headers.get(hdr) or "").strip()
-            if val:
-                try:
-                    u = urllib.parse.urlsplit(val)
-                    if u.scheme not in ("http", "https") or not SAFE_HOST_RE.match(u.netloc):
-                        return False
-                except Exception:
+    def _get_allowed_cors_origin(self) -> str | None:
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        if not origin:
+            return None
+        if origin.lower() in TRUSTED_CORS_ORIGINS:
+            return origin
+        try:
+            u = urllib.parse.urlsplit(origin)
+            if u.scheme in ("http", "https") and SAFE_HOST_RE.match(u.netloc):
+                return origin
+        except Exception:
+            return None
+        return None
+
+    def _is_trusted_origin(self) -> bool:
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        if origin and not self._get_allowed_cors_origin():
+            return False
+        referer = (self.headers.get("Referer") or "").strip()
+        if referer:
+            try:
+                u = urllib.parse.urlsplit(referer)
+                ref_origin = f"{u.scheme.lower()}://{u.netloc.lower()}"
+                if ref_origin not in TRUSTED_CORS_ORIGINS and not (
+                    u.scheme in ("http", "https") and SAFE_HOST_RE.match(u.netloc)
+                ):
                     return False
+            except Exception:
+                return False
         return True
+
+    def do_OPTIONS(self) -> None:
+        if not self._is_valid_host():
+            self.send_error(403, "Forbidden Host")
+            return
+        origin = (self.headers.get("Origin") or "").strip()
+        allowed = self._get_allowed_cors_origin()
+        if origin and not allowed:
+            self.send_error(403, "Forbidden Origin")
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-AI-Center-Action")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _read_json_body(self, max_bytes: int = 2048) -> dict | None:
         try:
@@ -717,7 +755,7 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         raw_path = urllib.parse.urlsplit(self.path).path
         action_hdr = self.headers.get("X-AI-Center-Action") or ""
 
-        if not self._is_valid_host() or not self._is_loopback_origin():
+        if not self._is_valid_host() or not self._is_trusted_origin():
             self.send_error(403, "Forbidden")
             return
 
@@ -768,15 +806,6 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "deleted": True, "scan": scan_lab_artifacts()})
                 return
 
-            if mode == "meta":
-                patch = {}
-                if "durationSec" in body:
-                    val = body.get("durationSec")
-                    patch["durationSec"] = int(val) if isinstance(val, (int, float)) and val >= 0 else None
-                write_slot_meta(slot_dir, patch)
-                self._send_json(200, {"ok": True, "scan": scan_lab_artifacts()})
-                return
-
             slot_dir.mkdir(parents=True, exist_ok=True)
             model_dir = slot_dir.parent
             if not (model_dir / ".directory").exists():
@@ -817,8 +846,6 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     raise
 
                 meta_patch = {"sourceFile": src_file.name}
-                if isinstance(body.get("durationSec"), (int, float)) and body["durationSec"] > 0:
-                    meta_patch["durationSec"] = int(body["durationSec"])
                 write_slot_meta(slot_dir, meta_patch)
                 self._send_json(200, {"ok": True, "importedFrom": src_file.name, "savedAs": dest.name, "scan": scan_lab_artifacts()})
                 return
@@ -843,8 +870,6 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 raise
 
             meta_patch = {"savedVia": mode}
-            if isinstance(body.get("durationSec"), (int, float)) and body["durationSec"] > 0:
-                meta_patch["durationSec"] = int(body["durationSec"])
             write_slot_meta(slot_dir, meta_patch)
             self._send_json(200, {"ok": True, "savedAs": dest.name, "bytes": dest.stat().st_size, "scan": scan_lab_artifacts()})
             return
@@ -880,6 +905,11 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         return None
 
     def end_headers(self) -> None:
+        allowed_origin = self._get_allowed_cors_origin()
+        if allowed_origin:
+            self.send_header("Access-Control-Allow-Origin", allowed_origin)
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
@@ -1008,7 +1038,14 @@ def bind_server_with_fallback(
 
 def cmd_serve(args: argparse.Namespace) -> None:
     handler = functools.partial(SafeStaticHTTPRequestHandler, directory=str(ROOT_DIR))
-    httpd, bound_port = bind_server_with_fallback(args.port, handler)
+    if getattr(args, "strict_port", False):
+        try:
+            httpd = ReusableThreadingTCPServer(("127.0.0.1", args.port), handler)
+            bound_port = args.port
+        except OSError as exc:
+            sys.exit(f"[ERRO] Porta {args.port} já está ocupada ({exc}).")
+    else:
+        httpd, bound_port = bind_server_with_fallback(args.port, handler)
     url = f"http://127.0.0.1:{bound_port}"
 
     with httpd:
@@ -1739,6 +1776,78 @@ def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
     print(f"[OK] Protocolo aicenter:// registado em {desktop_path} (handler: {script_path}).")
 
 
+BRIDGE_SERVICE_NAME = "ai-center-bridge.service"
+
+
+def cmd_install_bridge(args: argparse.Namespace) -> None:
+    port = int(getattr(args, "port", 8090) or 8090)
+    if platform.system() != "Linux":
+        print("[INFO] O serviço systemd --user só existe em Linux.")
+        print(f"       No Windows, podes arrancar a ponte com: pythonw manage.py serve --port {port} --no-open")
+        return
+
+    unit_dir = Path.home() / ".config" / "systemd" / "user"
+    unit_dir.mkdir(parents=True, exist_ok=True)
+    unit_path = unit_dir / BRIDGE_SERVICE_NAME
+
+    py_exec = desktop_quote(sys.executable)
+    manage_exec = desktop_quote(str((ROOT_DIR / "manage.py").resolve()))
+    unit_content = (
+        "[Unit]\n"
+        "Description=AI Center Local Bridge (GitHub Pages <-> Desafios)\n"
+        "After=default.target\n\n"
+        "[Service]\n"
+        "Type=simple\n"
+        f"WorkingDirectory={str(ROOT_DIR.resolve())}\n"
+        f"ExecStart={py_exec} {manage_exec} serve --port {port} --no-open --strict-port\n"
+        "Restart=on-failure\n"
+        "RestartSec=3\n\n"
+        "[Install]\n"
+        "WantedBy=default.target\n"
+    )
+    unit_path.write_text(unit_content, encoding="utf-8", newline="\n")
+    print(f"[OK] Serviço systemd criado em: {unit_path}")
+
+    if not shutil.which("systemctl"):
+        print("[AVISO] systemctl não encontrado neste ambiente. Arranca manualmente com: python3 manage.py serve --no-open")
+        return
+
+    subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+    res = subprocess.run(
+        ["systemctl", "--user", "enable", "--now", BRIDGE_SERVICE_NAME],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    res_restart = subprocess.run(
+        ["systemctl", "--user", "restart", BRIDGE_SERVICE_NAME],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode == 0 and res_restart.returncode == 0:
+        print(f"[OK] Ponte Local ativa em background em http://127.0.0.1:{port} (arranca automaticamente com o CachyOS).")
+        print("     O teu site em https://gabri3lazevedo.github.io/ai-center/ liga-se agora automaticamente!")
+    else:
+        err_msg = (res_restart.stderr or res.stderr or "").strip()
+        print(f"[AVISO] Serviço criado, mas não arrancou agora: {err_msg or 'porta 8090 possivelmente ocupada'}")
+        print("        Se tens outro 'python3 manage.py serve' aberto no terminal, fecha-o e corre:")
+        print(f"        systemctl --user restart {BRIDGE_SERVICE_NAME}")
+
+
+def cmd_uninstall_bridge(_args: argparse.Namespace) -> None:
+    if platform.system() != "Linux":
+        print("[INFO] Nenhum serviço systemd instalado fora de Linux.")
+        return
+    unit_path = Path.home() / ".config" / "systemd" / "user" / BRIDGE_SERVICE_NAME
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "--user", "disable", "--now", BRIDGE_SERVICE_NAME], check=False)
+    unit_path.unlink(missing_ok=True)
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+    print(f"[OK] Serviço {BRIDGE_SERVICE_NAME} removido.")
+
+
 def cmd_deploy(args: argparse.Namespace) -> None:
     data = load_catalog()
     errors = validate_catalog_data(data)
@@ -1780,12 +1889,13 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.0)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.1)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
     p_serve.add_argument("--port", type=int, default=8090, help="Porta inicial (default: 8090)")
     p_serve.add_argument("--no-open", action="store_true", help="Não abrir browser automaticamente")
+    p_serve.add_argument("--strict-port", action="store_true", help="Falhar se a porta estiver ocupada (usado pelo serviço bridge)")
     p_serve.set_defaults(func=cmd_serve)
 
     p_val = sub.add_parser("validate", help="Valida integridade, esquemas e referências de data/catalog.json")
@@ -1825,6 +1935,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_uri = sub.add_parser("install-aicenter-uri", help="Regista protocolo local aicenter:// no SO para abrir Desafios/")
     p_uri.set_defaults(func=cmd_install_aicenter_uri)
+
+    p_br = sub.add_parser("install-bridge", help="Instala serviço silencioso systemd --user para ligar GitHub Pages às pastas locais")
+    p_br.add_argument("--port", type=int, default=8090, help="Porta fixa da ponte (default: 8090)")
+    p_br.set_defaults(func=cmd_install_bridge)
+
+    p_ubr = sub.add_parser("uninstall-bridge", help="Remove o serviço silencioso da Ponte Local")
+    p_ubr.set_defaults(func=cmd_uninstall_bridge)
 
     p_sd = sub.add_parser("sync-desafios", help="Organiza Desafios/<Desafio X>/<Modelo>/{Low,Medium,High,Extra High} com ícones .directory")
     p_sd.set_defaults(func=cmd_sync_desafios)

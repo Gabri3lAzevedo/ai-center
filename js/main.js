@@ -100,7 +100,6 @@ import {
   downloadChallengeAttachment,
   openDesafiosFolder,
   toggleBlindMode,
-  getLabTimerElapsedSec,
 } from "./ailab.js";
 import {
   initBlueprint,
@@ -477,13 +476,11 @@ function renderContentOnly({ animate = false } = {}) {
       tools,
       handlers: {
         onOpenRunModal: ({ modelId, challengeId, effortId, run } = {}) => {
-          const timerSec = getLabTimerElapsedSec();
           openLabRunModal({
             labState: getLabState(),
             modelId,
             challengeId,
             effortId,
-            durationSec: !run && timerSec > 0 ? timerSec : null,
             run,
             onSave: (payload) => upsertLabRun(payload),
           });

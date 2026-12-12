@@ -1,20 +1,23 @@
 /**
- * Vista "AI Lab" (v4.0 — Arena Edition):
- * - Arena (ClearBench-style): Matriz Modelo × Effort com previews ao vivo, ingestão 1-clique
- *   (Colar Código / ~/Downloads / Drag & Drop), Cronómetro, Modo Cego, Duelo 50/50,
- *   Auto-Runner D3 (8 testes), Scoreboard com badges e Timeline "Every session on one clock".
- * - Rankings (Global + por desafio) com logos e acesso direto ao preview.
- * - Comparar (Radar SVG + barras por categoria + Effort).
- * - Os 3 Desafios (Prompts, anexos offline, Abrir Pasta e auto-arranque do cronómetro).
+ * Vista "AI Lab" (v4.1 — GitHub Pages Bridge & Arena):
+ * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
+ *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
+ *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
+ * - Matriz Modelo × Effort com previews ao vivo seguros em HTTPS, ingestão 1-clique,
+ *   Modo Cego, Duelo 50/50, Auto-Runner D3 (8 testes) e Scoreboard sem cronómetro manual.
  */
 
 import {
   getLabState,
   isLabLoaded,
-  isLocalArenaConnected,
+  getArenaConnectionInfo,
   getLocalArtifacts,
   getRecentDownloads,
   scanLocalArtifacts,
+  connectLocalFolderViaChrome,
+  disconnectLocalFolder,
+  resolveArtifactPreviewUrl,
+  getArtifactExternalUrl,
   saveLocalArtifact,
   runDesafio3Tests,
   updateLabUi,
@@ -32,12 +35,6 @@ import {
   buildGlobalRanking,
   buildChallengeRanking,
   getEffortBreakdown,
-  getLabTimerElapsedSec,
-  startLabTimer,
-  pauseLabTimer,
-  resetLabTimer,
-  formatDuration,
-  formatClockMMSS,
   formatBytesCompact,
   parseSlotKey,
 } from "../ailab.js";
@@ -52,14 +49,9 @@ const EFFORT_COLORS = {
   "extra-high": "#f97316",
 };
 
-let activeTimerInterval = null;
 let activeResizeObserver = null;
 
 export function cleanupAiLabView() {
-  if (activeTimerInterval) {
-    clearInterval(activeTimerInterval);
-    activeTimerInterval = null;
-  }
   if (activeResizeObserver) {
     activeResizeObserver.disconnect();
     activeResizeObserver = null;
@@ -123,7 +115,7 @@ function formatShortDate(iso) {
   }
 }
 
-/* ==================== LIVE SCALED IFRAME THUMBNAIL OBSERVER ==================== */
+/* ==================== LIVE SCALED IFRAME THUMBNAIL OBSERVER & ASYNC HYDRATION ==================== */
 function bindThumbnailScaling(container) {
   if (activeResizeObserver) {
     activeResizeObserver.disconnect();
@@ -153,17 +145,94 @@ function bindThumbnailScaling(container) {
   }
 }
 
+function hydrateArenaThumbnails(container) {
+  const iframes = container.querySelectorAll("iframe[data-preview-slot]");
+  iframes.forEach((ifr) => {
+    const { challengeId, modelId, effortId } = parseSlotKey(ifr.dataset.previewSlot);
+    resolveArtifactPreviewUrl(challengeId, modelId, effortId)
+      .then((src) => {
+        if (src && ifr.isConnected) {
+          ifr.src = src;
+        }
+      })
+      .catch(() => {});
+  });
+}
+
 /* ==================== TAB 0: ARENA (CLEARBENCH EDITION) ==================== */
+function renderConnectionBanner(conn) {
+  if (conn.mode === "github-bridge" || conn.mode === "local-origin") {
+    return "";
+  }
+  if (conn.mode === "fs-api") {
+    return "";
+  }
+  if (conn.mode === "fs-needs-permission") {
+    return `
+      <div class="lab-arena-connect-bar is-prompt">
+        <div class="lab-arena-connect-copy">
+          <svg class="icon"><use href="#i-folder"></use></svg>
+          <span><strong>Pasta Desafios memorizada:</strong> clica para reativar acesso direto aos teus ficheiros neste separador (ou ativa a Ponte Local automática com <code>python3 manage.py install-bridge</code>).</span>
+        </div>
+        <div class="lab-arena-connect-actions">
+          <button type="button" class="btn btn-primary btn-xs" id="arenaConnectFolderBtn">
+            <svg class="icon"><use href="#i-folder"></use></svg>
+            <span>Reativar Pasta Desafios</span>
+          </button>
+          <button type="button" class="bp-mini-link" id="arenaPickNewFolderBtn">Mudar pasta</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="lab-arena-connect-bar">
+      <div class="lab-arena-connect-copy">
+        <svg class="icon"><use href="#i-folder"></use></svg>
+        <span><strong>Ligar às tuas pastas locais no GitHub Pages:</strong> escolhe a pasta <code>Desafios/</code> diretamente no Chrome ou ativa a Ponte Local automática (0 cliques + <code>~/Downloads</code> + 8 testes D3) correndo uma vez <code>python3 manage.py install-bridge</code>.</span>
+      </div>
+      <div class="lab-arena-connect-actions">
+        ${
+          conn.supportsFsApi
+            ? `<button type="button" class="btn btn-primary btn-xs" id="arenaConnectFolderBtn">
+                 <svg class="icon"><use href="#i-folder"></use></svg>
+                 <span>Ligar Pasta Desafios (Chrome)</span>
+               </button>`
+            : ""
+        }
+        <button type="button" class="btn btn-secondary btn-xs" id="arenaRetryBridgeBtn">
+          <svg class="icon"><use href="#i-refresh"></use></svg>
+          <span>Detetar Ponte Local</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderConnectionBadge(conn) {
+  if (conn.mode === "github-bridge" || conn.mode === "local-origin") {
+    return `<span class="lab-conn-badge is-bridge" title="Ligado automaticamente à Ponte Local em 127.0.0.1:8090">
+              <i class="lab-conn-dot"></i>Ponte Local
+            </span>`;
+  }
+  if (conn.mode === "fs-api") {
+    return `<span class="lab-conn-badge is-fs" title="Ligado diretamente à pasta Desafios via Chrome">
+              <i class="lab-conn-dot"></i>Pasta Chrome
+              <button type="button" class="lab-conn-disconnect" id="arenaDisconnectFolderBtn" title="Desligar pasta">×</button>
+            </span>`;
+  }
+  return "";
+}
+
 function renderArenaTab(lab, container) {
   const { ui, challenges, effortLevels } = lab;
   const activeCh = challenges.find((c) => c.id === ui.arenaChallengeId) || challenges[0];
   const isD3 = activeCh?.id === "d3-forensics";
-  const localOnline = isLocalArenaConnected();
+  const conn = getArenaConnectionInfo();
   const blindMode = Boolean(ui.blindMode);
   const blindMap = blindMode ? getBlindDisplayMap() : null;
   const compareSlots = new Set(ui.arenaCompareSlots || []);
   const downloads = getRecentDownloads();
-  const wantedExt = isD3 ? ".py" : ".html";
   const matchingDl = downloads.find((d) => (isD3 ? d.ext === ".py" : d.ext === ".html" || d.ext === ".htm"));
 
   const sessions = buildArenaSessions(activeCh.id, {
@@ -174,7 +243,6 @@ function renderArenaTab(lab, container) {
   const populatedCount = sessions.filter((s) => s.artifact).length;
   const ratedCount = sessions.filter((s) => s.run).length;
 
-  // Group sessions by model for clean matrix rows
   const modelsOrder = [];
   const byModel = new Map();
   for (const s of sessions) {
@@ -189,7 +257,6 @@ function renderArenaTab(lab, container) {
     ? modelsOrder.filter((mid) => byModel.get(mid).slots.some((s) => s.hasContent))
     : modelsOrder;
 
-  // Challenge selector pills
   const chPillsHtml = challenges
     .map(
       (ch) => `
@@ -212,12 +279,6 @@ function renderArenaTab(lab, container) {
   ].join("");
 
   const duelReady = (ui.arenaCompareSlots || []).length === 2;
-  const offlineNoticeHtml = !localOnline
-    ? `<div class="lab-arena-notice">
-         <svg class="icon"><use href="#i-alert-triangle"></use></svg>
-         <span><strong>Modo offline / GitHub Pages:</strong> para previews ao vivo, colar código direto e correr os 8 testes do Desafio 3, abre via <code>python3 manage.py serve</code>.</span>
-       </div>`
-    : "";
 
   const toolbarHtml = `
     <div class="lab-arena-toolbar">
@@ -225,7 +286,9 @@ function renderArenaTab(lab, container) {
         <div class="lab-scope-pills">${chPillsHtml}</div>
 
         <div class="lab-arena-right-tools">
-          <span class="lab-arena-stat-pill" title="Artefactos detetados em Desafios/${escapeHtml(activeCh.code)}">
+          ${renderConnectionBadge(conn)}
+
+          <span class="lab-arena-stat-pill" title="Builds detetados em Desafios/${escapeHtml(activeCh.code)}">
             <svg class="icon"><use href="#i-check-circle"></use></svg>
             <strong>${populatedCount}/${sessions.length}</strong> ficheiros · <strong>${ratedCount}</strong> avaliados
           </span>
@@ -235,7 +298,7 @@ function renderArenaTab(lab, container) {
             <span>${blindMode ? "Revelar Modelos" : "Modo Cego"}</span>
           </button>
 
-          <button type="button" class="btn btn-secondary btn-xs" id="arenaScanBtn" title="Re-analisar pastas em Desafios/ e ~/Downloads">
+          <button type="button" class="btn btn-secondary btn-xs" id="arenaScanBtn" title="Re-analisar pastas em Desafios/">
             <svg class="icon"><use href="#i-refresh"></use></svg>
             <span>Atualizar</span>
           </button>
@@ -275,7 +338,6 @@ function renderArenaTab(lab, container) {
     </div>
   `;
 
-  // Effort Column Headers (only when showing all 4 efforts)
   const colHeadersHtml =
     ui.arenaEffortFilter === "all"
       ? `<div class="lab-matrix-col-headers">
@@ -291,7 +353,6 @@ function renderArenaTab(lab, container) {
          </div>`
       : "";
 
-  // Render matrix rows
   const gridColsClass = ui.arenaEffortFilter === "all" ? "cols-4" : "cols-single";
   const rowsHtml = visibleModelIds.length
     ? visibleModelIds
@@ -301,7 +362,7 @@ function renderArenaTab(lab, container) {
           const readyInRow = group.slots.filter((s) => s.artifact).length;
 
           const cardsHtml = group.slots
-            .map((s) => renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matchingDl }))
+            .map((s) => renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }))
             .join("");
 
           return `
@@ -322,10 +383,9 @@ function renderArenaTab(lab, container) {
     : `<div class="empty-state">
          <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
          <strong class="empty-state-title">Ainda não há ficheiros neste filtro</strong>
-         <p class="empty-state-desc">Desmarca "Só com ficheiros" para ver a matriz completa e usar "Colar Código", "~/Downloads" ou Drag & Drop diretamente nos cartões.</p>
+         <p class="empty-state-desc">Desmarca "Só com ficheiros" para ver a matriz completa e colar ou arrastar código diretamente nos cartões.</p>
        </div>`;
 
-  // Scoreboard + "Every session on one clock" timeline
   const scoreboardHtml = renderArenaScoreboard(sessions, {
     sortBy: ui.arenaScoreboardSort,
     blindMode,
@@ -334,7 +394,7 @@ function renderArenaTab(lab, container) {
   });
 
   container.innerHTML = `
-    ${offlineNoticeHtml}
+    ${renderConnectionBanner(conn)}
     ${toolbarHtml}
     <div class="lab-matrix-wrap">
       ${colHeadersHtml}
@@ -344,15 +404,19 @@ function renderArenaTab(lab, container) {
   `;
 
   bindThumbnailScaling(container);
+  hydrateArenaThumbnails(container);
 }
 
-function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matchingDl }) {
-  const { slotKey, challenge, model, effort, artifact, d3Result, run, metrics, durationSec } = s;
+function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }) {
+  const { slotKey, challenge, model, effort, artifact, d3Result, metrics } = s;
   const isSelectedForDuel = compareSlots.has(slotKey);
 
-  // EMPTY SLOT CARD (1-click Paste / Import ~/Downloads / Drag & Drop)
   if (!artifact) {
-    const dlHint = matchingDl ? `Importar ${matchingDl.name}` : "Importar último ficheiro de ~/Downloads";
+    const dlHint = conn.canImportDownloads
+      ? matchingDl
+        ? `Importar ${matchingDl.name}`
+        : "Importar último ficheiro de ~/Downloads"
+      : 'Requer Ponte Local ("python3 manage.py install-bridge")';
     return `
       <article class="lab-arena-card is-empty-slot" data-drop-slot="${escapeHtml(slotKey)}">
         <div class="lab-arena-card-head">
@@ -370,17 +434,17 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
         <div class="lab-dropzone-body">
           <span class="lab-dropzone-copy">Arrasta <code>${isD3 ? ".py" : ".html"}</code> para aqui</span>
           <div class="lab-dropzone-actions">
-            <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
+            <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
               <svg class="icon"><use href="#i-clipboard"></use></svg>
               <span>Colar Código</span>
             </button>
-            <button type="button" class="btn btn-outline btn-xs" data-arena-import-dl="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"} title="${escapeHtml(dlHint)}">
+            <button type="button" class="btn btn-outline btn-xs" data-arena-import-dl="${escapeHtml(slotKey)}" ${conn.canImportDownloads ? "" : "disabled"} title="${escapeHtml(dlHint)}">
               <svg class="icon"><use href="#i-download"></use></svg>
               <span>~/Downloads</span>
             </button>
           </div>
           <div class="lab-dropzone-sub">
-            <button type="button" class="bp-mini-link" data-arena-file-pick="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"}>Escolher ficheiro...</button>
+            <button type="button" class="bp-mini-link" data-arena-file-pick="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"}>Escolher ficheiro...</button>
             <span>·</span>
             <button type="button" class="bp-mini-link" data-lab-add-run="${escapeHtml(model.id)}" data-lab-ch="${escapeHtml(challenge.id)}" data-lab-eff="${escapeHtml(effort.id)}">Avaliar sem ficheiro</button>
           </div>
@@ -389,10 +453,8 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
     `;
   }
 
-  // FILLED CARD
   const badgesHtml = [
     s.isBestScore ? '<span class="lab-win-badge is-best">MELHOR NOTA</span>' : "",
-    s.isFastest ? '<span class="lab-win-badge is-fast">MAIS RÁPIDO</span>' : "",
     s.isSmallest ? '<span class="lab-win-badge is-compact">COMPACTO</span>' : "",
   ]
     .filter(Boolean)
@@ -407,7 +469,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
          </div>`
       : `<div class="lab-d3-card-score is-pending">
            <strong>Por testar</strong>
-           <span>Clica em "Correr 8 Testes"</span>
+           <span>${conn.canRunD3 ? 'Clica em "Correr 8 Testes"' : "Ativa a Ponte Local para testar"}</span>
          </div>`;
 
     previewBodyHtml = `
@@ -418,7 +480,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
         </div>
         ${scorePill}
         <div class="lab-d3-thumb-actions">
-          <button type="button" class="btn btn-primary btn-xs" data-arena-run-d3="${escapeHtml(slotKey)}">
+          <button type="button" class="btn btn-primary btn-xs" data-arena-run-d3="${escapeHtml(slotKey)}" ${conn.canRunD3 ? "" : "disabled"}>
             <svg class="icon"><use href="#i-play"></use></svg>
             <span>Correr 8 Testes</span>
           </button>
@@ -433,7 +495,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
       <div class="lab-thumb-stage" data-arena-open-stage="${escapeHtml(slotKey)}" title="Clica para testar em ecrã inteiro e avaliar">
         <iframe
           class="lab-thumb-iframe"
-          src="${escapeHtml(artifact.relUrl)}"
+          data-preview-slot="${escapeHtml(slotKey)}"
           loading="lazy"
           sandbox="allow-scripts allow-same-origin"
           tabindex="-1"
@@ -449,9 +511,9 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
               <svg class="icon"><use href="#i-columns"></use></svg>
               <span>${isSelectedForDuel ? "No Duelo ✓" : "Comparar"}</span>
             </button>
-            <a class="btn btn-secondary btn-xs" href="${escapeHtml(artifact.relUrl)}" target="_blank" rel="noopener noreferrer" data-stop-prop="1" title="Abrir em separador">
+            <button type="button" class="btn btn-secondary btn-xs" data-arena-open-tab="${escapeHtml(slotKey)}" title="Abrir em separador novo">
               <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -479,9 +541,8 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matching
 
       <div class="lab-arena-card-foot">
         <div class="lab-arena-metrics-row">
-          <span title="Tempo de geração"><svg class="icon"><use href="#i-clock"></use></svg>${formatDuration(durationSec)}</span>
-          <span title="Tamanho do ficheiro">${formatBytesCompact(artifact.bytes)}</span>
-          <span title="Linhas de código">${artifact.lines} ln</span>
+          <span title="Ficheiro detetado">${escapeHtml(artifact.filename)}</span>
+          <span title="Tamanho & linhas">${formatBytesCompact(artifact.bytes)} · ${artifact.lines} ln</span>
         </div>
         ${badgesHtml ? `<div class="lab-win-badges-row">${badgesHtml}</div>` : ""}
       </div>
@@ -494,21 +555,17 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
   if (!populated.length) return "";
 
   const sorted = [...populated].sort((a, b) => {
-    if (sortBy === "time") {
-      return (a.durationSec ?? 999999) - (b.durationSec ?? 999999);
-    }
     if (sortBy === "size") {
       return (a.artifact?.bytes ?? 999999999) - (b.artifact?.bytes ?? 999999999);
     }
     if (sortBy === "model") {
       return a.model.name.localeCompare(b.model.name, "pt");
     }
-    // default: score desc, then d3 passed, then time asc
     const scoreDiff = (b.metrics?.sum ?? -1) - (a.metrics?.sum ?? -1);
     if (scoreDiff !== 0) return scoreDiff;
     const d3Diff = (b.d3Result?.passedCount ?? -1) - (a.d3Result?.passedCount ?? -1);
     if (d3Diff !== 0) return d3Diff;
-    return (a.durationSec ?? 999999) - (b.durationSec ?? 999999);
+    return (a.artifact?.bytes ?? 999999999) - (b.artifact?.bytes ?? 999999999);
   });
 
   const rowsHtml = sorted
@@ -531,10 +588,6 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
                 : '<span class="lab-slot-empty-tag">Só nota</span>'
             }
             ${s.run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
-          </td>
-          <td class="mono">
-            ${formatDuration(s.durationSec)}
-            ${s.isFastest ? '<span class="lab-win-badge is-fast">MAIS RÁPIDO</span>' : ""}
           </td>
           <td class="mono">
             ${s.artifact ? `${formatBytesCompact(s.artifact.bytes)} · ${s.artifact.lines} ln` : "—"}
@@ -565,55 +618,6 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
     })
     .join("");
 
-  // "Every session on one clock" horizontal timeline
-  const timed = populated
-    .filter((s) => s.durationSec !== null && s.durationSec > 0)
-    .sort((a, b) => a.durationSec - b.durationSec);
-  const maxSec = timed.length ? Math.max(...timed.map((s) => s.durationSec), 60) : 60;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((r) => formatClockMMSS(Math.round(maxSec * r)));
-
-  const clockHtml = timed.length
-    ? `
-      <section class="bp-panel lab-clock-panel">
-        <div class="bp-panel-head">
-          <div>
-            <span class="lab-kicker">TIMELINE COMPARATIVA</span>
-            <h2 class="bp-section-title">
-              <svg class="icon"><use href="#i-clock"></use></svg>
-              <span>Todas as sessões no mesmo relógio</span>
-            </h2>
-          </div>
-          <span class="field-hint">Compara o tempo real de geração lado a lado</span>
-        </div>
-
-        <div class="lab-clock-ruler">
-          ${ticks.map((t) => `<span>${t}</span>`).join("")}
-        </div>
-
-        <div class="lab-clock-bars">
-          ${timed
-            .map((s) => {
-              const vis = renderModelVisual(s.model, { blindMode, blindMap });
-              const pct = Math.max(4, Math.min(100, (s.durationSec / maxSec) * 100));
-              return `
-                <div class="lab-clock-row">
-                  <div class="lab-clock-label">
-                    ${vis.dotHtml}
-                    <span>${escapeHtml(vis.name)}</span>
-                    <small>${escapeHtml(s.effort.label)}</small>
-                  </div>
-                  <div class="lab-clock-track">
-                    <div class="lab-clock-fill" style="width:${pct.toFixed(1)}%;background:${vis.color}"></div>
-                  </div>
-                  <strong class="lab-clock-val">${formatDuration(s.durationSec)}</strong>
-                </div>`;
-            })
-            .join("")}
-        </div>
-      </section>
-    `
-    : "";
-
   return `
     <section class="bp-panel lab-scoreboard-panel">
       <div class="bp-panel-head">
@@ -621,12 +625,11 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
           <span class="lab-kicker">SCOREBOARD</span>
           <h2 class="bp-section-title">
             <svg class="icon"><use href="#i-trophy"></use></svg>
-            <span>Tempo, tamanho e pontuação</span>
+            <span>Resumo, tamanho e pontuação</span>
           </h2>
         </div>
         <select id="arenaScoreboardSort" class="control-select select-sm" aria-label="Ordenar scoreboard">
           <option value="score" ${sortBy === "score" ? "selected" : ""}>Ordenar: Melhor Nota</option>
-          <option value="time" ${sortBy === "time" ? "selected" : ""}>Ordenar: Mais Rápido</option>
           <option value="size" ${sortBy === "size" ? "selected" : ""}>Ordenar: Mais Compacto</option>
           <option value="model" ${sortBy === "model" ? "selected" : ""}>Ordenar: Modelo (A–Z)</option>
         </select>
@@ -638,7 +641,6 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
             <tr>
               <th>Sessão</th>
               <th>Estado</th>
-              <th>Tempo</th>
               <th>Tamanho</th>
               ${isD3 ? "<th>Testes D3</th>" : ""}
               <th>Nota</th>
@@ -649,8 +651,6 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
         </table>
       </div>
     </section>
-
-    ${clockHtml}
   `;
 }
 
@@ -902,7 +902,6 @@ function renderExpandedModelPanel(model, lab) {
                       <span class="lab-score-pill ${scoreToneClass(m.pct)}">${formatScore(m.sum)} / 50 (${m.pct}%)</span>
                       <span class="lab-tag-chip">${escapeHtml(plat.short)}</span>
                       <span class="lab-tag-chip is-effort">${escapeHtml(eff)}</span>
-                      ${run.durationSec ? `<span class="lab-tag-chip">${formatDuration(run.durationSec)}</span>` : ""}
                       ${run.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
                       ${run.isOfficial ? '<span class="lab-tag-chip is-official-badge">Oficial</span>' : ""}
                       <span class="lab-date-muted">${formatShortDate(run.createdAt)}</span>
@@ -1100,7 +1099,6 @@ function renderChallengeModelRow(row, challenge, lab) {
           <div class="lab-model-sub-row">
             ${plat ? `<span class="lab-tag-chip">${escapeHtml(plat.short)}</span>` : `<span class="lab-provider-text">${escapeHtml(model.provider)}</span>`}
             ${eff ? `<span class="lab-tag-chip is-effort">${escapeHtml(eff)}</span>` : ""}
-            ${run?.durationSec ? `<span class="lab-tag-chip">${formatDuration(run.durationSec)}</span>` : ""}
             ${run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
             ${effortCount > 1 ? `<span class="lab-tag-chip">+${effortCount - 1} effort</span>` : ""}
           </div>
@@ -1429,7 +1427,7 @@ function renderChallengesTab(lab, tools, container) {
     <div class="lab-ch-topbar">
       <div class="lab-ch-topbar-copy">
         <strong>Protocolo One-Shot:</strong>
-        <span>clicar em "Copiar Prompt + Plataforma" arranca logo o cronómetro; depois cola o código diretamente na aba <strong>Arena</strong> sem abrir pastas.</span>
+        <span>envia o prompt (+ anexo quando existir) numa conversa nova, depois cola ou importa o código diretamente na aba <strong>Arena</strong>.</span>
       </div>
       <div class="lab-ch-platform-pick">
         <label for="labLaunchPlatform">Abrir prompt em:</label>
@@ -1610,9 +1608,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     return;
   }
 
-  const timerRunning = Boolean(ui.timer?.running);
-  const elapsedSec = getLabTimerElapsedSec();
-
   const shell = document.createElement("div");
   shell.className = "lab-shell";
   shell.innerHTML = `
@@ -1640,17 +1635,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       </div>
 
       <div class="lab-top-actions">
-        <div class="lab-timer-widget${timerRunning ? " is-running" : ""}" title="Cronómetro de geração: o tempo é gravado automaticamente ao colar ou importar um build">
-          <span class="lab-timer-dot" aria-hidden="true"></span>
-          <strong id="labTimerDisplay">${formatClockMMSS(elapsedSec)}</strong>
-          <button type="button" class="lab-timer-btn" id="labTimerToggleBtn" title="${timerRunning ? "Pausar cronómetro" : "Iniciar cronómetro"}" aria-label="Iniciar ou pausar cronómetro">
-            <svg class="icon"><use href="${timerRunning ? "#i-pause" : "#i-play"}"></use></svg>
-          </button>
-          <button type="button" class="lab-timer-btn" id="labTimerResetBtn" title="Zerar cronómetro" aria-label="Zerar cronómetro">
-            <svg class="icon"><use href="#i-undo"></use></svg>
-          </button>
-        </div>
-
         <button type="button" class="btn btn-secondary btn-sm" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no Dolphin">
           <svg class="icon"><use href="#i-folder"></use></svg>
           <span>Pasta Desafios</span>
@@ -1686,27 +1670,10 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   else if (ui.tab === "compare") renderCompareTab(lab, bodyEl);
   else renderChallengesTab(lab, tools, bodyEl);
 
-  // Live 1s timer tick (lightweight DOM-only update)
-  if (timerRunning) {
-    const timerDisplay = shell.querySelector("#labTimerDisplay");
-    activeTimerInterval = setInterval(() => {
-      if (!timerDisplay.isConnected) {
-        cleanupAiLabView();
-        return;
-      }
-      timerDisplay.textContent = formatClockMMSS(getLabTimerElapsedSec());
-    }, 500);
-  }
-
   // Top-level controls
   shell.querySelectorAll("[data-lab-tab]").forEach((btn) => {
     btn.addEventListener("click", () => updateLabUi({ tab: btn.dataset.labTab }));
   });
-  shell.querySelector("#labTimerToggleBtn").addEventListener("click", () => {
-    if (getLabState().ui.timer?.running) pauseLabTimer();
-    else startLabTimer();
-  });
-  shell.querySelector("#labTimerResetBtn").addEventListener("click", () => resetLabTimer());
   shell.querySelector("#labOpenDesafiosBtn").addEventListener("click", () => handlers.onOpenDesafiosFolder(""));
   shell.querySelector("#labNewRunBtn").addEventListener("click", () => handlers.onOpenRunModal({}));
   shell.querySelector("#labNewModelBtn").addEventListener("click", () => handlers.onOpenModelModal(null));
@@ -1720,7 +1687,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     const { challengeId, modelId, effortId } = parseSlotKey(pendingFileSlotKey);
     try {
       const content = await file.text();
-      const dur = getLabTimerElapsedSec();
       await saveLocalArtifact({
         mode: "upload",
         challengeId,
@@ -1728,9 +1694,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         effortId,
         filename: file.name,
         content,
-        durationSec: dur > 0 ? dur : null,
       });
-      if (getLabState().ui.timer?.running) pauseLabTimer();
       handlers.onToast(`Ficheiro "${file.name}" guardado na Arena!`);
     } catch (err) {
       handlers.onToast(err.message || "Falha ao carregar ficheiro.", "error");
@@ -1765,7 +1729,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     const { challengeId, modelId, effortId } = parseSlotKey(card.dataset.dropSlot);
     try {
       const content = await file.text();
-      const dur = getLabTimerElapsedSec();
       await saveLocalArtifact({
         mode: "upload",
         challengeId,
@@ -1773,19 +1736,49 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         effortId,
         filename: file.name,
         content,
-        durationSec: dur > 0 ? dur : null,
       });
-      if (getLabState().ui.timer?.running) pauseLabTimer();
       handlers.onToast(`"${file.name}" gravado diretamente no slot!`);
     } catch (err) {
       handlers.onToast(err.message || "Erro ao gravar ficheiro largado.", "error");
     }
   });
 
-  // Main click delegation inside tab body
+  // Click delegation inside tab body
   bodyEl.addEventListener("click", async (e) => {
-    if (e.target.closest('[data-stop-prop="1"]')) {
-      e.stopPropagation();
+    // Connection controls (Chrome FS API & Bridge retry)
+    if (e.target.closest("#arenaConnectFolderBtn") || e.target.closest("#arenaPickNewFolderBtn")) {
+      const forceNew = Boolean(e.target.closest("#arenaPickNewFolderBtn"));
+      try {
+        const res = await connectLocalFolderViaChrome({ forceNewPicker: forceNew });
+        handlers.onToast(`Pasta "${res.folderName}" ligada (${res.count} builds detetados)!`);
+      } catch (err) {
+        if (err?.name !== "AbortError") {
+          handlers.onToast(err.message || "Falha ao ligar pasta local.", "error");
+        }
+      }
+      return;
+    }
+
+    if (e.target.closest("#arenaDisconnectFolderBtn")) {
+      await disconnectLocalFolder();
+      handlers.onToast("Pasta Chrome desligada.");
+      return;
+    }
+
+    if (e.target.closest("#arenaRetryBridgeBtn") || e.target.closest("#arenaScanBtn")) {
+      const res = await scanLocalArtifacts();
+      if (res) {
+        handlers.onToast(
+          res.mode === "fs-api"
+            ? "Pasta Desafios atualizada via Chrome."
+            : "Ponte Local sincronizada com Desafios/ e ~/Downloads."
+        );
+      } else {
+        handlers.onToast(
+          'Ponte Local não detetada em 127.0.0.1:8090. Usa "Ligar Pasta Desafios" ou corre python3 manage.py install-bridge.',
+          "warn"
+        );
+      }
       return;
     }
 
@@ -1808,15 +1801,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         getLabState().ui.blindMode
           ? "Modo Cego ativo: modelos mascarados para avaliação imparcial."
           : "Modelos revelados!"
-      );
-      return;
-    }
-
-    if (e.target.closest("#arenaScanBtn")) {
-      const res = await scanLocalArtifacts();
-      handlers.onToast(
-        res ? "Pastas Desafios/ e ~/Downloads sincronizadas." : "Servidor local manage.py serve inativo.",
-        res ? "info" : "warn"
       );
       return;
     }
@@ -1845,6 +1829,17 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       return;
     }
 
+    const openTabBtn = e.target.closest("[data-arena-open-tab]");
+    if (openTabBtn) {
+      e.stopPropagation();
+      const { challengeId, modelId, effortId } = parseSlotKey(openTabBtn.dataset.arenaOpenTab);
+      const targetUrl =
+        getArtifactExternalUrl(challengeId, modelId, effortId) ||
+        (await resolveArtifactPreviewUrl(challengeId, modelId, effortId));
+      if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+
     const openStageBtn = e.target.closest("[data-arena-open-stage]");
     if (openStageBtn) {
       e.stopPropagation();
@@ -1863,16 +1858,13 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
           handlers.onToast("Clipboard vazio. Copia primeiro o código HTML/Python gerado pela IA.", "warn");
           return;
         }
-        const dur = getLabTimerElapsedSec();
         const res = await saveLocalArtifact({
           mode: "paste",
           challengeId,
           modelId,
           effortId,
           content: clipText,
-          durationSec: dur > 0 ? dur : null,
         });
-        if (getLabState().ui.timer?.running) pauseLabTimer();
         handlers.onToast(`Código guardado como ${res.savedAs} (${formatBytesCompact(res.bytes)})!`);
       } catch (err) {
         handlers.onToast(err.message || "Falha ao ler clipboard ou gravar ficheiro.", "error");
@@ -1885,15 +1877,12 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       e.stopPropagation();
       const { challengeId, modelId, effortId } = parseSlotKey(importDlBtn.dataset.arenaImportDl);
       try {
-        const dur = getLabTimerElapsedSec();
         const res = await saveLocalArtifact({
           mode: "import-download",
           challengeId,
           modelId,
           effortId,
-          durationSec: dur > 0 ? dur : null,
         });
-        if (getLabState().ui.timer?.running) pauseLabTimer();
         handlers.onToast(`Importado "${res.importedFrom}" -> ${res.savedAs}!`);
       } catch (err) {
         handlers.onToast(err.message || "Nenhum ficheiro recente em ~/Downloads.", "warn");
@@ -1917,7 +1906,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       runD3Btn.innerHTML = '<svg class="icon"><use href="#i-refresh"></use></svg><span>A testar...</span>';
       try {
         const res = await runDesafio3Tests(modelId, effortId);
-        handlers.onToast(`Desafio 3: ${res.passedCount}/${res.totalCount} testes passaram (${res.durationMs}ms)!`);
+        handlers.onToast(`Desafio 3: ${res.passedCount}/${res.totalCount} testes passaram!`);
       } catch (err) {
         handlers.onToast(err.message || "Erro ao correr testes Forensics.", "error");
         runD3Btn.disabled = false;
@@ -2037,8 +2026,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     if (copyPromptBtn) {
       const ch = getLabState().challenges.find((c) => c.id === copyPromptBtn.dataset.labCopyPrompt);
       if (ch) {
-        startLabTimer({ challengeId: ch.id, label: ch.code, reset: true });
-        await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} copiado · Cronómetro iniciado!`);
+        await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} (${ch.shortName}) copiado.`);
       }
       return;
     }
@@ -2062,7 +2050,6 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       const plat = getPlatformMeta(st.platforms, st.ui.launchPlatformId);
       const tool = tools.find((t) => t.id === plat.toolId);
       if (ch && tool) {
-        startLabTimer({ challengeId: ch.id, label: ch.code, reset: true });
         await handlers.onCopyAndOpen(ch.prompt, tool, ch.code);
       }
     }
