@@ -528,3 +528,61 @@ export function confirmDeletePrompt(prompt) {
   showToast(`Prompt "${prompt.title}" removido.`);
   return true;
 }
+
+
+export function openBlueprintBlockModal(block, { onSave }) {
+  const form = document.createElement("form");
+  form.className = "form-grid";
+  form.innerHTML = `
+    <div class="field">
+      <label for="bpBlkName">Nome do bloco</label>
+      <input id="bpBlkName" name="name" required value="${escapeHtml(block?.name || "")}" />
+    </div>
+    <div class="field">
+      <label for="bpBlkDesc">Resumo curto (1 linha)</label>
+      <input id="bpBlkDesc" name="shortDesc" value="${escapeHtml(block?.shortDesc || "")}" />
+    </div>
+    <div class="field">
+      <div class="field-label-row">
+        <label for="bpBlkContent">Regras (Markdown conciso)</label>
+        <span class="field-hint" id="bpBlkTokHint"></span>
+      </div>
+      <textarea id="bpBlkContent" name="content" rows="10" required>${escapeHtml(block?.content || "")}</textarea>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">Guardar Bloco</button>
+    </div>
+  `;
+
+  const contentEl = form.querySelector("#bpBlkContent");
+  const hintEl = form.querySelector("#bpBlkTokHint");
+  const updateTok = () => {
+    const toks = Math.ceil((contentEl.value || "").trim().length / 3.8);
+    hintEl.textContent = `~${toks} tokens`;
+  };
+  contentEl.addEventListener("input", updateTok);
+  updateTok();
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    try {
+      onSave({
+        name: String(fd.get("name") || "").trim(),
+        shortDesc: String(fd.get("shortDesc") || "").trim(),
+        content: String(fd.get("content") || "").trim(),
+      });
+      closeEditorModal();
+      showToast(`Bloco "${String(fd.get("name") || block.name).trim()}" atualizado.`);
+    } catch (err) {
+      showToast(err.message || "Conteúdo inválido.", "error");
+    }
+  });
+
+  openEditorModal(`Editar: ${block.name}`, form, {
+    subtitle: "As alterações ficam guardadas localmente na tua Blueprint.",
+    wide: true,
+  });
+}

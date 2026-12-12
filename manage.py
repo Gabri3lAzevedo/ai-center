@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.1)
+AI Center — Utilitário CLI Local (manage.py v3.2)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -410,6 +410,21 @@ def cmd_validate(_args: argparse.Namespace) -> None:
         f"{len(data.get('tools', []))} ferramentas, {len(data.get('workspaces', []))} workspaces, "
         f"{len(data.get('prompts', []))} prompts."
     )
+    bp_path = ROOT_DIR / "data" / "blueprint.json"
+    if bp_path.exists():
+        try:
+            bp_data = json.loads(bp_path.read_text(encoding="utf-8"))
+            if not isinstance(bp_data, dict) or not isinstance(bp_data.get("core"), dict) or not isinstance(bp_data.get("profiles"), list) or not isinstance(bp_data.get("modules"), list):
+                print("[ERRO] Estrutura inválida em data/blueprint.json.")
+                sys.exit(1)
+            print(
+                f"[OK] blueprint.json válido (v{bp_data.get('version', '?')}): "
+                f"{len(bp_data['profiles'])} perfis, {len(bp_data['modules'])} módulos."
+            )
+        except Exception as exc:
+            print(f"[ERRO] Falha ao validar data/blueprint.json: {exc}")
+            sys.exit(1)
+
     if missing_logos:
         print(f"[AVISO] Logos ainda não presentes em disco (a usar fallback SVG): {', '.join(missing_logos)}")
 
@@ -729,7 +744,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.1)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.2)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

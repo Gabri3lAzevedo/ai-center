@@ -1,0 +1,88 @@
+{
+  "version": "3.2.0",
+  "core": {
+    "id": "core",
+    "name": "Núcleo Universal",
+    "code": "1A·3A·4A·9A",
+    "shortDesc": "CachyOS/Fish, zero-build ES Modules, patches .py atómicos, commits (vX.Y), AGENTS/PROJECT_STATE e segurança base.",
+    "content": "## Núcleo Universal\n- **Ambiente:** CachyOS (Wayland, Fish, `paru`) + Windows via OneDrive. Sem `apt` nem Bash por omissão.\n- **Arquitetura (1A):** Zero-build HTML5 + CSS modular (`css/tokens.css`, `layout.css`, `components.css`, subdividir se >800 linhas) + Vanilla JS ES Modules (`type=\"module\"`: `js/state.js`, `prefs.js`, `utils.js`, `modals.js`, `views/*`). Popups mínimos: 2 ficheiros.\n- **Patching & CLI (3A):** Alterações multi-ficheiro via script `.py` idempotente (`upgrade_vX_Y.py` em `~/Downloads`), normalização LF, escrita atómica (`mkstemp`+`fsync`+`os.replace`, retry 3× em `PermissionError` OneDrive) e validação (`py_compile` / `node --check`).\n- **Git & Versões (3.1):** Commits PT-PT `(vX.Y) tipo(escopo): descrição` + tags `vX.Y`. Excluir `manage.py`, `.claude/`, `instalar_*.py`, `upgrade_*.py`, `.env` e segredos de deploys públicos.\n- **Memória IA (4A):** Manter `AGENTS.md` (~45 linhas fixas) e `PROJECT_STATE.md` compacto (<=20 KB: stack, mapa de ficheiros, contratos, atalhos, chaves e últimas 5 versões; antigo em `CHANGELOG.md`).\n- **Segurança (9A):** `<meta http-equiv=\"Content-Security-Policy\">`; preferir `createElement`/`textContent` (ou `escapeHtml`/`sanitizeCssColor`/`isSafeWebUrl` em `utils.js`); servidor local com validação `Host`, whitelist estática (`403`), `nosniff` e `resolve_within_root`; zero segredos/dados mutáveis na raiz Git."
+  },
+  "profiles": [
+    {
+      "id": "webapp-pwa",
+      "name": "Web App / PWA",
+      "shortDesc": "GitHub Pages estático, offline SWR, sw.js, manage.py local e CI validate.yml.",
+      "icon": "#i-globe",
+      "defaultModules": [
+        "design-system",
+        "layout-responsive",
+        "ux-animations",
+        "modular-undo"
+      ],
+      "content": "## Perfil: Web App / PWA (GitHub Pages · 9B)\n- **Dados & Offline:** `data/*.json` + `localStorage` em Stale-While-Revalidate (`AbortController` timeout), backup `*_backup`, sync cross-tab (`storage`) e export/import JSON com pré-visualização.\n- **PWA & CI:** `manifest.webmanifest` + `sw.js` (pré-cache shell, SWR estáticos, Network-First `ignoreSearch: true`); `manage.py` local (`serve`/`validate`/`deploy` sem publicar `manage.py`) + `.github/workflows/validate.yml`."
+    },
+    {
+      "id": "local-python",
+      "name": "App Local (Python)",
+      "shortDesc": "ThreadingHTTPServer seguro, estado JSON OneDrive com 409 e fila offline.",
+      "icon": "#i-terminal",
+      "defaultModules": [
+        "design-system",
+        "layout-responsive",
+        "ux-animations",
+        "modular-undo"
+      ],
+      "content": "## Perfil: App Local Python + OneDrive (9B)\n- **Backend:** Python 3 `stdlib` (`ThreadingHTTPServer`, `SO_EXCLUSIVEADDRUSE` Windows), validação `Host`, CORS local (`Vary: Origin`), `ALLOWED_STATIC_PATHS`, limite payload (`413`) e `nosniff`.\n- **Estado & Offline:** Estado JSON no OneDrive (fora do Git) com escrita atómica `.tmp`/`.bak` (retry 3×), hidratação síncrona, controlo otimista `updatedAt` (HTTP `409`) e `offlineQueue` com `clientId` único e drain serializado."
+    },
+    {
+      "id": "supabase-pwa",
+      "name": "Colaborativa (Supabase)",
+      "shortDesc": "Postgres, Auth, RLS, triggers, Storage privado, Edge Functions e PWA.",
+      "icon": "#i-layers",
+      "defaultModules": [
+        "design-system",
+        "layout-responsive",
+        "ux-animations"
+      ],
+      "content": "## Perfil: Colaborativa Supabase + PWA (9B)\n- **BD & Segurança:** Postgres + Auth + RLS + Storage privado + Realtime; `REVOKE ALL` de `public`/`anon` em RPCs; triggers `BEFORE INSERT/UPDATE` forçando `auth.uid()` e bloqueando `id`/`role`/`created_at`.\n- **Migrações & Sandbox:** SQL base + `supabase/sql/fase<N>_*.sql` (`notify pgrst, 'reload schema';`); Edge Functions CORS stateless + `baseHeadSha`; HTML externo apenas em `<iframe sandbox>` (`srcdoc` sem `allow-same-origin`) + `postMessage` whitelist; `sw.js` sem intercetar API/Storage/Realtime."
+    },
+    {
+      "id": "ext-cli",
+      "name": "Extensão Chrome / CLI",
+      "shortDesc": "MV3 ou CLI Python stdlib, zero innerHTML e Native Messaging por whitelist.",
+      "icon": "#i-code",
+      "defaultModules": [],
+      "content": "## Perfil: Extensão Chrome MV3 / CLI Python (9B)\n- **MV3:** Mínimo privilégio (`activeTab`, `host_permissions` restritas), UI 100% `createElement`/`textContent` (zero `innerHTML`), `chrome.storage.local` + fallback `localStorage` e lista `dismissed`.\n- **Python / Native Messaging:** `sys.dont_write_bytecode = True` na raiz; host aceita só chaves simbólicas em whitelist (zero caminhos/comandos crus, sem `shell=True`), processos desacoplados (`start_new_session` / `CREATE_NO_WINDOW`) e logs em `tempfile.gettempdir()`."
+    }
+  ],
+  "modules": [
+    {
+      "id": "design-system",
+      "name": "Design System & 9 Temas",
+      "code": "5B",
+      "shortDesc": "9 temas (AMOLED padrão), color-mix(), contraste WCAG, Inter Variable, --z-*, vidro/blur e themeDraft.",
+      "content": "## Design System & Temas (5B)\n- **9 Temas (`css/tokens.css`):** `amoled` (padrão `#000`), `dark`, `nord`, `dracula`, `forest`, `espresso` + claros anti-brilho `light` (WCAG AA >=4.5:1), `sepia`, `mint`; guardar `lastDarkTheme`/`lastLightTheme`.\n- **Tokens & Extras:** 6 acentos + `custom`, `color-mix()` + `--accent-contrast` WCAG dinâmico, `Inter Variable` local (`woff2`) + `serif`/`mono`, `--fs-xs: 0.72rem` mín., raios `sharp`/`normal`/`round`, camadas `--z-*`, anti-FOUC via `isDark`/`themeColor`/`accentContrast` persistidos, modo vidro/blur (`body.glass-cards`) e rascunho reversível `themeDraft`."
+    },
+    {
+      "id": "layout-responsive",
+      "name": "Layout, Carril & Split-Screen",
+      "code": "6A",
+      "shortDesc": "Sidebar 264px -> carril 70px com tooltip flutuante, Container Queries, drawer mobile e densidades.",
+      "content": "## Layout & Responsividade (6A)\n- **Sidebar & Split-Screen:** Sidebar `264px` colapsável para carril `70px` (ícones `44×44px` + badge + tooltip flutuante); `container-type: inline-size; container-name: workspace` em `.main-content` para Container Queries (`>=640px`).\n- **Mobile & Grelhas:** Drawer off-canvas `<900px` (barra inferior `safe-area-inset-bottom` só em mobile-first); densidades `html[data-density]` (`comfortable`/`compact`/`ultra`) com `aspect-ratio` em vez de alturas fixas achatadas."
+    },
+    {
+      "id": "ux-animations",
+      "name": "UX, Diálogos & Animações GPU",
+      "code": "7A·8A",
+      "shortDesc": "Zero confirm/alert nativos, 2 cliques / Toast Desfazer, Ctrl+K, curvas GPU e hover/motion seguros.",
+      "content": "## UX, Diálogos & Animações (7A + 8A)\n- **UX (7A):** Zero `confirm`/`prompt`/`alert` nativos — modal customizado unificado para ações críticas e 2 cliques (`\"✕\"`->`\"?\"`) ou Toast `\"Desfazer\"` para remoções rápidas; `Ctrl+K` (quotas por tipo), `/` e `Esc` (ignorar `event.repeat`), toasts com ícone, empty-states com CTA e Pointer+FLIP no drag.\n- **Animações (8A):** 100% GPU (`transform`/`opacity`), `--ease` + `--ease-spring`, 3 durações (`140/200/280ms`), `:hover` só em `@media (hover: hover) and (pointer: fine)` e proteção dupla (`prefers-reduced-motion` + `data-motion=\"reduced\"`)."
+    },
+    {
+      "id": "modular-undo",
+      "name": "Módulos Isolados & Undo/Redo",
+      "code": "2B",
+      "shortDesc": "Estado ES Modules seletivo, ciclo makeContext/cleanup() e pilha actionHistory (Ctrl+Z).",
+      "content": "## Modularidade & Undo/Redo (2B)\n- **Estado & Ciclo:** `state.js` + `prefs.js` seletivo (`changedKeys`, sem reconstruir DOM em mudanças CSS); vistas/módulos com `makeContext`/`.cleanup()` para limpar listeners/timers.\n- **Undo/Redo:** Pilha `actionHistory` (`Ctrl+Z`/`Ctrl+Shift+Z`, 50 passos) ligada ao botão `\"Desfazer\"` nos toasts em apps com edição frequente."
+    }
+  ]
+}
