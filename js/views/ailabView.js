@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.8 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
+ * Vista "AI Lab" (v4.9 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -738,8 +738,11 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
         <div class="lab-arena-card-meta">
           ${renderEffortBars(effort.id)}
           <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
-          <span class="lab-arena-stack-tag">${isD3 ? "Python 3" : "HTML/CSS/JS"}</span>
-          ${slotPlatTagHtml}
+          ${
+            slotPlatTagHtml
+              ? slotPlatTagHtml
+              : `<span class="lab-arena-stack-tag">${isD3 ? "Python 3" : "HTML/CSS/JS"}</span>`
+          }
         </div>
         <div class="lab-arena-card-status">
           ${
@@ -754,8 +757,8 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
 
       <div class="lab-arena-card-foot">
         <div class="lab-arena-metrics-row">
-          <span title="Ficheiro detetado">${escapeHtml(artifact.filename)}</span>
-          <span title="Tamanho & linhas" data-slot-metrics="${escapeHtml(slotKey)}">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
+          <span class="lab-arena-filename" title="${escapeHtml(artifact.filename)}">${escapeHtml(artifact.filename)}</span>
+          <span class="lab-arena-size" title="Tamanho & linhas" data-slot-metrics="${escapeHtml(slotKey)}">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
         </div>
         ${badgesHtml ? `<div class="lab-win-badges-row">${badgesHtml}</div>` : ""}
       </div>

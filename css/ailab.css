@@ -2696,3 +2696,79 @@ body.lab-stage-open {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+
+/* ==================== POLIMENTO LAYOUT CARTÕES ARENA (v4.9) ==================== */
+.lab-matrix-row-ident {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.lab-matrix-row-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.lab-arena-card-head {
+  flex-wrap: nowrap;
+  min-height: 36px;
+}
+
+.lab-arena-card-meta {
+  min-width: 0;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+
+.lab-arena-eff-name {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lab-arena-stack-tag {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lab-arena-card-status {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.lab-arena-card-foot {
+  margin-top: auto;
+}
+
+.lab-arena-metrics-row {
+  gap: 0.55rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.lab-arena-metrics-row .lab-arena-filename {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.lab-arena-metrics-row .lab-arena-size {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.lab-d3-thumb-file {
+  min-width: 0;
+}
+
+.lab-d3-thumb-file code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

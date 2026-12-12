@@ -1221,6 +1221,7 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
         plan: String(fd.get("plan") || "").trim(),
         defaultPlatform: defPlat,
         effortPlatforms: nextEffortPlatforms,
+        effortPlatformsCustom: true,
         color: String(fd.get("color") || "#38bdf8"),
       });
       closeEditorModal();

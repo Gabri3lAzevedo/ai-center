@@ -1,5 +1,5 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.8):
+ * AI Lab — Motor de Benchmarks & Arena (v4.9):
  * - Ligação Híbrida para GitHub Pages & Localhost:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
  *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
@@ -91,7 +91,7 @@ let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.8.0",
+  version: "4.9.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
@@ -233,7 +233,7 @@ function normalizeModel(raw, validPlatformIds) {
   const effortPlatforms = normalizeEffortPlatforms(raw.effortPlatforms, validPlatformIds, defaultPlatform);
   const rawLogo = typeof raw.logo === "string" ? raw.logo.trim() : "";
   const logo = rawLogo && isSafeAssetPath(rawLogo) ? rawLogo : inferModelLogo(name, provider);
-  return {
+  const out = {
     id,
     name,
     provider,
@@ -243,6 +243,10 @@ function normalizeModel(raw, validPlatformIds) {
     effortPlatforms,
     logo,
   };
+  if (raw.effortPlatformsCustom === true) {
+    out.effortPlatformsCustom = true;
+  }
+  return out;
 }
 
 function normalizeRun(raw, modelIds, challengeMap, platformIds) {
@@ -393,10 +397,17 @@ function hydrateLab(baseData, saved) {
   if (hasSavedModelsArray) {
     for (const m of saved.models) {
       const baseRef = m && typeof m === "object" ? baseModelsById.get(m.id) : null;
-      const mergedModel =
-        baseRef && m.effortPlatforms === undefined && baseRef.effortPlatforms
-          ? { ...m, effortPlatforms: baseRef.effortPlatforms }
-          : m;
+      const savedEffKeys =
+        m?.effortPlatforms && typeof m.effortPlatforms === "object"
+          ? Object.keys(m.effortPlatforms)
+          : [];
+      const shouldInheritEffortPlatforms =
+        Boolean(baseRef?.effortPlatforms && Object.keys(baseRef.effortPlatforms).length > 0) &&
+        !m?.effortPlatformsCustom &&
+        savedEffKeys.length === 0;
+      const mergedModel = shouldInheritEffortPlatforms
+        ? { ...m, effortPlatforms: baseRef.effortPlatforms }
+        : m;
       const clean = normalizeModel(mergedModel, platformIds);
       if (clean && !seenModels.has(clean.id)) {
         seenModels.add(clean.id);
@@ -441,7 +452,7 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "4.8.0",
+    version: baseData.version || "4.9.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()
