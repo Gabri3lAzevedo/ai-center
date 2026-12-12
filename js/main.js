@@ -96,6 +96,7 @@ import {
   upsertLabRun,
   exportLabJson,
   importLabJson,
+  downloadChallengeAttachment,
 } from "./ailab.js";
 import {
   initBlueprint,
@@ -416,6 +417,14 @@ function renderContentOnly({ animate = false } = {}) {
             ok ? `Prompt ${code} copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar.`,
             ok ? "info" : "warn"
           );
+        },
+        onDownloadAttachment: async (challengeId) => {
+          try {
+            const res = await downloadChallengeAttachment(challengeId);
+            showToast(`Ficheiro ${res.filename} descarregado.`);
+          } catch (err) {
+            showToast(err.message || "Falha ao descarregar anexo.", "error");
+          }
         },
         onExportLab: () => {
           downloadTextFile("ailab_benchmarks.json", exportLabJson(), "application/json");

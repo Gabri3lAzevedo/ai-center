@@ -14,7 +14,7 @@ const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
 
 let defaultLabData = null;
 let labState = {
-  version: "3.4.0",
+  version: "3.4.1",
   platforms: [],
   effortLevels: [],
   challenges: [],
@@ -613,4 +613,71 @@ export function importLabJson(rawText) {
   saveLabLocal();
   notify();
   return { models: labState.models.length, runs: labState.runs.length };
+}
+
+
+function base64ToUint8Array(b64) {
+  const binary = atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function triggerBlobDownload(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/**
+ * Descarrega o ficheiro anexo de um desafio via Blob (100% imune a erros de ligação):
+ * tenta primeiro o ficheiro no servidor/disco e cai automaticamente para o payload
+ * embutido se o servidor local estiver parado ou o browser estiver offline.
+ */
+export async function downloadChallengeAttachment(challengeId) {
+  const ch = labState.challenges.find((c) => c.id === challengeId);
+  const att = ch?.attachment;
+  if (!att || !att.filename) {
+    throw new Error("Este desafio não tem ficheiro anexo.");
+  }
+
+  const mime = att.mime || (att.filename.endsWith(".zip") ? "application/zip" : "application/json;charset=utf-8");
+
+  // 1. Tenta buscar versão mais recente do servidor (timeout curto de 2.5s)
+  if (att.path) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+    try {
+      const res = await fetch(att.path, { cache: "no-cache", signal: controller?.signal });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength > 0) {
+          triggerBlobDownload(att.filename, new Blob([buf], { type: mime }));
+          return { filename: att.filename, source: "network" };
+        }
+      }
+    } catch {
+      // Fallback imediato para o payload embutido
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // 2. Fallback 100% offline em memória (sempre disponível)
+  if (att.inlineBase64) {
+    const bytes = base64ToUint8Array(att.inlineBase64);
+    triggerBlobDownload(att.filename, new Blob([bytes], { type: mime }));
+    return { filename: att.filename, source: "offline" };
+  }
+
+  throw new Error("Não foi possível descarregar o ficheiro (servidor local inativo).");
 }

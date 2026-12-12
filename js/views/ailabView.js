@@ -930,10 +930,10 @@ function renderChallengesTab(lab, tools, container) {
             </button>
             ${
               ch.attachment
-                ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(ch.attachment.path)}" download="${escapeHtml(ch.attachment.filename)}">
+                ? `<button type="button" class="btn btn-outline btn-sm" data-lab-download-att="${escapeHtml(ch.id)}">
                      <svg class="icon"><use href="#i-paperclip"></use></svg>
                      <span>${escapeHtml(ch.attachment.label)}</span>
-                   </a>`
+                   </button>`
                 : `<span class="lab-no-attach-badge">
                      <svg class="icon"><use href="#i-zap"></use></svg>
                      <span>100% Procedural · Zero anexos</span>
@@ -1150,6 +1150,12 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       if (ch) {
         await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} (${ch.shortName}) copiado.`);
       }
+      return;
+    }
+
+    const downloadAttBtn = e.target.closest("[data-lab-download-att]");
+    if (downloadAttBtn) {
+      await handlers.onDownloadAttachment(downloadAttBtn.dataset.labDownloadAtt);
       return;
     }
 

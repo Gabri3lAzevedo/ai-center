@@ -135,6 +135,10 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
         self.send_header("X-Content-Type-Options", "nosniff")
+        raw_path = urllib.parse.urlsplit(self.path).path
+        if raw_path.startswith("/assets/benchmarks/") and not raw_path.endswith("/"):
+            fname = posixpath.basename(raw_path)
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
         super().end_headers()
 
 

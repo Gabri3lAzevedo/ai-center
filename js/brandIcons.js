@@ -209,7 +209,12 @@ export function renderToolMiniLogo(tool, size = 18, { framed = true } = {}) {
   const style = framed ? `--ml-size:${s};--ml-bg:${bg}` : `--ml-size:${s}`;
 
   if (tool.logo && isSafeAssetPath(tool.logo)) {
-    return `<span class="${cls}" style="${style}"><img src="${escapeHtml(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden" style="color:${color}">${escapeHtml(initials)}</span></span>`;
+    const fallbackInner =
+      tool.icon && SVG_ICONS[tool.icon]
+        ? SVG_ICONS[tool.icon]
+        : escapeHtml(initials);
+    const fallbackStyle = tool.icon && SVG_ICONS[tool.icon] ? "" : ` style="color:${color}"`;
+    return `<span class="${cls}" style="${style}"><img src="${escapeHtml(tool.logo)}" alt="" loading="lazy" draggable="false" /><span class="tool-mini-fallback hidden"${fallbackStyle}>${fallbackInner}</span></span>`;
   }
 
   if (tool.icon && SVG_ICONS[tool.icon]) {
