@@ -405,6 +405,39 @@
         "tasks",
         "projeto"
       ]
+    },
+    {
+      "id": "capcut",
+      "name": "CapCut Web",
+      "url": "https://www.capcut.com/",
+      "category": "research",
+      "description": "Edição de vídeo e criação rápida de conteúdo no browser.",
+      "color": "#111827",
+      "bannerBg": "#f4f6fb",
+      "pinned": false,
+      "tags": [
+        "video",
+        "edicao",
+        "media"
+      ],
+      "logo": "assets/logos/capcut.png"
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase Dashboard",
+      "url": "https://supabase.com/dashboard",
+      "category": "dev",
+      "description": "Base de dados Postgres, Auth, Storage e políticas RLS.",
+      "color": "#3ecf8e",
+      "bannerBg": "#eefcf5",
+      "pinned": false,
+      "tags": [
+        "backend",
+        "sql",
+        "auth",
+        "db"
+      ],
+      "logo": "assets/logos/supabase.png"
     }
   ],
   "workspaces": [
