@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v4.0 · Componentes, Animações, Hover Seguro & Responsividade
+   AI Center v4.3 · Componentes, Animações, Hover Seguro & Responsividade
    ========================================================================== */
 
 /* ==================== SIDEBAR CONTROLS ==================== */
@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-height: 36px;
+  min-height: var(--ctrl-md);
   padding: 0.45rem 0.68rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
@@ -88,7 +88,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 36px;
+  min-height: var(--ctrl-md);
   padding: 0.45rem 0.92rem;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -108,8 +108,8 @@
 }
 
 .btn:active { transform: scale(0.97); }
-.btn-sm { min-height: 36px; padding: 0.4rem 0.84rem; font-size: var(--fs-sm); }
-.btn-xs { min-height: 30px; padding: 0.28rem 0.75rem; font-size: 0.77rem; }
+.btn-sm { min-height: var(--ctrl-md); padding: 0.4rem 0.84rem; font-size: var(--fs-sm); }
+.btn-xs { min-height: var(--ctrl-sm); padding: 0.26rem 0.75rem; font-size: 0.77rem; }
 .btn-pill { border-radius: 999px; }
 .btn-full { width: 100%; }
 
@@ -149,7 +149,7 @@
 }
 
 .btn-clear-filters {
-  min-height: 40px;
+  min-height: var(--ctrl-md);
   padding-inline: 0.75rem;
   color: var(--accent-text);
   border-color: var(--accent-border);
@@ -160,7 +160,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: var(--ctrl-md);
   padding: 0;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -190,7 +190,7 @@
     opacity 160ms ease;
 }
 
-.icon-btn { width: 36px; height: 36px; }
+.icon-btn { width: var(--ctrl-md); height: var(--ctrl-md); }
 .icon-btn-xs { width: 22px; height: 22px; font-size: var(--fs-xs); border-radius: 999px; }
 
 .icon-btn:active,
@@ -231,7 +231,7 @@
 .selection-bar {
   position: sticky;
   bottom: 1rem;
-  z-index: 30;
+  z-index: var(--z-sticky);
   background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
   backdrop-filter: blur(12px);
   box-shadow: var(--shadow-md);
@@ -305,7 +305,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: 40px;
+  min-height: var(--ctrl-md);
   padding: 0 0.9rem;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -343,7 +343,7 @@
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  height: 40px;
+  height: var(--ctrl-md);
   padding: 0 2.15rem 0 0.82rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
@@ -370,7 +370,7 @@
 }
 
 .select-sm {
-  height: 32px;
+  height: var(--ctrl-sm);
   padding: 0 1.85rem 0 0.65rem;
   background-position: right 0.5rem center;
   font-size: 0.78rem;
@@ -477,10 +477,8 @@ html[data-density="compact"] .banner-favicon {
 
 .tool-card {
   touch-action: pan-y;
-  cursor: grab;
+  cursor: default;
 }
-
-.tool-card:active { cursor: grabbing; }
 
 .tool-card.selected {
   border-color: var(--accent);
@@ -577,6 +575,12 @@ html[data-density="compact"] .tool-card {
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.2s var(--ease-spring), box-shadow 0.2s ease;
+}
+
+html.dark-mode .tool-banner {
+  background:
+    radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.09), transparent 70%),
+    color-mix(in srgb, var(--banner-bg, #f8fafc) 86%, #111827);
 }
 
 html:not(.dark-mode) .tool-banner {
@@ -706,7 +710,7 @@ body.is-reordering-tools .tool-card:hover {
   left: 0;
   top: 0;
   margin: 0 !important;
-  z-index: 120;
+  z-index: var(--z-ghost);
   pointer-events: none !important;
   will-change: transform;
   border-color: var(--border-strong) !important;
@@ -810,6 +814,12 @@ body.is-reordering-tools .tool-card:hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
   overflow: hidden;
   transition: transform 0.24s var(--ease-spring);
+}
+
+html.dark-mode .ws-preview-pane {
+  background:
+    radial-gradient(circle at 50% 26%, rgba(255, 255, 255, 0.08), transparent 70%),
+    color-mix(in srgb, var(--pane-bg, #f4f6fb) 86%, #111827);
 }
 
 .ws-preview-pane .tool-mini-logo img,
@@ -1116,7 +1126,7 @@ body.is-reordering-tools .tool-card:hover {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -1510,7 +1520,7 @@ body.is-reordering-tools .tool-card:hover {
   position: fixed;
   right: 1.25rem;
   bottom: 1.25rem;
-  z-index: 90;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1737,16 +1747,6 @@ body.is-reordering-tools .tool-card:hover {
 .cards-stagger > * {
   animation: card-stagger-in 270ms var(--ease-spring) both;
   animation-delay: calc(min(var(--i, 0), 8) * 14ms);
-}
-
-html[data-motion="reduced"] .cards-stagger > *,
-html[data-motion="reduced"] .content-root.view-enter,
-html[data-motion="reduced"] .prefs-panel-body,
-html[data-motion="reduced"] .modal-backdrop,
-html[data-motion="reduced"] .modal-dialog,
-html[data-motion="reduced"] .cmd-dialog,
-html[data-motion="reduced"] .pulse-dot {
-  animation: none !important;
 }
 
 /* ==================== RESPONSIVO MOBILE (<600px) ==================== */
@@ -2801,4 +2801,91 @@ html[data-density="ultra"] .tool-card:focus-within .tool-top-actions .card-icon-
   .bp-preset-clear {
     margin-left: 0;
   }
+}
+
+
+/* ==================== POLIMENTO UI v4.3 ==================== */
+.btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.control-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Esconde ações secundárias/destrutivas nos cartões de ferramentas até hover/foco em desktop */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-density="ultra"]) .tool-card [data-action="edit"],
+  html:not([data-density="ultra"]) .tool-card [data-action="delete"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  html:not([data-density="ultra"]) .tool-card:hover [data-action="edit"],
+  html:not([data-density="ultra"]) .tool-card:hover [data-action="delete"],
+  html:not([data-density="ultra"]) .tool-card:focus-within [data-action="edit"],
+  html:not([data-density="ultra"]) .tool-card:focus-within [data-action="delete"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Toasts interativos (clique para fechar + pausa no hover) */
+.toast {
+  cursor: pointer;
+}
+
+.toast-close {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toast:hover {
+    border-color: var(--accent-border);
+  }
+
+  .toast-close:hover {
+    background: var(--bg-surface-alt);
+    color: var(--text-primary);
+  }
+}
+
+/* Realce sintático seguro no preview do Blueprint */
+.bp-md-h {
+  color: var(--accent-text);
+  font-weight: 750;
+}
+
+.bp-md-b {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.bp-md-code {
+  padding: 0.04rem 0.32rem;
+  border-radius: 4px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  color: var(--accent-text);
+}
+
+.bp-md-quote {
+  color: var(--text-muted);
+  font-style: italic;
 }

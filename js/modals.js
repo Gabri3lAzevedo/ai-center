@@ -39,6 +39,7 @@ export function showToast(message, type = "info") {
   const normalizedType = TOAST_ICONS[type] ? type : "info";
   const el = document.createElement("div");
   el.className = `toast ${normalizedType}`;
+  el.title = "Clica para fechar";
 
   const iconWrap = document.createElement("span");
   iconWrap.className = "toast-icon";
@@ -49,14 +50,48 @@ export function showToast(message, type = "info") {
   msgSpan.className = "toast-msg";
   msgSpan.textContent = String(message || "");
 
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "toast-close";
+  closeBtn.setAttribute("aria-label", "Fechar notificação");
+  closeBtn.textContent = "×";
+
   el.appendChild(iconWrap);
   el.appendChild(msgSpan);
+  el.appendChild(closeBtn);
   stack.appendChild(el);
 
-  setTimeout(() => {
+  let dismissed = false;
+  let remainingMs = normalizedType === "info" ? 3400 : 4800;
+  let timerStart = Date.now();
+  let hideTimer = null;
+
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    if (hideTimer) clearTimeout(hideTimer);
     el.classList.add("is-leaving");
     setTimeout(() => el.remove(), 220);
-  }, 3400);
+  };
+
+  const schedule = (ms) => {
+    if (dismissed) return;
+    if (hideTimer) clearTimeout(hideTimer);
+    timerStart = Date.now();
+    hideTimer = setTimeout(dismiss, Math.max(400, ms));
+  };
+
+  el.addEventListener("mouseenter", () => {
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+      remainingMs = Math.max(600, remainingMs - (Date.now() - timerStart));
+    }
+  });
+  el.addEventListener("mouseleave", () => schedule(remainingMs));
+  el.addEventListener("click", dismiss);
+
+  schedule(remainingMs);
 }
 
 export function showModalBackdrop(modalEl) {

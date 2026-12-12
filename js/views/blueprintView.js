@@ -25,6 +25,24 @@ import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
 let resetConfirmTimer = null;
 
+function formatBlueprintPreviewHtml(raw = "") {
+  return String(raw)
+    .split("\n")
+    .map((line) => {
+      const esc = escapeHtml(line);
+      if (/^#{1,3}\s+/.test(line)) {
+        return `<span class="bp-md-h">${esc}</span>`;
+      }
+      if (/^&gt;\s*/.test(esc)) {
+        return `<span class="bp-md-quote">${esc}</span>`;
+      }
+      return esc
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="bp-md-b">$1</strong>')
+        .replace(/`([^`\n]+)`/g, '<code class="bp-md-code">$1</code>');
+    })
+    .join("\n");
+}
+
 export function renderBlueprintView({
   root,
   titleEl,
@@ -369,7 +387,7 @@ export function renderBlueprintView({
     const budget = getTokenBudgetMeta(tokens);
     const lines = text.split("\n").length;
 
-    outputEl.textContent = text;
+    outputEl.innerHTML = formatBlueprintPreviewHtml(text);
     budgetPill.className = `bp-budget-pill is-${budget.level}`;
     budgetPill.innerHTML = `<svg class="icon"><use href="${budget.icon}"></use></svg><span>${budget.label} (~${tokens} tokens)</span>`;
     linesMeta.textContent = `${lines} linhas`;

@@ -1,8 +1,9 @@
 /**
- * AI Lab Stage (v4.2):
- * - Palco Interativo Fullscreen ("Testar & Avaliar") com suporte 100% nativo em GitHub Pages
- *   (via Ponte Local ou Pasta Chrome) e gaveta lateral de 5 sliders (0–10).
- * - Duelo Split-Screen 50/50 ("Comparar 2 Lado a Lado") sem Mixed Content.
+ * AI Lab Stage (v4.3):
+ * - Palco Interativo Fullscreen ("Testar & Avaliar") com saída animada (.is-closing),
+ *   toggle de Modo Cego sem reiniciar o iframe nem perder sliders por guardar, e gaveta lateral (0–10).
+ * - Duelo Split-Screen 50/50 ("Comparar 2 Lado a Lado") com destaque no painel ativo em avaliação
+ *   e atualização cirúrgica das pontuações sem recarregar os iframes.
  */
 
 import {
@@ -24,15 +25,31 @@ import {
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
 
 const STAGE_ID = "ailabFullscreenStage";
+let stageCloseTimer = null;
 
 export function isArenaStageOpen() {
-  return Boolean(document.getElementById(STAGE_ID));
+  const el = document.getElementById(STAGE_ID);
+  return Boolean(el && !el.classList.contains("is-closing"));
 }
 
-export function closeArenaStage() {
+export function closeArenaStage({ immediate = false } = {}) {
   const existing = document.getElementById(STAGE_ID);
-  if (existing) existing.remove();
-  document.body.classList.remove("lab-stage-open");
+  if (!existing) return;
+  if (stageCloseTimer) {
+    clearTimeout(stageCloseTimer);
+    stageCloseTimer = null;
+  }
+  if (immediate || existing.classList.contains("is-closing")) {
+    existing.remove();
+    document.body.classList.remove("lab-stage-open");
+    return;
+  }
+  existing.classList.add("is-closing");
+  stageCloseTimer = setTimeout(() => {
+    existing.remove();
+    document.body.classList.remove("lab-stage-open");
+    stageCloseTimer = null;
+  }, 165);
 }
 
 function getEffortLabel(levels, id) {
@@ -42,6 +59,11 @@ function getEffortLabel(levels, id) {
 function renderEffortBars(effortId) {
   const level = effortId === "low" ? 1 : effortId === "medium" ? 2 : effortId === "high" ? 3 : 4;
   return `<span class="lab-signal-bars lv-${level}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+}
+
+function getDisplayModelName(model, blindMap, blindMode) {
+  if (blindMode) return blindMap.get(model.id)?.label || "Candidato ?";
+  return model.name;
 }
 
 function renderModelBrandBadge(model, blindMap, blindMode) {
@@ -66,7 +88,16 @@ function renderModelBrandBadge(model, blindMap, blindMode) {
   `;
 }
 
-function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onToast }) {
+function syncBlindButtonDom(btn, blindMode) {
+  if (!btn) return;
+  btn.classList.toggle("is-blind-active", blindMode);
+  const useEl = btn.querySelector("use");
+  if (useEl) useEl.setAttribute("href", blindMode ? "#i-eye" : "#i-eye-off");
+  const spanEl = btn.querySelector("span");
+  if (spanEl) spanEl.textContent = blindMode ? "Revelar" : "Modo Cego";
+}
+
+function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCloseDrawer, onToast }) {
   const lab = getLabState();
   const existingRun = getRunForSlot(model.id, challenge.id, effortId);
   const blindMap = getBlindDisplayMap();
@@ -81,15 +112,22 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
     .join("");
 
   const effLabel = getEffortLabel(lab.effortLevels, effortId);
-  const displayName = blindMode ? (blindMap.get(model.id)?.label || "Candidato") : model.name;
+  const displayName = getDisplayModelName(model, blindMap, blindMode);
 
   drawerEl.innerHTML = `
     <div class="lab-stage-drawer-head">
       <div>
         <div class="lab-stage-drawer-kicker">${escapeHtml(challenge.code)} · ${escapeHtml(effLabel)}</div>
-        <h3>Avaliar ${escapeHtml(displayName)}</h3>
+        <h3 data-blind-drawer-title="${escapeHtml(model.id)}">Avaliar ${escapeHtml(displayName)}</h3>
       </div>
-      <strong class="lab-stage-live-score" id="stageLiveScore">35 / 50 (70%)</strong>
+      <div style="display:flex;align-items:center;gap:0.35rem">
+        <strong class="lab-stage-live-score" id="stageLiveScore">35 / 50 (70%)</strong>
+        ${
+          onCloseDrawer
+            ? '<button type="button" class="icon-btn-xs" id="drawerCloseInlineBtn" title="Fechar gaveta" aria-label="Fechar gaveta">×</button>'
+            : ""
+        }
+      </div>
     </div>
 
     <form class="lab-stage-form" id="stageRateForm">
@@ -139,6 +177,8 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
     </form>
   `;
 
+  drawerEl.querySelector("#drawerCloseInlineBtn")?.addEventListener("click", () => onCloseDrawer());
+
   const form = drawerEl.querySelector("#stageRateForm");
   const liveScoreEl = drawerEl.querySelector("#stageLiveScore");
 
@@ -168,6 +208,8 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
     form.querySelectorAll("input[type='range']").forEach((inp) => {
       scores[inp.dataset.catId] = Number(inp.value) || 0;
     });
+    const curState = getLabState();
+    const curName = getDisplayModelName(model, getBlindDisplayMap(), curState.ui.blindMode);
     try {
       const saved = upsertLabRun({
         id: existingRun?.id,
@@ -181,7 +223,7 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onTo
         notes: String(fd.get("notes") || "").trim(),
         createdAt: existingRun?.createdAt || new Date().toISOString(),
       });
-      onToast(`Avaliação de ${displayName} (${effLabel}) guardada!`);
+      onToast(`Avaliação de ${curName} (${effLabel}) guardada!`);
       if (onSaved) onSaved(saved);
     } catch (err) {
       onToast(err.message || "Erro ao guardar avaliação.", "error");
@@ -283,7 +325,7 @@ function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
 
 /* ==================== SINGLE INTERACTIVE STAGE (TESTAR & AVALIAR) ==================== */
 export function openArenaStageModal({ challengeId, modelId, effortId, onToast }) {
-  closeArenaStage();
+  closeArenaStage({ immediate: true });
   const lab = getLabState();
   const challenge = lab.challenges.find((c) => c.id === challengeId);
   const model = lab.models.find((m) => m.id === modelId);
@@ -305,6 +347,69 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
 
+  const blindModeInit = lab.ui.blindMode;
+  const blindMapInit = getBlindDisplayMap();
+
+  overlay.innerHTML = `
+    <div class="lab-stage-shell">
+      <header class="lab-stage-topbar">
+        <div class="lab-stage-title-group">
+          <span data-blind-badge-slot="main">${renderModelBrandBadge(model, blindMapInit, blindModeInit)}</span>
+          <span class="lab-tag-chip is-effort">${renderEffortBars(effortId)} ${escapeHtml(effLabel)}</span>
+          <span class="lab-tag-chip">${escapeHtml(challenge.code)} · ${escapeHtml(challenge.shortName)}</span>
+          <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
+        </div>
+
+        <div class="lab-stage-controls">
+          ${
+            !isD3
+              ? `<div class="seg-control lab-vp-seg" role="group" aria-label="Tamanho do ecrã">
+                   <button type="button" class="seg-btn active" data-vp="desktop" title="Desktop (100%)"><svg class="icon"><use href="#i-monitor"></use></svg></button>
+                   <button type="button" class="seg-btn" data-vp="tablet" title="Tablet (900px)"><svg class="icon"><use href="#i-tablet"></use></svg></button>
+                   <button type="button" class="seg-btn" data-vp="mobile" title="Telemóvel (410px)"><svg class="icon"><use href="#i-smartphone"></use></svg></button>
+                 </div>
+                 <button type="button" class="icon-btn" id="stageReloadBtn" title="Recarregar preview"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+                 <button type="button" class="icon-btn" id="stageOpenTabBtn" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>`
+              : ""
+          }
+          <button type="button" class="btn btn-secondary btn-xs${blindModeInit ? " is-blind-active" : ""}" id="stageBlindBtn" title="Alternar Modo Cego (sem reiniciar preview)">
+            <svg class="icon"><use href="${blindModeInit ? "#i-eye" : "#i-eye-off"}"></use></svg>
+            <span>${blindModeInit ? "Revelar" : "Modo Cego"}</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" id="stageToggleDrawerBtn">
+            <svg class="icon"><use href="#i-sliders"></use></svg>
+            <span>Esconder Notas</span>
+          </button>
+          <button type="button" class="icon-btn" id="stageDeleteArtBtn" title="Apagar ficheiro deste slot (2 cliques)">
+            <svg class="icon"><use href="#i-trash"></use></svg>
+          </button>
+          <button type="button" class="icon-btn" id="stageCloseBtn" aria-label="Fechar palco">
+            <svg class="icon"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="lab-stage-body">
+        <div class="lab-stage-viewport-wrap vp-desktop" id="stageMainPane">
+          ${
+            isD3
+              ? ""
+              : `<iframe
+                   id="stageLiveIframe"
+                   class="lab-stage-iframe"
+                   sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock"
+                   title="Preview ao vivo"
+                 ></iframe>`
+          }
+        </div>
+        <aside class="lab-stage-drawer" id="stageRatingDrawer"></aside>
+      </div>
+    </div>
+  `;
+
+  const mainPane = overlay.querySelector("#stageMainPane");
+  const drawerEl = overlay.querySelector("#stageRatingDrawer");
+
   const loadIframe = async (forceFresh = false) => {
     const ifr = overlay.querySelector("#stageLiveIframe");
     if (!ifr) return;
@@ -316,148 +421,89 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
     }
   };
 
-  const renderChrome = () => {
-    const st = getLabState();
-    const blindMode = st.ui.blindMode;
+  // Atualiza apenas badges, título da gaveta e botão — nunca recarrega o iframe nem limpa os sliders!
+  const syncBlindDom = () => {
+    const blindMode = getLabState().ui.blindMode;
     const blindMap = getBlindDisplayMap();
-    const headerBrand = renderModelBrandBadge(model, blindMap, blindMode);
-
-    overlay.innerHTML = `
-      <div class="lab-stage-shell">
-        <header class="lab-stage-topbar">
-          <div class="lab-stage-title-group">
-            ${headerBrand}
-            <span class="lab-tag-chip is-effort">${renderEffortBars(effortId)} ${escapeHtml(effLabel)}</span>
-            <span class="lab-tag-chip">${escapeHtml(challenge.code)} · ${escapeHtml(challenge.shortName)}</span>
-            <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
-          </div>
-
-          <div class="lab-stage-controls">
-            ${
-              !isD3
-                ? `<div class="seg-control lab-vp-seg" role="group" aria-label="Tamanho do ecrã">
-                     <button type="button" class="seg-btn${viewport === "desktop" ? " active" : ""}" data-vp="desktop" title="Desktop (100%)"><svg class="icon"><use href="#i-monitor"></use></svg></button>
-                     <button type="button" class="seg-btn${viewport === "tablet" ? " active" : ""}" data-vp="tablet" title="Tablet (900px)"><svg class="icon"><use href="#i-tablet"></use></svg></button>
-                     <button type="button" class="seg-btn${viewport === "mobile" ? " active" : ""}" data-vp="mobile" title="Telemóvel (410px)"><svg class="icon"><use href="#i-smartphone"></use></svg></button>
-                   </div>
-                   <button type="button" class="icon-btn" id="stageReloadBtn" title="Recarregar preview"><svg class="icon"><use href="#i-refresh"></use></svg></button>
-                   <button type="button" class="icon-btn" id="stageOpenTabBtn" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>`
-                : ""
-            }
-            <button type="button" class="btn btn-secondary btn-xs${blindMode ? " is-blind-active" : ""}" id="stageBlindBtn" title="Alternar Modo Cego">
-              <svg class="icon"><use href="${blindMode ? "#i-eye" : "#i-eye-off"}"></use></svg>
-              <span>${blindMode ? "Revelar" : "Modo Cego"}</span>
-            </button>
-            <button type="button" class="btn btn-secondary btn-xs" id="stageToggleDrawerBtn">
-              <svg class="icon"><use href="#i-sliders"></use></svg>
-              <span>${drawerOpen ? "Esconder Notas" : "Avaliar (0–10)"}</span>
-            </button>
-            <button type="button" class="icon-btn" id="stageDeleteArtBtn" title="Apagar ficheiro deste slot (2 cliques)">
-              <svg class="icon"><use href="#i-trash"></use></svg>
-            </button>
-            <button type="button" class="icon-btn" id="stageCloseBtn" aria-label="Fechar palco">
-              <svg class="icon"><use href="#i-close"></use></svg>
-            </button>
-          </div>
-        </header>
-
-        <div class="lab-stage-body${drawerOpen ? "" : " drawer-hidden"}">
-          <div class="lab-stage-viewport-wrap vp-${viewport}" id="stageMainPane">
-            ${
-              isD3
-                ? ""
-                : `<iframe
-                     id="stageLiveIframe"
-                     class="lab-stage-iframe"
-                     sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock"
-                     title="Preview ao vivo"
-                   ></iframe>`
-            }
-          </div>
-          <aside class="lab-stage-drawer${drawerOpen ? "" : " hidden"}" id="stageRatingDrawer"></aside>
-        </div>
-      </div>
-    `;
-
-    const mainPane = overlay.querySelector("#stageMainPane");
-    const drawerEl = overlay.querySelector("#stageRatingDrawer");
-
-    if (isD3) {
-      renderD3StageContent(mainPane, { model, effortId, artifact, onToast });
-    } else {
-      loadIframe(false);
-    }
-
-    if (drawerOpen) {
-      mountRatingDrawer(drawerEl, { challenge, model, effortId, onToast });
-    }
-
-    overlay.querySelector("#stageCloseBtn").addEventListener("click", closeArenaStage);
-    overlay.querySelector("#stageBlindBtn").addEventListener("click", () => {
-      toggleBlindMode();
-      renderChrome();
-    });
-    overlay.querySelector("#stageToggleDrawerBtn").addEventListener("click", () => {
-      drawerOpen = !drawerOpen;
-      const bodyEl = overlay.querySelector(".lab-stage-body");
-      bodyEl.classList.toggle("drawer-hidden", !drawerOpen);
-      drawerEl.classList.toggle("hidden", !drawerOpen);
-      overlay.querySelector("#stageToggleDrawerBtn span").textContent = drawerOpen
-        ? "Esconder Notas"
-        : "Avaliar (0–10)";
-      if (drawerOpen && !drawerEl.children.length) {
-        mountRatingDrawer(drawerEl, { challenge, model, effortId, onToast });
-      }
-    });
-
-    overlay.querySelector("#stageReloadBtn")?.addEventListener("click", () => loadIframe(true));
-    overlay.querySelector("#stageOpenTabBtn")?.addEventListener("click", async () => {
-      const targetUrl = extUrl || (await resolveArtifactPreviewUrl(challengeId, modelId, effortId));
-      if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
-    });
-
-    overlay.querySelectorAll("[data-vp]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        viewport = btn.dataset.vp;
-        overlay.querySelectorAll("[data-vp]").forEach((b) => b.classList.toggle("active", b === btn));
-        mainPane.className = `lab-stage-viewport-wrap vp-${viewport}`;
-      });
-    });
-
-    const delBtn = overlay.querySelector("#stageDeleteArtBtn");
-    delBtn?.addEventListener("click", async () => {
-      if (delBtn.dataset.confirming === "1") {
-        try {
-          await saveLocalArtifact({ mode: "delete", challengeId, modelId, effortId });
-          onToast("Ficheiro removido do slot.");
-          closeArenaStage();
-        } catch (err) {
-          onToast(err.message || "Falha ao remover.", "error");
-        }
-        return;
-      }
-      delBtn.dataset.confirming = "1";
-      delBtn.classList.add("btn-danger-ghost");
-      delBtn.innerHTML = '<svg class="icon"><use href="#i-check"></use></svg>';
-      delBtn.title = "Clica novamente para apagar o ficheiro";
-      setTimeout(() => {
-        if (delBtn.isConnected) {
-          delBtn.dataset.confirming = "0";
-          delBtn.classList.remove("btn-danger-ghost");
-          delBtn.innerHTML = '<svg class="icon"><use href="#i-trash"></use></svg>';
-        }
-      }, 2500);
-    });
+    const badgeSlot = overlay.querySelector('[data-blind-badge-slot="main"]');
+    if (badgeSlot) badgeSlot.innerHTML = renderModelBrandBadge(model, blindMap, blindMode);
+    const titleEl = drawerEl.querySelector("[data-blind-drawer-title]");
+    if (titleEl) titleEl.textContent = `Avaliar ${getDisplayModelName(model, blindMap, blindMode)}`;
+    syncBlindButtonDom(overlay.querySelector("#stageBlindBtn"), blindMode);
   };
 
-  renderChrome();
+  if (isD3) {
+    renderD3StageContent(mainPane, { model, effortId, artifact, onToast });
+  } else {
+    loadIframe(false);
+  }
+  mountRatingDrawer(drawerEl, { challenge, model, effortId, onToast });
+
+  overlay.querySelector("#stageCloseBtn").addEventListener("click", () => closeArenaStage());
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeArenaStage();
+  });
+
+  overlay.querySelector("#stageBlindBtn").addEventListener("click", () => {
+    toggleBlindMode();
+    syncBlindDom();
+  });
+
+  overlay.querySelector("#stageToggleDrawerBtn").addEventListener("click", () => {
+    drawerOpen = !drawerOpen;
+    overlay.querySelector(".lab-stage-body").classList.toggle("drawer-hidden", !drawerOpen);
+    drawerEl.classList.toggle("hidden", !drawerOpen);
+    overlay.querySelector("#stageToggleDrawerBtn span").textContent = drawerOpen
+      ? "Esconder Notas"
+      : "Avaliar (0–10)";
+  });
+
+  overlay.querySelector("#stageReloadBtn")?.addEventListener("click", () => loadIframe(true));
+  overlay.querySelector("#stageOpenTabBtn")?.addEventListener("click", async () => {
+    const targetUrl = extUrl || (await resolveArtifactPreviewUrl(challengeId, modelId, effortId));
+    if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+  });
+
+  overlay.querySelectorAll("[data-vp]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      viewport = btn.dataset.vp;
+      overlay.querySelectorAll("[data-vp]").forEach((b) => b.classList.toggle("active", b === btn));
+      mainPane.className = `lab-stage-viewport-wrap vp-${viewport}`;
+    });
+  });
+
+  const delBtn = overlay.querySelector("#stageDeleteArtBtn");
+  delBtn?.addEventListener("click", async () => {
+    if (delBtn.dataset.confirming === "1") {
+      try {
+        await saveLocalArtifact({ mode: "delete", challengeId, modelId, effortId });
+        onToast("Ficheiro removido do slot.");
+        closeArenaStage();
+      } catch (err) {
+        onToast(err.message || "Falha ao remover.", "error");
+      }
+      return;
+    }
+    delBtn.dataset.confirming = "1";
+    delBtn.classList.add("btn-danger-ghost");
+    delBtn.innerHTML = '<svg class="icon"><use href="#i-check"></use></svg>';
+    delBtn.title = "Clica novamente para apagar o ficheiro";
+    setTimeout(() => {
+      if (delBtn.isConnected) {
+        delBtn.dataset.confirming = "0";
+        delBtn.classList.remove("btn-danger-ghost");
+        delBtn.innerHTML = '<svg class="icon"><use href="#i-trash"></use></svg>';
+      }
+    }, 2500);
+  });
+
   document.body.classList.add("lab-stage-open");
   document.body.appendChild(overlay);
 }
 
 /* ==================== SPLIT-SCREEN 50/50 DUEL STAGE ==================== */
 export function openArenaDuelModal({ slotA, slotB, onToast }) {
-  closeArenaStage();
+  closeArenaStage({ immediate: true });
   const lab = getLabState();
   const resolveSlot = (s) => {
     const challenge = lab.challenges.find((c) => c.id === s.challengeId);
@@ -483,6 +529,85 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
 
+  const blindModeInit = lab.ui.blindMode;
+  const blindMapInit = getBlindDisplayMap();
+  const effA = getEffortLabel(lab.effortLevels, a.effortId);
+  const effB = getEffortLabel(lab.effortLevels, b.effortId);
+
+  const scorePillHtml = (sideObj) => {
+    const run = getRunForSlot(sideObj.modelId, sideObj.challengeId, sideObj.effortId);
+    const met = run ? computeRunMetrics(run, sideObj.challenge) : null;
+    return met ? `<span class="lab-score-pill">${met.sum}/50</span>` : "";
+  };
+
+  overlay.innerHTML = `
+    <div class="lab-stage-shell is-duel">
+      <header class="lab-stage-topbar">
+        <div class="lab-stage-title-group">
+          <span class="bp-code-tag">Duelo 50/50</span>
+          <span data-blind-duel="A">${renderModelBrandBadge(a.model, blindMapInit, blindModeInit)}</span>
+          <span class="lab-tag-chip is-effort">${escapeHtml(effA)}</span>
+          <span class="field-hint">vs</span>
+          <span data-blind-duel="B">${renderModelBrandBadge(b.model, blindMapInit, blindModeInit)}</span>
+          <span class="lab-tag-chip is-effort">${escapeHtml(effB)}</span>
+        </div>
+
+        <div class="lab-stage-controls">
+          <button type="button" class="btn btn-secondary btn-xs" id="duelReloadBothBtn">
+            <svg class="icon"><use href="#i-refresh"></use></svg>
+            <span>Recarregar Ambos</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs${blindModeInit ? " is-blind-active" : ""}" id="duelBlindBtn" title="Alternar Modo Cego (sem reiniciar iframes)">
+            <svg class="icon"><use href="${blindModeInit ? "#i-eye" : "#i-eye-off"}"></use></svg>
+            <span>${blindModeInit ? "Revelar" : "Modo Cego"}</span>
+          </button>
+          <button type="button" class="icon-btn" id="duelCloseBtn" aria-label="Fechar duelo">
+            <svg class="icon"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="lab-stage-body drawer-hidden">
+        <div class="lab-duel-grid">
+          <section class="lab-duel-pane" data-duel-pane="A">
+            <div class="lab-duel-pane-bar">
+              <div class="lab-duel-pane-ident">
+                <span data-blind-duel="A">${renderModelBrandBadge(a.model, blindMapInit, blindModeInit)}</span>
+                <span class="lab-tag-chip is-effort">${renderEffortBars(a.effortId)} ${escapeHtml(effA)}</span>
+                <span data-duel-score="A">${scorePillHtml(a)}</span>
+              </div>
+              <div class="lab-duel-pane-actions">
+                <button type="button" class="btn btn-primary btn-xs" data-duel-rate="A">Avaliar</button>
+                <button type="button" class="icon-btn" data-duel-open-tab="A" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
+              </div>
+            </div>
+            <iframe class="lab-stage-iframe" data-duel-iframe="A" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
+          </section>
+
+          <section class="lab-duel-pane" data-duel-pane="B">
+            <div class="lab-duel-pane-bar">
+              <div class="lab-duel-pane-ident">
+                <span data-blind-duel="B">${renderModelBrandBadge(b.model, blindMapInit, blindModeInit)}</span>
+                <span class="lab-tag-chip is-effort">${renderEffortBars(b.effortId)} ${escapeHtml(effB)}</span>
+                <span data-duel-score="B">${scorePillHtml(b)}</span>
+              </div>
+              <div class="lab-duel-pane-actions">
+                <button type="button" class="btn btn-primary btn-xs" data-duel-rate="B">Avaliar</button>
+                <button type="button" class="icon-btn" data-duel-open-tab="B" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
+              </div>
+            </div>
+            <iframe class="lab-stage-iframe" data-duel-iframe="B" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
+          </section>
+        </div>
+
+        <aside class="lab-stage-drawer hidden" id="duelRatingDrawer"></aside>
+      </div>
+    </div>
+  `;
+
+  const bodyEl = overlay.querySelector(".lab-stage-body");
+  const drawerEl = overlay.querySelector("#duelRatingDrawer");
+
   const loadDuelIframes = async (forceFresh = false) => {
     const ia = overlay.querySelector('[data-duel-iframe="A"]');
     const ib = overlay.querySelector('[data-duel-iframe="B"]');
@@ -494,126 +619,84 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
     if (ib && ib.isConnected && urlB) ib.src = urlB;
   };
 
-  const renderDuel = () => {
-    const st = getLabState();
-    const blindMode = st.ui.blindMode;
-    const blindMap = getBlindDisplayMap();
-    const effA = getEffortLabel(st.effortLevels, a.effortId);
-    const effB = getEffortLabel(st.effortLevels, b.effortId);
-
-    const runA = getRunForSlot(a.modelId, a.challengeId, a.effortId);
-    const runB = getRunForSlot(b.modelId, b.challengeId, b.effortId);
-    const metA = runA ? computeRunMetrics(runA, a.challenge) : null;
-    const metB = runB ? computeRunMetrics(runB, b.challenge) : null;
-
-    overlay.innerHTML = `
-      <div class="lab-stage-shell is-duel">
-        <header class="lab-stage-topbar">
-          <div class="lab-stage-title-group">
-            <span class="bp-code-tag">Duelo 50/50</span>
-            ${renderModelBrandBadge(a.model, blindMap, blindMode)}
-            <span class="lab-tag-chip is-effort">${escapeHtml(effA)}</span>
-            <span class="field-hint">vs</span>
-            ${renderModelBrandBadge(b.model, blindMap, blindMode)}
-            <span class="lab-tag-chip is-effort">${escapeHtml(effB)}</span>
-          </div>
-
-          <div class="lab-stage-controls">
-            <button type="button" class="btn btn-secondary btn-xs" id="duelReloadBothBtn">
-              <svg class="icon"><use href="#i-refresh"></use></svg>
-              <span>Recarregar Ambos</span>
-            </button>
-            <button type="button" class="btn btn-secondary btn-xs${blindMode ? " is-blind-active" : ""}" id="duelBlindBtn">
-              <svg class="icon"><use href="${blindMode ? "#i-eye" : "#i-eye-off"}"></use></svg>
-              <span>${blindMode ? "Revelar" : "Modo Cego"}</span>
-            </button>
-            <button type="button" class="icon-btn" id="duelCloseBtn" aria-label="Fechar duelo">
-              <svg class="icon"><use href="#i-close"></use></svg>
-            </button>
-          </div>
-        </header>
-
-        <div class="lab-stage-body${activeRateSide ? "" : " drawer-hidden"}">
-          <div class="lab-duel-grid">
-            <section class="lab-duel-pane">
-              <div class="lab-duel-pane-bar">
-                <div class="lab-duel-pane-ident">
-                  ${renderModelBrandBadge(a.model, blindMap, blindMode)}
-                  <span class="lab-tag-chip is-effort">${renderEffortBars(a.effortId)} ${escapeHtml(effA)}</span>
-                  ${metA ? `<span class="lab-score-pill">${metA.sum}/50</span>` : ""}
-                </div>
-                <div class="lab-duel-pane-actions">
-                  <button type="button" class="btn btn-primary btn-xs" data-duel-rate="A">Avaliar</button>
-                  <button type="button" class="icon-btn" data-duel-open-tab="A" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
-                </div>
-              </div>
-              <iframe class="lab-stage-iframe" data-duel-iframe="A" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
-            </section>
-
-            <section class="lab-duel-pane">
-              <div class="lab-duel-pane-bar">
-                <div class="lab-duel-pane-ident">
-                  ${renderModelBrandBadge(b.model, blindMap, blindMode)}
-                  <span class="lab-tag-chip is-effort">${renderEffortBars(b.effortId)} ${escapeHtml(effB)}</span>
-                  ${metB ? `<span class="lab-score-pill">${metB.sum}/50</span>` : ""}
-                </div>
-                <div class="lab-duel-pane-actions">
-                  <button type="button" class="btn btn-primary btn-xs" data-duel-rate="B">Avaliar</button>
-                  <button type="button" class="icon-btn" data-duel-open-tab="B" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
-                </div>
-              </div>
-              <iframe class="lab-stage-iframe" data-duel-iframe="B" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
-            </section>
-          </div>
-
-          <aside class="lab-stage-drawer${activeRateSide ? "" : " hidden"}" id="duelRatingDrawer"></aside>
-        </div>
-      </div>
-    `;
-
-    loadDuelIframes(false);
-
-    const drawerEl = overlay.querySelector("#duelRatingDrawer");
-    const openSideDrawer = (side) => {
-      activeRateSide = side;
-      const target = side === "A" ? a : b;
-      overlay.querySelector(".lab-stage-body").classList.remove("drawer-hidden");
-      drawerEl.classList.remove("hidden");
-      mountRatingDrawer(drawerEl, {
-        challenge: target.challenge,
-        model: target.model,
-        effortId: target.effortId,
-        onToast,
-        onSaved: () => {
-          activeRateSide = null;
-          renderDuel();
-        },
-      });
-    };
-
-    if (activeRateSide) openSideDrawer(activeRateSide);
-
-    overlay.querySelector("#duelCloseBtn").addEventListener("click", closeArenaStage);
-    overlay.querySelector("#duelBlindBtn").addEventListener("click", () => {
-      toggleBlindMode();
-      renderDuel();
-    });
-    overlay.querySelector("#duelReloadBothBtn").addEventListener("click", () => loadDuelIframes(true));
-    overlay.querySelectorAll("[data-duel-rate]").forEach((btn) => {
-      btn.addEventListener("click", () => openSideDrawer(btn.dataset.duelRate));
-    });
-    overlay.querySelectorAll("[data-duel-open-tab]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const t = btn.dataset.duelOpenTab === "A" ? a : b;
-        const url =
-          getArtifactExternalUrl(t.challengeId, t.modelId, t.effortId) ||
-          (await resolveArtifactPreviewUrl(t.challengeId, t.modelId, t.effortId));
-        if (url) window.open(url, "_blank", "noopener,noreferrer");
-      });
+  const syncActivePaneHighlight = () => {
+    overlay.querySelectorAll("[data-duel-pane]").forEach((pane) => {
+      pane.classList.toggle("is-rating-active", pane.dataset.duelPane === activeRateSide);
     });
   };
 
-  renderDuel();
+  const closeDuelDrawer = () => {
+    activeRateSide = null;
+    bodyEl.classList.add("drawer-hidden");
+    drawerEl.classList.add("hidden");
+    syncActivePaneHighlight();
+  };
+
+  const syncDuelBlindDom = () => {
+    const blindMode = getLabState().ui.blindMode;
+    const blindMap = getBlindDisplayMap();
+    overlay.querySelectorAll('[data-blind-duel="A"]').forEach((el) => {
+      el.innerHTML = renderModelBrandBadge(a.model, blindMap, blindMode);
+    });
+    overlay.querySelectorAll('[data-blind-duel="B"]').forEach((el) => {
+      el.innerHTML = renderModelBrandBadge(b.model, blindMap, blindMode);
+    });
+    const drawerTitle = drawerEl.querySelector("[data-blind-drawer-title]");
+    if (drawerTitle && activeRateSide) {
+      const targetModel = activeRateSide === "A" ? a.model : b.model;
+      drawerTitle.textContent = `Avaliar ${getDisplayModelName(targetModel, blindMap, blindMode)}`;
+    }
+    syncBlindButtonDom(overlay.querySelector("#duelBlindBtn"), blindMode);
+  };
+
+  const openSideDrawer = (side) => {
+    if (activeRateSide === side && !drawerEl.classList.contains("hidden")) {
+      closeDuelDrawer();
+      return;
+    }
+    activeRateSide = side;
+    const target = side === "A" ? a : b;
+    bodyEl.classList.remove("drawer-hidden");
+    drawerEl.classList.remove("hidden");
+    syncActivePaneHighlight();
+    mountRatingDrawer(drawerEl, {
+      challenge: target.challenge,
+      model: target.model,
+      effortId: target.effortId,
+      onToast,
+      onCloseDrawer: closeDuelDrawer,
+      onSaved: () => {
+        const pillSlot = overlay.querySelector(`[data-duel-score="${side}"]`);
+        if (pillSlot) pillSlot.innerHTML = scorePillHtml(target);
+        closeDuelDrawer();
+      },
+    });
+  };
+
+  loadDuelIframes(false);
+
+  overlay.querySelector("#duelCloseBtn").addEventListener("click", () => closeArenaStage());
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeArenaStage();
+  });
+  overlay.querySelector("#duelBlindBtn").addEventListener("click", () => {
+    toggleBlindMode();
+    syncDuelBlindDom();
+  });
+  overlay.querySelector("#duelReloadBothBtn").addEventListener("click", () => loadDuelIframes(true));
+  overlay.querySelectorAll("[data-duel-rate]").forEach((btn) => {
+    btn.addEventListener("click", () => openSideDrawer(btn.dataset.duelRate));
+  });
+  overlay.querySelectorAll("[data-duel-open-tab]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const t = btn.dataset.duelOpenTab === "A" ? a : b;
+      const url =
+        getArtifactExternalUrl(t.challengeId, t.modelId, t.effortId) ||
+        (await resolveArtifactPreviewUrl(t.challengeId, t.modelId, t.effortId));
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    });
+  });
+
   document.body.classList.add("lab-stage-open");
   document.body.appendChild(overlay);
 }

@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.2 — GitHub Pages Bridge & Arena):
+ * Vista "AI Lab" (v4.3 — GitHub Pages Bridge & Arena):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -152,14 +152,23 @@ function bindThumbnailScaling(container) {
 function hydrateArenaThumbnails(container) {
   const iframes = container.querySelectorAll("iframe[data-preview-slot]");
   iframes.forEach((ifr) => {
+    const stage = ifr.closest(".lab-thumb-stage");
+    const markLoaded = () => {
+      if (stage && stage.isConnected) stage.classList.add("is-loaded");
+    };
+    ifr.addEventListener("load", markLoaded, { once: true });
+    ifr.addEventListener("error", markLoaded, { once: true });
+
     const { challengeId, modelId, effortId } = parseSlotKey(ifr.dataset.previewSlot);
     resolveArtifactPreviewUrl(challengeId, modelId, effortId)
       .then((src) => {
         if (src && ifr.isConnected) {
           ifr.src = src;
+        } else {
+          markLoaded();
         }
       })
-      .catch(() => {});
+      .catch(markLoaded);
   });
 }
 
@@ -436,21 +445,26 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }) {
         </div>
 
         <div class="lab-dropzone-body">
-          <span class="lab-dropzone-copy">Arrasta <code>${isD3 ? ".py" : ".html"}</code> para aqui</span>
-          <div class="lab-dropzone-actions">
-            <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
-              <svg class="icon"><use href="#i-clipboard"></use></svg>
-              <span>Colar Código</span>
-            </button>
-            <button type="button" class="btn btn-outline btn-xs" data-arena-import-dl="${escapeHtml(slotKey)}" ${conn.canImportDownloads ? "" : "disabled"} title="${escapeHtml(dlHint)}">
-              <svg class="icon"><use href="#i-download"></use></svg>
-              <span>~/Downloads</span>
-            </button>
+          <div class="lab-dropzone-idle" aria-hidden="true">
+            <span class="lab-dropzone-plus"><svg class="icon"><use href="#i-plus"></use></svg></span>
+            <span class="lab-dropzone-copy">Arrastar ou Colar <code>${isD3 ? ".py" : ".html"}</code></span>
           </div>
-          <div class="lab-dropzone-sub">
-            <button type="button" class="bp-mini-link" data-arena-file-pick="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"}>Escolher ficheiro...</button>
-            <span>·</span>
-            <button type="button" class="bp-mini-link" data-lab-add-run="${escapeHtml(model.id)}" data-lab-ch="${escapeHtml(challenge.id)}" data-lab-eff="${escapeHtml(effort.id)}">Avaliar sem ficheiro</button>
+          <div class="lab-dropzone-reveal">
+            <div class="lab-dropzone-actions">
+              <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
+                <svg class="icon"><use href="#i-clipboard"></use></svg>
+                <span>Colar Código</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-xs" data-arena-import-dl="${escapeHtml(slotKey)}" ${conn.canImportDownloads ? "" : "disabled"} title="${escapeHtml(dlHint)}">
+                <svg class="icon"><use href="#i-download"></use></svg>
+                <span>~/Downloads</span>
+              </button>
+            </div>
+            <div class="lab-dropzone-sub">
+              <button type="button" class="bp-mini-link" data-arena-file-pick="${escapeHtml(slotKey)}" ${conn.canWrite ? "" : "disabled"}>Escolher ficheiro...</button>
+              <span>·</span>
+              <button type="button" class="bp-mini-link" data-lab-add-run="${escapeHtml(model.id)}" data-lab-ch="${escapeHtml(challenge.id)}" data-lab-eff="${escapeHtml(effort.id)}">Avaliar sem ficheiro</button>
+            </div>
           </div>
         </div>
       </article>
@@ -658,11 +672,12 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
   `;
 }
 
-/* ==================== PURE SVG RADAR CHART ==================== */
+/* ==================== PURE SVG RADAR CHART (v4.3 INTERACTIVE) ==================== */
 function renderRadarSvg({ axes, series }) {
-  const size = 320;
-  const cx = size / 2;
-  const cy = size / 2;
+  const width = 390;
+  const height = 340;
+  const cx = width / 2;
+  const cy = height / 2 + 4;
   const radius = 104;
   const n = axes.length;
   if (n < 3) return "";
@@ -673,10 +688,16 @@ function renderRadarSvg({ axes, series }) {
     return [cx + Math.cos(a) * radius * ratio, cy + Math.sin(a) * radius * ratio];
   };
 
+  const maxAxisVal = axes[0]?.max || 10;
   const rings = [0.2, 0.4, 0.6, 0.8, 1.0]
     .map((ratio) => {
       const pts = axes.map((_, i) => pointFor(i, ratio).map((v) => v.toFixed(1)).join(",")).join(" ");
-      return `<polygon class="lab-radar-ring" points="${pts}" />`;
+      const tickVal = Math.round(maxAxisVal * ratio);
+      const [tx, ty] = pointFor(0, ratio);
+      return `
+        <polygon class="lab-radar-ring" points="${pts}" />
+        <text class="lab-radar-tick" x="${(tx + 5).toFixed(1)}" y="${(ty + 3).toFixed(1)}">${tickVal}</text>
+      `;
     })
     .join("");
 
@@ -684,8 +705,8 @@ function renderRadarSvg({ axes, series }) {
     .map((axis, i) => {
       const [x2, y2] = pointFor(i, 1);
       const [lx, ly] = pointFor(i, 1.24);
-      const anchor = Math.abs(lx - cx) < 10 ? "middle" : lx > cx ? "start" : "end";
-      const shortLabel = axis.label.length > 18 ? axis.label.slice(0, 17) + "…" : axis.label;
+      const anchor = Math.abs(lx - cx) < 12 ? "middle" : lx > cx ? "start" : "end";
+      const shortLabel = axis.label.length > 20 ? axis.label.slice(0, 19) + "…" : axis.label;
       return `
         <line class="lab-radar-spoke" x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />
         <text class="lab-radar-label" x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="${anchor}">${escapeHtml(shortLabel)}</text>
@@ -698,14 +719,17 @@ function renderRadarSvg({ axes, series }) {
       const color = sanitizeCssColor(s.color, "#38bdf8");
       const pts = axes.map((axis, i) => {
         const val = Math.max(0, Math.min(axis.max, Number(s.values[axis.id] ?? 0)));
-        return pointFor(i, val / axis.max);
+        return { pos: pointFor(i, val / axis.max), axis, val };
       });
-      const ptsStr = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const ptsStr = pts.map(({ pos: [x, y] }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
       const dots = pts
-        .map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${color}" />`)
+        .map(
+          ({ pos: [x, y], axis, val }) =>
+            `<circle class="lab-radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${color}"><title>${escapeHtml(s.label)} · ${escapeHtml(axis.label)}: ${formatScore(val)} / ${axis.max}</title></circle>`
+        )
         .join("");
       return `
-        <g class="lab-radar-series">
+        <g class="lab-radar-series" data-radar-group="${escapeHtml(s.id)}">
           <polygon points="${ptsStr}" fill="${color}" fill-opacity="0.16" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" />
           ${dots}
         </g>
@@ -714,7 +738,7 @@ function renderRadarSvg({ axes, series }) {
     .join("");
 
   return `
-    <svg class="lab-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Gráfico radar de comparação">
+    <svg class="lab-radar-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfico radar de comparação">
       ${rings}
       ${spokes}
       ${polygons}
@@ -783,22 +807,20 @@ function renderRankingsTab(lab, container) {
     </div>
   `;
 
-  const scopePillsHtml = [
-    `<button type="button" class="prompt-cat-pill${ui.rankingScope === "global" ? " active" : ""}" data-lab-scope="global">
-       <svg class="icon"><use href="#i-trophy"></use></svg><span>Ranking Global</span>
-     </button>`,
-    ...challenges.map(
-      (ch) => `
-      <button type="button" class="prompt-cat-pill${ui.rankingScope === ch.id ? " active" : ""}" data-lab-scope="${escapeHtml(ch.id)}">
-        <svg class="icon"><use href="${escapeHtml(ch.icon)}"></use></svg>
-        <span>${escapeHtml(ch.code)} · ${escapeHtml(ch.shortName)}</span>
-      </button>`
-    ),
-  ].join("");
+  const activeScopeCh = ui.rankingScope === "global" ? null : challenges.find((c) => c.id === ui.rankingScope);
+  const scopeCaptionHtml = activeScopeCh
+    ? `<div class="lab-rank-scope-caption">
+         <svg class="icon"><use href="${escapeHtml(activeScopeCh.icon)}"></use></svg>
+         <span>${escapeHtml(activeScopeCh.code)} · ${escapeHtml(activeScopeCh.name)}</span>
+       </div>`
+    : `<div class="lab-rank-scope-caption">
+         <svg class="icon"><use href="#i-trophy"></use></svg>
+         <span>Ranking Global (3 Desafios)</span>
+       </div>`;
 
   const controlsHtml = `
     <div class="lab-rank-toolbar">
-      <div class="lab-scope-pills">${scopePillsHtml}</div>
+      ${scopeCaptionHtml}
       <div class="lab-rank-filters">
         <select id="labProviderFilter" class="control-select select-sm" aria-label="Filtrar por fornecedor">
           <option value="all" ${ui.providerFilter === "all" ? "selected" : ""}>Todos os modelos</option>
@@ -1340,7 +1362,7 @@ function renderComparisonCanvas({ title, axes, series }) {
   const legendHtml = series
     .map(
       (s) => `
-      <div class="lab-legend-item">
+      <div class="lab-legend-item" data-radar-series="${escapeHtml(s.id)}" tabindex="0" role="button" title="Passa o rato para destacar ${escapeHtml(s.label)}">
         <span class="lab-model-dot" style="background:${sanitizeCssColor(s.color, "#38bdf8")}"></span>
         <strong>${escapeHtml(s.label)}</strong>
         ${s.subLabel ? `<small>${escapeHtml(s.subLabel)}</small>` : ""}
@@ -2081,6 +2103,38 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     },
     true
   );
+
+  // Interactive Radar SVG series spotlight on legend hover/focus
+  const setRadarHighlight = (seriesId) => {
+    const panel = bodyEl.querySelector(".lab-radar-panel");
+    if (!panel) return;
+    panel.querySelectorAll("[data-radar-group]").forEach((g) => {
+      const match = Boolean(seriesId) && g.dataset.radarGroup === seriesId;
+      g.classList.toggle("is-highlighted", match);
+      g.classList.toggle("is-dimmed", Boolean(seriesId) && !match);
+    });
+    panel.querySelectorAll("[data-radar-series]").forEach((item) => {
+      const match = Boolean(seriesId) && item.dataset.radarSeries === seriesId;
+      item.classList.toggle("is-active", match);
+      item.classList.toggle("is-dimmed", Boolean(seriesId) && !match);
+    });
+  };
+  bodyEl.addEventListener("pointerover", (e) => {
+    const leg = e.target.closest("[data-radar-series]");
+    if (leg) setRadarHighlight(leg.dataset.radarSeries);
+  });
+  bodyEl.addEventListener("pointerout", (e) => {
+    const leg = e.target.closest("[data-radar-series]");
+    if (leg && !leg.contains(e.relatedTarget)) setRadarHighlight("");
+  });
+  bodyEl.addEventListener("focusin", (e) => {
+    const leg = e.target.closest("[data-radar-series]");
+    if (leg) setRadarHighlight(leg.dataset.radarSeries);
+  });
+  bodyEl.addEventListener("focusout", (e) => {
+    const leg = e.target.closest("[data-radar-series]");
+    if (leg) setRadarHighlight("");
+  });
 
   // Selects & checkboxes
   bodyEl.addEventListener("change", (e) => {

@@ -128,7 +128,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v4.2</span>
+              <span class="version-chip">v4.3</span>
             </div>
           </div>
         </div>
@@ -141,7 +141,8 @@
           <kbd class="sidebar-kbd">Ctrl+K</kbd>
         </button>
 
-        <nav class="nav-section" aria-label="Secções principais">
+        <nav class="nav-section" aria-label="Catálogo">
+          <div class="nav-label">Catálogo</div>
           <button class="nav-item active" data-view="all" type="button" data-tooltip="Ferramentas" aria-label="Ferramentas">
             <svg class="icon nav-icon"><use href="#i-grid"></use></svg>
             <span class="nav-item-text">Ferramentas</span>
@@ -162,6 +163,10 @@
             <span class="nav-item-text">Biblioteca de Prompts</span>
             <span class="nav-count" id="countPrompts">0</span>
           </button>
+        </nav>
+
+        <nav class="nav-section nav-section-divider" aria-label="Laboratório">
+          <div class="nav-label">Laboratório</div>
           <button class="nav-item" data-view="blueprint" type="button" data-tooltip="Base de Projetos (Novo / Atualizar)" aria-label="Base de Projetos">
             <svg class="icon nav-icon"><use href="#i-blueprint"></use></svg>
             <span class="nav-item-text">Blueprint</span>
@@ -174,7 +179,7 @@
           </button>
         </nav>
 
-        <nav class="nav-section" aria-label="Categorias">
+        <nav class="nav-section nav-section-divider" aria-label="Categorias">
           <div class="nav-label">Categorias</div>
           <div id="categoryNavList" class="nav-dynamic"></div>
         </nav>
@@ -237,7 +242,7 @@
             </div>
           </div>
 
-          <div class="topbar-actions">
+          <div class="topbar-actions" id="topbarActions">
             <button class="btn btn-secondary btn-sm" id="newWorkspaceBtn" type="button">+ Workspace</button>
             <button class="btn btn-secondary btn-sm" id="newPromptBtn" type="button">+ Prompt</button>
             <button class="btn btn-primary btn-sm" id="newToolBtn" type="button">+ Ferramenta</button>
@@ -286,7 +291,7 @@
         <section class="selection-bar hidden" id="selectionBar" aria-live="polite">
           <div class="selection-info">
             <strong id="selectionCount">0 selecionadas</strong>
-            <span>Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
+            <span id="selectionHint">Escolhe o layout para abrir estas ferramentas em simultâneo:</span>
           </div>
           <div class="selection-controls">
             <select id="adhocLayoutSelect" class="control-select select-sm" aria-label="Layout ad-hoc">

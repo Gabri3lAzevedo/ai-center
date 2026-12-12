@@ -91,10 +91,17 @@ export function initRailTooltips() {
 }
 
 export function syncTopbarPrimaryAction(currentView) {
+  const actionsWrap = document.getElementById("topbarActions");
   const btnTool = document.getElementById("newToolBtn");
   const btnWs = document.getElementById("newWorkspaceBtn");
   const btnPrompt = document.getElementById("newPromptBtn");
   if (!btnTool || !btnWs || !btnPrompt) return;
+
+  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab";
+  if (actionsWrap) {
+    actionsWrap.classList.toggle("hidden", isLabOrBlueprint);
+  }
+  if (isLabOrBlueprint) return;
 
   const activeBtn =
     currentView === "workspaces"
@@ -223,14 +230,26 @@ export function renderActiveWindows(activeTools, { onFocus }) {
 export function renderSelectionBar(selectedIds) {
   const bar = document.getElementById("selectionBar");
   const countEl = document.getElementById("selectionCount");
+  const hintEl = document.getElementById("selectionHint");
+  const launchBtn = document.getElementById("launchSelectedBtn");
+  const layoutSel = document.getElementById("adhocLayoutSelect");
 
-  document.body.classList.toggle("has-multi-selection", selectedIds.size > 0);
+  const count = selectedIds.size;
+  document.body.classList.toggle("has-multi-selection", count > 0);
 
-  if (selectedIds.size < 2) {
+  if (count < 1) {
     bar.classList.add("hidden");
     return;
   }
 
   bar.classList.remove("hidden");
-  countEl.textContent = `${selectedIds.size} selecionadas`;
+  const canLaunch = count >= 2;
+  countEl.textContent = count === 1 ? "1 selecionada" : `${count} selecionadas`;
+  if (hintEl) {
+    hintEl.textContent = canLaunch
+      ? "Escolhe o layout para abrir estas ferramentas em simultâneo:"
+      : "Escolhe mais 1 ferramenta para abrir lado a lado.";
+  }
+  if (launchBtn) launchBtn.disabled = !canLaunch;
+  if (layoutSel) layoutSel.disabled = !canLaunch;
 }
