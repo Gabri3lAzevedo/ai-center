@@ -1,14 +1,26 @@
 /**
- * Vista "AI Lab" (v3.4):
- * - Rankings dinâmicos (Global + ranking individual para cada um dos 3 desafios)
- * - Comparador interativo (Radar SVG puro + barras por categoria + modo Effort)
- * - Hub dos 3 Desafios (Copiar Prompt, Abrir na Plataforma, Descarregar Ficheiros, Gabarito D3)
+ * Vista "AI Lab" (v4.0 — Arena Edition):
+ * - Arena (ClearBench-style): Matriz Modelo × Effort com previews ao vivo, ingestão 1-clique
+ *   (Colar Código / ~/Downloads / Drag & Drop), Cronómetro, Modo Cego, Duelo 50/50,
+ *   Auto-Runner D3 (8 testes), Scoreboard com badges e Timeline "Every session on one clock".
+ * - Rankings (Global + por desafio) com logos e acesso direto ao preview.
+ * - Comparar (Radar SVG + barras por categoria + Effort).
+ * - Os 3 Desafios (Prompts, anexos offline, Abrir Pasta e auto-arranque do cronómetro).
  */
 
 import {
   getLabState,
   isLabLoaded,
+  isLocalArenaConnected,
+  getLocalArtifacts,
+  getRecentDownloads,
+  scanLocalArtifacts,
+  saveLocalArtifact,
+  runDesafio3Tests,
   updateLabUi,
+  toggleArenaCompareSlot,
+  toggleBlindMode,
+  getBlindDisplayMap,
   setLabDetailOpen,
   setLabChecklistItem,
   toggleCompareModel,
@@ -16,10 +28,20 @@ import {
   setRunOfficial,
   computeRunMetrics,
   getOfficialRun,
+  buildArenaSessions,
   buildGlobalRanking,
   buildChallengeRanking,
   getEffortBreakdown,
+  getLabTimerElapsedSec,
+  startLabTimer,
+  pauseLabTimer,
+  resetLabTimer,
+  formatDuration,
+  formatClockMMSS,
+  formatBytesCompact,
+  parseSlotKey,
 } from "../ailab.js";
+import { openArenaStageModal, openArenaDuelModal } from "./ailabStage.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
@@ -30,12 +52,55 @@ const EFFORT_COLORS = {
   "extra-high": "#f97316",
 };
 
+let activeTimerInterval = null;
+let activeResizeObserver = null;
+
+export function cleanupAiLabView() {
+  if (activeTimerInterval) {
+    clearInterval(activeTimerInterval);
+    activeTimerInterval = null;
+  }
+  if (activeResizeObserver) {
+    activeResizeObserver.disconnect();
+    activeResizeObserver = null;
+  }
+}
+
 function getPlatformMeta(platforms, id) {
   return platforms.find((p) => p.id === id) || { id, name: id, short: id, toolId: "" };
 }
 
 function getEffortLabel(levels, id) {
   return levels.find((e) => e.id === id)?.label || id;
+}
+
+function renderEffortBars(effortId) {
+  const lv = effortId === "low" ? 1 : effortId === "medium" ? 2 : effortId === "high" ? 3 : 4;
+  return `<span class="lab-signal-bars lv-${lv}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+}
+
+function renderModelVisual(model, { blindMode = false, blindMap = null } = {}) {
+  if (blindMode && blindMap) {
+    const alias = blindMap.get(model.id) || { label: "Candidato ?", color: "#64748b" };
+    return {
+      name: alias.label,
+      color: alias.color,
+      plan: "",
+      provider: "Anónimo",
+      dotHtml: `<span class="lab-model-dot" style="background:${alias.color}"></span>`,
+    };
+  }
+  const color = sanitizeCssColor(model.color, "#38bdf8");
+  const dotHtml = model.logo
+    ? `<img class="lab-inline-logo" src="${escapeHtml(model.logo)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
+    : `<span class="lab-model-dot" style="background:${color}"></span>`;
+  return {
+    name: model.name,
+    color,
+    plan: model.plan || "",
+    provider: model.provider || "",
+    dotHtml,
+  };
 }
 
 function formatScore(n) {
@@ -58,6 +123,537 @@ function formatShortDate(iso) {
   }
 }
 
+/* ==================== LIVE SCALED IFRAME THUMBNAIL OBSERVER ==================== */
+function bindThumbnailScaling(container) {
+  if (activeResizeObserver) {
+    activeResizeObserver.disconnect();
+    activeResizeObserver = null;
+  }
+  const frames = container.querySelectorAll(".lab-thumb-stage");
+  if (!frames.length) return;
+
+  const updateOne = (box) => {
+    const w = box.clientWidth;
+    if (!w) return;
+    const scale = w / 1280;
+    const ifr = box.querySelector("iframe");
+    if (ifr) {
+      ifr.style.transform = `scale(${scale.toFixed(4)})`;
+    }
+  };
+
+  frames.forEach(updateOne);
+  if (typeof ResizeObserver !== "undefined") {
+    activeResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updateOne(entry.target);
+      }
+    });
+    frames.forEach((box) => activeResizeObserver.observe(box));
+  }
+}
+
+/* ==================== TAB 0: ARENA (CLEARBENCH EDITION) ==================== */
+function renderArenaTab(lab, container) {
+  const { ui, challenges, effortLevels } = lab;
+  const activeCh = challenges.find((c) => c.id === ui.arenaChallengeId) || challenges[0];
+  const isD3 = activeCh?.id === "d3-forensics";
+  const localOnline = isLocalArenaConnected();
+  const blindMode = Boolean(ui.blindMode);
+  const blindMap = blindMode ? getBlindDisplayMap() : null;
+  const compareSlots = new Set(ui.arenaCompareSlots || []);
+  const downloads = getRecentDownloads();
+  const wantedExt = isD3 ? ".py" : ".html";
+  const matchingDl = downloads.find((d) => (isD3 ? d.ext === ".py" : d.ext === ".html" || d.ext === ".htm"));
+
+  const sessions = buildArenaSessions(activeCh.id, {
+    providerFilter: ui.arenaProviderFilter,
+    effortFilter: ui.arenaEffortFilter,
+  });
+
+  const populatedCount = sessions.filter((s) => s.artifact).length;
+  const ratedCount = sessions.filter((s) => s.run).length;
+
+  // Group sessions by model for clean matrix rows
+  const modelsOrder = [];
+  const byModel = new Map();
+  for (const s of sessions) {
+    if (!byModel.has(s.model.id)) {
+      byModel.set(s.model.id, { model: s.model, slots: [] });
+      modelsOrder.push(s.model.id);
+    }
+    byModel.get(s.model.id).slots.push(s);
+  }
+
+  const visibleModelIds = ui.arenaOnlyWithFiles
+    ? modelsOrder.filter((mid) => byModel.get(mid).slots.some((s) => s.hasContent))
+    : modelsOrder;
+
+  // Challenge selector pills
+  const chPillsHtml = challenges
+    .map(
+      (ch) => `
+      <button type="button" class="prompt-cat-pill${ch.id === activeCh.id ? " active" : ""}" data-arena-ch="${escapeHtml(ch.id)}">
+        <svg class="icon"><use href="${escapeHtml(ch.icon)}"></use></svg>
+        <span>${escapeHtml(ch.code)} · ${escapeHtml(ch.shortName)}</span>
+      </button>`
+    )
+    .join("");
+
+  const effPillsHtml = [
+    `<button type="button" class="lab-mini-pill${ui.arenaEffortFilter === "all" ? " active" : ""}" data-arena-eff="all">Todos</button>`,
+    ...effortLevels.map(
+      (lv) => `
+      <button type="button" class="lab-mini-pill${ui.arenaEffortFilter === lv.id ? " active" : ""}" data-arena-eff="${escapeHtml(lv.id)}">
+        ${renderEffortBars(lv.id)}
+        <span>${escapeHtml(lv.label)}</span>
+      </button>`
+    ),
+  ].join("");
+
+  const duelReady = (ui.arenaCompareSlots || []).length === 2;
+  const offlineNoticeHtml = !localOnline
+    ? `<div class="lab-arena-notice">
+         <svg class="icon"><use href="#i-alert-triangle"></use></svg>
+         <span><strong>Modo offline / GitHub Pages:</strong> para previews ao vivo, colar código direto e correr os 8 testes do Desafio 3, abre via <code>python3 manage.py serve</code>.</span>
+       </div>`
+    : "";
+
+  const toolbarHtml = `
+    <div class="lab-arena-toolbar">
+      <div class="lab-arena-row-top">
+        <div class="lab-scope-pills">${chPillsHtml}</div>
+
+        <div class="lab-arena-right-tools">
+          <span class="lab-arena-stat-pill" title="Artefactos detetados em Desafios/${escapeHtml(activeCh.code)}">
+            <svg class="icon"><use href="#i-check-circle"></use></svg>
+            <strong>${populatedCount}/${sessions.length}</strong> ficheiros · <strong>${ratedCount}</strong> avaliados
+          </span>
+
+          <button type="button" class="btn btn-secondary btn-xs${blindMode ? " is-blind-active" : ""}" id="arenaBlindToggleBtn" title="Esconde nomes e logos dos modelos para avaliação sem viés">
+            <svg class="icon"><use href="${blindMode ? "#i-eye" : "#i-eye-off"}"></use></svg>
+            <span>${blindMode ? "Revelar Modelos" : "Modo Cego"}</span>
+          </button>
+
+          <button type="button" class="btn btn-secondary btn-xs" id="arenaScanBtn" title="Re-analisar pastas em Desafios/ e ~/Downloads">
+            <svg class="icon"><use href="#i-refresh"></use></svg>
+            <span>Atualizar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="lab-arena-row-filters">
+        <div class="lab-arena-filter-group">
+          <span class="lab-filter-label">EFFORT</span>
+          ${effPillsHtml}
+        </div>
+
+        <div class="lab-arena-filter-group">
+          <select id="arenaProviderFilter" class="control-select select-sm" aria-label="Filtrar modelos">
+            <option value="all" ${ui.arenaProviderFilter === "all" ? "selected" : ""}>Modelos: Todos</option>
+            <option value="Google" ${ui.arenaProviderFilter === "Google" ? "selected" : ""}>Google (Gemini)</option>
+            <option value="Anthropic" ${ui.arenaProviderFilter === "Anthropic" ? "selected" : ""}>Anthropic (Claude)</option>
+            <option value="other" ${ui.arenaProviderFilter === "other" ? "selected" : ""}>Outros</option>
+          </select>
+
+          <label class="lab-check-pill">
+            <input type="checkbox" id="arenaOnlyFilesToggle" ${ui.arenaOnlyWithFiles ? "checked" : ""} />
+            <span>Só com ficheiros</span>
+          </label>
+
+          ${
+            !isD3 && (ui.arenaCompareSlots || []).length > 0
+              ? `<button type="button" class="btn ${duelReady ? "btn-primary" : "btn-secondary"} btn-xs" id="arenaLaunchDuelBtn" ${duelReady ? "" : "disabled"}>
+                   <svg class="icon"><use href="#i-columns"></use></svg>
+                   <span>Duelar 50/50 (${(ui.arenaCompareSlots || []).length}/2)</span>
+                 </button>
+                 <button type="button" class="bp-mini-link" id="arenaClearDuelBtn">Limpar</button>`
+              : ""
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Effort Column Headers (only when showing all 4 efforts)
+  const colHeadersHtml =
+    ui.arenaEffortFilter === "all"
+      ? `<div class="lab-matrix-col-headers">
+           ${effortLevels
+             .map(
+               (lv) => `
+             <div class="lab-matrix-col-head">
+               ${renderEffortBars(lv.id)}
+               <span>${escapeHtml(lv.label.toUpperCase())}</span>
+             </div>`
+             )
+             .join("")}
+         </div>`
+      : "";
+
+  // Render matrix rows
+  const gridColsClass = ui.arenaEffortFilter === "all" ? "cols-4" : "cols-single";
+  const rowsHtml = visibleModelIds.length
+    ? visibleModelIds
+        .map((mid) => {
+          const group = byModel.get(mid);
+          const vis = renderModelVisual(group.model, { blindMode, blindMap });
+          const readyInRow = group.slots.filter((s) => s.artifact).length;
+
+          const cardsHtml = group.slots
+            .map((s) => renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matchingDl }))
+            .join("");
+
+          return `
+            <section class="lab-matrix-model-row">
+              <div class="lab-matrix-row-label">
+                <div class="lab-matrix-row-ident">
+                  ${vis.dotHtml}
+                  <strong>${escapeHtml(vis.name)}</strong>
+                  ${vis.plan ? `<span class="lab-plan-badge">${escapeHtml(vis.plan)}</span>` : ""}
+                </div>
+                <span class="lab-matrix-row-count">${readyInRow}/${group.slots.length} prontos</span>
+              </div>
+              <div class="lab-matrix-cards ${gridColsClass}">${cardsHtml}</div>
+            </section>
+          `;
+        })
+        .join("")
+    : `<div class="empty-state">
+         <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
+         <strong class="empty-state-title">Ainda não há ficheiros neste filtro</strong>
+         <p class="empty-state-desc">Desmarca "Só com ficheiros" para ver a matriz completa e usar "Colar Código", "~/Downloads" ou Drag & Drop diretamente nos cartões.</p>
+       </div>`;
+
+  // Scoreboard + "Every session on one clock" timeline
+  const scoreboardHtml = renderArenaScoreboard(sessions, {
+    sortBy: ui.arenaScoreboardSort,
+    blindMode,
+    blindMap,
+    isD3,
+  });
+
+  container.innerHTML = `
+    ${offlineNoticeHtml}
+    ${toolbarHtml}
+    <div class="lab-matrix-wrap">
+      ${colHeadersHtml}
+      ${rowsHtml}
+    </div>
+    ${scoreboardHtml}
+  `;
+
+  bindThumbnailScaling(container);
+}
+
+function renderArenaSlotCard(s, { vis, isD3, compareSlots, localOnline, matchingDl }) {
+  const { slotKey, challenge, model, effort, artifact, d3Result, run, metrics, durationSec } = s;
+  const isSelectedForDuel = compareSlots.has(slotKey);
+
+  // EMPTY SLOT CARD (1-click Paste / Import ~/Downloads / Drag & Drop)
+  if (!artifact) {
+    const dlHint = matchingDl ? `Importar ${matchingDl.name}` : "Importar último ficheiro de ~/Downloads";
+    return `
+      <article class="lab-arena-card is-empty-slot" data-drop-slot="${escapeHtml(slotKey)}">
+        <div class="lab-arena-card-head">
+          <div class="lab-arena-card-meta">
+            ${renderEffortBars(effort.id)}
+            <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
+          </div>
+          ${
+            metrics
+              ? `<span class="lab-score-pill ${scoreToneClass(metrics.pct)}">${formatScore(metrics.sum)}/50</span>`
+              : '<span class="lab-slot-empty-tag">Vazio</span>'
+          }
+        </div>
+
+        <div class="lab-dropzone-body">
+          <span class="lab-dropzone-copy">Arrasta <code>${isD3 ? ".py" : ".html"}</code> para aqui</span>
+          <div class="lab-dropzone-actions">
+            <button type="button" class="btn btn-secondary btn-xs" data-arena-paste="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"} title="Colar código HTML/Python do clipboard diretamente para esta pasta">
+              <svg class="icon"><use href="#i-clipboard"></use></svg>
+              <span>Colar Código</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-xs" data-arena-import-dl="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"} title="${escapeHtml(dlHint)}">
+              <svg class="icon"><use href="#i-download"></use></svg>
+              <span>~/Downloads</span>
+            </button>
+          </div>
+          <div class="lab-dropzone-sub">
+            <button type="button" class="bp-mini-link" data-arena-file-pick="${escapeHtml(slotKey)}" ${localOnline ? "" : "disabled"}>Escolher ficheiro...</button>
+            <span>·</span>
+            <button type="button" class="bp-mini-link" data-lab-add-run="${escapeHtml(model.id)}" data-lab-ch="${escapeHtml(challenge.id)}" data-lab-eff="${escapeHtml(effort.id)}">Avaliar sem ficheiro</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  // FILLED CARD
+  const badgesHtml = [
+    s.isBestScore ? '<span class="lab-win-badge is-best">MELHOR NOTA</span>' : "",
+    s.isFastest ? '<span class="lab-win-badge is-fast">MAIS RÁPIDO</span>' : "",
+    s.isSmallest ? '<span class="lab-win-badge is-compact">COMPACTO</span>' : "",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  let previewBodyHtml = "";
+  if (isD3) {
+    const scorePill = d3Result
+      ? `<div class="lab-d3-card-score ${d3Result.passedCount >= 7 ? "is-high" : d3Result.passedCount >= 4 ? "is-mid" : "is-low"}">
+           <strong>${d3Result.passedCount}/${d3Result.totalCount}</strong>
+           <span>testes passaram ${d3Result.idempotent ? "· idempotente ✓" : ""}</span>
+         </div>`
+      : `<div class="lab-d3-card-score is-pending">
+           <strong>Por testar</strong>
+           <span>Clica em "Correr 8 Testes"</span>
+         </div>`;
+
+    previewBodyHtml = `
+      <div class="lab-d3-thumb">
+        <div class="lab-d3-thumb-file">
+          <svg class="icon"><use href="#i-terminal"></use></svg>
+          <code>${escapeHtml(artifact.filename)}</code>
+        </div>
+        ${scorePill}
+        <div class="lab-d3-thumb-actions">
+          <button type="button" class="btn btn-primary btn-xs" data-arena-run-d3="${escapeHtml(slotKey)}">
+            <svg class="icon"><use href="#i-play"></use></svg>
+            <span>Correr 8 Testes</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" data-arena-open-stage="${escapeHtml(slotKey)}">
+            <span>Abrir & Avaliar</span>
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    previewBodyHtml = `
+      <div class="lab-thumb-stage" data-arena-open-stage="${escapeHtml(slotKey)}" title="Clica para testar em ecrã inteiro e avaliar">
+        <iframe
+          class="lab-thumb-iframe"
+          src="${escapeHtml(artifact.relUrl)}"
+          loading="lazy"
+          sandbox="allow-scripts allow-same-origin"
+          tabindex="-1"
+          title="Preview ${escapeHtml(vis.name)} ${escapeHtml(effort.label)}"
+        ></iframe>
+        <div class="lab-thumb-overlay">
+          <button type="button" class="btn btn-primary btn-xs" data-arena-open-stage="${escapeHtml(slotKey)}">
+            <svg class="icon"><use href="#i-maximize"></use></svg>
+            <span>Testar & Avaliar</span>
+          </button>
+          <div class="lab-thumb-overlay-row">
+            <button type="button" class="btn btn-secondary btn-xs${isSelectedForDuel ? " is-selected-duel" : ""}" data-arena-duel-toggle="${escapeHtml(slotKey)}">
+              <svg class="icon"><use href="#i-columns"></use></svg>
+              <span>${isSelectedForDuel ? "No Duelo ✓" : "Comparar"}</span>
+            </button>
+            <a class="btn btn-secondary btn-xs" href="${escapeHtml(artifact.relUrl)}" target="_blank" rel="noopener noreferrer" data-stop-prop="1" title="Abrir em separador">
+              <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <article class="lab-arena-card is-filled${isSelectedForDuel ? " is-duel-picked" : ""}" data-drop-slot="${escapeHtml(slotKey)}">
+      <div class="lab-arena-card-head">
+        <div class="lab-arena-card-meta">
+          ${renderEffortBars(effort.id)}
+          <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
+          <span class="lab-arena-stack-tag">${isD3 ? "Python 3" : "HTML/CSS/JS"}</span>
+        </div>
+        <div class="lab-arena-card-status">
+          ${
+            metrics
+              ? `<span class="lab-score-pill ${scoreToneClass(metrics.pct)}">${formatScore(metrics.sum)}/50</span>`
+              : '<span class="lab-done-chip"><svg class="icon"><use href="#i-check"></use></svg>Pronto</span>'
+          }
+        </div>
+      </div>
+
+      ${previewBodyHtml}
+
+      <div class="lab-arena-card-foot">
+        <div class="lab-arena-metrics-row">
+          <span title="Tempo de geração"><svg class="icon"><use href="#i-clock"></use></svg>${formatDuration(durationSec)}</span>
+          <span title="Tamanho do ficheiro">${formatBytesCompact(artifact.bytes)}</span>
+          <span title="Linhas de código">${artifact.lines} ln</span>
+        </div>
+        ${badgesHtml ? `<div class="lab-win-badges-row">${badgesHtml}</div>` : ""}
+      </div>
+    </article>
+  `;
+}
+
+function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) {
+  const populated = sessions.filter((s) => s.hasContent);
+  if (!populated.length) return "";
+
+  const sorted = [...populated].sort((a, b) => {
+    if (sortBy === "time") {
+      return (a.durationSec ?? 999999) - (b.durationSec ?? 999999);
+    }
+    if (sortBy === "size") {
+      return (a.artifact?.bytes ?? 999999999) - (b.artifact?.bytes ?? 999999999);
+    }
+    if (sortBy === "model") {
+      return a.model.name.localeCompare(b.model.name, "pt");
+    }
+    // default: score desc, then d3 passed, then time asc
+    const scoreDiff = (b.metrics?.sum ?? -1) - (a.metrics?.sum ?? -1);
+    if (scoreDiff !== 0) return scoreDiff;
+    const d3Diff = (b.d3Result?.passedCount ?? -1) - (a.d3Result?.passedCount ?? -1);
+    if (d3Diff !== 0) return d3Diff;
+    return (a.durationSec ?? 999999) - (b.durationSec ?? 999999);
+  });
+
+  const rowsHtml = sorted
+    .map((s) => {
+      const vis = renderModelVisual(s.model, { blindMode, blindMap });
+      return `
+        <tr>
+          <td>
+            <div class="lab-sb-session">
+              ${renderEffortBars(s.effort.id)}
+              <span class="lab-sb-eff">${escapeHtml(s.effort.label)}</span>
+              ${vis.dotHtml}
+              <strong>${escapeHtml(vis.name)}</strong>
+            </div>
+          </td>
+          <td>
+            ${
+              s.artifact
+                ? `<span class="lab-done-chip"><svg class="icon"><use href="#i-check"></use></svg>Pronto</span>`
+                : '<span class="lab-slot-empty-tag">Só nota</span>'
+            }
+            ${s.run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
+          </td>
+          <td class="mono">
+            ${formatDuration(s.durationSec)}
+            ${s.isFastest ? '<span class="lab-win-badge is-fast">MAIS RÁPIDO</span>' : ""}
+          </td>
+          <td class="mono">
+            ${s.artifact ? `${formatBytesCompact(s.artifact.bytes)} · ${s.artifact.lines} ln` : "—"}
+            ${s.isSmallest ? '<span class="lab-win-badge is-compact">COMPACTO</span>' : ""}
+          </td>
+          ${
+            isD3
+              ? `<td class="mono">${s.d3Result ? `${s.d3Result.passedCount}/${s.d3Result.totalCount}` : "—"}</td>`
+              : ""
+          }
+          <td class="mono">
+            ${
+              s.metrics
+                ? `<span class="lab-score-pill ${scoreToneClass(s.metrics.pct)}">${formatScore(s.metrics.sum)}/50 (${s.metrics.pct}%)</span>`
+                : "—"
+            }
+            ${s.isBestScore ? '<span class="lab-win-badge is-best">MELHOR</span>' : ""}
+          </td>
+          <td class="lab-sb-actions-cell">
+            ${
+              s.artifact
+                ? `<button type="button" class="bp-mini-link" data-arena-open-stage="${escapeHtml(s.slotKey)}">Abrir & Avaliar</button>`
+                : `<button type="button" class="bp-mini-link" data-lab-add-run="${escapeHtml(s.model.id)}" data-lab-ch="${escapeHtml(s.challenge.id)}" data-lab-eff="${escapeHtml(s.effort.id)}">Avaliar</button>`
+            }
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  // "Every session on one clock" horizontal timeline
+  const timed = populated
+    .filter((s) => s.durationSec !== null && s.durationSec > 0)
+    .sort((a, b) => a.durationSec - b.durationSec);
+  const maxSec = timed.length ? Math.max(...timed.map((s) => s.durationSec), 60) : 60;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((r) => formatClockMMSS(Math.round(maxSec * r)));
+
+  const clockHtml = timed.length
+    ? `
+      <section class="bp-panel lab-clock-panel">
+        <div class="bp-panel-head">
+          <div>
+            <span class="lab-kicker">TIMELINE COMPARATIVA</span>
+            <h2 class="bp-section-title">
+              <svg class="icon"><use href="#i-clock"></use></svg>
+              <span>Todas as sessões no mesmo relógio</span>
+            </h2>
+          </div>
+          <span class="field-hint">Compara o tempo real de geração lado a lado</span>
+        </div>
+
+        <div class="lab-clock-ruler">
+          ${ticks.map((t) => `<span>${t}</span>`).join("")}
+        </div>
+
+        <div class="lab-clock-bars">
+          ${timed
+            .map((s) => {
+              const vis = renderModelVisual(s.model, { blindMode, blindMap });
+              const pct = Math.max(4, Math.min(100, (s.durationSec / maxSec) * 100));
+              return `
+                <div class="lab-clock-row">
+                  <div class="lab-clock-label">
+                    ${vis.dotHtml}
+                    <span>${escapeHtml(vis.name)}</span>
+                    <small>${escapeHtml(s.effort.label)}</small>
+                  </div>
+                  <div class="lab-clock-track">
+                    <div class="lab-clock-fill" style="width:${pct.toFixed(1)}%;background:${vis.color}"></div>
+                  </div>
+                  <strong class="lab-clock-val">${formatDuration(s.durationSec)}</strong>
+                </div>`;
+            })
+            .join("")}
+        </div>
+      </section>
+    `
+    : "";
+
+  return `
+    <section class="bp-panel lab-scoreboard-panel">
+      <div class="bp-panel-head">
+        <div>
+          <span class="lab-kicker">SCOREBOARD</span>
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-trophy"></use></svg>
+            <span>Tempo, tamanho e pontuação</span>
+          </h2>
+        </div>
+        <select id="arenaScoreboardSort" class="control-select select-sm" aria-label="Ordenar scoreboard">
+          <option value="score" ${sortBy === "score" ? "selected" : ""}>Ordenar: Melhor Nota</option>
+          <option value="time" ${sortBy === "time" ? "selected" : ""}>Ordenar: Mais Rápido</option>
+          <option value="size" ${sortBy === "size" ? "selected" : ""}>Ordenar: Mais Compacto</option>
+          <option value="model" ${sortBy === "model" ? "selected" : ""}>Ordenar: Modelo (A–Z)</option>
+        </select>
+      </div>
+
+      <div class="lab-sb-table-wrap">
+        <table class="lab-sb-table">
+          <thead>
+            <tr>
+              <th>Sessão</th>
+              <th>Estado</th>
+              <th>Tempo</th>
+              <th>Tamanho</th>
+              ${isD3 ? "<th>Testes D3</th>" : ""}
+              <th>Nota</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </section>
+
+    ${clockHtml}
+  `;
+}
+
 /* ==================== PURE SVG RADAR CHART ==================== */
 function renderRadarSvg({ axes, series }) {
   const size = 320;
@@ -73,7 +669,6 @@ function renderRadarSvg({ axes, series }) {
     return [cx + Math.cos(a) * radius * ratio, cy + Math.sin(a) * radius * ratio];
   };
 
-  // Concentric rings (2, 4, 6, 8, 10)
   const rings = [0.2, 0.4, 0.6, 0.8, 1.0]
     .map((ratio) => {
       const pts = axes.map((_, i) => pointFor(i, ratio).map((v) => v.toFixed(1)).join(",")).join(" ");
@@ -81,7 +676,6 @@ function renderRadarSvg({ axes, series }) {
     })
     .join("");
 
-  // Spokes + axis labels
   const spokes = axes
     .map((axis, i) => {
       const [x2, y2] = pointFor(i, 1);
@@ -95,15 +689,13 @@ function renderRadarSvg({ axes, series }) {
     })
     .join("");
 
-  // Data polygons
   const polygons = series
     .map((s) => {
       const color = sanitizeCssColor(s.color, "#38bdf8");
-      const pts = axes
-        .map((axis, i) => {
-          const val = Math.max(0, Math.min(axis.max, Number(s.values[axis.id] ?? 0)));
-          return pointFor(i, val / axis.max);
-        });
+      const pts = axes.map((axis, i) => {
+        const val = Math.max(0, Math.min(axis.max, Number(s.values[axis.id] ?? 0)));
+        return pointFor(i, val / axis.max);
+      });
       const ptsStr = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
       const dots = pts
         .map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${color}" />`)
@@ -128,14 +720,13 @@ function renderRadarSvg({ axes, series }) {
 
 /* ==================== TAB 1: RANKINGS ==================== */
 function renderRankingsTab(lab, container) {
-  const { ui, challenges, platforms, effortLevels, runs } = lab;
+  const { ui, challenges, platforms, runs } = lab;
   const globalRows = buildGlobalRanking({
     providerFilter: ui.providerFilter,
     platformFilter: ui.platformFilter,
     sortBy: ui.globalSort,
   });
 
-  // Leaders for KPI strip
   const globalLeader = globalRows.find((r) => r.rank === 1) || null;
   const challengeLeaders = challenges.map((ch) => {
     const rows = buildChallengeRanking(ch.id, {
@@ -155,7 +746,7 @@ function renderRankingsTab(lab, container) {
         ${
           globalLeader
             ? `<div class="lab-kpi-value">
-                 <span class="lab-model-dot" style="background:${sanitizeCssColor(globalLeader.model.color)}"></span>
+                 ${renderModelVisual(globalLeader.model).dotHtml}
                  <strong>${escapeHtml(globalLeader.model.name)}</strong>
                </div>
                <small class="lab-kpi-sub">${globalLeader.avgPct}% média · ${globalLeader.testedCount}/${globalLeader.totalChallenges} desafios</small>`
@@ -175,7 +766,7 @@ function renderRankingsTab(lab, container) {
           ${
             leader
               ? `<div class="lab-kpi-value">
-                   <span class="lab-model-dot" style="background:${sanitizeCssColor(leader.model.color)}"></span>
+                   ${renderModelVisual(leader.model).dotHtml}
                    <strong>${escapeHtml(leader.model.name)}</strong>
                  </div>
                  <small class="lab-kpi-sub">${formatScore(leader.metrics.sum)} / 50 (${leader.metrics.pct}%)</small>`
@@ -188,7 +779,6 @@ function renderRankingsTab(lab, container) {
     </div>
   `;
 
-  // Sub-filter bar (Scope pills + Provider + Platform + Sort)
   const scopePillsHtml = [
     `<button type="button" class="prompt-cat-pill${ui.rankingScope === "global" ? " active" : ""}" data-lab-scope="global">
        <svg class="icon"><use href="#i-trophy"></use></svg><span>Ranking Global</span>
@@ -233,12 +823,9 @@ function renderRankingsTab(lab, container) {
     </div>
   `;
 
-  // Render rows depending on Global vs Specific Challenge
   let rowsHtml = "";
   if (ui.rankingScope === "global") {
-    rowsHtml = globalRows
-      .map((row) => renderGlobalModelRow(row, lab))
-      .join("");
+    rowsHtml = globalRows.map((row) => renderGlobalModelRow(row, lab)).join("");
   } else {
     const ch = challenges.find((c) => c.id === ui.rankingScope);
     const chRows = buildChallengeRanking(ch.id, {
@@ -315,6 +902,7 @@ function renderExpandedModelPanel(model, lab) {
                       <span class="lab-score-pill ${scoreToneClass(m.pct)}">${formatScore(m.sum)} / 50 (${m.pct}%)</span>
                       <span class="lab-tag-chip">${escapeHtml(plat.short)}</span>
                       <span class="lab-tag-chip is-effort">${escapeHtml(eff)}</span>
+                      ${run.durationSec ? `<span class="lab-tag-chip">${formatDuration(run.durationSec)}</span>` : ""}
                       ${run.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
                       ${run.isOfficial ? '<span class="lab-tag-chip is-official-badge">Oficial</span>' : ""}
                       <span class="lab-date-muted">${formatShortDate(run.createdAt)}</span>
@@ -391,10 +979,10 @@ function renderExpandedModelPanel(model, lab) {
 }
 
 function renderGlobalModelRow(row, lab) {
-  const { model, rank, byChallenge, testedCount, totalChallenges, totalSum, maxPossible, avgPct, platformsUsed, effortsUsed } = row;
+  const { model, rank, byChallenge, testedCount, totalChallenges, totalSum, avgPct, platformsUsed, effortsUsed } = row;
   const { challenges, platforms, effortLevels, ui } = lab;
   const isExpanded = ui.expandedModelId === model.id;
-  const color = sanitizeCssColor(model.color, "#38bdf8");
+  const vis = renderModelVisual(model);
 
   const challengeChips = challenges
     .map((ch) => {
@@ -426,7 +1014,7 @@ function renderGlobalModelRow(row, lab) {
 
         <div class="lab-model-ident">
           <div class="lab-model-title-row">
-            <span class="lab-model-dot" style="background:${color}"></span>
+            ${vis.dotHtml}
             <strong class="lab-model-name">${escapeHtml(model.name)}</strong>
             ${model.plan ? `<span class="lab-plan-badge">${escapeHtml(model.plan)}</span>` : ""}
           </div>
@@ -447,7 +1035,7 @@ function renderGlobalModelRow(row, lab) {
                    <small>${formatScore(totalSum)}/${testedCount * 50}</small>
                  </div>
                  <div class="lab-progress-track">
-                   <div class="lab-progress-fill" style="width:${Math.min(100, avgPct)}%;background:${color}"></div>
+                   <div class="lab-progress-fill" style="width:${Math.min(100, avgPct)}%;background:${vis.color}"></div>
                  </div>`
               : `<span class="lab-untested-label">Por testar (${testedCount}/${totalChallenges})</span>`
           }
@@ -469,13 +1057,14 @@ function renderGlobalModelRow(row, lab) {
 }
 
 function renderChallengeModelRow(row, challenge, lab) {
-  const { model, rank, run, metrics, effortCount } = row;
+  const { model, rank, run, metrics, artifact, effortCount } = row;
   const { platforms, effortLevels, ui } = lab;
   const isExpanded = ui.expandedModelId === model.id;
-  const color = sanitizeCssColor(model.color, "#38bdf8");
+  const vis = renderModelVisual(model);
 
   const plat = run ? getPlatformMeta(platforms, run.platformId) : null;
   const eff = run ? getEffortLabel(effortLevels, run.effort) : null;
+  const slotKey = run ? `${challenge.id}::${model.id}::${run.effort}` : "";
 
   const catBarsHtml = run
     ? `<div class="lab-inline-cats">
@@ -489,7 +1078,7 @@ function renderChallengeModelRow(row, challenge, lab) {
                   <strong>${formatScore(val)}</strong>
                 </div>
                 <div class="lab-mini-bar">
-                  <div class="lab-mini-bar-fill" style="width:${val * 10}%;background:${color}"></div>
+                  <div class="lab-mini-bar-fill" style="width:${val * 10}%;background:${vis.color}"></div>
                 </div>
               </div>`;
           })
@@ -504,13 +1093,14 @@ function renderChallengeModelRow(row, challenge, lab) {
 
         <div class="lab-model-ident">
           <div class="lab-model-title-row">
-            <span class="lab-model-dot" style="background:${color}"></span>
+            ${vis.dotHtml}
             <strong class="lab-model-name">${escapeHtml(model.name)}</strong>
             ${model.plan ? `<span class="lab-plan-badge">${escapeHtml(model.plan)}</span>` : ""}
           </div>
           <div class="lab-model-sub-row">
             ${plat ? `<span class="lab-tag-chip">${escapeHtml(plat.short)}</span>` : `<span class="lab-provider-text">${escapeHtml(model.provider)}</span>`}
             ${eff ? `<span class="lab-tag-chip is-effort">${escapeHtml(eff)}</span>` : ""}
+            ${run?.durationSec ? `<span class="lab-tag-chip">${formatDuration(run.durationSec)}</span>` : ""}
             ${run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
             ${effortCount > 1 ? `<span class="lab-tag-chip">+${effortCount - 1} effort</span>` : ""}
           </div>
@@ -526,13 +1116,21 @@ function renderChallengeModelRow(row, challenge, lab) {
                    <small>/ 50 (${metrics.pct}%)</small>
                  </div>
                  <div class="lab-progress-track">
-                   <div class="lab-progress-fill" style="width:${Math.min(100, metrics.pct)}%;background:${color}"></div>
+                   <div class="lab-progress-fill" style="width:${Math.min(100, metrics.pct)}%;background:${vis.color}"></div>
                  </div>`
               : `<span class="lab-untested-label">Por testar</span>`
           }
         </div>
 
         <div class="lab-row-actions">
+          ${
+            artifact && slotKey
+              ? `<button type="button" class="btn btn-outline btn-xs" data-arena-open-stage="${escapeHtml(slotKey)}" title="Abrir preview ao vivo">
+                   <svg class="icon"><use href="#i-play"></use></svg>
+                   <span>Preview</span>
+                 </button>`
+              : ""
+          }
           <button type="button" class="btn btn-secondary btn-xs" data-lab-add-run="${escapeHtml(model.id)}" data-lab-ch="${escapeHtml(challenge.id)}">
             <svg class="icon"><use href="#i-plus"></use></svg>
             <span>${run ? "Novo" : "Avaliar"}</span>
@@ -642,7 +1240,6 @@ function renderCompareTab(lab, container) {
     return;
   }
 
-  // Model-vs-Model comparison
   const selectedIds = new Set(ui.compareModelIds || []);
   const modelPickerHtml = `
     <div class="lab-model-picker">
@@ -651,10 +1248,10 @@ function renderCompareTab(lab, container) {
         ${models
           .map((m) => {
             const active = selectedIds.has(m.id);
-            const col = sanitizeCssColor(m.color, "#38bdf8");
+            const vis = renderModelVisual(m);
             return `
-              <button type="button" class="lab-picker-chip${active ? " active" : ""}" data-lab-cmp-toggle="${escapeHtml(m.id)}" style="--chip-color:${col}">
-                <span class="lab-model-dot" style="background:${col}"></span>
+              <button type="button" class="lab-picker-chip${active ? " active" : ""}" data-lab-cmp-toggle="${escapeHtml(m.id)}" style="--chip-color:${vis.color}">
+                ${vis.dotHtml}
                 <span>${escapeHtml(m.name)}</span>
                 ${m.plan ? `<small>${escapeHtml(m.plan)}</small>` : ""}
               </button>`;
@@ -728,7 +1325,7 @@ function renderCompareTab(lab, container) {
         : `<div class="empty-state">
              <span class="empty-state-icon"><svg class="icon"><use href="#i-bar-chart"></use></svg></span>
              <strong class="empty-state-title">Sem avaliações nos modelos selecionados</strong>
-             <p class="empty-state-desc">Corre um dos 3 desafios no Neon, Hydrogen ou Claude e regista as notas para ver o gráfico radar e as barras comparativas em tempo real.</p>
+             <p class="empty-state-desc">Corre um dos 3 desafios no Gemini 4 Neon, Hydrogen ou Claude e regista as notas para ver o gráfico radar e as barras comparativas em tempo real.</p>
              <div class="empty-state-actions">
                <button type="button" class="btn btn-primary btn-sm" data-lab-add-run="">+ Registar 1.ª Avaliação</button>
              </div>
@@ -832,7 +1429,7 @@ function renderChallengesTab(lab, tools, container) {
     <div class="lab-ch-topbar">
       <div class="lab-ch-topbar-copy">
         <strong>Protocolo One-Shot:</strong>
-        <span>envia o prompt (+ ficheiro anexo quando existir) numa conversa nova, sem mensagens de correção, e pontua o resultado.</span>
+        <span>clicar em "Copiar Prompt + Plataforma" arranca logo o cronómetro; depois cola o código diretamente na aba <strong>Arena</strong> sem abrir pastas.</span>
       </div>
       <div class="lab-ch-platform-pick">
         <label for="labLaunchPlatform">Abrir prompt em:</label>
@@ -867,8 +1464,9 @@ function renderChallengesTab(lab, tools, container) {
 
       const checklistKey = `checklist:${ch.id}`;
       const checklistOpen = openDetailsSet.has(checklistKey) ? " open" : "";
-      const checklistHtml = Array.isArray(ch.checklist) && ch.checklist.length
-        ? `
+      const checklistHtml =
+        Array.isArray(ch.checklist) && ch.checklist.length
+          ? `
           <details class="lab-details-box" data-lab-detail="${escapeHtml(checklistKey)}"${checklistOpen}>
             <summary>
               <svg class="icon"><use href="#i-shield"></use></svg>
@@ -876,21 +1474,19 @@ function renderChallengesTab(lab, tools, container) {
             </summary>
             <div class="lab-checklist-body">
               ${ch.checklist
-                .map(
-                  (item, idx) => {
-                    const ckKey = `${ch.id}:${idx}`;
-                    const isChecked = checkState[ckKey] ? " checked" : "";
-                    return `
+                .map((item, idx) => {
+                  const ckKey = `${ch.id}:${idx}`;
+                  const isChecked = checkState[ckKey] ? " checked" : "";
+                  return `
                 <label class="lab-check-item">
                   <input type="checkbox" data-lab-check="${escapeHtml(ckKey)}"${isChecked} />
                   <span>${escapeHtml(item)}</span>
                 </label>`;
-                  }
-                )
+                })
                 .join("")}
             </div>
           </details>`
-        : "";
+          : "";
 
       return `
         <article class="lab-challenge-card">
@@ -950,9 +1546,13 @@ function renderChallengesTab(lab, tools, container) {
                      <span>100% Procedural · Zero anexos</span>
                    </span>`
             }
+            <button type="button" class="btn btn-outline btn-sm" data-lab-open-arena-ch="${escapeHtml(ch.id)}">
+              <svg class="icon"><use href="#i-grid"></use></svg>
+              <span>Abrir na Arena</span>
+            </button>
             <button type="button" class="btn btn-outline btn-sm" data-lab-open-folder="${escapeHtml(ch.code)}" title="Abrir pasta Desafios/${escapeHtml(ch.code)}">
               <svg class="icon"><use href="#i-folder"></use></svg>
-              <span>Abrir Pasta</span>
+              <span>Pasta</span>
             </button>
             <button type="button" class="btn btn-outline btn-sm lab-rate-btn" data-lab-add-run="" data-lab-ch="${escapeHtml(ch.id)}">
               <svg class="icon"><use href="#i-plus"></use></svg>
@@ -983,11 +1583,13 @@ function renderChallengesTab(lab, tools, container) {
 
 /* ==================== MAIN AI LAB ENTRYPOINT ==================== */
 export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) {
+  cleanupAiLabView();
   const lab = getLabState();
   const { ui, challenges, models, runs } = lab;
+  const artifactsCount = Object.values(getLocalArtifacts()).filter((a) => a?.exists).length;
 
   titleEl.textContent = "AI Lab";
-  subtitleEl.textContent = `Benchmark pessoal one-shot · ${models.length} modelos · ${challenges.length} desafios · ${runs.length} avaliações.`;
+  subtitleEl.textContent = `Arena One-Shot · ${models.length} modelos · ${artifactsCount} builds detetados · ${runs.length} avaliações.`;
 
   if (!challenges.length) {
     root.innerHTML = isLabLoaded()
@@ -1002,17 +1604,25 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         <div class="empty-state">
           <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
           <strong class="empty-state-title">A carregar AI Lab...</strong>
-          <p class="empty-state-desc">A preparar desafios, modelos e avaliações guardadas.</p>
+          <p class="empty-state-desc">A preparar Arena, desafios, modelos e avaliações guardadas.</p>
         </div>
       `;
     return;
   }
+
+  const timerRunning = Boolean(ui.timer?.running);
+  const elapsedSec = getLabTimerElapsedSec();
 
   const shell = document.createElement("div");
   shell.className = "lab-shell";
   shell.innerHTML = `
     <div class="lab-top-nav">
       <div class="lab-main-tabs" role="tablist" aria-label="Secções do AI Lab">
+        <button type="button" role="tab" class="lab-tab-btn${ui.tab === "arena" ? " active" : ""}" data-lab-tab="arena">
+          <svg class="icon"><use href="#i-grid"></use></svg>
+          <span>Arena</span>
+          <span class="lab-tab-count">${artifactsCount}</span>
+        </button>
         <button type="button" role="tab" class="lab-tab-btn${ui.tab === "rankings" ? " active" : ""}" data-lab-tab="rankings">
           <svg class="icon"><use href="#i-trophy"></use></svg>
           <span>Rankings</span>
@@ -1030,13 +1640,24 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       </div>
 
       <div class="lab-top-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no explorador de ficheiros">
+        <div class="lab-timer-widget${timerRunning ? " is-running" : ""}" title="Cronómetro de geração: o tempo é gravado automaticamente ao colar ou importar um build">
+          <span class="lab-timer-dot" aria-hidden="true"></span>
+          <strong id="labTimerDisplay">${formatClockMMSS(elapsedSec)}</strong>
+          <button type="button" class="lab-timer-btn" id="labTimerToggleBtn" title="${timerRunning ? "Pausar cronómetro" : "Iniciar cronómetro"}" aria-label="Iniciar ou pausar cronómetro">
+            <svg class="icon"><use href="${timerRunning ? "#i-pause" : "#i-play"}"></use></svg>
+          </button>
+          <button type="button" class="lab-timer-btn" id="labTimerResetBtn" title="Zerar cronómetro" aria-label="Zerar cronómetro">
+            <svg class="icon"><use href="#i-undo"></use></svg>
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-secondary btn-sm" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no Dolphin">
           <svg class="icon"><use href="#i-folder"></use></svg>
           <span>Pasta Desafios</span>
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="labNewRunBtn">
           <svg class="icon"><use href="#i-plus"></use></svg>
-          <span>Avaliar Modelo</span>
+          <span>Avaliar</span>
         </button>
         <button type="button" class="btn btn-secondary btn-sm" id="labNewModelBtn">
           <svg class="icon"><use href="#i-cpu"></use></svg>
@@ -1051,28 +1672,266 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       </div>
     </div>
 
+    <input type="file" id="labSlotFileInput" accept=".html,.htm,.py,text/html,text/x-python" hidden />
     <div class="lab-tab-body" id="labTabBody"></div>
   `;
 
   root.appendChild(shell);
   const bodyEl = shell.querySelector("#labTabBody");
+  const slotFileInput = shell.querySelector("#labSlotFileInput");
+  let pendingFileSlotKey = "";
 
-  if (ui.tab === "rankings") renderRankingsTab(lab, bodyEl);
+  if (ui.tab === "arena") renderArenaTab(lab, bodyEl);
+  else if (ui.tab === "rankings") renderRankingsTab(lab, bodyEl);
   else if (ui.tab === "compare") renderCompareTab(lab, bodyEl);
   else renderChallengesTab(lab, tools, bodyEl);
 
-  // Wire top-level navigation & action buttons
+  // Live 1s timer tick (lightweight DOM-only update)
+  if (timerRunning) {
+    const timerDisplay = shell.querySelector("#labTimerDisplay");
+    activeTimerInterval = setInterval(() => {
+      if (!timerDisplay.isConnected) {
+        cleanupAiLabView();
+        return;
+      }
+      timerDisplay.textContent = formatClockMMSS(getLabTimerElapsedSec());
+    }, 500);
+  }
+
+  // Top-level controls
   shell.querySelectorAll("[data-lab-tab]").forEach((btn) => {
     btn.addEventListener("click", () => updateLabUi({ tab: btn.dataset.labTab }));
   });
+  shell.querySelector("#labTimerToggleBtn").addEventListener("click", () => {
+    if (getLabState().ui.timer?.running) pauseLabTimer();
+    else startLabTimer();
+  });
+  shell.querySelector("#labTimerResetBtn").addEventListener("click", () => resetLabTimer());
   shell.querySelector("#labOpenDesafiosBtn").addEventListener("click", () => handlers.onOpenDesafiosFolder(""));
   shell.querySelector("#labNewRunBtn").addEventListener("click", () => handlers.onOpenRunModal({}));
   shell.querySelector("#labNewModelBtn").addEventListener("click", () => handlers.onOpenModelModal(null));
   shell.querySelector("#labExportBtn").addEventListener("click", handlers.onExportLab);
   shell.querySelector("#labImportBtn").addEventListener("click", handlers.onImportLab);
 
-  // Event delegation inside tab body
+  // Hidden file picker for empty Arena slots
+  slotFileInput.addEventListener("change", async () => {
+    const file = slotFileInput.files?.[0];
+    if (!file || !pendingFileSlotKey) return;
+    const { challengeId, modelId, effortId } = parseSlotKey(pendingFileSlotKey);
+    try {
+      const content = await file.text();
+      const dur = getLabTimerElapsedSec();
+      await saveLocalArtifact({
+        mode: "upload",
+        challengeId,
+        modelId,
+        effortId,
+        filename: file.name,
+        content,
+        durationSec: dur > 0 ? dur : null,
+      });
+      if (getLabState().ui.timer?.running) pauseLabTimer();
+      handlers.onToast(`Ficheiro "${file.name}" guardado na Arena!`);
+    } catch (err) {
+      handlers.onToast(err.message || "Falha ao carregar ficheiro.", "error");
+    } finally {
+      slotFileInput.value = "";
+      pendingFileSlotKey = "";
+    }
+  });
+
+  // Drag & Drop directly onto Arena cards
+  bodyEl.addEventListener("dragover", (e) => {
+    const card = e.target.closest("[data-drop-slot]");
+    if (!card) return;
+    e.preventDefault();
+    card.classList.add("is-drag-over");
+  });
+
+  bodyEl.addEventListener("dragleave", (e) => {
+    const card = e.target.closest("[data-drop-slot]");
+    if (card && !card.contains(e.relatedTarget)) {
+      card.classList.remove("is-drag-over");
+    }
+  });
+
+  bodyEl.addEventListener("drop", async (e) => {
+    const card = e.target.closest("[data-drop-slot]");
+    if (!card) return;
+    e.preventDefault();
+    card.classList.remove("is-drag-over");
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    const { challengeId, modelId, effortId } = parseSlotKey(card.dataset.dropSlot);
+    try {
+      const content = await file.text();
+      const dur = getLabTimerElapsedSec();
+      await saveLocalArtifact({
+        mode: "upload",
+        challengeId,
+        modelId,
+        effortId,
+        filename: file.name,
+        content,
+        durationSec: dur > 0 ? dur : null,
+      });
+      if (getLabState().ui.timer?.running) pauseLabTimer();
+      handlers.onToast(`"${file.name}" gravado diretamente no slot!`);
+    } catch (err) {
+      handlers.onToast(err.message || "Erro ao gravar ficheiro largado.", "error");
+    }
+  });
+
+  // Main click delegation inside tab body
   bodyEl.addEventListener("click", async (e) => {
+    if (e.target.closest('[data-stop-prop="1"]')) {
+      e.stopPropagation();
+      return;
+    }
+
+    // Arena controls
+    const arenaChBtn = e.target.closest("[data-arena-ch]");
+    if (arenaChBtn) {
+      updateLabUi({ arenaChallengeId: arenaChBtn.dataset.arenaCh, arenaCompareSlots: [] });
+      return;
+    }
+
+    const arenaEffBtn = e.target.closest("[data-arena-eff]");
+    if (arenaEffBtn) {
+      updateLabUi({ arenaEffortFilter: arenaEffBtn.dataset.arenaEff });
+      return;
+    }
+
+    if (e.target.closest("#arenaBlindToggleBtn")) {
+      toggleBlindMode();
+      handlers.onToast(
+        getLabState().ui.blindMode
+          ? "Modo Cego ativo: modelos mascarados para avaliação imparcial."
+          : "Modelos revelados!"
+      );
+      return;
+    }
+
+    if (e.target.closest("#arenaScanBtn")) {
+      const res = await scanLocalArtifacts();
+      handlers.onToast(
+        res ? "Pastas Desafios/ e ~/Downloads sincronizadas." : "Servidor local manage.py serve inativo.",
+        res ? "info" : "warn"
+      );
+      return;
+    }
+
+    if (e.target.closest("#arenaLaunchDuelBtn")) {
+      const slots = getLabState().ui.arenaCompareSlots || [];
+      if (slots.length === 2) {
+        openArenaDuelModal({
+          slotA: parseSlotKey(slots[0]),
+          slotB: parseSlotKey(slots[1]),
+          onToast: handlers.onToast,
+        });
+      }
+      return;
+    }
+
+    if (e.target.closest("#arenaClearDuelBtn")) {
+      updateLabUi({ arenaCompareSlots: [] });
+      return;
+    }
+
+    const duelToggleBtn = e.target.closest("[data-arena-duel-toggle]");
+    if (duelToggleBtn) {
+      e.stopPropagation();
+      toggleArenaCompareSlot(duelToggleBtn.dataset.arenaDuelToggle);
+      return;
+    }
+
+    const openStageBtn = e.target.closest("[data-arena-open-stage]");
+    if (openStageBtn) {
+      e.stopPropagation();
+      const slot = parseSlotKey(openStageBtn.dataset.arenaOpenStage);
+      openArenaStageModal({ ...slot, onToast: handlers.onToast });
+      return;
+    }
+
+    const pasteBtn = e.target.closest("[data-arena-paste]");
+    if (pasteBtn) {
+      e.stopPropagation();
+      const { challengeId, modelId, effortId } = parseSlotKey(pasteBtn.dataset.arenaPaste);
+      try {
+        const clipText = await navigator.clipboard.readText();
+        if (!clipText || !clipText.trim()) {
+          handlers.onToast("Clipboard vazio. Copia primeiro o código HTML/Python gerado pela IA.", "warn");
+          return;
+        }
+        const dur = getLabTimerElapsedSec();
+        const res = await saveLocalArtifact({
+          mode: "paste",
+          challengeId,
+          modelId,
+          effortId,
+          content: clipText,
+          durationSec: dur > 0 ? dur : null,
+        });
+        if (getLabState().ui.timer?.running) pauseLabTimer();
+        handlers.onToast(`Código guardado como ${res.savedAs} (${formatBytesCompact(res.bytes)})!`);
+      } catch (err) {
+        handlers.onToast(err.message || "Falha ao ler clipboard ou gravar ficheiro.", "error");
+      }
+      return;
+    }
+
+    const importDlBtn = e.target.closest("[data-arena-import-dl]");
+    if (importDlBtn) {
+      e.stopPropagation();
+      const { challengeId, modelId, effortId } = parseSlotKey(importDlBtn.dataset.arenaImportDl);
+      try {
+        const dur = getLabTimerElapsedSec();
+        const res = await saveLocalArtifact({
+          mode: "import-download",
+          challengeId,
+          modelId,
+          effortId,
+          durationSec: dur > 0 ? dur : null,
+        });
+        if (getLabState().ui.timer?.running) pauseLabTimer();
+        handlers.onToast(`Importado "${res.importedFrom}" -> ${res.savedAs}!`);
+      } catch (err) {
+        handlers.onToast(err.message || "Nenhum ficheiro recente em ~/Downloads.", "warn");
+      }
+      return;
+    }
+
+    const filePickBtn = e.target.closest("[data-arena-file-pick]");
+    if (filePickBtn) {
+      e.stopPropagation();
+      pendingFileSlotKey = filePickBtn.dataset.arenaFilePick;
+      slotFileInput.click();
+      return;
+    }
+
+    const runD3Btn = e.target.closest("[data-arena-run-d3]");
+    if (runD3Btn) {
+      e.stopPropagation();
+      const { modelId, effortId } = parseSlotKey(runD3Btn.dataset.arenaRunD3);
+      runD3Btn.disabled = true;
+      runD3Btn.innerHTML = '<svg class="icon"><use href="#i-refresh"></use></svg><span>A testar...</span>';
+      try {
+        const res = await runDesafio3Tests(modelId, effortId);
+        handlers.onToast(`Desafio 3: ${res.passedCount}/${res.totalCount} testes passaram (${res.durationMs}ms)!`);
+      } catch (err) {
+        handlers.onToast(err.message || "Erro ao correr testes Forensics.", "error");
+        runD3Btn.disabled = false;
+      }
+      return;
+    }
+
+    const openArenaChBtn = e.target.closest("[data-lab-open-arena-ch]");
+    if (openArenaChBtn) {
+      updateLabUi({ tab: "arena", arenaChallengeId: openArenaChBtn.dataset.labOpenArenaCh });
+      return;
+    }
+
+    // Rankings & General controls
     const scopeBtn = e.target.closest("[data-lab-scope]");
     if (scopeBtn) {
       updateLabUi({ rankingScope: scopeBtn.dataset.labScope });
@@ -1084,7 +1943,9 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       e.stopPropagation();
       handlers.onOpenRunModal({
         modelId: addRunBtn.dataset.labAddRun || undefined,
-        challengeId: addRunBtn.dataset.labCh || (ui.rankingScope !== "global" ? ui.rankingScope : undefined),
+        challengeId:
+          addRunBtn.dataset.labCh || (ui.rankingScope !== "global" ? ui.rankingScope : undefined),
+        effortId: addRunBtn.dataset.labEff || undefined,
       });
       return;
     }
@@ -1176,7 +2037,8 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     if (copyPromptBtn) {
       const ch = getLabState().challenges.find((c) => c.id === copyPromptBtn.dataset.labCopyPrompt);
       if (ch) {
-        await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} (${ch.shortName}) copiado.`);
+        startLabTimer({ challengeId: ch.id, label: ch.code, reset: true });
+        await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} copiado · Cronómetro iniciado!`);
       }
       return;
     }
@@ -1200,6 +2062,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       const plat = getPlatformMeta(st.platforms, st.ui.launchPlatformId);
       const tool = tools.find((t) => t.id === plat.toolId);
       if (ch && tool) {
+        startLabTimer({ challengeId: ch.id, label: ch.code, reset: true });
         await handlers.onCopyAndOpen(ch.prompt, tool, ch.code);
       }
     }
@@ -1216,7 +2079,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     }
   });
 
-  // Persist open <details> sub-menus across refresh (toggle does not bubble -> capture=true)
+  // Persist open <details>
   bodyEl.addEventListener(
     "toggle",
     (e) => {
@@ -1228,7 +2091,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     true
   );
 
-  // Select & checklist change handlers
+  // Selects & checkboxes
   bodyEl.addEventListener("change", (e) => {
     const checkKey = e.target?.dataset?.labCheck;
     if (checkKey) {
@@ -1236,7 +2099,10 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       return;
     }
     const id = e.target.id;
-    if (id === "labProviderFilter") updateLabUi({ providerFilter: e.target.value });
+    if (id === "arenaProviderFilter") updateLabUi({ arenaProviderFilter: e.target.value });
+    else if (id === "arenaOnlyFilesToggle") updateLabUi({ arenaOnlyWithFiles: e.target.checked });
+    else if (id === "arenaScoreboardSort") updateLabUi({ arenaScoreboardSort: e.target.value });
+    else if (id === "labProviderFilter") updateLabUi({ providerFilter: e.target.value });
     else if (id === "labPlatformFilter") updateLabUi({ platformFilter: e.target.value });
     else if (id === "labGlobalSort") updateLabUi({ globalSort: e.target.value });
     else if (id === "labEffortModelSelect") updateLabUi({ compareEffortModelId: e.target.value });

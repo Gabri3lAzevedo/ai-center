@@ -85,7 +85,8 @@ import {
 import { renderWorkspacesView } from "./views/workspacesView.js";
 import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
 import { renderBlueprintView } from "./views/blueprintView.js";
-import { renderAiLabView } from "./views/ailabView.js";
+import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
+import { isArenaStageOpen, closeArenaStage } from "./views/ailabStage.js";
 import {
   initLab,
   subscribeLab,
@@ -98,6 +99,8 @@ import {
   importLabJson,
   downloadChallengeAttachment,
   openDesafiosFolder,
+  toggleBlindMode,
+  getLabTimerElapsedSec,
 } from "./ailab.js";
 import {
   initBlueprint,
@@ -412,6 +415,7 @@ function renderContentOnly({ animate = false } = {}) {
   syncTopbarPrimaryAction(currentView);
   syncClearFiltersButton();
   cleanupToolsView();
+  cleanupAiLabView();
 
   root.innerHTML = "";
   root.classList.remove("view-enter");
@@ -472,11 +476,14 @@ function renderContentOnly({ animate = false } = {}) {
       subtitleEl,
       tools,
       handlers: {
-        onOpenRunModal: ({ modelId, challengeId, run } = {}) => {
+        onOpenRunModal: ({ modelId, challengeId, effortId, run } = {}) => {
+          const timerSec = getLabTimerElapsedSec();
           openLabRunModal({
             labState: getLabState(),
             modelId,
             challengeId,
+            effortId,
+            durationSec: !run && timerSec > 0 ? timerSec : null,
             run,
             onSave: (payload) => upsertLabRun(payload),
           });
@@ -732,6 +739,25 @@ function buildPaletteItems(query) {
             : "A invocar aicenter://desafios (caminho copiado)."
         );
         if (res.mode !== "local-api") await copyText(res.path);
+      },
+    },
+    {
+      title: "Abrir Arena de Previews (AI Lab)",
+      subtitle: "Matriz Modelo × Effort com previews ao vivo, colar código e Duelo 50/50",
+      search: "ai lab arena previews clearbench duelo matriz effort",
+      run: () => {
+        updateLabUi({ tab: "arena" }, { silent: true });
+        setCurrentView("ailab");
+      },
+    },
+    {
+      title: "Alternar Modo Cego (AI Lab)",
+      subtitle: "Esconde ou revela nomes dos modelos na Arena para avaliar sem viés",
+      search: "ai lab modo cego blind mode revelar esconder modelos",
+      run: () => {
+        toggleBlindMode();
+        updateLabUi({ tab: "arena" }, { silent: true });
+        setCurrentView("ailab");
       },
     },
     {
@@ -1235,6 +1261,10 @@ async function bootstrap() {
   initShortcuts({
     onOpenPalette: openCmdPalette,
     onCloseModals: () => {
+      if (isArenaStageOpen()) {
+        closeArenaStage();
+        return;
+      }
       closeCmdPalette();
       closeEditorModal();
       setMobileSidebar(false);
@@ -1244,7 +1274,7 @@ async function bootstrap() {
       const tool = idx >= 0 ? getState().tools[idx] : null;
       if (tool) handleOpenTool(tool, false);
     },
-    isModalOpen: isAnyModalOpen,
+    isModalOpen: () => isAnyModalOpen() || isArenaStageOpen(),
   });
 
   subscribeBlueprint((bp) => {

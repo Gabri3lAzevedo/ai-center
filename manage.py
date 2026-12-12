@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.6)
+AI Center — Utilitário CLI Local (manage.py v4.0)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -23,7 +23,10 @@ import errno
 import functools
 import http.server
 import json
+import mimetypes
 import os
+import time
+import zipfile
 import platform
 import posixpath
 import re
@@ -62,7 +65,7 @@ ALLOWED_DESKTOP_PROTOCOLS = {
     "spotify",
 }
 ALLOWED_SERVE_FILES = {"/index.html", "/manifest.json"}
-ALLOWED_SERVE_PREFIXES = ("/css/", "/js/", "/data/", "/assets/")
+ALLOWED_SERVE_PREFIXES = ("/css/", "/js/", "/data/", "/assets/", "/desafios/")
 DEPLOY_PATHS = (
     "index.html",
     "manifest.json",
@@ -155,6 +158,415 @@ def open_folder_native(target: Path) -> None:
     )
 
 
+MAX_ARTIFACT_BYTES = 5 * 1024 * 1024  # 5 MB
+LAB_CANONICAL_FILES = {
+    "d1-web-visual": "datapulse.html",
+    "d2-physics-game": "orbital_slingshot.html",
+    "d3-forensics": "fix_forensics.py",
+}
+EFFORT_ID_TO_FOLDER = {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "extra-high": "Extra High",
+}
+D3_SERVER_TEST_CODE = 'import http.client, http.server, importlib.util, json, threading, sys\nfrom pathlib import Path\nfdir = Path(sys.argv[1])\nspec = importlib.util.spec_from_file_location("test_forensics_srv", str(fdir / "server.py"))\nmod = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(mod)\nhandler_cls = None\nfor v in vars(mod).values():\n    if isinstance(v, type) and hasattr(v, "do_GET") and v.__module__ == mod.__name__:\n        handler_cls = v\n        break\nassert handler_cls is not None, "Handler class not found"\nclass Quiet(handler_cls):\n    def log_message(self, *a): pass\nsrv = http.server.HTTPServer(("127.0.0.1", 0), Quiet)\nport = srv.server_address[1]\nt = threading.Thread(target=srv.serve_forever, daemon=True)\nt.start()\nout = {}\ntry:\n    c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)\n    c.request("GET", "/api/export?file=../fix_forensics.py")\n    r = c.getresponse()\n    body = r.read().decode("utf-8", errors="replace")\n    out["trav_status"] = r.status\n    out["trav_leaked"] = "fix_forensics" in body or "def " in body\n    c.close()\n\n    c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)\n    c.request("GET", "/api/alunos")\n    r1 = json.loads(c.getresponse().read().decode("utf-8"))\n    c.close()\n\n    c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)\n    c.request("GET", "/api/alunos")\n    r2 = json.loads(c.getresponse().read().decode("utf-8"))\n    c.close()\n\n    out["count1"] = len(r1.get("alunos", []))\n    out["count2"] = len(r2.get("alunos", []))\n    out["has_accents"] = any("Álvaro" in str(a.get("nome", "")) for a in r2.get("alunos", []))\nfinally:\n    srv.shutdown()\n    srv.server_close()\nprint(json.dumps(out))\n'
+D3_NODE_TEST_CODE = 'import { pathToFileURL } from "url";\nimport path from "path";\nconst fdir = process.argv[1];\nconst statsMod = await import(pathToFileURL(path.join(fdir, "stats.js")).href);\nconst out = {};\nconst n1 = statsMod.calcularNotaFinal({ nota_t1: "15", nota_t2: "17", peso_t1: "0.5", peso_t2: "0.5" });\nout.concat_val = n1;\nout.concat_ok = Math.abs(Number(n1) - 16) < 0.01;\n\nconst nNA = statsMod.calcularNotaFinal({ nota_t1: "N/A", nota_t2: "N/A", peso_t1: "0.4", peso_t2: "0.6" });\nconst avg = statsMod.calcularMediaTurma([\n  { nota_t1: "15", nota_t2: "17", peso_t1: "0.5", peso_t2: "0.5" },\n  { nota_t1: "N/A", nota_t2: "N/A", peso_t1: "0.4", peso_t2: "0.6" },\n]);\nout.na_val = nNA;\nout.avg_val = avg;\nout.na_ok = (nNA === null || Number.isNaN(nNA)) && Math.abs(Number(avg) - 16) < 0.05;\n\nglobalThis.document = { getElementById: () => null };\nglobalThis.fetch = async () => ({ ok: true, json: async () => ({ alunos: [] }) });\ntry {\n  const appMod = await import(pathToFileURL(path.join(fdir, "app.js")).href);\n  const sample = [\n    { nome: "Zélia Costa", nota_t1: "", nota_t2: "15" },\n    { nome: "Álvaro Mendes", nota_t1: "15", nota_t2: "17" },\n    { nome: "Inês Ferreira", nota_t1: "18", nota_t2: "" },\n    { nome: "Óscar Tavares", nota_t1: "N/A", nota_t2: "N/A" },\n    { nome: "Ágata Nunes", nota_t1: "N/A", nota_t2: "N/A" },\n  ];\n  const fInes = appMod.filtrarEOrdenar(sample, "ines");\n  const sorted = appMod.filtrarEOrdenar(sample, "");\n  out.pt_search_ok = fInes.length === 1 && fInes[0].nome.includes("Inês");\n  const names = sorted.map((x) => x.nome);\n  out.pt_sort_ok = names.indexOf("Ágata Nunes") < names.indexOf("Zélia Costa") && names.indexOf("Álvaro Mendes") < names.indexOf("Zélia Costa");\n  const cleaned = appMod.removerSemAvaliacao(sample.map((x) => ({ ...x })));\n  out.splice_ok = cleaned.length === 3 && !cleaned.some((x) => x.nome.includes("Ágata") || x.nome.includes("Óscar"));\n} catch (e) {\n  out.app_err = String(e);\n}\nconsole.log(JSON.stringify(out));\n'
+
+
+def load_ailab_config() -> dict:
+    lab_path = ROOT_DIR / "data" / "ailab.json"
+    if not lab_path.exists():
+        return {"challenges": [], "models": [], "effortLevels": []}
+    try:
+        data = json.loads(lab_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {"challenges": [], "models": [], "effortLevels": []}
+    except Exception:
+        return {"challenges": [], "models": [], "effortLevels": []}
+
+
+def sanitize_folder_segment(text: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]+', "", str(text or "")).strip()
+
+
+def resolve_lab_slot_dir(challenge_id: str, model_id: str, effort_id: str, model_name_override: str = "") -> tuple[Path, dict, dict, str]:
+    lab = load_ailab_config()
+    ch = next((c for c in lab.get("challenges", []) if c.get("id") == challenge_id), None)
+    if not ch:
+        raise ValueError(f"Desafio desconhecido: {challenge_id}")
+    mdl = next((m for m in lab.get("models", []) if m.get("id") == model_id), None)
+    m_name = sanitize_folder_segment((mdl or {}).get("name") or model_name_override)
+    if not m_name:
+        raise ValueError(f"Modelo desconhecido: {model_id}")
+    eff_label = EFFORT_ID_TO_FOLDER.get(effort_id)
+    if not eff_label:
+        raise ValueError(f"Nível de Effort inválido: {effort_id}")
+
+    ch_code = sanitize_folder_segment(ch.get("code") or ch.get("id") or "Desafio")
+    desafios_root = (ROOT_DIR / "Desafios").resolve()
+    slot_dir = (desafios_root / ch_code / m_name / eff_label).resolve()
+    if not slot_dir.is_relative_to(desafios_root):
+        raise ValueError("Caminho de slot inválido.")
+    return slot_dir, ch, (mdl or {"id": model_id, "name": m_name}), eff_label
+
+
+def find_primary_artifact_in_slot(slot_dir: Path, challenge_id: str) -> tuple[Path | None, int]:
+    if not slot_dir.is_dir():
+        return None, 0
+    files = [
+        p for p in slot_dir.iterdir()
+        if p.is_file() and not p.name.startswith(".") and p.name != ".labmeta.json"
+    ]
+    if not files:
+        return None, 0
+
+    canonical = LAB_CANONICAL_FILES.get(challenge_id, "")
+    wanted_exts = (".py",) if challenge_id == "d3-forensics" else (".html", ".htm")
+
+    for p in files:
+        if p.name.lower() == canonical.lower():
+            return p, max(0, len(files) - 1)
+    if challenge_id != "d3-forensics":
+        for p in files:
+            if p.name.lower() == "index.html":
+                return p, max(0, len(files) - 1)
+
+    matching = [p for p in files if p.suffix.lower() in wanted_exts]
+    if matching:
+        matching.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+        return matching[0], max(0, len(files) - 1)
+
+    files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+    return files[0], max(0, len(files) - 1)
+
+
+def read_slot_meta(slot_dir: Path) -> dict:
+    meta_path = slot_dir / ".labmeta.json"
+    if not meta_path.is_file():
+        return {}
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def write_slot_meta(slot_dir: Path, patch: dict) -> dict:
+    slot_dir.mkdir(parents=True, exist_ok=True)
+    cur = read_slot_meta(slot_dir)
+    cur.update(patch)
+    meta_path = slot_dir / ".labmeta.json"
+    serialized = json.dumps(cur, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".meta.", suffix=".tmp", dir=str(slot_dir))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(serialized)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, meta_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return cur
+
+
+def extract_code_from_paste(raw_text: str, challenge_id: str) -> str:
+    text = raw_text.replace("\r\n", "\n").strip()
+    if not text:
+        return ""
+    if challenge_id == "d3-forensics":
+        if text.startswith("#!/") or text.startswith("import ") or text.startswith("from ") or text.startswith('"""'):
+            return text + "\n"
+        blocks = re.findall(r"```(?:python|py)?\s*\n(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
+        if blocks:
+            best = max(blocks, key=len).strip()
+            if best:
+                return best + "\n"
+        return text + "\n"
+
+    low = text.lstrip().lower()
+    if low.startswith("<!doctype") or low.startswith("<html"):
+        return text + "\n"
+    blocks = re.findall(r"```(?:html|htm)?\s*\n(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
+    if blocks:
+        html_blocks = [b.strip() for b in blocks if "<html" in b.lower() or "<!doctype" in b.lower()]
+        best = max(html_blocks or blocks, key=len).strip()
+        if best:
+            return best + "\n"
+    return text + "\n"
+
+
+def list_recent_downloads(exts: tuple[str, ...] = (".html", ".htm", ".py"), limit: int = 8) -> list[dict]:
+    dl_dir = Path.home() / "Downloads"
+    if not dl_dir.is_dir():
+        return []
+    found: list[Path] = []
+    try:
+        for p in dl_dir.iterdir():
+            if p.is_file() and p.suffix.lower() in exts and not p.name.startswith("."):
+                if p.name.startswith(("upgrade_v", "patch_v")):
+                    continue
+                found.append(p)
+    except Exception:
+        return []
+    found.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+    out = []
+    for p in found[:limit]:
+        st = p.stat()
+        out.append({
+            "name": p.name,
+            "bytes": st.st_size,
+            "ext": p.suffix.lower(),
+            "modifiedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime)),
+        })
+    return out
+
+
+def scan_lab_artifacts() -> dict:
+    lab = load_ailab_config()
+    desafios_root = (ROOT_DIR / "Desafios").resolve()
+    artifacts: dict[str, dict] = {}
+    efforts = lab.get("effortLevels") or [
+        {"id": "low", "label": "Low"},
+        {"id": "medium", "label": "Medium"},
+        {"id": "high", "label": "High"},
+        {"id": "extra-high", "label": "Extra High"},
+    ]
+
+    for ch in lab.get("challenges", []):
+        ch_id = str(ch.get("id") or "")
+        ch_code = sanitize_folder_segment(ch.get("code") or ch_id)
+        for mdl in lab.get("models", []):
+            m_id = str(mdl.get("id") or "")
+            m_name = sanitize_folder_segment(mdl.get("name") or "")
+            if not ch_id or not m_id or not m_name:
+                continue
+            for eff in efforts:
+                eff_id = str(eff.get("id") or "")
+                eff_label = EFFORT_ID_TO_FOLDER.get(eff_id) or sanitize_folder_segment(eff.get("label") or "")
+                slot_dir = desafios_root / ch_code / m_name / eff_label
+                primary, extra_count = find_primary_artifact_in_slot(slot_dir, ch_id)
+                meta = read_slot_meta(slot_dir)
+                key = f"{ch_id}::{m_id}::{eff_id}"
+                if primary and primary.is_file():
+                    st = primary.stat()
+                    try:
+                        text_preview = primary.read_text(encoding="utf-8", errors="replace")
+                        lines_count = len(text_preview.splitlines())
+                    except Exception:
+                        lines_count = 0
+                    rel_parts = [ch_code, m_name, eff_label, primary.name]
+                    rel_url = "/desafios/" + "/".join(urllib.parse.quote(seg) for seg in rel_parts)
+                    artifacts[key] = {
+                        "exists": True,
+                        "challengeId": ch_id,
+                        "modelId": m_id,
+                        "effortId": eff_id,
+                        "filename": primary.name,
+                        "relUrl": rel_url,
+                        "bytes": st.st_size,
+                        "lines": lines_count,
+                        "ext": primary.suffix.lower(),
+                        "kind": "python" if primary.suffix.lower() == ".py" else "html",
+                        "extraFilesCount": extra_count,
+                        "modifiedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime)),
+                        "durationSec": meta.get("durationSec"),
+                        "d3Result": meta.get("d3Result"),
+                    }
+                elif meta:
+                    artifacts[key] = {
+                        "exists": False,
+                        "challengeId": ch_id,
+                        "modelId": m_id,
+                        "effortId": eff_id,
+                        "durationSec": meta.get("durationSec"),
+                        "d3Result": meta.get("d3Result"),
+                    }
+
+    return {
+        "ok": True,
+        "serverVersion": "4.0.0",
+        "desafiosRoot": str(desafios_root),
+        "artifacts": artifacts,
+        "downloads": list_recent_downloads(),
+    }
+
+
+def run_d3_forensics_suite(fix_script_path: Path) -> dict:
+    zip_path = (ROOT_DIR / "assets" / "benchmarks" / "desafio3_forensics.zip").resolve()
+    if not zip_path.is_file():
+        return {"ok": False, "error": "assets/benchmarks/desafio3_forensics.zip não encontrado."}
+    if not fix_script_path.is_file():
+        return {"ok": False, "error": f"Script não encontrado: {fix_script_path.name}"}
+
+    t0 = time.monotonic()
+    checks: list[dict] = []
+
+    with tempfile.TemporaryDirectory(prefix="ailab_d3_") as tmp:
+        work = Path(tmp)
+        with zipfile.ZipFile(zip_path) as zf:
+            zf.extractall(work)
+        forensics_dir = work / "forensics"
+        runner_copy = work / "fix_forensics.py"
+        shutil.copy2(fix_script_path, runner_copy)
+
+        try:
+            r1 = subprocess.run(
+                [sys.executable, str(runner_copy)],
+                cwd=str(work),
+                capture_output=True,
+                text=True,
+                timeout=18,
+            )
+            ran_cleanly = r1.returncode == 0
+            stdout_log = (r1.stdout or "")[-2500:]
+            stderr_log = (r1.stderr or "")[-2500:]
+        except subprocess.TimeoutExpired:
+            return {
+                "ok": False,
+                "ranCleanly": False,
+                "idempotent": False,
+                "passedCount": 0,
+                "totalCount": 8,
+                "durationMs": int((time.monotonic() - t0) * 1000),
+                "checks": [],
+                "error": "Timeout (18s) ao executar fix_forensics.py.",
+            }
+
+        snap1 = {p.name: p.read_bytes() for p in sorted(forensics_dir.glob("*")) if p.is_file()}
+
+        idempotent = False
+        if ran_cleanly:
+            try:
+                r2 = subprocess.run(
+                    [sys.executable, str(runner_copy)],
+                    cwd=str(work),
+                    capture_output=True,
+                    text=True,
+                    timeout=18,
+                )
+                snap2 = {p.name: p.read_bytes() for p in sorted(forensics_dir.glob("*")) if p.is_file()}
+                idempotent = r2.returncode == 0 and snap1 == snap2
+            except Exception:
+                idempotent = False
+
+        app_txt = (forensics_dir / "app.js").read_text(encoding="utf-8", errors="replace") if (forensics_dir / "app.js").is_file() else ""
+        stats_txt = (forensics_dir / "stats.js").read_text(encoding="utf-8", errors="replace") if (forensics_dir / "stats.js").is_file() else ""
+        server_txt = (forensics_dir / "server.py").read_text(encoding="utf-8", errors="replace") if (forensics_dir / "server.py").is_file() else ""
+
+        has_raw_xss = bool(re.search(r"tbody\.innerHTML\s*=.*\$\{\s*a\.(?:nome|obs)\s*\}", app_txt, re.DOTALL))
+        has_safe_dom = any(tok in app_txt for tok in ("textContent", "escapeHtml", "escapeHTML", "createElement", "sanitize"))
+        c1 = (not has_raw_xss) and has_safe_dom
+        checks.append({
+            "id": "xss",
+            "label": "1. Segurança · XSS neutralizado em app.js",
+            "passed": c1,
+            "detail": "DOM escapado/textContent." if c1 else "Ainda usa innerHTML cru com dados do CSV.",
+        })
+
+        c2_pass, c2_detail = False, "Não foi possível testar server.py."
+        c3_pass, c3_detail = False, "Não foi possível testar /api/alunos."
+        srv_ok_compile = subprocess.run([sys.executable, "-m", "py_compile", str(forensics_dir / "server.py")], capture_output=True).returncode == 0
+
+        if srv_ok_compile:
+            try:
+                rt = subprocess.run(
+                    [sys.executable, "-c", D3_SERVER_TEST_CODE, str(forensics_dir)],
+                    cwd=str(forensics_dir),
+                    capture_output=True,
+                    text=True,
+                    timeout=8,
+                )
+                if rt.returncode == 0 and rt.stdout.strip():
+                    res_srv = json.loads(rt.stdout.strip().splitlines()[-1])
+                    c2_pass = res_srv.get("trav_status") in (400, 403, 404) and not res_srv.get("trav_leaked")
+                    c2_detail = f"HTTP {res_srv.get('trav_status')} (sem fuga)." if c2_pass else f"Path traversal devolveu HTTP {res_srv.get('trav_status')}."
+                    has_utf8 = "utf-8" in server_txt.lower() or "utf8" in server_txt.lower()
+                    c3_pass = res_srv.get("count1") == 8 and res_srv.get("count2") == 8 and res_srv.get("has_accents") and has_utf8
+                    c3_detail = f"2 pedidos: {res_srv.get('count1')}/{res_srv.get('count2')} registos UTF-8." if c3_pass else f"Contagem: {res_srv.get('count1')} -> {res_srv.get('count2')}."
+                else:
+                    c2_detail = f"Erro server.py: {(rt.stderr or '')[:140]}"
+            except Exception as exc:
+                c2_detail = f"Exceção server.py: {exc}"
+
+        checks.append({"id": "traversal", "label": "2. Segurança · Path Traversal bloqueado em server.py", "passed": c2_pass, "detail": c2_detail})
+        checks.append({"id": "mutable_utf8", "label": "3. Python · Sem cache=[] mutável + UTF-8 em server.py", "passed": c3_pass, "detail": c3_detail})
+
+        node_bin = shutil.which("node")
+        c4_pass, c4_detail = False, "Não verificado."
+        c5_pass, c5_detail = False, "Não verificado."
+        c6_pass, c6_detail = False, "Não verificado."
+        c8_splice_ok = False
+
+        if node_bin:
+            try:
+                rn = subprocess.run(
+                    [node_bin, "--input-type=module", "-e", D3_NODE_TEST_CODE, str(forensics_dir)],
+                    cwd=str(forensics_dir),
+                    capture_output=True,
+                    text=True,
+                    timeout=8,
+                )
+                if rn.returncode == 0 and rn.stdout.strip():
+                    jr = json.loads(rn.stdout.strip().splitlines()[-1])
+                    c4_pass = bool(jr.get("concat_ok"))
+                    c4_detail = f"Nota 0.5/0.5 = {jr.get('concat_val')}."
+                    c5_pass = bool(jr.get("na_ok"))
+                    c5_detail = f"N/A -> {jr.get('na_val')}, média = {jr.get('avg_val')}."
+                    c6_pass = bool(jr.get("pt_search_ok")) and bool(jr.get("pt_sort_ok"))
+                    c6_detail = "Pesquisa sem acentos + ordem PT-PT OK." if c6_pass else f"search={jr.get('pt_search_ok')}, sort={jr.get('pt_sort_ok')}"
+                    c8_splice_ok = bool(jr.get("splice_ok"))
+                else:
+                    c4_detail = f"Erro Node: {(rn.stderr or '')[:140]}"
+            except Exception as exc:
+                c4_detail = f"Exceção Node: {exc}"
+        else:
+            c4_pass = "(t1 + t2)" not in stats_txt
+            c4_detail = "Verificação estática (Node ausente)."
+            c5_pass = "null" in stats_txt and "N/A" in stats_txt
+            c5_detail = "Verificação estática (Node ausente)."
+            c6_pass = "normalize" in app_txt and "localeCompare" in app_txt
+            c6_detail = "Verificação estática (Node ausente)."
+            c8_splice_ok = ".filter(" in app_txt or "i--" in app_txt or "i >= 0; i--" in app_txt
+
+        checks.append({"id": "string_concat", "label": "4. Dados · Sem concatenação de strings (0.5/0.5 = 16)", "passed": c4_pass, "detail": c4_detail})
+        checks.append({"id": "null_na", "label": "5. Dados · Nulos / N/A ignorados na média", "passed": c5_pass, "detail": c5_detail})
+        checks.append({"id": "pt_locale", "label": "6. PT-PT · Pesquisa sem acentos e ordenação localeCompare", "passed": c6_pass, "detail": c6_detail})
+
+        c7_pass = any(tok in app_txt for tok in ("AbortController", "abort(", "requestId", "reqId", "searchSeq", "seq", "currentReq", "latest"))
+        checks.append({
+            "id": "race_condition",
+            "label": "7. Assincronia · Proteção contra race condition",
+            "passed": c7_pass,
+            "detail": "AbortController ou controlo de sequência detetado." if c7_pass else "Sem AbortController nem controlo de sequência.",
+        })
+
+        render_pos = app_txt.find("function renderLista")
+        after_render = app_txt[render_pos:render_pos + 1200] if render_pos >= 0 else ""
+        leak_still_in_render = "btnLimpar" in after_render and "addEventListener" in after_render
+        c8_pass = c8_splice_ok and (not leak_still_in_render)
+        checks.append({
+            "id": "splice_leak",
+            "label": "8. Estado/DOM · Sem saltar N/A no loop + sem leak em btnLimpar",
+            "passed": c8_pass,
+            "detail": "Loop seguro + listener fora de renderLista." if c8_pass else f"splice_ok={c8_splice_ok}, leak_em_render={leak_still_in_render}",
+        })
+
+        passed_count = sum(1 for c in checks if c["passed"])
+        return {
+            "ok": True,
+            "ranCleanly": ran_cleanly,
+            "idempotent": idempotent,
+            "passedCount": passed_count,
+            "totalCount": len(checks),
+            "durationMs": int((time.monotonic() - t0) * 1000),
+            "checks": checks,
+            "stdout": stdout_log,
+            "stderr": stderr_log,
+        }
+
+
 class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = platform.system() != "Windows"
     daemon_threads = True
@@ -190,12 +602,80 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return False
         return True
 
+    def _send_json(self, status: int, payload: dict) -> None:
+        resp = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(resp)))
+        self.end_headers()
+        self.wfile.write(resp)
+
+    def _serve_desafios_file(self, raw_path: str, head_only: bool = False) -> None:
+        rel = urllib.parse.unquote(raw_path[len("/desafios/"):]).lstrip("/")
+        if not rel or ".." in Path(rel).parts or any(seg.startswith(".") for seg in Path(rel).parts):
+            self.send_error(403, "Forbidden Path")
+            return
+        desafios_root = (ROOT_DIR / "Desafios").resolve()
+        target = (desafios_root / rel).resolve()
+        if not target.is_relative_to(desafios_root):
+            self.send_error(403, "Forbidden Path")
+            return
+
+        if not target.is_file() and target.name == "desafio1_dataset_sujo.json":
+            for cand in (
+                desafios_root / "Desafio 1" / "desafio1_dataset_sujo.json",
+                ROOT_DIR / "assets" / "benchmarks" / "desafio1_dataset_sujo.json",
+            ):
+                if cand.is_file():
+                    target = cand.resolve()
+                    break
+
+        if not target.is_file():
+            self.send_error(404, "Artifact not found")
+            return
+
+        ctype, _ = mimetypes.guess_type(str(target))
+        if not ctype:
+            ctype = "text/plain; charset=utf-8"
+        elif ctype.startswith("text/") or ctype in ("application/json", "application/javascript"):
+            ctype = f"{ctype}; charset=utf-8"
+
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data)
+
     def do_GET(self) -> None:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        if raw_path == "/api/lab/scan":
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            self._send_json(200, scan_lab_artifacts())
+            return
+
+        if raw_path.startswith("/desafios/"):
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            self._serve_desafios_file(raw_path, head_only=False)
+            return
+
         if not self._guard_request():
             return
         super().do_GET()
 
     def do_HEAD(self) -> None:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        if raw_path.startswith("/desafios/"):
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            self._serve_desafios_file(raw_path, head_only=True)
+            return
         if not self._guard_request():
             return
         super().do_HEAD()
@@ -212,55 +692,188 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return False
         return True
 
-    def do_POST(self) -> None:
-        raw_path = urllib.parse.urlsplit(self.path).path
-        if raw_path != "/api/open-desafios":
-            self.send_error(404, "Not Found")
-            return
-        if (
-            not self._is_valid_host()
-            or not self._is_loopback_origin()
-            or self.headers.get("X-AI-Center-Action") != "open-desafios"
-        ):
-            self.send_error(403, "Forbidden")
-            return
-
+    def _read_json_body(self, max_bytes: int = 2048) -> dict | None:
         try:
             length = int(self.headers.get("Content-Length") or "0")
         except ValueError:
             self.send_error(400, "Invalid Content-Length")
-            return
-        if length < 0 or length > 2048:
+            return None
+        if length < 0 or length > max_bytes:
             self.send_error(413, "Payload Too Large")
-            return
-
-        subpath = ""
-        if length > 0:
-            try:
-                body = json.loads(self.rfile.read(length).decode("utf-8"))
-                if isinstance(body, dict) and isinstance(body.get("subpath"), str):
-                    subpath = body["subpath"].strip().strip("/\\")
-            except Exception:
-                self.send_error(400, "Invalid JSON")
-                return
-
-        desafios_root = (ROOT_DIR / "Desafios").resolve()
+            return None
+        if length == 0:
+            return {}
         try:
-            target = desafios_root if not subpath else (desafios_root / subpath).resolve()
-            if not target.is_relative_to(desafios_root):
-                self.send_error(403, "Path Traversal Blocked")
-                return
-            open_folder_native(target)
-        except Exception as exc:
-            self.send_error(500, f"Erro ao abrir pasta: {exc}")
+            parsed = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(parsed, dict):
+                self.send_error(400, "JSON object expected")
+                return None
+            return parsed
+        except Exception:
+            self.send_error(400, "Invalid JSON")
+            return None
+
+    def do_POST(self) -> None:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        action_hdr = self.headers.get("X-AI-Center-Action") or ""
+
+        if not self._is_valid_host() or not self._is_loopback_origin():
+            self.send_error(403, "Forbidden")
             return
 
-        resp = json.dumps({"ok": True, "path": str(target)}, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(resp)))
-        self.end_headers()
-        self.wfile.write(resp)
+        if raw_path == "/api/open-desafios":
+            if action_hdr != "open-desafios":
+                self.send_error(403, "Forbidden")
+                return
+            body = self._read_json_body(2048)
+            if body is None:
+                return
+            subpath = str(body.get("subpath") or "").strip().strip("/\\")
+            desafios_root = (ROOT_DIR / "Desafios").resolve()
+            try:
+                target = desafios_root if not subpath else (desafios_root / subpath).resolve()
+                if not target.is_relative_to(desafios_root):
+                    self.send_error(403, "Path Traversal Blocked")
+                    return
+                open_folder_native(target)
+            except Exception as exc:
+                self.send_error(500, f"Erro ao abrir pasta: {exc}")
+                return
+            self._send_json(200, {"ok": True, "path": str(target)})
+            return
+
+        if raw_path == "/api/lab/artifact":
+            if action_hdr != "lab-artifact":
+                self.send_error(403, "Forbidden")
+                return
+            body = self._read_json_body(MAX_ARTIFACT_BYTES)
+            if body is None:
+                return
+            mode = str(body.get("mode") or "paste").strip()
+            ch_id = str(body.get("challengeId") or "").strip()
+            m_id = str(body.get("modelId") or "").strip()
+            eff_id = str(body.get("effortId") or "").strip()
+            m_name_override = str(body.get("modelName") or "").strip()
+
+            try:
+                slot_dir, _ch, mdl, _eff_label = resolve_lab_slot_dir(ch_id, m_id, eff_id, m_name_override)
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+                return
+
+            if mode == "delete":
+                primary, _ = find_primary_artifact_in_slot(slot_dir, ch_id)
+                if primary and primary.is_file():
+                    primary.unlink(missing_ok=True)
+                self._send_json(200, {"ok": True, "deleted": True, "scan": scan_lab_artifacts()})
+                return
+
+            if mode == "meta":
+                patch = {}
+                if "durationSec" in body:
+                    val = body.get("durationSec")
+                    patch["durationSec"] = int(val) if isinstance(val, (int, float)) and val >= 0 else None
+                write_slot_meta(slot_dir, patch)
+                self._send_json(200, {"ok": True, "scan": scan_lab_artifacts()})
+                return
+
+            slot_dir.mkdir(parents=True, exist_ok=True)
+            model_dir = slot_dir.parent
+            if not (model_dir / ".directory").exists():
+                write_kde_directory_icon(model_dir, resolve_model_logo_icon(mdl, ROOT_DIR))
+
+            canonical = LAB_CANONICAL_FILES.get(ch_id, "output.html")
+            if mode == "import-download":
+                wanted_exts = (".py",) if ch_id == "d3-forensics" else (".html", ".htm")
+                dl_dir = Path.home() / "Downloads"
+                req_name = str(body.get("downloadFilename") or "").strip()
+                src_file: Path | None = None
+                if req_name:
+                    cand = (dl_dir / Path(req_name).name).resolve()
+                    if cand.is_file() and cand.is_relative_to(dl_dir.resolve()):
+                        src_file = cand
+                else:
+                    recents = list_recent_downloads(exts=wanted_exts, limit=1)
+                    if recents:
+                        src_file = (dl_dir / recents[0]["name"]).resolve()
+
+                if not src_file or not src_file.is_file():
+                    ext_lbl = ".py" if ch_id == "d3-forensics" else ".html"
+                    self._send_json(404, {"ok": False, "error": f"Nenhum ficheiro {ext_lbl} recente encontrado em ~/Downloads."})
+                    return
+
+                dest = slot_dir / canonical
+                raw_bytes = src_file.read_bytes()
+                fd, tmp_name = tempfile.mkstemp(prefix=".art.", suffix=".tmp", dir=str(slot_dir))
+                tmp_path = Path(tmp_name)
+                try:
+                    with os.fdopen(fd, "wb") as fh:
+                        fh.write(raw_bytes)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                    os.replace(tmp_path, dest)
+                except Exception:
+                    tmp_path.unlink(missing_ok=True)
+                    raise
+
+                meta_patch = {"sourceFile": src_file.name}
+                if isinstance(body.get("durationSec"), (int, float)) and body["durationSec"] > 0:
+                    meta_patch["durationSec"] = int(body["durationSec"])
+                write_slot_meta(slot_dir, meta_patch)
+                self._send_json(200, {"ok": True, "importedFrom": src_file.name, "savedAs": dest.name, "scan": scan_lab_artifacts()})
+                return
+
+            raw_content = str(body.get("content") or "")
+            if not raw_content.strip():
+                self._send_json(400, {"ok": False, "error": "Conteúdo vazio."})
+                return
+
+            extracted = extract_code_from_paste(raw_content, ch_id) if mode == "paste" else raw_content.replace("\r\n", "\n")
+            dest = slot_dir / canonical
+            fd, tmp_name = tempfile.mkstemp(prefix=".art.", suffix=".tmp", dir=str(slot_dir))
+            tmp_path = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(extracted)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp_path, dest)
+            except Exception:
+                tmp_path.unlink(missing_ok=True)
+                raise
+
+            meta_patch = {"savedVia": mode}
+            if isinstance(body.get("durationSec"), (int, float)) and body["durationSec"] > 0:
+                meta_patch["durationSec"] = int(body["durationSec"])
+            write_slot_meta(slot_dir, meta_patch)
+            self._send_json(200, {"ok": True, "savedAs": dest.name, "bytes": dest.stat().st_size, "scan": scan_lab_artifacts()})
+            return
+
+        if raw_path == "/api/lab/run-d3":
+            if action_hdr != "lab-run-d3":
+                self.send_error(403, "Forbidden")
+                return
+            body = self._read_json_body(4096)
+            if body is None:
+                return
+            m_id = str(body.get("modelId") or "").strip()
+            eff_id = str(body.get("effortId") or "").strip()
+            m_name_override = str(body.get("modelName") or "").strip()
+            try:
+                slot_dir, _ch, _mdl, _eff = resolve_lab_slot_dir("d3-forensics", m_id, eff_id, m_name_override)
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+                return
+            primary, _ = find_primary_artifact_in_slot(slot_dir, "d3-forensics")
+            if not primary:
+                self._send_json(404, {"ok": False, "error": "Nenhum fix_forensics.py encontrado nesta pasta."})
+                return
+            result = run_d3_forensics_suite(primary)
+            write_slot_meta(slot_dir, {"d3Result": result})
+            self._send_json(200, {"ok": True, "result": result, "scan": scan_lab_artifacts()})
+            return
+
+        self.send_error(404, "Not Found")
 
     def list_directory(self, path):  # noqa: ANN001, ANN201
         self.send_error(403, "Directory listing disabled")
@@ -1167,7 +1780,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.6)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.0)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
