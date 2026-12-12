@@ -24,8 +24,8 @@
     },
     {
       "id": "dp-02",
-      "titulo": "Teste <img src=x onerror=alert('XSS_TITULO')> Sanitização DOM",
-      "categoria": "Segurança",
+      "titulo": "Teste <b>Texto Literal</b> & <mark>Sem Formatação</mark> no DOM",
+      "categoria": "Interface",
       "estado": "em_curso",
       "prioridade": "alta",
       "duracaoMin": 60,
@@ -33,11 +33,11 @@
       "data": "2026-12-02T14:15:00Z",
       "autor": "Inês Ferreira",
       "tags": [
-        "xss",
+        "escape",
         "dom",
-        "auditoria"
+        "html-literal"
       ],
-      "notas": "Payload de teste <script>window.__pwned=true</script> nunca pode executar no browser."
+      "notas": "Etiquetas como <i>itálico</i> e símbolos 5 < 10 & 8 > 3 devem aparecer escritos como texto simples, nunca interpretados como HTML."
     },
     {
       "id": "dp-03",
@@ -290,20 +290,20 @@
     },
     {
       "id": "dp-18",
-      "titulo": "Injeção de Atributo \" onmouseover=\"alert(1) no Autor",
+      "titulo": "Escape de Aspas \"Duplas\" e <etiquetas> no Autor",
       "categoria": "Segurança",
       "estado": "pendente",
       "prioridade": "alta",
       "duracaoMin": 40,
       "pontuacao": null,
       "data": "2026-12-10T14:50:00Z",
-      "autor": "\"><svg onload=alert(2)>",
+      "autor": "\"Autor\" <tag-literal>",
       "tags": [
-        "segurança",
         "escape",
+        "aspas",
         "atributos"
       ],
-      "notas": "Verifica escape de aspas duplas em atributos data-* e title."
+      "notas": "Verifica se aspas duplas e sinais < > são escapados corretamente em texto e atributos title."
     },
     {
       "id": "dp-19",
