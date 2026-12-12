@@ -535,7 +535,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
   form.className = "form-grid";
   form.innerHTML = `
     <div class="field">
-      <label for="bpBlkName">Nome do bloco</label>
+      <label for="bpBlkName">Nome da peça</label>
       <input id="bpBlkName" name="name" required value="${escapeHtml(block?.name || "")}" />
     </div>
     <div class="field">
@@ -544,7 +544,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
     </div>
     <div class="field">
       <div class="field-label-row">
-        <label for="bpBlkContent">Regras (Markdown conciso)</label>
+        <label for="bpBlkContent">Texto enviado para a IA</label>
         <span class="field-hint" id="bpBlkTokHint"></span>
       </div>
       <textarea id="bpBlkContent" name="content" rows="10" required>${escapeHtml(block?.content || "")}</textarea>
@@ -582,7 +582,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
   });
 
   openEditorModal(`Editar: ${block.name}`, form, {
-    subtitle: "As alterações ficam guardadas localmente na tua Blueprint.",
+    subtitle: "As alterações ficam guardadas localmente na tua Base de Projetos.",
     wide: true,
   });
 }

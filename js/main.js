@@ -86,8 +86,10 @@ import {
   initBlueprint,
   subscribeBlueprint,
   getBlueprintState,
+  setBlueprintMode,
   updateBlueprintBlock,
   compileKickoffPrompt,
+  compileUpdatePrompt,
   compileAgentsMd,
   compileSingleModulePrompt,
   generateBootstrapPython,
@@ -344,7 +346,7 @@ function renderContentOnly({ animate = false } = {}) {
           const ok = await copyText(text);
           handleOpenTool(tool, false);
           showToast(
-            ok ? `Kickoff copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar.`,
+            ok ? `Prompt copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar.`,
             ok ? "info" : "warn"
           );
         },
@@ -556,49 +558,77 @@ function buildPaletteItems(query) {
   const bpItems = [];
   const bpActions = [
     {
-      title: "Abrir Project Blueprint",
-      subtitle: "Configurar perfil, módulos e gerar bootstrap para novo projeto",
-      search: "blueprint default projeto novo bootstrap kickoff agents",
+      title: "Novo Projeto (Base de Projetos)",
+      subtitle: "Escolher tipo de projeto e gerar prompt inicial ou pasta .py",
+      search: "blueprint default novo projeto base criar pasta",
       run: () => {
+        setBlueprintMode("new");
         currentView = "blueprint";
         renderAll({ animate: true });
       },
     },
     {
-      title: "Copiar Prompt Kickoff (Blueprint)",
-      subtitle: "Copia o prompt de arranque com o perfil e módulos ativos",
-      search: "blueprint kickoff prompt copiar novo projeto",
+      title: "Atualizar Projeto Existente",
+      subtitle: "Aplicar peças escolhidas (ex.: 9 temas, .py) num projeto antigo",
+      search: "blueprint atualizar continuar projeto antigo deadliner temas py",
+      run: () => {
+        setBlueprintMode("update");
+        currentView = "blueprint";
+        renderAll({ animate: true });
+      },
+    },
+    {
+      title: "Copiar Prompt Inicial (Novo Projeto)",
+      subtitle: "Copia o prompt pronto com o tipo e peças ativas",
+      search: "blueprint prompt inicial copiar novo projeto",
       run: async () => {
         const ok = await copyText(compileKickoffPrompt(bp.selection));
-        showToast(ok ? "Prompt Kickoff da Blueprint copiado." : "Falha ao copiar.", ok ? "info" : "error");
+        showToast(ok ? "Prompt inicial copiado." : "Falha ao copiar.", ok ? "info" : "error");
       },
     },
     {
-      title: "Copiar AGENTS.md (Blueprint)",
-      subtitle: "Copia o ficheiro de regras fixas para a raiz do projeto",
-      search: "blueprint agents md regras copiar",
+      title: "Copiar Prompt de Atualização",
+      subtitle: "Copia o prompt com as peças marcadas para projetos antigos",
+      search: "blueprint prompt atualizar continuar copiar",
       run: async () => {
-        const ok = await copyText(compileAgentsMd(bp.selection));
-        showToast(ok ? "AGENTS.md copiado." : "Falha ao copiar.", ok ? "info" : "error");
+        const txt = compileUpdatePrompt(bp.selection);
+        if (!txt) {
+          setBlueprintMode("update");
+          currentView = "blueprint";
+          renderAll({ animate: true });
+          showToast("Escolhe primeiro as peças na vista Atualizar Projeto.", "warn");
+          return;
+        }
+        const ok = await copyText(txt);
+        showToast(ok ? "Prompt de atualização copiado." : "Falha ao copiar.", ok ? "info" : "error");
       },
     },
     {
-      title: "Descarregar Bootstrap (.py)",
-      subtitle: "Gera script init_*.py com AGENTS.md, PROJECT_STATE.md e tokens.css",
-      search: "blueprint bootstrap script python init criar pasta",
+      title: "Descarregar Script Criar Pasta (.py)",
+      subtitle: "Cria pasta, AGENTS.md, PROJECT_STATE.md, 9 temas e manage.py",
+      search: "blueprint script python criar pasta bootstrap init",
       run: () => {
         const { filename, content } = generateBootstrapPython(bp.selection);
         downloadTextFile(filename, content, "text/x-python;charset=utf-8");
         showToast(`Script ${filename} descarregado.`);
       },
     },
+    {
+      title: "Copiar AGENTS.md",
+      subtitle: "Copia o ficheiro de regras fixas para a raiz do projeto",
+      search: "blueprint agents md regras copiar",
+      run: async () => {
+        const ok = await copyText(compileAgentsMd({ ...bp.selection, mode: "new" }));
+        showToast(ok ? "AGENTS.md copiado." : "Falha ao copiar.", ok ? "info" : "error");
+      },
+    },
     ...(bp.modules || []).map((mod) => ({
-      title: `Copiar módulo: ${mod.name}`,
+      title: `Copiar peça: ${mod.name}`,
       subtitle: mod.shortDesc,
-      search: `blueprint modulo ${mod.name} ${mod.code || ""} ${mod.shortDesc}`.toLowerCase(),
+      search: `blueprint peca modulo ${mod.name} ${mod.shortDesc}`.toLowerCase(),
       run: async () => {
         const ok = await copyText(compileSingleModulePrompt(mod));
-        showToast(ok ? `Módulo "${mod.name}" copiado.` : "Falha ao copiar.", ok ? "info" : "error");
+        showToast(ok ? `Peça "${mod.name}" copiada.` : "Falha ao copiar.", ok ? "info" : "error");
       },
     })),
   ];
@@ -933,7 +963,9 @@ async function bootstrap() {
   });
 
   subscribeBlueprint((bp) => {
-    syncBlueprintNavBadge((bp.selection?.moduleIds || []).length);
+    const sel = bp.selection || {};
+    const count = sel.mode === "update" ? (sel.updateModuleIds || []).length : (sel.moduleIds || []).length;
+    syncBlueprintNavBadge(count);
     if (currentView === "blueprint") {
       renderContentOnly();
     }
