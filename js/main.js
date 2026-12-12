@@ -112,15 +112,96 @@ import {
 } from "./blueprint.js";
 import { initShortcuts } from "./shortcuts.js";
 
-let currentView = "all";
-let searchQuery = "";
-let categoryFilter = "all";
-let promptCategoryFilter = "all";
-let sortMode = "default";
+const NAV_STORAGE_KEY = "ai_center_nav_v1";
+const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab"]);
+
+function isValidViewName(view) {
+  return typeof view === "string" && (STATIC_VIEWS.has(view) || (view.startsWith("cat:") && view.length > 4));
+}
+
+function readHashView() {
+  try {
+    const raw = decodeURIComponent(window.location.hash.replace(/^#/, "")).trim();
+    return isValidViewName(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadNavState() {
+  const hashView = readHashView();
+  let saved = null;
+  try {
+    const raw = localStorage.getItem(NAV_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") saved = parsed;
+    }
+  } catch {
+    // ignora
+  }
+  const resolvedView = hashView || (isValidViewName(saved?.currentView) ? saved.currentView : "all");
+  return {
+    currentView: resolvedView,
+    searchQuery: typeof saved?.searchQuery === "string" ? saved.searchQuery : "",
+    categoryFilter: typeof saved?.categoryFilter === "string" ? saved.categoryFilter : "all",
+    promptCategoryFilter:
+      typeof saved?.promptCategoryFilter === "string" ? saved.promptCategoryFilter : "all",
+    sortMode: ["default", "pinned", "az", "category"].includes(saved?.sortMode)
+      ? saved.sortMode
+      : "default",
+    scrollY: Number.isFinite(Number(saved?.scrollY)) ? Math.max(0, Math.round(Number(saved.scrollY))) : 0,
+  };
+}
+
+const initialNav = loadNavState();
+let currentView = initialNav.currentView;
+let searchQuery = initialNav.searchQuery;
+let categoryFilter = initialNav.categoryFilter;
+let promptCategoryFilter = initialNav.promptCategoryFilter;
+let sortMode = initialNav.sortMode;
+let pendingRestoreScrollY = initialNav.scrollY;
 const selectedIds = new Set();
 
 let cmdActiveIndex = 0;
 let cmdItems = [];
+
+function syncUrlHash(view) {
+  try {
+    const targetHash = `#${encodeURIComponent(view)}`;
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, "", targetHash);
+    }
+  } catch {
+    // ignora
+  }
+}
+
+function saveNavState({ includeScroll = true } = {}) {
+  try {
+    const payload = {
+      currentView,
+      searchQuery,
+      categoryFilter,
+      promptCategoryFilter,
+      sortMode,
+      scrollY: includeScroll ? Math.max(0, Math.round(window.scrollY || 0)) : 0,
+    };
+    localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignora
+  }
+  syncUrlHash(currentView);
+}
+
+function setCurrentView(nextView, { animate = true } = {}) {
+  const safeView = isValidViewName(nextView) ? nextView : "all";
+  const changed = currentView !== safeView;
+  currentView = safeView;
+  saveNavState({ includeScroll: !changed });
+  setMobileSidebar(false);
+  renderAll({ animate: animate && changed });
+}
 
 function getLaunchMode() {
   return getPrefs().launchMode;
@@ -166,6 +247,7 @@ function clearActiveFilters() {
     promptCategoryFilter = "all";
   }
 
+  saveNavState();
   renderContentOnly({ animate: true });
 }
 
@@ -474,6 +556,7 @@ function renderContentOnly({ animate = false } = {}) {
       handlers: {
         onFilterCategory: (cat) => {
           promptCategoryFilter = cat;
+          saveNavState();
           renderContentOnly({ animate: true });
         },
         onCopy: async (prompt) => {
@@ -540,8 +623,7 @@ function renderContentOnly({ animate = false } = {}) {
       onClearFilters: clearActiveFilters,
       onCreateNew: () => openToolModal(null),
       onGoAllTools: () => {
-        currentView = "all";
-        renderAll({ animate: true });
+        setCurrentView("all");
       },
     },
   });
@@ -549,10 +631,7 @@ function renderContentOnly({ animate = false } = {}) {
 
 function renderAll({ animate = false } = {}) {
   renderSidebar(currentView, (nextView) => {
-    const changed = currentView !== nextView;
-    currentView = nextView;
-    setMobileSidebar(false);
-    renderAll({ animate: changed });
+    setCurrentView(nextView);
   });
 
   const layoutSelect = document.getElementById("adhocLayoutSelect");
@@ -636,9 +715,8 @@ function buildPaletteItems(query) {
       subtitle: "Ver rankings global e por desafio dos modelos testados",
       search: "ai lab benchmark ranking neon hydrogen carbon claude opus sonnet",
       run: () => {
-        updateLabUi({ tab: "rankings" });
-        currentView = "ailab";
-        renderAll({ animate: true });
+        updateLabUi({ tab: "rankings" }, { silent: true });
+        setCurrentView("ailab");
       },
     },
     {
@@ -646,9 +724,8 @@ function buildPaletteItems(query) {
       subtitle: "Gráfico radar e barras lado a lado entre modelos ou níveis de Effort",
       search: "ai lab comparar modelos radar effort lado a lado",
       run: () => {
-        updateLabUi({ tab: "compare" });
-        currentView = "ailab";
-        renderAll({ animate: true });
+        updateLabUi({ tab: "compare" }, { silent: true });
+        setCurrentView("ailab");
       },
     },
     {
@@ -656,8 +733,7 @@ function buildPaletteItems(query) {
       subtitle: "Registar notas 0–10 para um modelo num dos 3 desafios",
       search: "ai lab avaliar modelo nota pontuacao desafio",
       run: () => {
-        currentView = "ailab";
-        renderAll({ animate: true });
+        setCurrentView("ailab");
         openLabRunModal({
           labState: getLabState(),
           onSave: (payload) => upsertLabRun(payload),
@@ -695,8 +771,7 @@ function buildPaletteItems(query) {
       search: "blueprint default novo projeto base criar pasta",
       run: () => {
         setBlueprintMode("new");
-        currentView = "blueprint";
-        renderAll({ animate: true });
+        setCurrentView("blueprint");
       },
     },
     {
@@ -705,8 +780,7 @@ function buildPaletteItems(query) {
       search: "blueprint atualizar continuar projeto antigo deadliner temas py",
       run: () => {
         setBlueprintMode("update");
-        currentView = "blueprint";
-        renderAll({ animate: true });
+        setCurrentView("blueprint");
       },
     },
     {
@@ -877,13 +951,20 @@ function closeCmdPalette() {
 function wireEvents() {
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const nextView = btn.dataset.view;
-      const changed = currentView !== nextView;
-      currentView = nextView;
-      setMobileSidebar(false);
-      renderAll({ animate: changed });
+      setCurrentView(btn.dataset.view);
     });
   });
+
+  window.addEventListener("hashchange", () => {
+    const hashView = readHashView();
+    if (hashView && hashView !== currentView) {
+      setCurrentView(hashView, { animate: true });
+    }
+  });
+
+  const debouncedSaveScroll = debounce(() => saveNavState(), 180);
+  window.addEventListener("scroll", debouncedSaveScroll, { passive: true });
+  window.addEventListener("beforeunload", () => saveNavState());
 
   document.getElementById("sidebarToggleBtn").addEventListener("click", () => {
     updatePrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed });
@@ -911,7 +992,10 @@ function wireEvents() {
     });
   });
 
-  const debouncedSearchRender = debounce(() => renderContentOnly(), 120);
+  const debouncedSearchRender = debounce(() => {
+    saveNavState();
+    renderContentOnly();
+  }, 120);
   document.getElementById("inlineSearchInput").addEventListener("input", (e) => {
     searchQuery = e.target.value;
     syncClearFiltersButton();
@@ -922,11 +1006,13 @@ function wireEvents() {
 
   document.getElementById("categoryFilterSelect").addEventListener("change", (e) => {
     categoryFilter = e.target.value;
+    saveNavState();
     renderContentOnly({ animate: true });
   });
 
   document.getElementById("sortToolsSelect").addEventListener("change", (e) => {
     sortMode = e.target.value;
+    saveNavState();
     renderContentOnly({ animate: true });
   });
 
@@ -1060,9 +1146,31 @@ async function bootstrap() {
   wireEvents();
   initRailTooltips();
 
+  // Restaurar valores dos controlos de pesquisa e ordenação antes do 1.º render
+  const searchInput = document.getElementById("inlineSearchInput");
+  if (searchInput && searchQuery) searchInput.value = searchQuery;
+  const sortSelect = document.getElementById("sortToolsSelect");
+  if (sortSelect && sortMode) sortSelect.value = sortMode;
+  syncUrlHash(currentView);
+
   let firstRender = true;
   subscribe(() => {
+    const { categories } = getState();
+    if (currentView.startsWith("cat:") && !categories.some((c) => c.id === currentView.slice(4))) {
+      currentView = "all";
+      saveNavState({ includeScroll: false });
+    }
+    if (categoryFilter !== "all" && !categories.some((c) => c.id === categoryFilter)) {
+      categoryFilter = "all";
+    }
     renderAll({ animate: firstRender });
+    const catSelect = document.getElementById("categoryFilterSelect");
+    if (catSelect && categoryFilter) catSelect.value = categoryFilter;
+    if (firstRender && pendingRestoreScrollY > 0) {
+      const y = pendingRestoreScrollY;
+      pendingRestoreScrollY = 0;
+      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
+    }
     firstRender = false;
   });
 
@@ -1130,6 +1238,11 @@ async function bootstrap() {
     syncLabNavBadge((lab.runs || []).length);
     if (currentView === "ailab") {
       renderContentOnly();
+      if (pendingRestoreScrollY > 0) {
+        const y = pendingRestoreScrollY;
+        pendingRestoreScrollY = 0;
+        requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
+      }
     }
   });
   initLab().catch(() => {});
