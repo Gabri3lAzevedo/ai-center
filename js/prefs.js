@@ -1,11 +1,15 @@
 /**
  * Gestão pura de preferências visuais e comportamentais.
- * Persiste isDark, themeColor e accentContrast para eliminar duplicação em index.html.
+ * Persiste isDark, themeColor, accentContrast, densidade (3 níveis) e colunas (Auto ou 4–8).
  */
 
 import { isValidHexColor, getContrastColor, normalizeLayout } from "./utils.js";
 
 const PREFS_KEY = "ai_center_prefs_v21";
+const VALID_DENSITIES = new Set(["comfortable", "compact", "ultra"]);
+
+export const GRID_COLS_MIN = 4;
+export const GRID_COLS_MAX = 8;
 
 export const THEMES = [
   { id: "amoled", label: "Meia-Noite", desc: "Preto OLED puro", isDark: true, swatches: ["#000000", "#0b0d12", "#2563eb"] },
@@ -43,6 +47,7 @@ export const DEFAULT_PREFS = {
   radius: "normal",
   reduceMotion: false,
   density: "comfortable",
+  gridColumns: 0, // 0 = Automático; 4..8 = fixo por linha
   launchMode: "popup",
   defaultLayout: "auto",
   showDescriptions: true,
@@ -79,6 +84,16 @@ function safeSavePrefs(prefs) {
   }
 }
 
+export function normalizeDensity(value) {
+  return VALID_DENSITIES.has(value) ? value : DEFAULT_PREFS.density;
+}
+
+export function normalizeGridColumns(value) {
+  const n = Number(value);
+  if (Number.isInteger(n) && n >= GRID_COLS_MIN && n <= GRID_COLS_MAX) return n;
+  return 0;
+}
+
 export function getThemeMeta(id) {
   return THEMES.find((t) => t.id === id) || THEMES[0];
 }
@@ -107,6 +122,8 @@ function enrichThemeMetadata(prefs) {
     isDark: meta.isDark,
     themeColor: meta.swatches[0],
     accentContrast: getContrastColor(accentHex),
+    density: normalizeDensity(prefs.density),
+    gridColumns: normalizeGridColumns(prefs.gridColumns),
   };
 }
 
@@ -131,6 +148,8 @@ export function applyPrefs(p = currentPrefs) {
   const root = document.documentElement;
   const accentHex = resolveActiveAccentHex(p);
   const contrastCol = getContrastColor(accentHex);
+  const density = normalizeDensity(p.density);
+  const cols = normalizeGridColumns(p.gridColumns);
 
   root.classList.toggle("dark-mode", meta.isDark);
   root.setAttribute("data-theme", meta.id);
@@ -144,7 +163,8 @@ export function applyPrefs(p = currentPrefs) {
   }
   root.style.setProperty("--accent-contrast", contrastCol);
 
-  root.setAttribute("data-density", p.density === "compact" ? "compact" : "comfortable");
+  root.setAttribute("data-density", density);
+  root.setAttribute("data-grid-cols", cols ? String(cols) : "auto");
   root.setAttribute("data-font-scale", p.fontScale || "normal");
   root.setAttribute("data-font-family", p.fontFamily || "system");
   root.setAttribute("data-width", p.contentWidth || "wide");

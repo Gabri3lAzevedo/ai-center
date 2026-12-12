@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v3.0 · Layout, Sidebar com Glow Dinâmico, Modo Carril & Grelhas
+   AI Center v3.1 · Layout, Sidebar com Glow Dinâmico, Modo Carril & Grelhas
    ========================================================================== */
 
 .app-shell {
@@ -392,8 +392,30 @@ html[data-width="full"] .main-content   { max-width: none; }
 }
 
 html[data-density="compact"] .cards-grid {
-  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
   gap: 0.72rem;
+}
+
+html[data-density="ultra"] .cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  gap: 0.68rem;
+}
+
+/* Controlo explícito de colunas por linha (4 a 8 em desktop) */
+@media (min-width: 1180px) {
+  html[data-grid-cols="4"] .cards-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html[data-grid-cols="5"] .cards-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html[data-grid-cols="6"] .cards-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.72rem; }
+  html[data-grid-cols="7"] .cards-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.64rem; }
+  html[data-grid-cols="8"] .cards-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.56rem; }
+}
+
+@media (min-width: 900px) and (max-width: 1179.98px) {
+  html[data-grid-cols="4"] .cards-grid,
+  html[data-grid-cols="5"] .cards-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html[data-grid-cols="6"] .cards-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.68rem; }
+  html[data-grid-cols="7"] .cards-grid,
+  html[data-grid-cols="8"] .cards-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
 }
 
 .workspaces-grid {

@@ -214,6 +214,8 @@ export function renderSelectionBar(selectedIds) {
   const bar = document.getElementById("selectionBar");
   const countEl = document.getElementById("selectionCount");
 
+  document.body.classList.toggle("has-multi-selection", selectedIds.size > 0);
+
   if (selectedIds.size < 2) {
     bar.classList.add("hidden");
     return;

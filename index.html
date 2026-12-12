@@ -34,6 +34,7 @@
         }
         root.setAttribute("data-width", p.contentWidth || "wide");
         if (p.density) root.setAttribute("data-density", p.density);
+        if (p.gridColumns >= 4 && p.gridColumns <= 8) root.setAttribute("data-grid-cols", String(p.gridColumns));
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
         if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
         if (p.radius) root.setAttribute("data-radius", p.radius);
@@ -97,7 +98,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v3.0</span>
+              <span class="version-chip">v3.1</span>
             </div>
           </div>
         </div>
