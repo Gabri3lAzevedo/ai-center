@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.9 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
+ * Vista "AI Lab" (v4.10 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -200,6 +200,9 @@ function formatShortDate(iso) {
   }
 }
 
+const THUMB_VIRTUAL_W = 1600;
+const THUMB_VIRTUAL_H = 900;
+
 /* ==================== LIVE SCALED IFRAME THUMBNAIL OBSERVER & ASYNC HYDRATION ==================== */
 function bindThumbnailScaling(container) {
   if (activeResizeObserver) {
@@ -210,11 +213,15 @@ function bindThumbnailScaling(container) {
   if (!frames.length) return;
 
   const updateOne = (box) => {
-    const w = box.clientWidth;
+    const rect = box.getBoundingClientRect();
+    const w = rect.width || box.clientWidth;
     if (!w) return;
-    const scale = w / 1280;
+    const h = rect.height || box.clientHeight || (w * THUMB_VIRTUAL_H) / THUMB_VIRTUAL_W;
+    const scale = Math.min(w / THUMB_VIRTUAL_W, h / THUMB_VIRTUAL_H);
     const ifr = box.querySelector("iframe");
     if (ifr) {
+      ifr.style.width = `${THUMB_VIRTUAL_W}px`;
+      ifr.style.height = `${THUMB_VIRTUAL_H}px`;
       ifr.style.transform = `scale(${scale.toFixed(4)})`;
     }
   };
@@ -709,6 +716,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
           class="lab-thumb-iframe"
           data-preview-slot="${escapeHtml(slotKey)}"
           loading="lazy"
+          scrolling="no"
           sandbox="allow-scripts allow-same-origin"
           tabindex="-1"
           title="Preview ${escapeHtml(vis.name)} ${escapeHtml(effort.label)}"

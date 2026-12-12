@@ -1,5 +1,5 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.9):
+ * AI Lab — Motor de Benchmarks & Arena (v4.10):
  * - Ligação Híbrida para GitHub Pages & Localhost:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
  *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
@@ -91,7 +91,7 @@ let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.9.0",
+  version: "4.10.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
@@ -107,6 +107,7 @@ let labState = {
     arenaOnlyWithFiles: false,
     arenaScoreboardSort: "score", // "score" | "size" | "model"
     arenaCompareSlots: [],
+    duelViewportMode: "desktop-1440", // "desktop-1440" | "desktop-1920" | "native"
     blindMode: false,
     blindSeed: 1,
     rankingScope: "global",
@@ -452,7 +453,7 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "4.9.0",
+    version: baseData.version || "4.10.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()
@@ -483,6 +484,9 @@ function hydrateLab(baseData, saved) {
       arenaCompareSlots: Array.isArray(savedUi.arenaCompareSlots)
         ? savedUi.arenaCompareSlots.map(String).filter(Boolean).slice(0, 2)
         : [],
+      duelViewportMode: ["desktop-1440", "desktop-1920", "native"].includes(savedUi.duelViewportMode)
+        ? savedUi.duelViewportMode
+        : "desktop-1440",
       blindMode: Boolean(savedUi.blindMode),
       blindSeed: Number.isFinite(Number(savedUi.blindSeed)) ? Number(savedUi.blindSeed) : 1,
       rankingScope:

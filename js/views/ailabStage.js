@@ -1,5 +1,5 @@
 /**
- * AI Lab Stage (v4.8):
+ * AI Lab Stage (v4.10 — Fidelidade Desktop em Duelo & Palco):
  * - Palco Interativo Fullscreen ("Testar & Avaliar") com saída animada (.is-closing),
  *   navegação direta "‹ Anterior / Seguinte ›" (Alt+← / Alt+→) preservando Modo Cego, gaveta e viewport,
  *   focus trap + restauro de foco, evento "ailab:stage-closed" para suspender re-render da Arena em background,
@@ -25,19 +25,79 @@ import {
   resolveArtifactRawText,
   getArtifactExternalUrl,
   getModelPlatformForEffort,
+  updateLabUi,
 } from "../ailab.js";
 import { installFocusTrap, releaseFocusTrap } from "../modals.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
 
 const STAGE_ID = "ailabFullscreenStage";
+const STAGE_DESKTOP_MIN_W = 1440;
 let stageCloseTimer = null;
 let activeStageKeyHandler = null;
+let activeStageResizeObserver = null;
 
 function detachStageKeyHandler() {
   if (activeStageKeyHandler) {
     window.removeEventListener("keydown", activeStageKeyHandler);
     activeStageKeyHandler = null;
   }
+}
+
+function detachStageResizeObserver() {
+  if (activeStageResizeObserver) {
+    activeStageResizeObserver.disconnect();
+    activeStageResizeObserver = null;
+  }
+}
+
+/**
+ * Mantém a largura lógica original (Desktop 1440px / 1920px, Tablet 900px ou Mobile 410px)
+ * escalando suavemente o iframe ao espaço disponível sem disparar media queries de telemóvel
+ * nem recarregar o HTML. Em jogos Canvas 16:9 (Desafio 2), trava o rácio 16:9 centrado.
+ */
+function applyScaledViewport(wrapEl, iframeEl, { targetWidth = 0, lockAspect16x9 = false } = {}) {
+  if (!wrapEl || !iframeEl) return { scale: 1, width: 0, height: 0 };
+  const rect = wrapEl.getBoundingClientRect();
+  const cw = rect.width || wrapEl.clientWidth;
+  const ch = rect.height || wrapEl.clientHeight;
+  if (!cw || !ch) return { scale: 1, width: 0, height: 0 };
+
+  if (!targetWidth || cw >= targetWidth) {
+    wrapEl.classList.remove("is-scaled", "is-aspect-locked");
+    iframeEl.style.width = "";
+    iframeEl.style.height = "";
+    iframeEl.style.transform = "";
+    iframeEl.style.left = "";
+    iframeEl.style.top = "";
+    return { scale: 1, width: Math.round(cw), height: Math.round(ch) };
+  }
+
+  if (lockAspect16x9) {
+    const virtualH = Math.round((targetWidth * 9) / 16);
+    const scale = Math.min(cw / targetWidth, ch / virtualH);
+    const renderedW = targetWidth * scale;
+    const renderedH = virtualH * scale;
+    const left = Math.max(0, Math.floor((cw - renderedW) / 2));
+    const top = Math.max(0, Math.floor((ch - renderedH) / 2));
+    wrapEl.classList.add("is-scaled", "is-aspect-locked");
+    iframeEl.style.width = `${targetWidth}px`;
+    iframeEl.style.height = `${virtualH}px`;
+    iframeEl.style.left = `${left}px`;
+    iframeEl.style.top = `${top}px`;
+    iframeEl.style.transform = `scale(${scale.toFixed(4)})`;
+    return { scale, width: targetWidth, height: virtualH };
+  }
+
+  const scale = cw / targetWidth;
+  const virtualH = Math.max(640, Math.ceil(ch / scale));
+  wrapEl.classList.add("is-scaled");
+  wrapEl.classList.remove("is-aspect-locked");
+  iframeEl.style.width = `${targetWidth}px`;
+  iframeEl.style.height = `${virtualH}px`;
+  iframeEl.style.left = "0px";
+  iframeEl.style.top = "0px";
+  iframeEl.style.transform = `scale(${scale.toFixed(4)})`;
+  return { scale, width: targetWidth, height: virtualH };
 }
 
 function bindInlineImgFallbacks(root) {
@@ -64,6 +124,7 @@ export function closeArenaStage({ immediate = false, silent = false } = {}) {
     stageCloseTimer = null;
   }
   detachStageKeyHandler();
+  detachStageResizeObserver();
 
   const finishClose = () => {
     const prevFocus = releaseFocusTrap(existing, { restore: !silent });
@@ -440,8 +501,9 @@ export function openArenaStageModal({
         <div class="lab-stage-controls">
           ${
             !isD3
-              ? `<div class="seg-control lab-vp-seg" role="group" aria-label="Tamanho do ecrã">
-                   <button type="button" class="seg-btn${viewport === "desktop" ? " active" : ""}" data-vp="desktop" title="Desktop (100%)"><svg class="icon"><use href="#i-monitor"></use></svg></button>
+              ? `<span class="lab-scale-badge hidden" id="stageScaleBadge" title="Largura lógica preservada e escala visual"></span>
+                 <div class="seg-control lab-vp-seg" role="group" aria-label="Tamanho do ecrã">
+                   <button type="button" class="seg-btn${viewport === "desktop" ? " active" : ""}" data-vp="desktop" title="Desktop original (mín. 1440px)"><svg class="icon"><use href="#i-monitor"></use></svg></button>
                    <button type="button" class="seg-btn${viewport === "tablet" ? " active" : ""}" data-vp="tablet" title="Tablet (900px)"><svg class="icon"><use href="#i-tablet"></use></svg></button>
                    <button type="button" class="seg-btn${viewport === "mobile" ? " active" : ""}" data-vp="mobile" title="Telemóvel (410px)"><svg class="icon"><use href="#i-smartphone"></use></svg></button>
                  </div>
@@ -565,6 +627,30 @@ export function openArenaStageModal({
     syncBlindDom();
   });
 
+  const stageIframe = overlay.querySelector("#stageLiveIframe");
+  const stageScaleBadge = overlay.querySelector("#stageScaleBadge");
+  const isGameStage = challenge.id === "d2-physics-game";
+
+  const syncStageViewportScale = () => {
+    if (isD3 || !stageIframe) return;
+    const targetW =
+      viewport === "desktop" ? STAGE_DESKTOP_MIN_W : viewport === "tablet" ? 900 : 410;
+    const lock16x9 = isGameStage && viewport === "desktop";
+    const info = applyScaledViewport(mainPane, stageIframe, {
+      targetWidth: targetW,
+      lockAspect16x9: lock16x9,
+    });
+    if (stageScaleBadge) {
+      if (info.scale < 0.995) {
+        stageScaleBadge.textContent = `${info.width}px · ${Math.round(info.scale * 100)}%`;
+        stageScaleBadge.classList.remove("hidden");
+      } else {
+        stageScaleBadge.textContent = "";
+        stageScaleBadge.classList.add("hidden");
+      }
+    }
+  };
+
   overlay.querySelector("#stageToggleDrawerBtn").addEventListener("click", () => {
     drawerOpen = !drawerOpen;
     overlay.querySelector(".lab-stage-body").classList.toggle("drawer-hidden", !drawerOpen);
@@ -572,6 +658,7 @@ export function openArenaStageModal({
     overlay.querySelector("#stageToggleDrawerBtn span").textContent = drawerOpen
       ? "Esconder Notas"
       : "Avaliar (0–10)";
+    requestAnimationFrame(syncStageViewportScale);
   });
 
   overlay.querySelector("#stageReloadBtn")?.addEventListener("click", () => loadIframe(true));
@@ -585,6 +672,7 @@ export function openArenaStageModal({
       viewport = btn.dataset.vp;
       overlay.querySelectorAll("[data-vp]").forEach((b) => b.classList.toggle("active", b === btn));
       mainPane.className = `lab-stage-viewport-wrap vp-${viewport}`;
+      requestAnimationFrame(syncStageViewportScale);
     });
   });
 
@@ -615,6 +703,13 @@ export function openArenaStageModal({
 
   document.body.classList.add("lab-stage-open");
   document.body.appendChild(overlay);
+  if (!isD3 && stageIframe) {
+    requestAnimationFrame(syncStageViewportScale);
+    if (typeof ResizeObserver !== "undefined") {
+      activeStageResizeObserver = new ResizeObserver(() => syncStageViewportScale());
+      activeStageResizeObserver.observe(mainPane);
+    }
+  }
   installFocusTrap(overlay, { previousFocus: carriedPrevFocus });
 }
 
@@ -642,6 +737,10 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
   }
 
   let activeRateSide = null;
+  let duelVpMode = ["desktop-1440", "desktop-1920", "native"].includes(lab.ui.duelViewportMode)
+    ? lab.ui.duelViewportMode
+    : "desktop-1440";
+  const isGameDuel = a.challengeId === "d2-physics-game" || b.challengeId === "d2-physics-game";
 
   const overlay = document.createElement("div");
   overlay.id = STAGE_ID;
@@ -673,6 +772,12 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
         </div>
 
         <div class="lab-stage-controls">
+          <span class="lab-scale-badge" id="duelScaleBadge" title="Resolução Desktop mantida dentro de cada painel do duelo"></span>
+          <div class="seg-control lab-duel-vp-seg" role="group" aria-label="Formato do HTML no duelo">
+            <button type="button" class="seg-btn${duelVpMode === "desktop-1440" ? " active" : ""}" data-duel-vp-mode="desktop-1440" title="Mantém formato Desktop original (1440px) escalado ao painel">1440px</button>
+            <button type="button" class="seg-btn${duelVpMode === "desktop-1920" ? " active" : ""}" data-duel-vp-mode="desktop-1920" title="Mantém formato Full HD (1920px) escalado ao painel">1920px</button>
+            <button type="button" class="seg-btn${duelVpMode === "native" ? " active" : ""}" data-duel-vp-mode="native" title="Sem escala (largura real do painel 50/50)">1:1</button>
+          </div>
           <button type="button" class="btn btn-secondary btn-xs" id="duelReloadBothBtn">
             <svg class="icon"><use href="#i-refresh"></use></svg>
             <span>Recarregar Ambos</span>
@@ -701,7 +806,9 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
                 <button type="button" class="icon-btn" data-duel-open-tab="A" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
               </div>
             </div>
-            <iframe class="lab-stage-iframe" data-duel-iframe="A" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
+            <div class="lab-scaled-viewport" data-duel-vp="A">
+              <iframe class="lab-stage-iframe" data-duel-iframe="A" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Esquerda"></iframe>
+            </div>
           </section>
 
           <section class="lab-duel-pane" data-duel-pane="B">
@@ -716,7 +823,9 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
                 <button type="button" class="icon-btn" data-duel-open-tab="B" title="Abrir em separador novo"><svg class="icon"><use href="#i-arrow-up-right"></use></svg></button>
               </div>
             </div>
-            <iframe class="lab-stage-iframe" data-duel-iframe="B" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
+            <div class="lab-scaled-viewport" data-duel-vp="B">
+              <iframe class="lab-stage-iframe" data-duel-iframe="B" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms allow-pointer-lock" title="Candidato Direita"></iframe>
+            </div>
           </section>
         </div>
 
@@ -729,6 +838,26 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
 
   const bodyEl = overlay.querySelector(".lab-stage-body");
   const drawerEl = overlay.querySelector("#duelRatingDrawer");
+  const vpWrapA = overlay.querySelector('[data-duel-vp="A"]');
+  const vpWrapB = overlay.querySelector('[data-duel-vp="B"]');
+  const iframeA = overlay.querySelector('[data-duel-iframe="A"]');
+  const iframeB = overlay.querySelector('[data-duel-iframe="B"]');
+  const duelScaleBadge = overlay.querySelector("#duelScaleBadge");
+
+  const syncDuelViewportScale = () => {
+    const targetW =
+      duelVpMode === "desktop-1920" ? 1920 : duelVpMode === "desktop-1440" ? 1440 : 0;
+    const lock16x9 = isGameDuel && targetW > 0;
+    const infoA = applyScaledViewport(vpWrapA, iframeA, { targetWidth: targetW, lockAspect16x9: lock16x9 });
+    applyScaledViewport(vpWrapB, iframeB, { targetWidth: targetW, lockAspect16x9: lock16x9 });
+    if (duelScaleBadge) {
+      if (targetW > 0 && infoA.scale < 0.995) {
+        duelScaleBadge.textContent = `${targetW}px · ${Math.round(infoA.scale * 100)}%`;
+      } else {
+        duelScaleBadge.textContent = `1:1 · ${infoA.width || "?"}px`;
+      }
+    }
+  };
 
   const loadDuelIframes = async (forceFresh = false) => {
     const ia = overlay.querySelector('[data-duel-iframe="A"]');
@@ -752,6 +881,7 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
     bodyEl.classList.add("drawer-hidden");
     drawerEl.classList.add("hidden");
     syncActivePaneHighlight();
+    requestAnimationFrame(syncDuelViewportScale);
   };
 
   const syncDuelBlindDom = () => {
@@ -783,6 +913,7 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
     bodyEl.classList.remove("drawer-hidden");
     drawerEl.classList.remove("hidden");
     syncActivePaneHighlight();
+    requestAnimationFrame(syncDuelViewportScale);
     mountRatingDrawer(drawerEl, {
       challenge: target.challenge,
       model: target.model,
@@ -807,6 +938,15 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
     toggleBlindMode();
     syncDuelBlindDom();
   });
+  overlay.querySelectorAll("[data-duel-vp-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      duelVpMode = btn.dataset.duelVpMode;
+      updateLabUi({ duelViewportMode: duelVpMode }, { silent: true });
+      overlay.querySelectorAll("[data-duel-vp-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+      syncDuelViewportScale();
+    });
+  });
+
   overlay.querySelector("#duelReloadBothBtn").addEventListener("click", () => loadDuelIframes(true));
   overlay.querySelectorAll("[data-duel-rate]").forEach((btn) => {
     btn.addEventListener("click", () => openSideDrawer(btn.dataset.duelRate));
@@ -823,5 +963,11 @@ export function openArenaDuelModal({ slotA, slotB, onToast }) {
 
   document.body.classList.add("lab-stage-open");
   document.body.appendChild(overlay);
+  requestAnimationFrame(syncDuelViewportScale);
+  if (typeof ResizeObserver !== "undefined") {
+    activeStageResizeObserver = new ResizeObserver(() => syncDuelViewportScale());
+    if (vpWrapA) activeStageResizeObserver.observe(vpWrapA);
+    if (vpWrapB) activeStageResizeObserver.observe(vpWrapB);
+  }
   installFocusTrap(overlay, { previousFocus: prevFocus });
 }

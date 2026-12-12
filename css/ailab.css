@@ -2772,3 +2772,78 @@ body.lab-stage-open {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+
+/* ==================== FIDELIDADE DESKTOP EM MINI PREVIEWS & DUELO (v4.10) ==================== */
+.lab-thumb-stage {
+  aspect-ratio: 16 / 9;
+}
+
+.lab-thumb-iframe {
+  width: 1600px;
+  height: 900px;
+}
+
+.lab-scaled-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--stage-canvas);
+}
+
+.lab-scaled-viewport.is-scaled > .lab-stage-iframe,
+.lab-stage-viewport-wrap.is-scaled > .lab-stage-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  border-inline: 0;
+}
+
+.lab-stage-viewport-wrap.is-scaled {
+  position: relative;
+  overflow: hidden;
+  display: block;
+}
+
+.lab-scaled-viewport.is-aspect-locked > .lab-stage-iframe,
+.lab-stage-viewport-wrap.is-aspect-locked > .lab-stage-iframe {
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.lab-duel-vp-seg {
+  grid-template-columns: repeat(3, auto);
+}
+
+.lab-duel-vp-seg .seg-btn {
+  padding: 0.22rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lab-duel-vp-seg .seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+}
+
+.lab-scale-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
