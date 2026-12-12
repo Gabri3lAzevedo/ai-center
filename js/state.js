@@ -6,6 +6,7 @@ import {
   validateTool,
   slugify,
   normalizeLayout,
+  generateUniqueId,
 } from "./utils.js";
 
 const STORAGE_KEY = "ai_center_state_v1";
@@ -457,7 +458,7 @@ export function upsertWorkspace(ws) {
 
   const idx = ws.id ? state.workspaces.findIndex((w) => w.id === ws.id) : -1;
   const nextWs = {
-    id: idx >= 0 ? state.workspaces[idx].id : ws.id || `ws-${slugify(name)}-${Date.now().toString(36)}`,
+    id: idx >= 0 ? state.workspaces[idx].id : ws.id || generateUniqueId(`ws-${slugify(name)}`),
     name,
     description: String(ws.description || "").trim(),
     layout: normalizeLayout(ws.layout, "split-50"),
@@ -499,7 +500,7 @@ export function upsertPrompt(prompt) {
     prompt.defaultToolId && toolSet.has(prompt.defaultToolId) ? prompt.defaultToolId : "";
   const idx = prompt.id ? state.prompts.findIndex((p) => p.id === prompt.id) : -1;
   const nextPrompt = {
-    id: idx >= 0 ? state.prompts[idx].id : prompt.id || `pr-${slugify(title)}-${Date.now().toString(36)}`,
+    id: idx >= 0 ? state.prompts[idx].id : prompt.id || generateUniqueId(`pr-${slugify(title)}`),
     title,
     category: String(prompt.category || "Geral").trim() || "Geral",
     defaultToolId,
@@ -528,7 +529,7 @@ export function duplicatePrompt(promptId) {
   if (!orig) return null;
   const copy = {
     ...structuredClone(orig),
-    id: `pr-${slugify(orig.title)}-${Date.now().toString(36)}`,
+    id: generateUniqueId(`pr-${slugify(orig.title)}`),
     title: `${orig.title} (Cópia)`,
     pinned: false,
   };

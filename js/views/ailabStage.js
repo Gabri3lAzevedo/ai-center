@@ -1,5 +1,5 @@
 /**
- * AI Lab Stage (v4.1):
+ * AI Lab Stage (v4.2):
  * - Palco Interativo Fullscreen ("Testar & Avaliar") com suporte 100% nativo em GitHub Pages
  *   (via Ponte Local ou Pasta Chrome) e gaveta lateral de 5 sliders (0–10).
  * - Duelo Split-Screen 50/50 ("Comparar 2 Lado a Lado") sem Mixed Content.
@@ -224,7 +224,7 @@ function renderD3StageContent(paneEl, { model, effortId, artifact, onToast }) {
       <div class="lab-d3-stage-bar">
         <div class="lab-d3-summary">
           <strong>${escapeHtml(artifact?.filename || "fix_forensics.py")}</strong>
-          <span>${formatBytesCompact(artifact?.bytes || 0)} · ${artifact?.lines || 0} linhas</span>
+          <span>${formatBytesCompact(artifact?.bytes || 0)}${artifact?.lines ? ` · ${artifact.lines} linhas` : ""}</span>
           ${
             d3Res
               ? `<span class="lab-d3-score-badge ${d3Res.passedCount >= 7 ? "is-high" : d3Res.passedCount >= 4 ? "is-mid" : "is-low"}">
@@ -329,7 +329,7 @@ export function openArenaStageModal({ challengeId, modelId, effortId, onToast })
             ${headerBrand}
             <span class="lab-tag-chip is-effort">${renderEffortBars(effortId)} ${escapeHtml(effLabel)}</span>
             <span class="lab-tag-chip">${escapeHtml(challenge.code)} · ${escapeHtml(challenge.shortName)}</span>
-            <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)} · ${artifact.lines} ln</span>
+            <span class="lab-stage-meta-pill">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
           </div>
 
           <div class="lab-stage-controls">

@@ -1,10 +1,11 @@
 /**
- * AI Center v4.1 · Local FS Bridge & Safe Preview Builder
- * 1. Permite ligar diretamente a pasta local "Desafios/" no Chrome (File System Access API)
- *    com persistência do FileSystemDirectoryHandle em IndexedDB — funciona em GitHub Pages (HTTPS)
- *    sem precisar de servidor local.
- * 2. Gera Blob URLs limpas para pré-visualização em <iframe> em HTTPS (zero Mixed Content)
- *    e injeta um interceptor transparente para "desafio1_dataset_sujo.json" no Desafio 1.
+ * AI Center v4.2 · Local FS Bridge & Safe Preview Builder
+ * 1. Liga diretamente a pasta local "Desafios/" no Chrome (File System Access API)
+ *    com persistência do FileSystemDirectoryHandle em IndexedDB — funciona em GitHub Pages (HTTPS).
+ * 2. Scan paralelo (Promise.all), ordenação por lastModified (paridade com manage.py),
+ *    leitura de .labmeta.json (d3Result) e leitura de conteúdo sob demanda (sem manter ficheiros em RAM).
+ * 3. Gera Blob URLs limpas para pré-visualização em <iframe> em HTTPS (zero Mixed Content)
+ *    e injeta interceptor transparente para "desafio1_dataset_sujo.json" via callback seguro.
  */
 
 const DB_NAME = "ai_center_fs_v1";
@@ -135,7 +136,6 @@ async function getSubDirSafe(parentHandle, name, create = false) {
 }
 
 async function resolveDesafiosRootHandle(pickedHandle) {
-  // Permite escolher quer a pasta "Desafios/" diretamente quer a pasta raiz "AI Center/"
   const sub = await getSubDirSafe(pickedHandle, "Desafios", false);
   return sub || pickedHandle;
 }
@@ -174,9 +174,92 @@ export function extractCodeFromPasteClient(rawText, challengeId) {
   return text + "\n";
 }
 
+async function readSlotMetaFromHandle(slotDir) {
+  try {
+    const fh = await slotDir.getFileHandle(".labmeta.json", { create: false });
+    const file = await fh.getFile();
+    const parsed = JSON.parse(await file.text());
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function scanSingleSlot(mDir, { chId, mId, effId, effFolder, canonical, wantedExts }) {
+  const slotDir = await getSubDirSafe(mDir, effFolder, false);
+  if (!slotDir) return null;
+
+  const fileEntries = [];
+  for await (const [name, entry] of slotDir.entries()) {
+    if (entry.kind === "file" && !name.startsWith(".")) {
+      fileEntries.push({ name, handle: entry });
+    }
+  }
+
+  const meta = await readSlotMetaFromHandle(slotDir);
+  const key = `${chId}::${mId}::${effId}`;
+
+  if (!fileEntries.length) {
+    if (meta.d3Result) {
+      return [
+        key,
+        {
+          exists: false,
+          challengeId: chId,
+          modelId: mId,
+          effortId: effId,
+          d3Result: meta.d3Result,
+          source: "fs-api",
+        },
+      ];
+    }
+    return null;
+  }
+
+  // Lê apenas metadados File (size/lastModified) sem carregar o texto do ficheiro para RAM
+  const withMeta = await Promise.all(
+    fileEntries.map(async (f) => {
+      const file = await f.handle.getFile();
+      return { ...f, file, lastModified: file.lastModified || 0 };
+    })
+  );
+
+  const byRecent = (list) => [...list].sort((a, b) => b.lastModified - a.lastModified);
+  const matching = withMeta.filter((f) => wantedExts.some((ext) => f.name.toLowerCase().endsWith(ext)));
+
+  const chosen =
+    withMeta.find((f) => f.name.toLowerCase() === canonical) ||
+    (chId !== "d3-forensics"
+      ? withMeta.find((f) => f.name.toLowerCase() === "index.html")
+      : null) ||
+    (matching.length ? byRecent(matching)[0] : byRecent(withMeta)[0]);
+
+  const ext = chosen.name.includes(".") ? "." + chosen.name.split(".").pop().toLowerCase() : "";
+
+  return [
+    key,
+    {
+      exists: true,
+      challengeId: chId,
+      modelId: mId,
+      effortId: effId,
+      filename: chosen.name,
+      relUrl: "",
+      bytes: chosen.file.size,
+      lines: null,
+      ext,
+      kind: ext === ".py" ? "python" : "html",
+      extraFilesCount: Math.max(0, fileEntries.length - 1),
+      modifiedAt: new Date(chosen.lastModified).toISOString(),
+      d3Result: meta.d3Result || null,
+      source: "fs-api",
+      fileHandle: chosen.handle,
+    },
+  ];
+}
+
 export async function scanDirectoryHandle(pickedHandle, { challenges = [], models = [], effortLevels = [] }) {
   const rootHandle = await resolveDesafiosRootHandle(pickedHandle);
-  const artifacts = {};
   const efforts = effortLevels.length
     ? effortLevels
     : [
@@ -186,70 +269,54 @@ export async function scanDirectoryHandle(pickedHandle, { challenges = [], model
         { id: "extra-high", label: "Extra High" },
       ];
 
-  for (const ch of challenges) {
-    const chId = String(ch.id || "");
-    const chCode = sanitizeSeg(ch.code || chId);
-    const chDir = await getSubDirSafe(rootHandle, chCode, false);
-    if (!chDir) continue;
+  const slotTasks = [];
 
-    const canonical = (LAB_CANONICAL_FILES[chId] || "").toLowerCase();
-    const wantedExts = chId === "d3-forensics" ? [".py"] : [".html", ".htm"];
+  await Promise.all(
+    challenges.map(async (ch) => {
+      const chId = String(ch.id || "");
+      const chCode = sanitizeSeg(ch.code || chId);
+      const chDir = await getSubDirSafe(rootHandle, chCode, false);
+      if (!chDir) return;
 
-    for (const mdl of models) {
-      const mId = String(mdl.id || "");
-      const mName = sanitizeSeg(mdl.name || "");
-      if (!mId || !mName) continue;
-      const mDir = await getSubDirSafe(chDir, mName, false);
-      if (!mDir) continue;
+      const canonical = (LAB_CANONICAL_FILES[chId] || "").toLowerCase();
+      const wantedExts = chId === "d3-forensics" ? [".py"] : [".html", ".htm"];
 
-      for (const eff of efforts) {
-        const effId = String(eff.id || "");
-        const effFolder = EFFORT_ID_TO_FOLDER[effId] || sanitizeSeg(eff.label || "");
-        const slotDir = await getSubDirSafe(mDir, effFolder, false);
-        if (!slotDir) continue;
+      await Promise.all(
+        models.map(async (mdl) => {
+          const mId = String(mdl.id || "");
+          const mName = sanitizeSeg(mdl.name || "");
+          if (!mId || !mName) return;
+          const mDir = await getSubDirSafe(chDir, mName, false);
+          if (!mDir) return;
 
-        const fileEntries = [];
-        for await (const [name, entry] of slotDir.entries()) {
-          if (entry.kind === "file" && !name.startsWith(".") && name !== ".labmeta.json") {
-            fileEntries.push({ name, handle: entry });
+          for (const eff of efforts) {
+            const effId = String(eff.id || "");
+            const effFolder = EFFORT_ID_TO_FOLDER[effId] || sanitizeSeg(eff.label || "");
+            slotTasks.push(
+              scanSingleSlot(mDir, { chId, mId, effId, effFolder, canonical, wantedExts })
+            );
           }
-        }
-        if (!fileEntries.length) continue;
+        })
+      );
+    })
+  );
 
-        let chosen =
-          fileEntries.find((f) => f.name.toLowerCase() === canonical) ||
-          (chId !== "d3-forensics"
-            ? fileEntries.find((f) => f.name.toLowerCase() === "index.html")
-            : null) ||
-          fileEntries.find((f) => wantedExts.some((ext) => f.name.toLowerCase().endsWith(ext))) ||
-          fileEntries[0];
-
-        const file = await chosen.handle.getFile();
-        const textContent = await file.text();
-        const ext = chosen.name.includes(".") ? "." + chosen.name.split(".").pop().toLowerCase() : "";
-        const key = `${chId}::${mId}::${effId}`;
-
-        artifacts[key] = {
-          exists: true,
-          challengeId: chId,
-          modelId: mId,
-          effortId: effId,
-          filename: chosen.name,
-          relUrl: "",
-          bytes: file.size,
-          lines: textContent ? textContent.split(/\r?\n/).length : 0,
-          ext,
-          kind: ext === ".py" ? "python" : "html",
-          extraFilesCount: Math.max(0, fileEntries.length - 1),
-          modifiedAt: new Date(file.lastModified).toISOString(),
-          source: "fs-api",
-          textContent,
-        };
-      }
+  const results = await Promise.all(slotTasks);
+  const artifacts = {};
+  for (const entry of results) {
+    if (entry) {
+      artifacts[entry[0]] = entry[1];
     }
   }
-
   return artifacts;
+}
+
+export async function readSlotFileText(artifact) {
+  if (!artifact?.fileHandle) return "";
+  const file = await artifact.fileHandle.getFile();
+  const text = await file.text();
+  artifact.lines = text ? text.split(/\r?\n/).length : 0;
+  return text;
 }
 
 export async function writeSlotFileViaHandle(
@@ -325,12 +392,12 @@ function injectDatasetFetchShim(rawHtml, challenge) {
     return rawHtml;
   }
 
-  // Escapa </ para nunca quebrar a tag <script>
   const safeJsonLiteral = datasetJson.replace(/<\//g, "<\\/");
   const shim = `<script>(function(){try{var __d1=${safeJsonLiteral};var __of=window.fetch?window.fetch.bind(window):null;window.fetch=function(input,init){var u=typeof input==="string"?input:(input&&input.url?input.url:"");if(u&&u.indexOf("desafio1_dataset_sujo.json")!==-1){return Promise.resolve(new Response(JSON.stringify(__d1),{status:200,headers:{"Content-Type":"application/json; charset=utf-8"}}));}return __of?__of(input,init):Promise.reject(new Error("fetch"));};}catch(e){}})();</script>`;
 
   if (/<head[^>]*>/i.test(rawHtml)) {
-    return rawHtml.replace(/<head([^>]*)>/i, `<head$1>${shim}`);
+    // Usa callback para evitar interpretação de sequências $&, $', $1 dentro do JSON
+    return rawHtml.replace(/<head([^>]*)>/i, (_, attrs) => `<head${attrs}>${shim}`);
   }
   return shim + rawHtml;
 }

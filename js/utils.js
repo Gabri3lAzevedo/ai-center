@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "4.1.0";
+export const APP_VERSION = "4.2.0";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 
@@ -157,6 +157,15 @@ export function isLocalhostUrl(url) {
   }
 }
 
+export function generateUniqueId(prefix = "item") {
+  const cleanPrefix = String(prefix || "item").replace(/[^a-z0-9_-]/gi, "") || "item";
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${cleanPrefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${cleanPrefix}-${Date.now().toString(36)}-${rand}`;
+}
+
 export function slugify(text) {
   return (
     String(text || "")
@@ -306,7 +315,7 @@ export function validateTool(
   const id =
     existingTool?.id ||
     (typeof raw.id === "string" && raw.id.trim()) ||
-    `${slugify(name)}-${Date.now().toString(36)}`;
+    generateUniqueId(slugify(name));
 
   const cleanTool = {
     id,

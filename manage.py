@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v4.1)
+AI Center — Utilitário CLI Local (manage.py v4.2)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -163,6 +163,66 @@ def open_folder_native(target: Path) -> None:
     )
 
 
+def atomic_write_bytes(path: Path, data: bytes) -> str:
+    """Escrita atómica com retry 3x em PermissionError (compatível com locks do OneDrive)."""
+    if path.exists():
+        try:
+            if path.read_bytes() == data:
+                return "inalterado"
+        except OSError:
+            pass
+    existed = path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(3):
+        fd, tmp_name = tempfile.mkstemp(prefix=".aic.", suffix=".tmp", dir=str(path.parent))
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_path, path)
+            return "atualizado" if existed else "criado"
+        except PermissionError:
+            tmp_path.unlink(missing_ok=True)
+            if attempt == 2:
+                raise
+            time.sleep(0.1)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    return "criado"
+
+
+def atomic_write_text(path: Path, text: str) -> str:
+    normalized = text.replace("\r\n", "\n")
+    return atomic_write_bytes(path, normalized.encode("utf-8"))
+
+
+def safe_extract_zip(zf: zipfile.ZipFile, dest_dir: Path) -> None:
+    """Extrai um ZIP validando todos os caminhos contra Zip Slip (.. / caminhos absolutos / symlinks)."""
+    dest_resolved = dest_dir.resolve()
+    for info in zf.infolist():
+        name = info.filename
+        if not name or name.startswith(("/", "\\")):
+            raise ValueError(f"Caminho inválido no ZIP: {name}")
+        # Reject Unix symlinks stored inside zip
+        if stat.S_ISLNK((info.external_attr >> 16) & 0o170000):
+            raise ValueError(f"Symlink não permitido no ZIP: {name}")
+        parts = Path(name).parts
+        if any(p == ".." for p in parts):
+            raise ValueError(f"Path traversal detetado no ZIP: {name}")
+        target = (dest_resolved / name).resolve()
+        if target != dest_resolved and not target.is_relative_to(dest_resolved):
+            raise ValueError(f"Entrada ZIP fora do diretório destino: {name}")
+        if info.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src, target.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+
 MAX_ARTIFACT_BYTES = 5 * 1024 * 1024  # 5 MB
 LAB_CANONICAL_FILES = {
     "d1-web-visual": "datapulse.html",
@@ -262,17 +322,7 @@ def write_slot_meta(slot_dir: Path, patch: dict) -> dict:
     cur.update(patch)
     meta_path = slot_dir / ".labmeta.json"
     serialized = json.dumps(cur, indent=2, ensure_ascii=False) + "\n"
-    fd, tmp_name = tempfile.mkstemp(prefix=".meta.", suffix=".tmp", dir=str(slot_dir))
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(serialized)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp_path, meta_path)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    atomic_write_text(meta_path, serialized)
     return cur
 
 
@@ -389,7 +439,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "4.1.0",
+        "serverVersion": "4.2.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -409,7 +459,7 @@ def run_d3_forensics_suite(fix_script_path: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="ailab_d3_") as tmp:
         work = Path(tmp)
         with zipfile.ZipFile(zip_path) as zf:
-            zf.extractall(work)
+            safe_extract_zip(zf, work)
         forensics_dir = work / "forensics"
         runner_copy = work / "fix_forensics.py"
         shutil.copy2(fix_script_path, runner_copy)
@@ -643,13 +693,20 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         elif ctype.startswith("text/") or ctype in ("application/json", "application/javascript"):
             ctype = f"{ctype}; charset=utf-8"
 
+        if head_only:
+            size = target.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            return
+
         data = target.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        if not head_only:
-            self.wfile.write(data)
+        self.wfile.write(data)
 
     def do_GET(self) -> None:
         raw_path = urllib.parse.urlsplit(self.path).path
@@ -697,8 +754,10 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return None
         return None
 
-    def _is_trusted_origin(self) -> bool:
+    def _is_trusted_origin(self, require_origin: bool = False) -> bool:
         origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        if require_origin and not origin:
+            return False
         if origin and not self._get_allowed_cors_origin():
             return False
         referer = (self.headers.get("Referer") or "").strip()
@@ -755,7 +814,7 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         raw_path = urllib.parse.urlsplit(self.path).path
         action_hdr = self.headers.get("X-AI-Center-Action") or ""
 
-        if not self._is_valid_host() or not self._is_trusted_origin():
+        if not self._is_valid_host() or not self._is_trusted_origin(require_origin=True):
             self.send_error(403, "Forbidden")
             return
 
@@ -814,36 +873,38 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             canonical = LAB_CANONICAL_FILES.get(ch_id, "output.html")
             if mode == "import-download":
                 wanted_exts = (".py",) if ch_id == "d3-forensics" else (".html", ".htm")
-                dl_dir = Path.home() / "Downloads"
+                dl_dir = (Path.home() / "Downloads").resolve()
                 req_name = str(body.get("downloadFilename") or "").strip()
                 src_file: Path | None = None
                 if req_name:
                     cand = (dl_dir / Path(req_name).name).resolve()
-                    if cand.is_file() and cand.is_relative_to(dl_dir.resolve()):
-                        src_file = cand
+                    if not cand.is_relative_to(dl_dir) or not cand.is_file():
+                        self._send_json(404, {"ok": False, "error": "Ficheiro não encontrado em ~/Downloads."})
+                        return
+                    if cand.suffix.lower() not in wanted_exts:
+                        ext_lbl = ", ".join(wanted_exts)
+                        self._send_json(400, {"ok": False, "error": f"Extensão não permitida para este desafio (esperado: {ext_lbl})."})
+                        return
+                    src_file = cand
                 else:
                     recents = list_recent_downloads(exts=wanted_exts, limit=1)
                     if recents:
-                        src_file = (dl_dir / recents[0]["name"]).resolve()
+                        cand = (dl_dir / recents[0]["name"]).resolve()
+                        if cand.is_file() and cand.is_relative_to(dl_dir) and cand.suffix.lower() in wanted_exts:
+                            src_file = cand
 
                 if not src_file or not src_file.is_file():
                     ext_lbl = ".py" if ch_id == "d3-forensics" else ".html"
                     self._send_json(404, {"ok": False, "error": f"Nenhum ficheiro {ext_lbl} recente encontrado em ~/Downloads."})
                     return
 
+                src_size = src_file.stat().st_size
+                if src_size > MAX_ARTIFACT_BYTES:
+                    self._send_json(413, {"ok": False, "error": f"Ficheiro demasiado grande ({src_size} bytes; limite: {MAX_ARTIFACT_BYTES} bytes)."})
+                    return
+
                 dest = slot_dir / canonical
-                raw_bytes = src_file.read_bytes()
-                fd, tmp_name = tempfile.mkstemp(prefix=".art.", suffix=".tmp", dir=str(slot_dir))
-                tmp_path = Path(tmp_name)
-                try:
-                    with os.fdopen(fd, "wb") as fh:
-                        fh.write(raw_bytes)
-                        fh.flush()
-                        os.fsync(fh.fileno())
-                    os.replace(tmp_path, dest)
-                except Exception:
-                    tmp_path.unlink(missing_ok=True)
-                    raise
+                atomic_write_bytes(dest, src_file.read_bytes())
 
                 meta_patch = {"sourceFile": src_file.name}
                 write_slot_meta(slot_dir, meta_patch)
@@ -857,17 +918,7 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
             extracted = extract_code_from_paste(raw_content, ch_id) if mode == "paste" else raw_content.replace("\r\n", "\n")
             dest = slot_dir / canonical
-            fd, tmp_name = tempfile.mkstemp(prefix=".art.", suffix=".tmp", dir=str(slot_dir))
-            tmp_path = Path(tmp_name)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-                    fh.write(extracted)
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                os.replace(tmp_path, dest)
-            except Exception:
-                tmp_path.unlink(missing_ok=True)
-                raise
+            atomic_write_text(dest, extracted)
 
             meta_patch = {"savedVia": mode}
             write_slot_meta(slot_dir, meta_patch)
@@ -916,8 +967,9 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         raw_path = urllib.parse.urlsplit(self.path).path
         if raw_path.startswith("/assets/benchmarks/") and not raw_path.endswith("/"):
-            fname = posixpath.basename(raw_path)
-            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            raw_fname = urllib.parse.unquote(posixpath.basename(raw_path))
+            safe_fname = re.sub(r'[\x00-\x1f\x7f"\\/]+', "_", raw_fname).strip(" .") or "download"
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_fname}"')
         super().end_headers()
 
 
@@ -979,19 +1031,8 @@ def load_catalog() -> dict:
 
 
 def save_catalog(data: dict) -> None:
-    CATALOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    fd, tmp_name = tempfile.mkstemp(prefix=".catalog.", suffix=".tmp", dir=str(CATALOG_PATH.parent))
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(serialized)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp_path, CATALOG_PATH)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    atomic_write_text(CATALOG_PATH, serialized)
 
 
 def slugify(text: str) -> str:
@@ -1176,72 +1217,96 @@ def validate_catalog_data(data: object) -> list[str]:
     return errors
 
 
-def cmd_validate(_args: argparse.Namespace) -> None:
+def validate_all_configs() -> tuple[list[str], list[str], dict]:
+    """Valida catalog.json, blueprint.json e ailab.json (usado por validate e deploy)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    summary: dict = {}
+
     data = load_catalog()
-    errors = validate_catalog_data(data)
+    cat_errors = validate_catalog_data(data)
+    if cat_errors:
+        errors.extend([f"catalog.json: {e}" for e in cat_errors])
+    else:
+        summary["catalog"] = (
+            f"[OK] catalog.json válido (v{data.get('version', '?')}): "
+            f"{len(data.get('categories', []))} categorias, "
+            f"{len(data.get('tools', []))} ferramentas, {len(data.get('workspaces', []))} workspaces, "
+            f"{len(data.get('prompts', []))} prompts."
+        )
+        missing_logos = []
+        for t in data.get("tools", []):
+            logo_rel = t.get("logo")
+            if logo_rel and not str(logo_rel).lower().startswith("https://"):
+                logo_path = resolve_within_root(str(logo_rel))
+                if not logo_path.exists():
+                    missing_logos.append(f"{t['id']} ({logo_rel})")
+        if missing_logos:
+            warnings.append(f"Logos ainda não presentes em disco (a usar fallback SVG): {', '.join(missing_logos)}")
 
-    if errors:
-        print("[ERRO] Problemas detetados em data/catalog.json:")
-        for err in errors:
-            print(f"  - {err}")
-        sys.exit(1)
-
-    missing_logos = []
-    for t in data.get("tools", []):
-        logo_rel = t.get("logo")
-        if logo_rel and not str(logo_rel).lower().startswith("https://"):
-            logo_path = resolve_within_root(str(logo_rel))
-            if not logo_path.exists():
-                missing_logos.append(f"{t['id']} ({logo_rel})")
-
-    print(
-        f"[OK] catalog.json válido (v{data.get('version', '?')}): "
-        f"{len(data.get('categories', []))} categorias, "
-        f"{len(data.get('tools', []))} ferramentas, {len(data.get('workspaces', []))} workspaces, "
-        f"{len(data.get('prompts', []))} prompts."
-    )
     bp_path = ROOT_DIR / "data" / "blueprint.json"
     if bp_path.exists():
         try:
             bp_data = json.loads(bp_path.read_text(encoding="utf-8"))
-            if not isinstance(bp_data, dict) or not isinstance(bp_data.get("core"), dict) or not isinstance(bp_data.get("profiles"), list) or not isinstance(bp_data.get("modules"), list):
-                print("[ERRO] Estrutura inválida em data/blueprint.json.")
-                sys.exit(1)
-            print(
-                f"[OK] blueprint.json válido (v{bp_data.get('version', '?')}): "
-                f"{len(bp_data['profiles'])} perfis, {len(bp_data['modules'])} módulos."
-            )
+            if (
+                not isinstance(bp_data, dict)
+                or not isinstance(bp_data.get("core"), dict)
+                or not isinstance(bp_data.get("profiles"), list)
+                or not isinstance(bp_data.get("modules"), list)
+            ):
+                errors.append("blueprint.json: estrutura inválida (core/profiles/modules).")
+            else:
+                summary["blueprint"] = (
+                    f"[OK] blueprint.json válido (v{bp_data.get('version', '?')}): "
+                    f"{len(bp_data['profiles'])} perfis, {len(bp_data['modules'])} módulos."
+                )
         except Exception as exc:
-            print(f"[ERRO] Falha ao validar data/blueprint.json: {exc}")
-            sys.exit(1)
+            errors.append(f"blueprint.json: {exc}")
 
     lab_path = ROOT_DIR / "data" / "ailab.json"
     if lab_path.exists():
         try:
             lab_data = json.loads(lab_path.read_text(encoding="utf-8"))
-            if not isinstance(lab_data, dict) or not isinstance(lab_data.get("challenges"), list) or not isinstance(lab_data.get("models"), list):
-                print("[ERRO] Estrutura inválida em data/ailab.json.")
-                sys.exit(1)
-            missing_att = []
-            for ch in lab_data["challenges"]:
-                att = ch.get("attachment")
-                if isinstance(att, dict) and att.get("path"):
-                    if not resolve_within_root(str(att["path"])).exists():
-                        missing_att.append(str(att["path"]))
-            if missing_att:
-                print(f"[ERRO] Ficheiros de benchmark em falta: {', '.join(missing_att)}")
-                sys.exit(1)
-            print(
-                f"[OK] ailab.json válido (v{lab_data.get('version', '?')}): "
-                f"{len(lab_data['challenges'])} desafios, {len(lab_data['models'])} modelos, "
-                f"{len(lab_data.get('platforms', []))} plataformas."
-            )
+            if (
+                not isinstance(lab_data, dict)
+                or not isinstance(lab_data.get("challenges"), list)
+                or not isinstance(lab_data.get("models"), list)
+            ):
+                errors.append("ailab.json: estrutura inválida (challenges/models).")
+            else:
+                missing_att = []
+                for ch in lab_data["challenges"]:
+                    att = ch.get("attachment")
+                    if isinstance(att, dict) and att.get("path"):
+                        if not resolve_within_root(str(att["path"])).exists():
+                            missing_att.append(str(att["path"]))
+                if missing_att:
+                    errors.append(f"ailab.json: ficheiros de benchmark em falta: {', '.join(missing_att)}")
+                else:
+                    summary["ailab"] = (
+                        f"[OK] ailab.json válido (v{lab_data.get('version', '?')}): "
+                        f"{len(lab_data['challenges'])} desafios, {len(lab_data['models'])} modelos, "
+                        f"{len(lab_data.get('platforms', []))} plataformas."
+                    )
         except Exception as exc:
-            print(f"[ERRO] Falha ao validar data/ailab.json: {exc}")
-            sys.exit(1)
+            errors.append(f"ailab.json: {exc}")
 
-    if missing_logos:
-        print(f"[AVISO] Logos ainda não presentes em disco (a usar fallback SVG): {', '.join(missing_logos)}")
+    return errors, warnings, summary
+
+
+def cmd_validate(_args: argparse.Namespace) -> None:
+    errors, warnings, summary = validate_all_configs()
+    if errors:
+        print("[ERRO] Problemas detetados na validação dos ficheiros JSON:")
+        for err in errors:
+            print(f"  - {err}")
+        sys.exit(1)
+
+    for key in ("catalog", "blueprint", "ailab"):
+        if key in summary:
+            print(summary[key])
+    for warn in warnings:
+        print(f"[AVISO] {warn}")
 
 
 def cmd_list(_args: argparse.Namespace) -> None:
@@ -1407,7 +1472,7 @@ def cmd_set_logo(args: argparse.Namespace) -> None:
             html,
             count=1,
         )
-        index_path.write_text(html, encoding="utf-8")
+        atomic_write_text(index_path, html)
 
     print(f"[OK] Logotipo principal atualizado ({sidebar_src}) preservando conjunto multi-ícone.")
 
@@ -1461,7 +1526,7 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
         install_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
         install_dir.mkdir(parents=True, exist_ok=True)
         script_path = install_dir / "deadliner_uri_handler.py"
-        script_path.write_text(handler_code, encoding="utf-8")
+        atomic_write_text(script_path, handler_code)
 
         import winreg  # type: ignore
 
@@ -1481,7 +1546,7 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
     apps_dir.mkdir(parents=True, exist_ok=True)
 
     script_path = bin_dir / "ai-center-deadliner-handler.py"
-    script_path.write_text(handler_code, encoding="utf-8")
+    atomic_write_text(script_path, handler_code)
     script_path.chmod(stat.S_IRWXU)
 
     exec_cmd = f"{desktop_quote(sys.executable)} {desktop_quote(str(script_path))} %u"
@@ -1495,7 +1560,7 @@ def cmd_install_deadliner_uri(_args: argparse.Namespace) -> None:
         "NoDisplay=true\n"
         "MimeType=x-scheme-handler/deadliner;\n"
     )
-    desktop_path.write_text(desktop_content, encoding="utf-8")
+    atomic_write_text(desktop_path, desktop_content)
 
     subprocess.run(
         ["xdg-mime", "default", "deadliner-uri.desktop", "x-scheme-handler/deadliner"],
@@ -1552,11 +1617,7 @@ def resolve_model_logo_icon(model: dict, root_dir: Path) -> str:
 def write_kde_directory_icon(folder: Path, icon_value: str) -> str:
     dot_dir = folder / ".directory"
     content = f"[Desktop Entry]\nIcon={icon_value}\n"
-    if dot_dir.exists() and dot_dir.read_text(encoding="utf-8") == content:
-        return "inalterado"
-    existed = dot_dir.exists()
-    dot_dir.write_text(content, encoding="utf-8", newline="\n")
-    return "atualizado" if existed else "criado"
+    return atomic_write_text(dot_dir, content)
 
 
 def safe_move_contents(src_dir: Path, dst_dir: Path) -> int:
@@ -1731,7 +1792,7 @@ def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
         install_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
         install_dir.mkdir(parents=True, exist_ok=True)
         script_path = install_dir / "aicenter_uri_handler.py"
-        script_path.write_text(handler_code, encoding="utf-8")
+        atomic_write_text(script_path, handler_code)
 
         import winreg  # type: ignore
 
@@ -1751,7 +1812,7 @@ def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
     apps_dir.mkdir(parents=True, exist_ok=True)
 
     script_path = bin_dir / "ai-center-uri-handler.py"
-    script_path.write_text(handler_code, encoding="utf-8", newline="\n")
+    atomic_write_text(script_path, handler_code)
     script_path.chmod(stat.S_IRWXU)
 
     exec_cmd = f"{desktop_quote(sys.executable)} {desktop_quote(str(script_path))} %u"
@@ -1765,7 +1826,7 @@ def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
         "NoDisplay=true\n"
         "MimeType=x-scheme-handler/aicenter;\n"
     )
-    desktop_path.write_text(desktop_content, encoding="utf-8", newline="\n")
+    atomic_write_text(desktop_path, desktop_content)
 
     subprocess.run(
         ["xdg-mime", "default", "aicenter-uri.desktop", "x-scheme-handler/aicenter"],
@@ -1805,7 +1866,7 @@ def cmd_install_bridge(args: argparse.Namespace) -> None:
         "[Install]\n"
         "WantedBy=default.target\n"
     )
-    unit_path.write_text(unit_content, encoding="utf-8", newline="\n")
+    atomic_write_text(unit_path, unit_content)
     print(f"[OK] Serviço systemd criado em: {unit_path}")
 
     if not shutil.which("systemctl"):
@@ -1849,10 +1910,9 @@ def cmd_uninstall_bridge(_args: argparse.Namespace) -> None:
 
 
 def cmd_deploy(args: argparse.Namespace) -> None:
-    data = load_catalog()
-    errors = validate_catalog_data(data)
+    errors, _warnings, _summary = validate_all_configs()
     if errors:
-        print("[ERRO] Deploy cancelado. Corrige primeiro data/catalog.json:")
+        print("[ERRO] Deploy cancelado. Corrige primeiro os erros de validação:")
         for err in errors:
             print(f"  - {err}")
         sys.exit(1)
@@ -1889,7 +1949,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.1)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.2)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

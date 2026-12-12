@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.1 — GitHub Pages Bridge & Arena):
+ * Vista "AI Lab" (v4.2 — GitHub Pages Bridge & Arena):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -37,6 +37,7 @@ import {
   getEffortBreakdown,
   formatBytesCompact,
   parseSlotKey,
+  releaseLabPreviewUrls,
 } from "../ailab.js";
 import { openArenaStageModal, openArenaDuelModal } from "./ailabStage.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
@@ -51,10 +52,13 @@ const EFFORT_COLORS = {
 
 let activeResizeObserver = null;
 
-export function cleanupAiLabView() {
+export function cleanupAiLabView({ revokeBlobs = false } = {}) {
   if (activeResizeObserver) {
     activeResizeObserver.disconnect();
     activeResizeObserver = null;
+  }
+  if (revokeBlobs) {
+    releaseLabPreviewUrls();
   }
 }
 
@@ -542,7 +546,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }) {
       <div class="lab-arena-card-foot">
         <div class="lab-arena-metrics-row">
           <span title="Ficheiro detetado">${escapeHtml(artifact.filename)}</span>
-          <span title="Tamanho & linhas">${formatBytesCompact(artifact.bytes)} · ${artifact.lines} ln</span>
+          <span title="Tamanho & linhas">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
         </div>
         ${badgesHtml ? `<div class="lab-win-badges-row">${badgesHtml}</div>` : ""}
       </div>
@@ -590,7 +594,7 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
             ${s.run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
           </td>
           <td class="mono">
-            ${s.artifact ? `${formatBytesCompact(s.artifact.bytes)} · ${s.artifact.lines} ln` : "—"}
+            ${s.artifact ? `${formatBytesCompact(s.artifact.bytes)}${s.artifact.lines !== null && s.artifact.lines !== undefined ? ` · ${s.artifact.lines} ln` : ""}` : "—"}
             ${s.isSmallest ? '<span class="lab-win-badge is-compact">COMPACTO</span>' : ""}
           </td>
           ${

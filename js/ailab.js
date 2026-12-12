@@ -1,5 +1,5 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.1):
+ * AI Lab — Motor de Benchmarks & Arena (v4.2):
  * - Ligação Híbrida para GitHub Pages & Localhost:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
  *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
@@ -7,7 +7,7 @@
  *   ingestão 1-clique, Modo Cego, Duelo 50/50, Scoreboard e Auto-Runner de 8 testes do Desafio 3.
  */
 
-import { slugify, sanitizeCssColor, isSafeAssetPath } from "./utils.js";
+import { slugify, sanitizeCssColor, isSafeAssetPath, generateUniqueId } from "./utils.js";
 import {
   hasFileSystemAccessSupport,
   saveDirectoryHandle,
@@ -18,10 +18,13 @@ import {
   scanDirectoryHandle,
   writeSlotFileViaHandle,
   deleteSlotFileViaHandle,
+  readSlotFileText,
   buildPreviewBlobUrl,
+  revokeAllPreviewUrls,
 } from "./localFsBridge.js";
 
 const LAB_STORAGE_KEY = "ai_center_ailab_v1";
+const LAB_BASE_STORAGE_KEY = "ai_center_ailab_base_v1";
 const LAB_BACKUP_KEY = "ai_center_ailab_v1_backup";
 const FETCH_TIMEOUT_MS = 5000;
 const BRIDGE_CANDIDATE_BASES = ["http://127.0.0.1:8090"];
@@ -76,6 +79,7 @@ export function formatBytesCompact(bytes) {
 }
 
 let defaultLabData = null;
+let defaultLabSerialized = "";
 let labInitialized = false;
 
 // Connection state: "offline" | "local-origin" | "github-bridge" | "fs-api" | "fs-needs-permission"
@@ -87,12 +91,13 @@ let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.1.0",
+  version: "4.2.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
   challenges: [],
   models: [],
+  deletedModelIds: [],
   runs: [],
   ui: {
     tab: "arena", // "arena" | "rankings" | "compare" | "challenges"
@@ -121,6 +126,20 @@ let labState = {
 };
 
 const listeners = new Set();
+const storageErrorListeners = new Set();
+
+export function onLabStorageError(fn) {
+  storageErrorListeners.add(fn);
+  return () => storageErrorListeners.delete(fn);
+}
+
+function notifyStorageError(err) {
+  for (const fn of storageErrorListeners) fn(err);
+}
+
+export function releaseLabPreviewUrls() {
+  revokeAllPreviewUrls();
+}
 
 function notify() {
   for (const fn of listeners) fn(getLabState());
@@ -216,7 +235,7 @@ function normalizeRun(raw, modelIds, challengeMap, platformIds) {
   const platformId = platformIds.has(raw.platformId) ? raw.platformId : "gemini-web";
   const id =
     String(raw.id || "").trim() ||
-    `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    generateUniqueId("run");
 
   return {
     id,
@@ -232,26 +251,54 @@ function normalizeRun(raw, modelIds, challengeMap, platformIds) {
   };
 }
 
+function saveLabBaseLocal(baseData) {
+  if (!baseData) return false;
+  try {
+    const serialized = JSON.stringify(baseData);
+    if (serialized === defaultLabSerialized) return true;
+    localStorage.setItem(LAB_BASE_STORAGE_KEY, serialized);
+    defaultLabSerialized = serialized;
+    return true;
+  } catch (err) {
+    console.warn("[AI Center] Falha ao guardar base offline do AI Lab:", err);
+    notifyStorageError(err);
+    return false;
+  }
+}
+
+function readCachedLabBase(legacyFallback = null) {
+  try {
+    const raw = localStorage.getItem(LAB_BASE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.challenges) && Array.isArray(parsed.models)) {
+        defaultLabSerialized = raw;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignora
+  }
+  if (legacyFallback && Array.isArray(legacyFallback.challenges) && Array.isArray(legacyFallback.models)) {
+    return legacyFallback;
+  }
+  return null;
+}
+
 function saveLabLocal() {
   try {
     const payload = {
       version: labState.version,
       models: labState.models,
+      deletedModelIds: labState.deletedModelIds,
       runs: labState.runs,
       ui: labState.ui,
-      cachedBase: defaultLabData || {
-        version: labState.version,
-        desafiosDir: labState.desafiosDir,
-        platforms: labState.platforms,
-        effortLevels: labState.effortLevels,
-        challenges: labState.challenges,
-        models: labState.models,
-      },
     };
     localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(payload));
     return true;
   } catch (err) {
     console.warn("[AI Center] Falha ao guardar AI Lab em localStorage:", err);
+    notifyStorageError(err);
     return false;
   }
 }
@@ -302,16 +349,39 @@ function hydrateLab(baseData, saved) {
   const platformIds = new Set(platforms.map((p) => p.id));
   const challengeMap = new Map(challenges.map((c) => [c.id, c]));
 
-  const sourceModels =
-    Array.isArray(saved?.models) && saved.models.length ? saved.models : baseData.models || [];
+  const deletedModelIds = Array.isArray(saved?.deletedModelIds)
+    ? Array.from(new Set(saved.deletedModelIds.map(String).filter(Boolean)))
+    : [];
+  const deletedSet = new Set(deletedModelIds);
 
+  const hasSavedModelsArray = Array.isArray(saved?.models);
   const seenModels = new Set();
   const models = [];
-  for (const m of sourceModels) {
-    const clean = normalizeModel(m, platformIds);
-    if (clean && !seenModels.has(clean.id)) {
-      seenModels.add(clean.id);
-      models.push(clean);
+
+  if (hasSavedModelsArray) {
+    for (const m of saved.models) {
+      const clean = normalizeModel(m, platformIds);
+      if (clean && !seenModels.has(clean.id)) {
+        seenModels.add(clean.id);
+        models.push(clean);
+      }
+    }
+    // Faz merge incremental de modelos novos adicionados em data/ailab.json
+    // respeitando os modelos explicitamente apagados (deletedModelIds)
+    for (const m of baseData.models || []) {
+      const clean = normalizeModel(m, platformIds);
+      if (clean && !seenModels.has(clean.id) && !deletedSet.has(clean.id)) {
+        seenModels.add(clean.id);
+        models.push(clean);
+      }
+    }
+  } else {
+    for (const m of baseData.models || []) {
+      const clean = normalizeModel(m, platformIds);
+      if (clean && !seenModels.has(clean.id) && !deletedSet.has(clean.id)) {
+        seenModels.add(clean.id);
+        models.push(clean);
+      }
     }
   }
   const modelIds = new Set(models.map((m) => m.id));
@@ -334,7 +404,7 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "4.1.0",
+    version: baseData.version || "4.2.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()
@@ -343,6 +413,7 @@ function hydrateLab(baseData, saved) {
     effortLevels,
     challenges,
     models,
+    deletedModelIds,
     runs,
     ui: {
       tab: ["arena", "rankings", "compare", "challenges"].includes(savedUi.tab)
@@ -407,15 +478,28 @@ function hydrateLab(baseData, saved) {
 
 export async function initLab() {
   const cached = readCachedLab();
-  if (cached?.cachedBase?.challenges?.length) {
-    hydrateLab(cached.cachedBase, cached);
+  const cachedBase = readCachedLabBase(cached?.cachedBase);
+  if (cachedBase) {
+    defaultLabData = cachedBase;
+    // Migra cache antiga para chave separada se ainda estiver embutida em ai_center_ailab_v1
+    if (cached?.cachedBase) {
+      saveLabBaseLocal(cachedBase);
+    }
+    hydrateLab(cachedBase, cached);
+    if (cached?.cachedBase) {
+      saveLabLocal();
+    }
     labInitialized = true;
     notify();
     fetchRepoLab()
       .then((repoData) => {
+        const nextSerialized = JSON.stringify(repoData);
+        if (nextSerialized === defaultLabSerialized) return;
         defaultLabData = repoData;
+        saveLabBaseLocal(repoData);
         hydrateLab(repoData, {
           models: labState.models,
+          deletedModelIds: labState.deletedModelIds,
           runs: labState.runs,
           ui: labState.ui,
         });
@@ -429,6 +513,7 @@ export async function initLab() {
 
   try {
     defaultLabData = await fetchRepoLab();
+    saveLabBaseLocal(defaultLabData);
     hydrateLab(defaultLabData, cached);
     labInitialized = true;
     saveLabLocal();
@@ -446,7 +531,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
     if (event.key !== LAB_STORAGE_KEY || !event.newValue) return;
     const synced = readCachedLab();
-    const base = defaultLabData || synced?.cachedBase;
+    const base = defaultLabData || readCachedLabBase(synced?.cachedBase);
     if (base && synced) {
       hydrateLab(base, synced);
       notify();
@@ -564,6 +649,7 @@ export async function connectLocalFolderViaChrome({ forceNewPicker = false } = {
 
 export async function disconnectLocalFolder() {
   activeFsHandle = null;
+  revokeAllPreviewUrls();
   await clearSavedDirectoryHandle();
   if (connectionMode === "fs-api" || connectionMode === "fs-needs-permission") {
     connectionMode = "offline";
@@ -589,9 +675,10 @@ export async function resolveArtifactPreviewUrl(challengeId, modelId, effortId, 
     return forceFresh ? `${art.relUrl}?t=${Date.now()}` : art.relUrl;
   }
 
-  if (art.source === "fs-api" && typeof art.textContent === "string") {
+  if (art.source === "fs-api" && art.fileHandle) {
+    const text = await readSlotFileText(art);
     const sig = forceFresh ? `${art.modifiedAt}:${Date.now()}` : art.modifiedAt;
-    return buildPreviewBlobUrl(slotKey, art.textContent, ch, sig);
+    return buildPreviewBlobUrl(slotKey, text, ch, sig);
   }
 
   if (connectionMode === "github-bridge" && art.relUrl) {
@@ -609,7 +696,7 @@ export async function resolveArtifactPreviewUrl(challengeId, modelId, effortId, 
 export async function resolveArtifactRawText(challengeId, modelId, effortId) {
   const art = getLocalArtifact(challengeId, modelId, effortId);
   if (!art || !art.exists) return "";
-  if (typeof art.textContent === "string") return art.textContent;
+  if (art.fileHandle) return await readSlotFileText(art);
   if (art.relUrl) {
     const res = await fetch(`${activeBridgeBase}${art.relUrl}`, { cache: "no-cache" });
     if (res.ok) return await res.text();
@@ -810,6 +897,7 @@ export function upsertLabModel(raw) {
   const clean = normalizeModel(raw, platformIds);
   if (!clean) throw new Error("Nome do modelo é obrigatório.");
 
+  labState.deletedModelIds = (labState.deletedModelIds || []).filter((id) => id !== clean.id);
   const idx = labState.models.findIndex((m) => m.id === clean.id);
   if (idx >= 0) {
     labState.models[idx] = clean;
@@ -822,6 +910,9 @@ export function upsertLabModel(raw) {
 }
 
 export function deleteLabModel(modelId) {
+  const nextDeleted = new Set(labState.deletedModelIds || []);
+  nextDeleted.add(modelId);
+  labState.deletedModelIds = Array.from(nextDeleted);
   labState.models = labState.models.filter((m) => m.id !== modelId);
   labState.runs = labState.runs.filter((r) => r.modelId !== modelId);
   if (labState.ui.expandedModelId === modelId) labState.ui.expandedModelId = null;
@@ -1153,6 +1244,7 @@ export function importLabJson(rawText) {
   };
   hydrateLab(base, {
     models: Array.isArray(parsed.models) && parsed.models.length ? parsed.models : labState.models,
+    deletedModelIds: Array.isArray(parsed.deletedModelIds) ? parsed.deletedModelIds : labState.deletedModelIds,
     runs: parsed.runs,
     ui: labState.ui,
   });

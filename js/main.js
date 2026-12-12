@@ -100,6 +100,8 @@ import {
   downloadChallengeAttachment,
   openDesafiosFolder,
   toggleBlindMode,
+  onLabStorageError,
+  releaseLabPreviewUrls,
 } from "./ailab.js";
 import {
   initBlueprint,
@@ -112,6 +114,7 @@ import {
   compileAgentsMd,
   compileSingleModulePrompt,
   generateBootstrapPython,
+  onBlueprintStorageError,
 } from "./blueprint.js";
 import { initShortcuts } from "./shortcuts.js";
 
@@ -199,7 +202,11 @@ function saveNavState({ includeScroll = true } = {}) {
 
 function setCurrentView(nextView, { animate = true } = {}) {
   const safeView = isValidViewName(nextView) ? nextView : "all";
-  const changed = currentView !== safeView;
+  const prevView = currentView;
+  const changed = prevView !== safeView;
+  if (prevView === "ailab" && safeView !== "ailab") {
+    cleanupAiLabView({ revokeBlobs: true });
+  }
   currentView = safeView;
   saveNavState({ includeScroll: !changed });
   setMobileSidebar(false);
@@ -910,10 +917,6 @@ function buildPaletteItems(query) {
   const maxTotal = 16;
   const reservedWs = wsItems.slice(0, 4);
   const reservedPr = promptItems.slice(0, 4);
-  const toolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length);
-  const chosenTools = toolItems.slice(0, toolBudget);
-  const remaining = maxTotal - chosenTools.length - reservedWs.length - reservedPr.length;
-
   const reservedBp = bpItems.slice(0, 2);
   const reservedLab = labItems.slice(0, 3);
   const adjustedToolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length - reservedBp.length - reservedLab.length);
@@ -1011,7 +1014,10 @@ function wireEvents() {
 
   const debouncedSaveScroll = debounce(() => saveNavState(), 180);
   window.addEventListener("scroll", debouncedSaveScroll, { passive: true });
-  window.addEventListener("beforeunload", () => saveNavState());
+  window.addEventListener("beforeunload", () => {
+    saveNavState();
+    releaseLabPreviewUrls();
+  });
 
   document.getElementById("sidebarToggleBtn").addEventListener("click", () => {
     updatePrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed });
@@ -1229,6 +1235,8 @@ async function bootstrap() {
   };
   onStorageError(handleStorageFailure);
   onPrefsStorageError(handleStorageFailure);
+  onLabStorageError(handleStorageFailure);
+  onBlueprintStorageError(handleStorageFailure);
   onOfflineSyncFail(() => {
     showToast("Sem ligação ao repositório: a usar catálogo local em cache.", "warn");
   });

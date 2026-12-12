@@ -6,13 +6,15 @@
 import { slugify } from "./utils.js";
 
 const BP_STORAGE_KEY = "ai_center_blueprint_v2";
+const BP_BASE_STORAGE_KEY = "ai_center_blueprint_base_v2";
 const BP_BACKUP_KEY = "ai_center_blueprint_v2_backup";
 const FETCH_TIMEOUT_MS = 5000;
 
 const STARTER_TOKENS_CSS = "/* ==========================================================================\n   __PROJECT_NAME__ · Design Tokens (9 Temas, WCAG AA, Modo Vidro) · Design Tokens (9 Temas, Escala Tipográfica, Contraste AA)\n   ========================================================================== */\n\n:root,\nhtml[data-theme=\"amoled\"] {\n  --font-system: \"Inter\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n  --font-serif: Georgia, \"Iowan Old Style\", \"Palatino Linotype\", serif;\n  --font-mono: \"JetBrains Mono\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --font: var(--font-system);\n\n  --fs-xs: 0.72rem;\n  --fs-sm: 0.8rem;\n  --fs-md: 0.9rem;\n\n  --ease: cubic-bezier(0.25, 1, 0.5, 1);\n  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);\n  --sidebar-width: 264px;\n  --sidebar-rail: 70px;\n\n  --radius-sm: 8px;\n  --radius-md: 12px;\n  --radius-lg: 16px;\n  --radius-xl: 20px;\n\n  /* Padrão: Meia-Noite (AMOLED) */\n  --bg-page: #000000;\n  --bg-surface: #0b0d12;\n  --bg-surface-alt: #13161f;\n  --bg-hover: #1c202d;\n  --sidebar-base: #06080c;\n\n  --border-color: rgba(255, 255, 255, 0.085);\n  --border-strong: rgba(255, 255, 255, 0.18);\n\n  --text-primary: #f8fafc;\n  --text-secondary: #b4bece;\n  --text-muted: #76839a;\n\n  --glow-1: rgba(37, 99, 235, 0.08);\n  --glow-2: rgba(56, 189, 248, 0.05);\n  --sidebar-glow: var(--accent);\n\n  --accent: #2563eb;\n  --accent-hover: color-mix(in srgb, var(--accent) 84%, #ffffff);\n  --accent-text: color-mix(in srgb, var(--accent) 72%, #ffffff);\n  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);\n  --accent-border: color-mix(in srgb, var(--accent) 52%, transparent);\n  --accent-contrast: #ffffff;\n\n  --success: #4ade80;\n  --success-fill: #22c55e;\n  --success-soft: rgba(34, 197, 94, 0.14);\n\n  --warning: #fbbf24;\n  --warning-fill: #f59e0b;\n  --warning-soft: rgba(245, 158, 11, 0.14);\n\n  --danger: #f87171;\n  --danger-fill: #ef4444;\n  --danger-soft: rgba(239, 68, 68, 0.14);\n\n  --star-color: #f59e0b;\n\n  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.32);\n  --shadow-md: 0 18px 46px rgba(0, 0, 0, 0.62);\n\n  --select-chevron: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\");\n\n  scrollbar-color: var(--border-strong) transparent;\n}\n\n/* ==================== TEMAS ESCUROS ==================== */\nhtml[data-theme=\"dark\"] {\n  --bg-page: #090b13;\n  --bg-surface: #11141f;\n  --bg-surface-alt: #181c2b;\n  --bg-hover: #21273b;\n  --sidebar-base: #0d1019;\n  --border-color: rgba(148, 163, 184, 0.14);\n  --border-strong: rgba(148, 163, 184, 0.28);\n  --text-primary: #eef2ff;\n  --text-secondary: #9aa7c2;\n  --text-muted: #6c7894;\n  --glow-1: rgba(56, 189, 248, 0.10);\n  --glow-2: rgba(99, 102, 241, 0.08);\n  --sidebar-glow: #38bdf8;\n}\n\nhtml[data-theme=\"nord\"] {\n  --bg-page: #1e232e;\n  --bg-surface: #252b38;\n  --bg-surface-alt: #2e3440;\n  --bg-hover: #3b4252;\n  --sidebar-base: #212632;\n  --border-color: rgba(216, 222, 233, 0.12);\n  --border-strong: rgba(216, 222, 233, 0.24);\n  --text-primary: #eceff4;\n  --text-secondary: #b9c3d4;\n  --text-muted: #8492aa;\n  --glow-1: rgba(136, 192, 208, 0.10);\n  --glow-2: rgba(129, 161, 193, 0.08);\n  --sidebar-glow: #88c0d0;\n}\n\nhtml[data-theme=\"dracula\"] {\n  --bg-page: #21222c;\n  --bg-surface: #282a36;\n  --bg-surface-alt: #343746;\n  --bg-hover: #44475a;\n  --sidebar-base: #242631;\n  --border-color: rgba(248, 248, 242, 0.12);\n  --border-strong: rgba(189, 147, 249, 0.30);\n  --text-primary: #f8f8f2;\n  --text-secondary: #c4c9df;\n  --text-muted: #8b94bd;\n  --glow-1: rgba(189, 147, 249, 0.12);\n  --glow-2: rgba(255, 121, 198, 0.08);\n  --sidebar-glow: #bd93f9;\n}\n\nhtml[data-theme=\"forest\"] {\n  --bg-page: #101c17;\n  --bg-surface: #162620;\n  --bg-surface-alt: #1d3129;\n  --bg-hover: #253f35;\n  --sidebar-base: #12201a;\n  --border-color: rgba(167, 243, 208, 0.12);\n  --border-strong: rgba(167, 243, 208, 0.25);\n  --text-primary: #ecfdf5;\n  --text-secondary: #a7c7b9;\n  --text-muted: #6f9484;\n  --glow-1: rgba(52, 211, 153, 0.10);\n  --glow-2: rgba(16, 185, 129, 0.07);\n  --sidebar-glow: #34d399;\n}\n\nhtml[data-theme=\"espresso\"] {\n  --bg-page: #1d1612;\n  --bg-surface: #271e19;\n  --bg-surface-alt: #322720;\n  --bg-hover: #40322a;\n  --sidebar-base: #211914;\n  --border-color: rgba(253, 230, 138, 0.12);\n  --border-strong: rgba(253, 230, 138, 0.24);\n  --text-primary: #faf3ea;\n  --text-secondary: #cbb9a7;\n  --text-muted: #98826e;\n  --glow-1: rgba(245, 158, 11, 0.10);\n  --glow-2: rgba(217, 119, 6, 0.07);\n  --sidebar-glow: #f59e0b;\n}\n\n/* ==================== TEMAS CLAROS (ANTI-BRILHO + CONTRASTE AA) ==================== */\nhtml:not(.dark-mode) {\n  --bg-page: #e3eaf6;\n  --bg-surface: #f1f5fc;\n  --bg-surface-alt: #e6eef9;\n  --bg-hover: #d8e3f4;\n  --sidebar-base: #ebf0f9;\n\n  --border-color: rgba(15, 23, 42, 0.12);\n  --border-strong: rgba(15, 23, 42, 0.24);\n\n  --text-primary: #131c2e;\n  --text-secondary: #3d4d66;\n  --text-muted: #526075;\n\n  --glow-1: rgba(37, 99, 235, 0.09);\n  --glow-2: rgba(14, 165, 233, 0.07);\n\n  --accent-hover: color-mix(in srgb, var(--accent) 84%, #000000);\n  --accent-text: color-mix(in srgb, var(--accent) 84%, #0f172a);\n  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);\n  --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);\n\n  --success: #15803d;\n  --success-fill: #16a34a;\n  --success-soft: rgba(22, 163, 74, 0.13);\n\n  --warning: #b45309;\n  --warning-fill: #d97706;\n  --warning-soft: rgba(217, 119, 6, 0.14);\n\n  --danger: #b91c1c;\n  --danger-fill: #dc2626;\n  --danger-soft: rgba(220, 38, 38, 0.12);\n\n  --star-color: #d97706;\n\n  --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);\n  --shadow-md: 0 18px 42px rgba(15, 23, 42, 0.16);\n\n  --select-chevron: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2343536d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\");\n  --sidebar-glow: #2563eb;\n}\n\nhtml[data-theme=\"sepia\"] {\n  --bg-page: #ebe2d0;\n  --bg-surface: #f6efe0;\n  --bg-surface-alt: #ede3cf;\n  --bg-hover: #e1d4bc;\n  --sidebar-base: #f0e7d5;\n  --border-color: rgba(68, 51, 32, 0.14);\n  --border-strong: rgba(68, 51, 32, 0.26);\n  --text-primary: #2a2015;\n  --text-secondary: #52412e;\n  --text-muted: #695742;\n  --glow-1: rgba(180, 83, 9, 0.09);\n  --glow-2: rgba(217, 119, 6, 0.06);\n  --sidebar-glow: #b45309;\n}\n\nhtml[data-theme=\"mint\"] {\n  --bg-page: #dfeee7;\n  --bg-surface: #eff7f3;\n  --bg-surface-alt: #e3f1ea;\n  --bg-hover: #d3e7dd;\n  --sidebar-base: #e7f3ed;\n  --border-color: rgba(15, 52, 42, 0.12);\n  --border-strong: rgba(15, 52, 42, 0.24);\n  --text-primary: #102a23;\n  --text-secondary: #315248;\n  --text-muted: #4a6b61;\n  --glow-1: rgba(13, 148, 136, 0.10);\n  --glow-2: rgba(16, 185, 129, 0.07);\n  --sidebar-glow: #0d9488;\n}\n\n/* ==================== CORES DE DESTAQUE (ACCENTS) ==================== */\nhtml[data-accent=\"blue\"]    { --accent: #2563eb; }\nhtml[data-accent=\"cyan\"]    { --accent: #0ea5e9; }\nhtml[data-accent=\"violet\"]  { --accent: #7c3aed; }\nhtml[data-accent=\"emerald\"] { --accent: #10b981; }\nhtml[data-accent=\"amber\"]   { --accent: #d97706; }\nhtml[data-accent=\"rose\"]    { --accent: #e11d48; }\n\n/* ==================== TIPOGRAFIA, ESCALA & CANTOS ==================== */\nhtml[data-font-family=\"system\"] { --font: var(--font-system); }\nhtml[data-font-family=\"serif\"]  { --font: var(--font-serif); }\nhtml[data-font-family=\"mono\"]   { --font: var(--font-mono); }\n\nhtml[data-font-scale=\"small\"]  { font-size: 14.5px; }\nhtml[data-font-scale=\"normal\"] { font-size: 16px; }\nhtml[data-font-scale=\"large\"]  { font-size: 17.5px; }\n\nhtml[data-radius=\"sharp\"] {\n  --radius-sm: 4px;\n  --radius-md: 6px;\n  --radius-lg: 9px;\n  --radius-xl: 12px;\n}\n\nhtml[data-radius=\"round\"] {\n  --radius-sm: 11px;\n  --radius-md: 16px;\n  --radius-lg: 22px;\n  --radius-xl: 26px;\n}\n\n/* ==================== BASE GLOBAL ==================== */\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n  scrollbar-width: thin;\n}\n\nhtml,\nbody {\n  margin: 0;\n  padding: 0;\n  background-color: var(--bg-page);\n}\n\n@media (min-width: 900px) {\n  html {\n    scrollbar-gutter: stable;\n  }\n}\n\nbody {\n  min-height: 100dvh;\n  font-family: var(--font);\n  font-size: var(--fs-md);\n  line-height: 1.5;\n  color: var(--text-primary);\n  background: var(--bg-page);\n  -webkit-font-smoothing: antialiased;\n  transition: background-color 0.22s ease, color 0.22s ease;\n}\n\nhtml:not([data-theme=\"amoled\"]) body {\n  background:\n    radial-gradient(64rem 28rem at 14% -8%, var(--glow-1), transparent 65%),\n    radial-gradient(56rem 26rem at 88% -6%, var(--glow-2), transparent 65%),\n    var(--bg-page);\n}\n\nh1, h2, h3, h4, p { margin: 0; }\nbutton, input, select, textarea { font: inherit; color: inherit; }\na { color: var(--accent-text); text-decoration: none; }\n::selection { background: var(--accent); color: var(--accent-contrast); }\n:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }\n\n.svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }\n.icon { width: 1.12em; height: 1.12em; flex-shrink: 0; }\n.icon-flip { transform: rotate(180deg); }\n.icon-flip-v { transform: rotate(180deg); }\n\nhtml.dark-mode .when-light,\nhtml:not(.dark-mode) .when-dark { display: none; }\n.theme-icon { display: inline-flex; align-items: center; }\n\nkbd {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  padding: 0.1rem 0.42rem;\n  font-family: var(--font-mono);\n  font-size: var(--fs-xs);\n  font-weight: 600;\n  color: var(--text-muted);\n  background: var(--bg-surface-alt);\n  border: 1px solid var(--border-color);\n  border-radius: 5px;\n  line-height: 1.25;\n}\n\n.hidden { display: none !important; }\n\nhtml[data-motion=\"reduced\"] *,\nhtml[data-motion=\"reduced\"] *::before,\nhtml[data-motion=\"reduced\"] *::after {\n  animation: none !important;\n  transition: none !important;\n  scroll-behavior: auto !important;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {\n    animation: none !important;\n    transition: none !important;\n    scroll-behavior: auto !important;\n  }\n}\n\n/* ==================== MODO VIDRO / BLUR OPCIONAL ==================== */\nbody.glass-cards .card,\nbody.glass-cards .panel,\nbody.glass-cards .modal-dialog {\n  background: color-mix(in srgb, var(--bg-surface) 78%, transparent);\n  backdrop-filter: blur(12px);\n}\n\n/* ==================== CAMADAS Z-INDEX & DURAÇÕES ==================== */\n:root {\n  --dur-fast: 140ms;\n  --dur-base: 200ms;\n  --dur-slow: 280ms;\n  --z-base: 1;\n  --z-raised: 5;\n  --z-sticky: 20;\n  --z-sidebar: 40;\n  --z-dropdown: 65;\n  --z-modal: 70;\n  --z-toast: 90;\n  --z-tooltip: 95;\n  --z-splash: 120;\n}\n";
-const STARTER_MANAGE_PY = "#!/usr/bin/env python3\n\"\"\"\n__PROJECT_NAME__ — CLI Local Seguro (manage.py)\nComandos:\n    python3 manage.py serve [--port 8095] [--no-open]\n    python3 manage.py validate\n    python3 manage.py deploy -m \"(v0.1) feat(init): estrutura inicial\"\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport errno\nimport functools\nimport http.server\nimport json\nimport platform\nimport posixpath\nimport re\nimport socket\nimport socketserver\nimport subprocess\nimport sys\nimport urllib.parse\nimport webbrowser\nfrom pathlib import Path\n\nROOT_DIR = Path(__file__).resolve().parent\nALLOWED_SERVE_FILES = {\"/index.html\", \"/manifest.webmanifest\", \"/manifest.json\", \"/sw.js\"}\nALLOWED_SERVE_PREFIXES = (\"/css/\", \"/js/\", \"/data/\", \"/assets/\")\nDEPLOY_PATHS = (\n    \"index.html\",\n    \"manifest.webmanifest\",\n    \"sw.js\",\n    \"css\",\n    \"js\",\n    \"data\",\n    \"assets\",\n    \"README.md\",\n    \"AGENTS.md\",\n    \"PROJECT_STATE.md\",\n    \".gitignore\",\n    \".nojekyll\",\n)\nSAFE_HOST_RE = re.compile(r\"^(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::\\d{1,5})?$\", re.IGNORECASE)\n\n\nclass LocalThreadingServer(socketserver.ThreadingTCPServer):\n    allow_reuse_address = platform.system() != \"Windows\"\n    daemon_threads = True\n\n    def server_bind(self) -> None:\n        if platform.system() == \"Windows\" and hasattr(socket, \"SO_EXCLUSIVEADDRUSE\"):\n            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)\n        super().server_bind()\n\n\nclass SafeStaticHandler(http.server.SimpleHTTPRequestHandler):\n    def _valid_host(self) -> bool:\n        return bool(SAFE_HOST_RE.match((self.headers.get(\"Host\") or \"\").strip()))\n\n    def _allowed_path(self) -> bool:\n        raw = urllib.parse.urlsplit(self.path).path\n        norm = posixpath.normpath(urllib.parse.unquote(raw))\n        if norm == \"/\":\n            return True\n        if any(seg.startswith(\".\") for seg in norm.split(\"/\") if seg):\n            return False\n        if norm in ALLOWED_SERVE_FILES:\n            return True\n        return any(norm.startswith(p) and not norm.endswith(\"/\") for p in ALLOWED_SERVE_PREFIXES)\n\n    def _guard(self) -> bool:\n        if not self._valid_host():\n            self.send_error(403, \"Forbidden Host\")\n            return False\n        if not self._allowed_path():\n            self.send_error(403, \"Forbidden Path\")\n            return False\n        return True\n\n    def do_GET(self) -> None:\n        if self._guard():\n            super().do_GET()\n\n    def do_HEAD(self) -> None:\n        if self._guard():\n            super().do_HEAD()\n\n    def list_directory(self, path):  # noqa: ANN001, ANN201\n        self.send_error(403, \"Directory listing disabled\")\n        return None\n\n    def end_headers(self) -> None:\n        self.send_header(\"Cache-Control\", \"no-store, no-cache, must-revalidate, max-age=0\")\n        self.send_header(\"X-Content-Type-Options\", \"nosniff\")\n        super().end_headers()\n\n\ndef cmd_serve(args: argparse.Namespace) -> None:\n    handler = functools.partial(SafeStaticHandler, directory=str(ROOT_DIR))\n    for offset in range(50):\n        port = args.port + offset\n        try:\n            httpd = LocalThreadingServer((\"127.0.0.1\", port), handler)\n            break\n        except OSError as exc:\n            if exc.errno in (errno.EADDRINUSE, 10048, 10013):\n                continue\n            raise\n    else:\n        sys.exit(\"[ERRO] Nenhuma porta livre encontrada.\")\n\n    url = f\"http://127.0.0.1:{port}\"\n    with httpd:\n        print(f\"[__PROJECT_SLUG__] Servidor local seguro ativo em {url}\")\n        if not args.no_open:\n            webbrowser.open(url)\n        try:\n            httpd.serve_forever()\n        except KeyboardInterrupt:\n            print(\"\\n[OK] Servidor encerrado.\")\n\n\ndef cmd_validate(_args: argparse.Namespace) -> None:\n    errors = []\n    data_dir = ROOT_DIR / \"data\"\n    if data_dir.exists():\n        for jf in sorted(data_dir.glob(\"*.json\")):\n            try:\n                json.loads(jf.read_text(encoding=\"utf-8\"))\n            except Exception as exc:\n                errors.append(f\"{jf.name}: {exc}\")\n    if errors:\n        for e in errors:\n            print(f\"[ERRO] {e}\")\n        sys.exit(1)\n    print(\"[OK] Validação concluída sem erros.\")\n\n\ndef run_git(git_args: list[str]) -> subprocess.CompletedProcess:\n    return subprocess.run([\"git\", *git_args], cwd=str(ROOT_DIR), text=True, capture_output=True)\n\n\ndef cmd_deploy(args: argparse.Namespace) -> None:\n    cmd_validate(args)\n    if not (ROOT_DIR / \".git\").exists():\n        sys.exit(\"[ERRO] Repositório Git não inicializado.\")\n    branch = run_git([\"rev-parse\", \"--abbrev-ref\", \"HEAD\"]).stdout.strip()\n    if not branch or branch == \"HEAD\":\n        sys.exit(\"[ERRO] HEAD solto (detached HEAD). Faz checkout de um branch primeiro.\")\n    targets = [p for p in DEPLOY_PATHS if (ROOT_DIR / p).exists()]\n    run_git([\"add\", \"--all\", \"--\", *targets])\n    if run_git([\"diff\", \"--cached\", \"--name-only\"]).stdout.strip():\n        res = run_git([\"commit\", \"-m\", args.message])\n        if res.returncode != 0:\n            sys.exit(res.stderr.strip())\n        print(f\"[OK] Commit criado em {branch}: {args.message}\")\n    res_push = run_git([\"push\", \"-u\", \"origin\", branch])\n    if res_push.returncode != 0:\n        sys.exit(res_push.stderr.strip())\n    print(f\"[OK] Push concluído para origin/{branch}.\")\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(description=\"__PROJECT_NAME__ CLI\")\n    sub = parser.add_subparsers(dest=\"cmd\", required=True)\n    p_s = sub.add_parser(\"serve\")\n    p_s.add_argument(\"--port\", type=int, default=8095)\n    p_s.add_argument(\"--no-open\", action=\"store_true\")\n    p_s.set_defaults(func=cmd_serve)\n    p_v = sub.add_parser(\"validate\")\n    p_v.set_defaults(func=cmd_validate)\n    p_d = sub.add_parser(\"deploy\")\n    p_d.add_argument(\"-m\", \"--message\", required=True)\n    p_d.set_defaults(func=cmd_deploy)\n    args = parser.parse_args()\n    args.func(args)\n\n\nif __name__ == \"__main__\":\n    main()\n";
+const STARTER_MANAGE_PY = "#!/usr/bin/env python3\n\"\"\"\n__PROJECT_NAME__ — CLI Local Seguro (manage.py)\nComandos:\n    python3 manage.py serve [--port 8095] [--no-open]\n    python3 manage.py validate\n    python3 manage.py deploy -m \"(v0.1) feat(init): estrutura inicial\"\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport errno\nimport functools\nimport http.server\nimport json\nimport platform\nimport posixpath\nimport re\nimport socket\nimport socketserver\nimport subprocess\nimport sys\nimport urllib.parse\nimport webbrowser\nfrom pathlib import Path\n\nROOT_DIR = Path(__file__).resolve().parent\nALLOWED_SERVE_FILES = {\"/index.html\", \"/manifest.webmanifest\", \"/manifest.json\", \"/sw.js\"}\nALLOWED_SERVE_PREFIXES = (\"/css/\", \"/js/\", \"/data/\", \"/assets/\")\nDEPLOY_PATHS = (\n    \"index.html\",\n    \"manifest.webmanifest\",\n    \"sw.js\",\n    \"css\",\n    \"js\",\n    \"data\",\n    \"assets\",\n    \"README.md\",\n    \"AGENTS.md\",\n    \"PROJECT_STATE.md\",\n    \".gitignore\",\n    \".nojekyll\",\n)\nSAFE_HOST_RE = re.compile(r\"^(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::\\d{1,5})?$\", re.IGNORECASE)\n\n\nclass LocalThreadingServer(socketserver.ThreadingTCPServer):\n    allow_reuse_address = platform.system() != \"Windows\"\n    daemon_threads = True\n\n    def server_bind(self) -> None:\n        if platform.system() == \"Windows\" and hasattr(socket, \"SO_EXCLUSIVEADDRUSE\"):\n            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)\n        super().server_bind()\n\n\nclass SafeStaticHandler(http.server.SimpleHTTPRequestHandler):\n    def _valid_host(self) -> bool:\n        return bool(SAFE_HOST_RE.match((self.headers.get(\"Host\") or \"\").strip()))\n\n    def _allowed_path(self) -> bool:\n        raw = urllib.parse.urlsplit(self.path).path\n        norm = posixpath.normpath(urllib.parse.unquote(raw))\n        if norm == \"/\":\n            return True\n        if any(seg.startswith(\".\") for seg in norm.split(\"/\") if seg):\n            return False\n        if norm in ALLOWED_SERVE_FILES:\n            return True\n        return any(norm.startswith(p) and not norm.endswith(\"/\") for p in ALLOWED_SERVE_PREFIXES)\n\n    def _guard(self) -> bool:\n        if not self._valid_host():\n            self.send_error(403, \"Forbidden Host\")\n            return False\n        if not self._allowed_path():\n            self.send_error(403, \"Forbidden Path\")\n            return False\n        return True\n\n    def do_GET(self) -> None:\n        if self._guard():\n            super().do_GET()\n\n    def do_HEAD(self) -> None:\n        if self._guard():\n            super().do_HEAD()\n\n    def list_directory(self, path):  # noqa: ANN001, ANN201\n        self.send_error(403, \"Directory listing disabled\")\n        return None\n\n    def end_headers(self) -> None:\n        self.send_header(\"Cache-Control\", \"no-store, no-cache, must-revalidate, max-age=0\")\n        self.send_header(\"X-Content-Type-Options\", \"nosniff\")\n        super().end_headers()\n\n\ndef cmd_serve(args: argparse.Namespace) -> None:\n    handler = functools.partial(SafeStaticHandler, directory=str(ROOT_DIR))\n    for offset in range(50):\n        port = args.port + offset\n        try:\n            httpd = LocalThreadingServer((\"127.0.0.1\", port), handler)\n            break\n        except OSError as exc:\n            if exc.errno in (errno.EADDRINUSE, 10048, 10013):\n                continue\n            raise\n    else:\n        sys.exit(\"[ERRO] Nenhuma porta livre encontrada.\")\n\n    url = f\"http://127.0.0.1:{port}\"\n    with httpd:\n        print(f\"[__PROJECT_SLUG__] Servidor local seguro ativo em {url}\")\n        if not args.no_open:\n            webbrowser.open(url)\n        try:\n            httpd.serve_forever()\n        except KeyboardInterrupt:\n            print(\"\\n[OK] Servidor encerrado.\")\n\n\ndef cmd_validate(_args: argparse.Namespace) -> None:\n    errors = []\n    data_dir = ROOT_DIR / \"data\"\n    if data_dir.exists():\n        for jf in sorted(data_dir.glob(\"*.json\")):\n            try:\n                json.loads(jf.read_text(encoding=\"utf-8\"))\n            except Exception as exc:\n                errors.append(f\"{jf.name}: {exc}\")\n    if errors:\n        for e in errors:\n            print(f\"[ERRO] {e}\")\n        sys.exit(1)\n    print(\"[OK] Validação concluída sem erros.\")\n\n\ndef run_git(git_args: list[str]) -> subprocess.CompletedProcess:\n    return subprocess.run([\"git\", *git_args], cwd=str(ROOT_DIR), text=True, capture_output=True)\n\n\ndef cmd_deploy(args: argparse.Namespace) -> None:\n    cmd_validate(args)\n    if not (ROOT_DIR / \".git\").exists():\n        sys.exit(\"[ERRO] Repositório Git não inicializado.\")\n    branch = run_git([\"rev-parse\", \"--abbrev-ref\", \"HEAD\"]).stdout.strip()\n    if not branch or branch == \"HEAD\":\n        sys.exit(\"[ERRO] HEAD solto (detached HEAD). Faz checkout de um branch primeiro.\")\n    targets = [p for p in DEPLOY_PATHS if (ROOT_DIR / p).exists()]\n    run_git([\"add\", \"--all\", \"--\", *targets])\n    if run_git([\"diff\", \"--cached\", \"--name-only\"]).stdout.strip():\n        res = run_git([\"commit\", \"-m\", args.message])\n        if res.returncode != 0:\n            sys.exit(res.stderr.strip())\n        print(f\"[OK] Commit criado em {branch}: {args.message}\")\n    res_push = run_git([\"push\", \"-u\", \"origin\", branch])\n    if res_push.returncode != 0:\n        sys.exit(res_push.stderr.strip())\n    print(f\"[OK] Push concluído para origin/{branch}.\")\n\n\ndef main() -> None:\n    parser = argparse.ArgumentParser(description=__PROJECT_NAME_DESC__)\n    sub = parser.add_subparsers(dest=\"cmd\", required=True)\n    p_s = sub.add_parser(\"serve\")\n    p_s.add_argument(\"--port\", type=int, default=8095)\n    p_s.add_argument(\"--no-open\", action=\"store_true\")\n    p_s.set_defaults(func=cmd_serve)\n    p_v = sub.add_parser(\"validate\")\n    p_v.set_defaults(func=cmd_validate)\n    p_d = sub.add_parser(\"deploy\")\n    p_d.add_argument(\"-m\", \"--message\", required=True)\n    p_d.set_defaults(func=cmd_deploy)\n    args = parser.parse_args()\n    args.func(args)\n\n\nif __name__ == \"__main__\":\n    main()\n";
 
 let defaultBlueprint = null;
+let defaultBlueprintSerialized = "";
 let bpState = {
   version: "3.3.0",
   core: { id: "core", name: "Base Obrigatória", icon: "#i-cpu", shortDesc: "", content: "" },
@@ -35,6 +37,16 @@ let bpState = {
 };
 
 const listeners = new Set();
+const storageErrorListeners = new Set();
+
+export function onBlueprintStorageError(fn) {
+  storageErrorListeners.add(fn);
+  return () => storageErrorListeners.delete(fn);
+}
+
+function notifyStorageError(err) {
+  for (const fn of storageErrorListeners) fn(err);
+}
 
 function notify() {
   for (const fn of listeners) fn(getBlueprintState());
@@ -110,24 +122,52 @@ function normalizeSelection(rawSel, data) {
   };
 }
 
+function saveBlueprintBaseLocal(baseData) {
+  if (!baseData) return false;
+  try {
+    const serialized = JSON.stringify(baseData);
+    if (serialized === defaultBlueprintSerialized) return true;
+    localStorage.setItem(BP_BASE_STORAGE_KEY, serialized);
+    defaultBlueprintSerialized = serialized;
+    return true;
+  } catch (err) {
+    console.warn("[AI Center] Falha ao guardar base offline do Blueprint:", err);
+    notifyStorageError(err);
+    return false;
+  }
+}
+
+function readCachedBlueprintBase(legacyFallback = null) {
+  try {
+    const raw = localStorage.getItem(BP_BASE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.core && Array.isArray(parsed.profiles) && Array.isArray(parsed.modules)) {
+        defaultBlueprintSerialized = raw;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignora
+  }
+  if (legacyFallback?.core && Array.isArray(legacyFallback.profiles) && Array.isArray(legacyFallback.modules)) {
+    return legacyFallback;
+  }
+  return null;
+}
+
 function saveBlueprintLocal() {
   try {
     const payload = {
       version: bpState.version,
       selection: bpState.selection,
       customBlocks: bpState.customBlocks,
-      cachedBase: defaultBlueprint || {
-        version: bpState.version,
-        core: bpState.core,
-        profiles: bpState.profiles,
-        modules: bpState.modules,
-        updatePresets: bpState.updatePresets,
-      },
     };
     localStorage.setItem(BP_STORAGE_KEY, JSON.stringify(payload));
     return true;
   } catch (err) {
     console.warn("[AI Center] Falha ao guardar Blueprint em localStorage:", err);
+    notifyStorageError(err);
     return false;
   }
 }
@@ -191,12 +231,23 @@ function hydrateFromBase(baseData, savedPayload) {
 
 export async function initBlueprint() {
   const cached = readCachedBlueprint();
-  if (cached?.cachedBase?.core && Array.isArray(cached.cachedBase.profiles)) {
-    hydrateFromBase(cached.cachedBase, cached);
+  const cachedBase = readCachedBlueprintBase(cached?.cachedBase);
+  if (cachedBase) {
+    defaultBlueprint = cachedBase;
+    if (cached?.cachedBase) {
+      saveBlueprintBaseLocal(cachedBase);
+    }
+    hydrateFromBase(cachedBase, cached);
+    if (cached?.cachedBase) {
+      saveBlueprintLocal();
+    }
     notify();
     fetchRepoBlueprint()
       .then((repoBp) => {
+        const nextSerialized = JSON.stringify(repoBp);
+        if (nextSerialized === defaultBlueprintSerialized) return;
         defaultBlueprint = repoBp;
+        saveBlueprintBaseLocal(repoBp);
         hydrateFromBase(repoBp, {
           selection: bpState.selection,
           customBlocks: bpState.customBlocks,
@@ -212,6 +263,7 @@ export async function initBlueprint() {
 
   try {
     defaultBlueprint = await fetchRepoBlueprint();
+    saveBlueprintBaseLocal(defaultBlueprint);
     hydrateFromBase(defaultBlueprint, cached);
     saveBlueprintLocal();
     notify();
@@ -225,7 +277,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
     if (event.key !== BP_STORAGE_KEY || !event.newValue) return;
     const synced = readCachedBlueprint();
-    const base = defaultBlueprint || synced?.cachedBase;
+    const base = defaultBlueprint || readCachedBlueprintBase(synced?.cachedBase);
     if (base && synced) {
       hydrateFromBase(base, synced);
       notify();
@@ -622,10 +674,11 @@ export function generateBootstrapPython(sel = bpState.selection) {
     ]
       .filter(Boolean)
       .join("\n");
-    starterFiles["manage.py"] = STARTER_MANAGE_PY.replaceAll("__PROJECT_NAME__", rawName).replaceAll(
-      "__PROJECT_SLUG__",
-      slug
-    );
+    const safeDocName = rawName.replace(/"""/g, "'''").replace(/[\r\n]+/g, " ");
+    starterFiles["manage.py"] = STARTER_MANAGE_PY
+      .replaceAll("__PROJECT_NAME_DESC__", JSON.stringify(`${rawName} CLI`))
+      .replaceAll("__PROJECT_NAME__", safeDocName)
+      .replaceAll("__PROJECT_SLUG__", slug);
   } else {
     starterFiles["main.py"] = [
       "#!/usr/bin/env python3",
@@ -644,10 +697,11 @@ export function generateBootstrapPython(sel = bpState.selection) {
   const serializedPayload = JSON.stringify(starterFiles, null, 2);
   const folderName = rawName.replace(/[\\/:*?"<>|]/g, "").trim() || slug;
 
+  const safePyDocName = rawName.replace(/"""/g, "'''").replace(/[\r\n]+/g, " ");
   const pyScript = [
     "#!/usr/bin/env python3",
     '"""',
-    `Script Inicial — ${rawName}`,
+    `Script Inicial — ${safePyDocName}`,
     "Gerado automaticamente pelo AI Center (Base de Projetos).",
     '"""',
     "",
@@ -700,7 +754,7 @@ export function generateBootstrapPython(sel = bpState.selection) {
     "",
     "    target = args.dir.expanduser()",
     "    target.mkdir(parents=True, exist_ok=True)",
-    `    print(f"[Criar Projeto] ${rawName} -> {target}")`,
+    `    print(${JSON.stringify(`[Criar Projeto] ${rawName} -> `)} + str(target))`,
     "",
     "    for rel, content in FILES.items():",
     "        dest = target / rel",
