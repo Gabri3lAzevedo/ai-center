@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v4.10)
+AI Center — Utilitário CLI Local (manage.py v4.11)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -228,6 +228,7 @@ LAB_CANONICAL_FILES = {
     "d1-web-visual": "datapulse.html",
     "d2-physics-game": "orbital_slingshot.html",
     "d3-forensics": "fix_forensics.py",
+    "d4-ltdia-tutorial": "ltdia_tutorial.html",
 }
 EFFORT_ID_TO_FOLDER = {
     "low": "Low",
@@ -439,7 +440,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "4.10.0",
+        "serverVersion": "4.11.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -1756,10 +1757,20 @@ def sync_desafios_structure(root_dir: Path) -> None:
         if isinstance(att, dict) and att.get("path") and att.get("filename"):
             src = (root_dir / str(att["path"])).resolve()
             dst = ch_dir / str(att["filename"])
-            if src.exists() and not dst.exists():
+            if src.exists() and (not dst.exists() or dst.stat().st_size != src.stat().st_size):
                 shutil.copy2(src, dst)
                 copied_files += 1
                 print(f"  [copiado   ] Desafios/{ch_code}/{dst.name}")
+            # Para Desafio 4, extrai também os anexos prontos a arrastar (.md + 4 fotos)
+            if ch.get("id") == "d4-ltdia-tutorial" and src.exists() and src.suffix.lower() == ".zip":
+                ref_dir = ch_dir / "_Anexos_Prompt"
+                marker = ref_dir / "ltdia_hub_guia_fonte.md"
+                if not marker.exists():
+                    ref_dir.mkdir(parents=True, exist_ok=True)
+                    with zipfile.ZipFile(src, "r") as zf:
+                        safe_extract_zip(zf, ref_dir)
+                    copied_files += 1
+                    print(f"  [extraído  ] Desafios/{ch_code}/_Anexos_Prompt/ (.md + 4 fotos prontas a anexar)")
 
         for m in models:
             m_name = str(m.get("name") or "").strip()
@@ -1960,7 +1971,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.10)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.11)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

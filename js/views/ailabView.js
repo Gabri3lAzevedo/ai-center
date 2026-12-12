@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.10 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
+ * Vista "AI Lab" (v4.11 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -586,7 +586,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
       ? `Copiar prompt do ${challenge.code} e abrir plataforma deste candidato (${effort.label})`
       : `Copiar prompt do ${challenge.code} e abrir ${slotPlat.name} (Effort: ${effort.label}${isPlatOverride ? ` · apenas em ${slotPlat.name}` : ""})`;
     const att = challenge.attachment;
-    const attShort = att?.filename?.endsWith(".zip") ? "ZIP" : "JSON";
+    const attShort = att?.filename?.endsWith(".zip") ? "ZIP" : att?.filename?.endsWith(".md") ? "MD" : "JSON";
     const dlHint = conn.canImportDownloads
       ? matchingDl
         ? `Importar ${matchingDl.name}`
@@ -1021,7 +1021,7 @@ function renderRankingsTab(lab, container) {
        </div>`
     : `<div class="lab-rank-scope-caption">
          <svg class="icon"><use href="#i-trophy"></use></svg>
-         <span>Ranking Global (3 Desafios)</span>
+         <span>Ranking Global (${challenges.length} Desafios)</span>
        </div>`;
 
   const controlsHtml = `
@@ -1047,7 +1047,7 @@ function renderRankingsTab(lab, container) {
           ui.rankingScope === "global"
             ? `<select id="labGlobalSort" class="control-select select-sm" aria-label="Ordenação global">
                  <option value="avg" ${ui.globalSort === "avg" ? "selected" : ""}>Ordenar: Média %</option>
-                 <option value="total" ${ui.globalSort === "total" ? "selected" : ""}>Ordenar: Total /150</option>
+                 <option value="total" ${ui.globalSort === "total" ? "selected" : ""}>Ordenar: Total /${challenges.length * 50}</option>
                </select>`
             : ""
         }
@@ -1256,7 +1256,7 @@ function renderGlobalModelRow(row, lab) {
           </div>
         </div>
 
-        <div class="lab-ch-cells-group">${challengeChips}</div>
+        <div class="lab-ch-cells-group" style="--lab-ch-count:${challenges.length}">${challengeChips}</div>
 
         <div class="lab-score-summary">
           ${
@@ -1394,7 +1394,7 @@ function renderCompareTab(lab, container) {
       ${
         !isEffortMode
           ? `<div class="lab-scope-pills">
-               <button type="button" class="prompt-cat-pill${ui.compareScope === "global" ? " active" : ""}" data-lab-cmp-scope="global">Global (3 Desafios)</button>
+               <button type="button" class="prompt-cat-pill${ui.compareScope === "global" ? " active" : ""}" data-lab-cmp-scope="global">Global (${challenges.length} Desafios)</button>
                ${challenges
                  .map(
                    (ch) => `
@@ -1497,7 +1497,7 @@ function renderCompareTab(lab, container) {
   let title = "";
 
   if (ui.compareScope === "global") {
-    title = "Comparação Global (3 Desafios · escala 0–50)";
+    title = `Comparação Global (${challenges.length} Desafios · escala 0–50)`;
     axes = challenges.map((ch) => ({ id: ch.id, label: `${ch.code} · ${ch.shortName}`, max: 50 }));
     series = chosenModels.map((m) => {
       const values = {};
@@ -1555,7 +1555,7 @@ function renderCompareTab(lab, container) {
         : `<div class="empty-state">
              <span class="empty-state-icon"><svg class="icon"><use href="#i-bar-chart"></use></svg></span>
              <strong class="empty-state-title">Sem avaliações nos modelos selecionados</strong>
-             <p class="empty-state-desc">Corre um dos 3 desafios no Gemini 4 Neon, Hydrogen ou Claude e regista as notas para ver o gráfico radar e as barras comparativas em tempo real.</p>
+             <p class="empty-state-desc">Corre um dos ${challenges.length} desafios no Gemini 4 Neon, Hydrogen ou Claude e regista as notas para ver o gráfico radar e as barras comparativas em tempo real.</p>
              <div class="empty-state-actions">
                <button type="button" class="btn btn-primary btn-sm" data-lab-add-run="">+ Registar 1.ª Avaliação</button>
              </div>
@@ -1861,7 +1861,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         </button>
         <button type="button" role="tab" class="lab-tab-btn${ui.tab === "challenges" ? " active" : ""}" data-lab-tab="challenges">
           <svg class="icon"><use href="#i-flask"></use></svg>
-          <span>Os 3 Desafios</span>
+          <span>Os ${challenges.length} Desafios</span>
           <span class="lab-tab-count">${challenges.length}</span>
         </button>
       </div>

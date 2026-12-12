@@ -16,6 +16,7 @@ const LAB_CANONICAL_FILES = {
   "d1-web-visual": "datapulse.html",
   "d2-physics-game": "orbital_slingshot.html",
   "d3-forensics": "fix_forensics.py",
+  "d4-ltdia-tutorial": "ltdia_tutorial.html",
 };
 
 const EFFORT_ID_TO_FOLDER = {

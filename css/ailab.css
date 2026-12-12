@@ -2847,3 +2847,37 @@ body.lab-stage-open {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+
+/* ==================== LAYOUT DINÂMICO PARA 4 DESAFIOS (v4.11) ==================== */
+.lab-kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+}
+
+.lab-ch-cells-group {
+  grid-template-columns: repeat(var(--lab-ch-count, 4), minmax(0, 1fr));
+}
+
+.lab-detail-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1120px) {
+  .lab-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lab-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .lab-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-ch-cells-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

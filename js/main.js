@@ -580,7 +580,7 @@ function renderContentOnly({ animate = false } = {}) {
           const toastOpts =
             ok && att?.filename
               ? {
-                  actionLabel: `Baixar ${att.filename.endsWith(".zip") ? "ZIP" : "JSON"}`,
+                  actionLabel: `Baixar ${att.filename.endsWith(".zip") ? "ZIP" : att.filename.endsWith(".md") ? "MD" : "JSON"}`,
                   durationMs: 6500,
                   onAction: async () => {
                     try {
@@ -866,7 +866,7 @@ function buildPaletteItems(query) {
     },
     {
       title: "Nova Avaliação de Modelo (AI Lab)",
-      subtitle: "Registar notas 0–10 para um modelo num dos 3 desafios",
+      subtitle: "Registar notas 0–10 para um modelo num dos desafios",
       search: "ai lab avaliar modelo nota pontuacao desafio",
       run: () => {
         setCurrentView("ailab");
