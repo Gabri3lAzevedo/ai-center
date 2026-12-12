@@ -5,6 +5,8 @@
 import {
   THEMES,
   ACCENTS,
+  GRID_COLS_MIN,
+  GRID_COLS_MAX,
   getPrefs,
   getThemeMeta,
   getAccentMeta,
@@ -16,7 +18,13 @@ import { escapeHtml, isValidHexColor, debounce, LAYOUT_LABELS } from "../utils.j
 
 let activeModalTab = "appearance";
 
-const persistColorDebounced = debounce(() => persistCurrentPrefs(), 180);
+const persistLiveDebounced = debounce(() => persistCurrentPrefs(), 180);
+
+const DENSITY_HINTS = {
+  comfortable: "Banner amplo, descrição completa e tags visíveis.",
+  compact: "Cartões mais curtos com banner reduzido e descrição numa linha.",
+  ultra: "Grelha minimalista focada no logotipo — ações aparecem ao passar o rato.",
+};
 
 function buildSeg(label, key, value, options) {
   return `
@@ -47,6 +55,10 @@ function buildToggleRow(key, title, desc, checked) {
       </span>
     </label>
   `;
+}
+
+function computeRangePercent(val) {
+  return Math.round(((val - GRID_COLS_MIN) / (GRID_COLS_MAX - GRID_COLS_MIN)) * 100);
 }
 
 export function renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast }) {
@@ -136,36 +148,82 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
       })
       .join("");
 
+    const isAutoCols = !p.gridColumns;
+    const sliderVal = isAutoCols ? 5 : p.gridColumns;
+    const rangePct = isAutoCols ? 0 : computeRangePercent(sliderVal);
+    const ticks = Array.from(
+      { length: GRID_COLS_MAX - GRID_COLS_MIN + 1 },
+      (_, i) => GRID_COLS_MIN + i
+    );
+
     bodyHtml = `
+      <div class="prefs-section">
+        <h4 class="prefs-title">Tamanho dos cartões</h4>
+        <div class="seg-control seg-cols-3">
+          <button type="button" class="seg-btn ${p.density === "comfortable" ? "active" : ""}" data-pref-key="density" data-pref-val="comfortable">Normal</button>
+          <button type="button" class="seg-btn ${p.density === "compact" ? "active" : ""}" data-pref-key="density" data-pref-val="compact">Compacto</button>
+          <button type="button" class="seg-btn ${p.density === "ultra" ? "active" : ""}" data-pref-key="density" data-pref-val="ultra">Super Compacto</button>
+        </div>
+        <p class="field-hint">${escapeHtml(DENSITY_HINTS[p.density] || DENSITY_HINTS.comfortable)}</p>
+      </div>
+
+      <div class="prefs-section">
+        <div class="pref-range-header">
+          <h4 class="prefs-title">Cartões por linha</h4>
+          <div class="pref-range-meta">
+            <span class="pref-range-badge" id="prefGridColsBadge">${isAutoCols ? "Automático" : `${sliderVal} por linha`}</span>
+            <button type="button" id="prefGridColsAutoBtn" class="pref-auto-btn ${isAutoCols ? "active" : ""}" title="Voltar ao ajuste automático pelo tamanho do ecrã">Auto</button>
+          </div>
+        </div>
+        <div class="pref-range-card${isAutoCols ? " is-auto" : ""}" id="prefGridColsCard">
+          <input
+            type="range"
+            id="prefGridColsRange"
+            class="pref-range-input"
+            min="${GRID_COLS_MIN}"
+            max="${GRID_COLS_MAX}"
+            step="1"
+            value="${sliderVal}"
+            style="--range-pct:${rangePct}%"
+            aria-label="Número de cartões por linha (4 a 8)"
+          />
+          <div class="pref-range-ticks" id="prefGridColsTicks">
+            ${ticks
+              .map(
+                (n) =>
+                  `<button type="button" class="pref-range-tick${!isAutoCols && sliderVal === n ? " active" : ""}" data-cols-tick="${n}">${n}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
+
       <div class="prefs-grid-2">
-        ${buildSeg("Densidade dos cartões", "density", p.density, [
-          { id: "comfortable", label: "Confortável" },
-          { id: "compact", label: "Compacta" },
-        ])}
         ${buildSeg("Modo de abertura", "launchMode", p.launchMode, [
           { id: "popup", label: "Janelas" },
           { id: "tab", label: "Separadores" },
         ])}
-      </div>
-
-      <div class="prefs-section">
-        <h4 class="prefs-title">Layout padrão na seleção múltipla</h4>
-        <select id="prefDefaultLayout" class="control-select">${layoutOptionsHtml}</select>
+        <div class="prefs-section">
+          <h4 class="prefs-title">Layout seleção múltipla</h4>
+          <select id="prefDefaultLayout" class="control-select">${layoutOptionsHtml}</select>
+        </div>
       </div>
 
       <div class="prefs-toggles">
-        ${buildToggleRow("showDescriptions", "Mostrar descrições nos cartões", "Desativa para grelhas ultra-densas quando tiveres dezenas de ferramentas.", p.showDescriptions)}
+        ${buildToggleRow("showDescriptions", "Mostrar descrições nos cartões", "Aplicado nos modos Normal e Compacto.", p.showDescriptions)}
         ${buildToggleRow("showTags", "Mostrar tags nos cartões", "Mantém as tags pesquisáveis mesmo se as ocultares visualmente.", p.showTags)}
         ${buildToggleRow("sidebarCollapsed", "Barra lateral recolhida (modo carril)", "Maximiza a largura útil em ecrãs desktop.", p.sidebarCollapsed)}
       </div>
     `;
   } else {
     const themeMeta = getThemeMeta(p.theme);
+    const densityLabels = { comfortable: "Normal", compact: "Compacto", ultra: "Super Compacto" };
     bodyHtml = `
       <div class="prefs-system-card">
         <div class="prefs-system-meta">
           <span>Tema: <strong>${escapeHtml(themeMeta.label)}</strong></span>
           <span>Destaque: <strong>${p.accent === "custom" ? escapeHtml(customHex.toUpperCase()) : escapeHtml(getAccentMeta(p.accent).label)}</strong></span>
+          <span>Cartões: <strong>${escapeHtml(densityLabels[p.density] || "Normal")} · ${p.gridColumns ? `${p.gridColumns}/linha` : "Auto"}</strong></span>
           <span>Ferramentas: <strong>${stats.tools}</strong></span>
           <span>Workspaces: <strong>${stats.workspaces}</strong></span>
           <span>Prompts: <strong>${stats.prompts}</strong></span>
@@ -202,6 +260,28 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
     </div>
   `;
 
+  const syncColsSliderUi = (colsVal) => {
+    const rangeEl = container.querySelector("#prefGridColsRange");
+    const badgeEl = container.querySelector("#prefGridColsBadge");
+    const autoBtn = container.querySelector("#prefGridColsAutoBtn");
+    const cardEl = container.querySelector("#prefGridColsCard");
+    if (!rangeEl || !badgeEl || !autoBtn || !cardEl) return;
+
+    const isAuto = !colsVal;
+    cardEl.classList.toggle("is-auto", isAuto);
+    autoBtn.classList.toggle("active", isAuto);
+    badgeEl.textContent = isAuto ? "Automático" : `${colsVal} por linha`;
+    if (!isAuto) {
+      rangeEl.value = String(colsVal);
+      rangeEl.style.setProperty("--range-pct", `${computeRangePercent(colsVal)}%`);
+    } else {
+      rangeEl.style.setProperty("--range-pct", "0%");
+    }
+    container.querySelectorAll("[data-cols-tick]").forEach((t) => {
+      t.classList.toggle("active", !isAuto && Number(t.dataset.colsTick) === colsVal);
+    });
+  };
+
   container.onclick = (e) => {
     const tabBtn = e.target.closest("[data-pref-tab]");
     if (tabBtn) {
@@ -216,6 +296,22 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
       const val = segBtn.dataset.prefVal;
       updatePrefs({ [key]: val });
       renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast });
+      return;
+    }
+
+    if (e.target.closest("#prefGridColsAutoBtn")) {
+      persistLiveDebounced.cancel();
+      updatePrefs({ gridColumns: 0 });
+      syncColsSliderUi(0);
+      return;
+    }
+
+    const tickBtn = e.target.closest("[data-cols-tick]");
+    if (tickBtn) {
+      const val = Number(tickBtn.dataset.colsTick);
+      persistLiveDebounced.cancel();
+      updatePrefs({ gridColumns: val });
+      syncColsSliderUi(val);
       return;
     }
 
@@ -238,19 +334,39 @@ export function renderPrefsContent(container, { stats, onExport, onImport, onRes
     }
     if (e.target.id === "prefDefaultLayout") {
       updatePrefs({ defaultLayout: e.target.value });
+      return;
     }
-    if (e.target.id === "prefCustomAccent") {
-      persistColorDebounced.cancel();
+    if (e.target.id === "prefCustomAccent" || e.target.id === "prefGridColsRange") {
+      persistLiveDebounced.cancel();
       persistCurrentPrefs();
     }
   };
+
+  const rangeInput = container.querySelector("#prefGridColsRange");
+  if (rangeInput) {
+    const onRangeInteract = () => {
+      const val = Number(rangeInput.value);
+      updatePrefs({ gridColumns: val }, { persist: false });
+      persistLiveDebounced();
+      syncColsSliderUi(val);
+    };
+    rangeInput.addEventListener("input", onRangeInteract);
+    // Permite ativar o valor atual ao clicar no track mesmo quando estava em "Auto"
+    rangeInput.addEventListener("pointerdown", () => {
+      if (!getPrefs().gridColumns) {
+        const val = Number(rangeInput.value);
+        updatePrefs({ gridColumns: val }, { persist: false });
+        syncColsSliderUi(val);
+      }
+    });
+  }
 
   const colorInput = container.querySelector("#prefCustomAccent");
   if (colorInput) {
     colorInput.addEventListener("input", (e) => {
       const hex = e.target.value;
       updatePrefs({ accent: "custom", customAccent: hex }, { persist: false });
-      persistColorDebounced();
+      persistLiveDebounced();
       const labelSpan = colorInput.parentElement?.querySelector("span");
       if (labelSpan) labelSpan.textContent = `Livre (${hex.toUpperCase()})`;
       container.querySelectorAll(".accent-pill").forEach((pill) => {
