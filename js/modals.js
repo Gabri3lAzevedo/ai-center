@@ -23,6 +23,7 @@ import {
 } from "./utils.js";
 
 import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
+import { getPrefs } from "./prefs.js";
 import { renderPrefsContent } from "./views/prefsView.js";
 
 const modalCloseTimers = new WeakMap();
@@ -62,7 +63,9 @@ export function showToast(message, type = "info") {
   stack.appendChild(el);
 
   let dismissed = false;
-  let remainingMs = normalizedType === "info" ? 3400 : 4800;
+  const durPref = getPrefs().toastDuration || "normal";
+  const baseMs = durPref === "short" ? 2200 : durPref === "long" ? 5500 : 3400;
+  let remainingMs = normalizedType === "info" ? baseMs : Math.round(baseMs * 1.35);
   let timerStart = Date.now();
   let hideTimer = null;
 
@@ -199,12 +202,17 @@ export function isAnyModalOpen() {
   );
 }
 
-export function openEditorModal(title, contentNode, { subtitle = "", wide = false } = {}) {
+export function openEditorModal(
+  title,
+  contentNode,
+  { subtitle = "", wide = false, settingsLayout = false } = {}
+) {
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
   const subEl = document.getElementById("editorModalSub");
 
-  dialog.classList.toggle("modal-wide", Boolean(wide));
+  dialog.classList.toggle("modal-wide", Boolean(wide && !settingsLayout));
+  dialog.classList.toggle("modal-settings", Boolean(settingsLayout));
   document.getElementById("editorModalTitle").textContent = title;
   if (subtitle) {
     subEl.textContent = subtitle;
@@ -226,6 +234,7 @@ export function closeEditorModal() {
 }
 
 export function openPrefsModal({
+  labStats = { models: 0, runs: 0 },
   onExport,
   onImport,
   onResetCatalog,
@@ -234,47 +243,29 @@ export function openPrefsModal({
 }) {
   const { tools, workspaces, prompts } = getState();
   const wrap = document.createElement("div");
+  wrap.style.width = "100%";
+  wrap.style.height = "100%";
+  wrap.style.display = "flex";
+  wrap.style.minHeight = "0";
+
   renderPrefsContent(wrap, {
     stats: {
       tools: tools.length,
       workspaces: workspaces.length,
       prompts: prompts.length,
     },
+    labStats,
     onExport,
     onImport,
     onResetCatalog,
+    onExportFullBackup,
+    onImportFullBackup,
+    onClose: closeEditorModal,
     onToast: showToast,
   });
 
-  if (onExportFullBackup || onImportFullBackup) {
-    const strip = document.createElement("div");
-    strip.className = "backup-strip";
-    strip.innerHTML = `
-      <div class="backup-strip-copy">
-        <strong>Backup Completo Unificado (.json)</strong>
-        <small>Exporta ou restaura num único ficheiro: Catálogo, AI Lab, Blueprint e Preferências/Temas.</small>
-      </div>
-      <div class="backup-strip-actions">
-        ${
-          onExportFullBackup
-            ? '<button type="button" class="btn btn-primary btn-xs" id="prefsExportFullBtn"><svg class="icon"><use href="#i-download"></use></svg><span>Exportar Tudo</span></button>'
-            : ""
-        }
-        ${
-          onImportFullBackup
-            ? '<button type="button" class="btn btn-secondary btn-xs" id="prefsImportFullBtn"><svg class="icon"><use href="#i-upload"></use></svg><span>Importar Backup</span></button>'
-            : ""
-        }
-      </div>
-    `;
-    strip.querySelector("#prefsExportFullBtn")?.addEventListener("click", onExportFullBackup);
-    strip.querySelector("#prefsImportFullBtn")?.addEventListener("click", onImportFullBackup);
-    wrap.appendChild(strip);
-  }
-
-  openEditorModal("Preferências", wrap, {
-    subtitle: "Temas visuais, cor de destaque, densidade e gestão de dados locais.",
-    wide: true,
+  openEditorModal("Definições", wrap, {
+    settingsLayout: true,
   });
 }
 
@@ -748,21 +739,21 @@ export function openWindowHelpModal() {
 }
 
 export function confirmDeleteTool(tool) {
-  if (!confirm(`Remover "${tool.name}" do catálogo?`)) return false;
+  if (getPrefs().confirmDeletes !== false && !confirm(`Remover "${tool.name}" do catálogo?`)) return false;
   deleteTool(tool.id);
   showToast(`"${tool.name}" removida.`);
   return true;
 }
 
 export function confirmDeleteWorkspace(ws) {
-  if (!confirm(`Remover o workspace "${ws.name}"?`)) return false;
+  if (getPrefs().confirmDeletes !== false && !confirm(`Remover o workspace "${ws.name}"?`)) return false;
   deleteWorkspace(ws.id);
   showToast(`Workspace "${ws.name}" removido.`);
   return true;
 }
 
 export function confirmDeletePrompt(prompt) {
-  if (!confirm(`Remover o prompt "${prompt.title}"?`)) return false;
+  if (getPrefs().confirmDeletes !== false && !confirm(`Remover o prompt "${prompt.title}"?`)) return false;
   deletePrompt(prompt.id);
   showToast(`Prompt "${prompt.title}" removido.`);
   return true;

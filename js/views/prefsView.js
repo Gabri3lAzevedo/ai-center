@@ -1,377 +1,783 @@
 /**
- * Renderização da interface do modal de Preferências (separada do estado prefs.js).
+ * Vista "Definições" (v4.5):
+ * - Layout de 2 colunas com dimensões fixas (barra lateral de categorias à esquerda + painel fixo à direita),
+ *   garantindo que nenhum botão ou separador muda de sítio ao alternar categorias.
+ * - 6 secções organizadas (Temas & Cores, Aparência & Grelha, Funcionalidades, Lançador & Navegação,
+ *   Atalhos, Dados & Backup) com novos controlos úteis e diretos.
  */
 
 import {
-  THEMES,
-  ACCENTS,
-  GRID_COLS_MIN,
-  GRID_COLS_MAX,
+  THEME_OPTIONS,
+  ACCENT_OPTIONS,
   getPrefs,
-  getThemeMeta,
-  getAccentMeta,
   updatePrefs,
-  persistCurrentPrefs,
-  resetVisualPrefs,
+  resetPrefs,
 } from "../prefs.js";
-import { escapeHtml, isValidHexColor, debounce, LAYOUT_LABELS } from "../utils.js";
+import { APP_VERSION, LAYOUT_LABELS, escapeHtml } from "../utils.js";
 
-let activeModalTab = "appearance";
+let activeCategoryId = "themes";
 
-const persistLiveDebounced = debounce(() => persistCurrentPrefs(), 180);
+const NAV_GROUPS = [
+  {
+    label: "Interface",
+    items: [
+      { id: "themes", label: "Temas & Cores", icon: "#i-palette" },
+      { id: "appearance", label: "Aparência & Grelha", icon: "#i-grid" },
+      { id: "features", label: "Funcionalidades", icon: "#i-zap" },
+    ],
+  },
+  {
+    label: "Comportamento",
+    items: [
+      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket" },
+      { id: "shortcuts", label: "Atalhos", icon: "#i-terminal" },
+    ],
+  },
+  {
+    label: "Sistema",
+    items: [
+      { id: "data", label: "Dados & Backup", icon: "#i-shield" },
+    ],
+  },
+];
 
-const DENSITY_HINTS = {
-  comfortable: "Banner amplo, descrição completa e tags visíveis.",
-  compact: "Cartões mais curtos com banner reduzido e descrição numa linha.",
-  ultra: "Grelha minimalista focada no logotipo — ações aparecem ao passar o rato.",
-};
+const ALL_CATEGORIES = NAV_GROUPS.flatMap((g) => g.items);
 
-function buildSeg(label, key, value, options) {
-  return `
-    <div class="prefs-section">
-      <h4 class="prefs-title">${escapeHtml(label)}</h4>
-      <div class="seg-control seg-cols-${options.length}">
-        ${options
-          .map(
-            (opt) =>
-              `<button type="button" class="seg-btn ${value === opt.id ? "active" : ""}" data-pref-key="${key}" data-pref-val="${opt.id}">${escapeHtml(opt.label)}</button>`
-          )
-          .join("")}
-      </div>
-    </div>
-  `;
+function estimateLocalStorageKb() {
+  try {
+    let bytes = 0;
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("ai_center_")) {
+        const v = localStorage.getItem(k) || "";
+        bytes += (k.length + v.length) * 2;
+      }
+    }
+    return (bytes / 1024).toFixed(1);
+  } catch {
+    return "0.0";
+  }
 }
 
-function buildToggleRow(key, title, desc, checked) {
+function renderSwitchRow({ icon, title, desc, prefKey, checked }) {
   return `
-    <label class="pref-toggle-row">
-      <span class="pref-toggle-copy">
-        <strong>${escapeHtml(title)}</strong>
-        <small>${escapeHtml(desc)}</small>
-      </span>
-      <span class="pref-switch">
-        <input type="checkbox" data-pref-toggle="${key}" ${checked ? "checked" : ""} />
-        <span class="pref-switch-track" aria-hidden="true"></span>
-      </span>
+    <label class="settings-row is-clickable">
+      <div class="settings-row-left">
+        <span class="settings-row-icon" aria-hidden="true">
+          <svg class="icon"><use href="${icon}"></use></svg>
+        </span>
+        <div class="settings-row-copy">
+          <strong>${escapeHtml(title)}</strong>
+          <small>${escapeHtml(desc)}</small>
+        </div>
+      </div>
+      <div class="settings-row-control">
+        <span class="pref-switch">
+          <input type="checkbox" data-pref-toggle="${escapeHtml(prefKey)}" ${checked ? "checked" : ""} />
+          <span class="pref-switch-track"></span>
+        </span>
+      </div>
     </label>
   `;
 }
 
-function computeRangePercent(val) {
-  return Math.round(((val - GRID_COLS_MIN) / (GRID_COLS_MAX - GRID_COLS_MIN)) * 100);
+function renderThemesPane(prefs) {
+  const themeCardsHtml = THEME_OPTIONS.map((t) => {
+    const active = prefs.theme === t.id;
+    return `
+      <button
+        type="button"
+        class="theme-card${active ? " active" : ""}"
+        data-pref-theme="${escapeHtml(t.id)}"
+        style="--tp-page:${t.page};--tp-surface:${t.surface};--tp-text:${t.text};--tp-accent:${t.accent}"
+      >
+        <div class="theme-preview" aria-hidden="true">
+          <div class="theme-preview-sb"><i></i><i></i><i></i></div>
+          <div class="theme-preview-main">
+            <div class="theme-preview-top">
+              <span class="theme-preview-title"></span>
+              <span class="theme-preview-pill"></span>
+            </div>
+            <div class="theme-preview-cards"><span></span><span></span></div>
+          </div>
+        </div>
+        <strong>${escapeHtml(t.name)}</strong>
+        <small>${escapeHtml(t.desc)}</small>
+      </button>
+    `;
+  }).join("");
+
+  const accentPillsHtml = ACCENT_OPTIONS.map(
+    (a) => `
+      <button type="button" class="accent-pill${prefs.accent === a.id ? " active" : ""}" data-pref-accent="${escapeHtml(a.id)}">
+        <span class="accent-dot" style="background:${a.hex}"></span>
+        <span>${escapeHtml(a.label)}</span>
+      </button>
+    `
+  ).join("");
+
+  return `
+    <section class="prefs-section">
+      <span class="prefs-title">Tema Visual (9 opções)</span>
+      <div class="theme-cards-grid">${themeCardsHtml}</div>
+    </section>
+
+    <section class="prefs-section">
+      <span class="prefs-title">Cor de Destaque</span>
+      <div class="accent-pills">
+        ${accentPillsHtml}
+        <label class="accent-pill accent-pill-custom${prefs.accent === "custom" ? " active" : ""}" title="Escolher cor livre">
+          <input type="color" id="prefCustomAccent" value="${escapeHtml(prefs.customAccent)}" />
+          <span>Livre</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="prefs-section">
+      <span class="prefs-title">Estilo dos Cartões em Modo Escuro</span>
+      <div class="seg-control seg-cols-3" role="group" aria-label="Estilo dos cartões em modo escuro">
+        <button type="button" class="seg-btn${prefs.bannerStyle === "soft" ? " active" : ""}" data-pref-set="bannerStyle" data-val="soft">Suave</button>
+        <button type="button" class="seg-btn${prefs.bannerStyle === "medallion" ? " active" : ""}" data-pref-set="bannerStyle" data-val="medallion">Medalhão AMOLED</button>
+        <button type="button" class="seg-btn${prefs.bannerStyle === "vivid" ? " active" : ""}" data-pref-set="bannerStyle" data-val="vivid">Original</button>
+      </div>
+      <span class="field-hint">O modo <strong>Medalhão AMOLED</strong> escurece o fundo do banner mantendo uma cápsula clara atrás de cada logotipo (ideal para logos escuros como GitHub e ChatGPT).</span>
+    </section>
+  `;
 }
 
-export function renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast }) {
-  const p = getPrefs();
-  const customHex = isValidHexColor(p.customAccent) ? p.customAccent : "#2563eb";
+function renderAppearancePane(prefs) {
+  const isAutoCols = !prefs.gridColumns || prefs.gridColumns < 4;
+  const sliderVal = isAutoCols ? 5 : prefs.gridColumns;
+  const pct = ((sliderVal - 4) / 4) * 100;
 
-  let bodyHtml = "";
+  const ticksHtml = [4, 5, 6, 7, 8]
+    .map(
+      (n) =>
+        `<button type="button" class="pref-range-tick${!isAutoCols && prefs.gridColumns === n ? " active" : ""}" data-pref-cols="${n}">${n}</button>`
+    )
+    .join("");
 
-  if (activeModalTab === "appearance") {
-    bodyHtml = `
-      <div class="prefs-section">
-        <h4 class="prefs-title">Tema visual</h4>
-        <div class="theme-cards-grid">
-          ${THEMES.map((t) => {
-            const active = p.theme === t.id;
-            const txtCol = t.isDark ? "#eef2ff" : "#131c2e";
-            return `
-              <button type="button" class="theme-card ${active ? "active" : ""}" data-pref-key="theme" data-pref-val="${t.id}">
-                <span class="theme-preview" aria-hidden="true" style="--tp-page:${t.swatches[0]};--tp-surface:${t.swatches[1]};--tp-accent:${t.swatches[2]};--tp-text:${txtCol};">
-                  <span class="theme-preview-sb"><i></i><i></i><i></i></span>
-                  <span class="theme-preview-main">
-                    <span class="theme-preview-top"><span class="theme-preview-title"></span><span class="theme-preview-pill"></span></span>
-                    <span class="theme-preview-cards"><span></span><span></span></span>
-                  </span>
-                </span>
-                <strong>${escapeHtml(t.label)}</strong>
-                <small>${escapeHtml(t.desc)}</small>
-              </button>
-            `;
-          }).join("")}
+  return `
+    <section class="prefs-section">
+      <span class="prefs-title">Densidade dos Cartões</span>
+      <div class="seg-control seg-cols-3" role="group" aria-label="Densidade dos cartões">
+        <button type="button" class="seg-btn${prefs.density === "comfortable" ? " active" : ""}" data-pref-set="density" data-val="comfortable">Confortável</button>
+        <button type="button" class="seg-btn${prefs.density === "compact" ? " active" : ""}" data-pref-set="density" data-val="compact">Compacto</button>
+        <button type="button" class="seg-btn${prefs.density === "ultra" ? " active" : ""}" data-pref-set="density" data-val="ultra">Super Compacto</button>
+      </div>
+    </section>
+
+    <section class="prefs-section">
+      <div class="pref-range-header">
+        <span class="prefs-title">Colunas por Linha (Desktop)</span>
+        <div class="pref-range-meta">
+          <span class="pref-range-badge" id="prefColsBadge">${isAutoCols ? "Automático" : `${prefs.gridColumns} colunas`}</span>
+          <button type="button" class="pref-auto-btn${isAutoCols ? " active" : ""}" data-pref-cols="0">Auto</button>
         </div>
       </div>
-
-      <div class="prefs-section">
-        <h4 class="prefs-title">Cor de destaque</h4>
-        <div class="accent-pills">
-          ${ACCENTS.map(
-            (a) => `
-              <button type="button" class="accent-pill ${p.accent === a.id ? "active" : ""}" data-pref-key="accent" data-pref-val="${a.id}">
-                <span class="accent-dot" style="background:${a.color}"></span>
-                <span>${escapeHtml(a.label)}</span>
-              </button>
-            `
-          ).join("")}
-          <label class="accent-pill accent-pill-custom ${p.accent === "custom" ? "active" : ""}" title="Escolher qualquer cor personalizada">
-            <input id="prefCustomAccent" type="color" value="${escapeHtml(customHex)}" aria-label="Cor personalizada" />
-            <span>Livre (${escapeHtml(customHex.toUpperCase())})</span>
-          </label>
-        </div>
+      <div class="pref-range-card${isAutoCols ? " is-auto" : ""}" id="prefColsCard">
+        <input
+          type="range"
+          class="pref-range-input"
+          id="prefColsRange"
+          min="4"
+          max="8"
+          step="1"
+          value="${sliderVal}"
+          style="--range-pct:${isAutoCols ? 0 : pct}%"
+          aria-label="Colunas por linha"
+        />
+        <div class="pref-range-ticks">${ticksHtml}</div>
       </div>
+    </section>
 
-      <div class="prefs-grid-2">
-        ${buildSeg("Tamanho do texto", "fontScale", p.fontScale, [
-          { id: "small", label: "Pequeno" },
-          { id: "normal", label: "Normal" },
-          { id: "large", label: "Grande" },
-        ])}
-        ${buildSeg("Tipo de letra", "fontFamily", p.fontFamily, [
-          { id: "system", label: "Inter" },
-          { id: "serif", label: "Leitura" },
-          { id: "mono", label: "Mono" },
-        ])}
-      </div>
-
-      <div class="prefs-grid-2">
-        ${buildSeg("Largura do conteúdo", "contentWidth", p.contentWidth, [
-          { id: "normal", label: "Normal" },
-          { id: "wide", label: "Larga" },
-          { id: "full", label: "Total" },
-        ])}
-        ${buildSeg("Cantos dos cartões", "radius", p.radius, [
-          { id: "sharp", label: "Nítidos" },
-          { id: "normal", label: "Padrão" },
-          { id: "round", label: "Suaves" },
-        ])}
-      </div>
-
-      <div class="prefs-toggles">
-        ${buildToggleRow("reduceMotion", "Reduzir animações", "Desativa transições e efeitos de movimento para resposta instantânea.", p.reduceMotion)}
-      </div>
-    `;
-  } else if (activeModalTab === "workspace") {
-    const layoutOptionsHtml = Object.entries(LAYOUT_LABELS)
-      .map(([id, label]) => {
-        const display = id === "auto" ? `${label} (adapta ao n.º de ferramentas)` : label;
-        return `<option value="${escapeHtml(id)}" ${p.defaultLayout === id ? "selected" : ""}>${escapeHtml(display)}</option>`;
-      })
-      .join("");
-
-    const isAutoCols = !p.gridColumns;
-    const sliderVal = isAutoCols ? 5 : p.gridColumns;
-    const rangePct = isAutoCols ? 0 : computeRangePercent(sliderVal);
-    const ticks = Array.from(
-      { length: GRID_COLS_MAX - GRID_COLS_MIN + 1 },
-      (_, i) => GRID_COLS_MIN + i
-    );
-
-    bodyHtml = `
-      <div class="prefs-section">
-        <h4 class="prefs-title">Tamanho dos cartões</h4>
+    <div class="prefs-grid-2">
+      <section class="prefs-section">
+        <span class="prefs-title">Largura da Área Principal</span>
         <div class="seg-control seg-cols-3">
-          <button type="button" class="seg-btn ${p.density === "comfortable" ? "active" : ""}" data-pref-key="density" data-pref-val="comfortable">Normal</button>
-          <button type="button" class="seg-btn ${p.density === "compact" ? "active" : ""}" data-pref-key="density" data-pref-val="compact">Compacto</button>
-          <button type="button" class="seg-btn ${p.density === "ultra" ? "active" : ""}" data-pref-key="density" data-pref-val="ultra">Super Compacto</button>
+          <button type="button" class="seg-btn${prefs.contentWidth === "normal" ? " active" : ""}" data-pref-set="contentWidth" data-val="normal">Normal</button>
+          <button type="button" class="seg-btn${prefs.contentWidth === "wide" ? " active" : ""}" data-pref-set="contentWidth" data-val="wide">Larga</button>
+          <button type="button" class="seg-btn${prefs.contentWidth === "full" ? " active" : ""}" data-pref-set="contentWidth" data-val="full">Total</button>
         </div>
-        <p class="field-hint">${escapeHtml(DENSITY_HINTS[p.density] || DENSITY_HINTS.comfortable)}</p>
-      </div>
+      </section>
 
-      <div class="prefs-section">
-        <div class="pref-range-header">
-          <h4 class="prefs-title">Cartões por linha</h4>
-          <div class="pref-range-meta">
-            <span class="pref-range-badge" id="prefGridColsBadge">${isAutoCols ? "Automático" : `${sliderVal} por linha`}</span>
-            <button type="button" id="prefGridColsAutoBtn" class="pref-auto-btn ${isAutoCols ? "active" : ""}" title="Voltar ao ajuste automático pelo tamanho do ecrã">Auto</button>
+      <section class="prefs-section">
+        <span class="prefs-title">Cantos dos Cartões</span>
+        <div class="seg-control seg-cols-3">
+          <button type="button" class="seg-btn${prefs.radius === "sharp" ? " active" : ""}" data-pref-set="radius" data-val="sharp">Reto</button>
+          <button type="button" class="seg-btn${prefs.radius === "normal" ? " active" : ""}" data-pref-set="radius" data-val="normal">Padrão</button>
+          <button type="button" class="seg-btn${prefs.radius === "round" ? " active" : ""}" data-pref-set="radius" data-val="round">Suave</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="prefs-grid-2">
+      <section class="prefs-section">
+        <span class="prefs-title">Tipografia</span>
+        <div class="seg-control seg-cols-3">
+          <button type="button" class="seg-btn${prefs.fontFamily === "system" ? " active" : ""}" data-pref-set="fontFamily" data-val="system">Sans</button>
+          <button type="button" class="seg-btn${prefs.fontFamily === "serif" ? " active" : ""}" data-pref-set="fontFamily" data-val="serif">Serif</button>
+          <button type="button" class="seg-btn${prefs.fontFamily === "mono" ? " active" : ""}" data-pref-set="fontFamily" data-val="mono">Mono</button>
+        </div>
+      </section>
+
+      <section class="prefs-section">
+        <span class="prefs-title">Tamanho da Letra</span>
+        <div class="seg-control seg-cols-3">
+          <button type="button" class="seg-btn${prefs.fontScale === "small" ? " active" : ""}" data-pref-set="fontScale" data-val="small">Pequena</button>
+          <button type="button" class="seg-btn${prefs.fontScale === "normal" ? " active" : ""}" data-pref-set="fontScale" data-val="normal">Normal</button>
+          <button type="button" class="seg-btn${prefs.fontScale === "large" ? " active" : ""}" data-pref-set="fontScale" data-val="large">Grande</button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderFeaturesPane(prefs) {
+  return `
+    <div class="settings-quick-bar">
+      <button type="button" class="btn btn-secondary btn-xs" id="prefFeatAllOnBtn">Ativar Todas</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="prefFeatMinimalBtn">Modo Minimalista</button>
+      <button type="button" class="btn btn-outline btn-xs" id="prefFeatDefaultBtn">Repor Padrão</button>
+    </div>
+
+    <div class="settings-list">
+      ${renderSwitchRow({
+        icon: "#i-file-text",
+        title: "Descrições nos cartões",
+        desc: "Mostra o resumo de cada ferramenta abaixo do logotipo (modos Confortável e Compacto).",
+        prefKey: "showDescriptions",
+        checked: prefs.showDescriptions,
+      })}
+      ${renderSwitchRow({
+        icon: "#i-layers",
+        title: "Tags nos cartões",
+        desc: "Mostra as etiquetas rápidas de pesquisa no rodapé dos cartões de ferramentas.",
+        prefKey: "showTags",
+        checked: prefs.showTags,
+      })}
+      ${renderSwitchRow({
+        icon: "#i-edit",
+        title: "Esconder Editar/Apagar até passar o rato",
+        desc: "Mantém o topo e rodapé dos cartões limpos em desktop; desliga para ter os botões sempre visíveis.",
+        prefKey: "showHoverActions",
+        checked: prefs.showHoverActions,
+      })}
+      ${renderSwitchRow({
+        icon: "#i-bar-chart",
+        title: "Contadores na barra lateral",
+        desc: "Mostra o número de ferramentas, prompts, módulos e avaliações em cada item da barra esquerda.",
+        prefKey: "showSidebarBadges",
+        checked: prefs.showSidebarBadges,
+      })}
+      ${renderSwitchRow({
+        icon: "#i-flask",
+        title: "Secção Laboratório (Blueprint & AI Lab)",
+        desc: "Desligar esconde o grupo Laboratório da barra lateral sem apagar nenhum dado (continua acessível por Ctrl+K).",
+        prefKey: "showSidebarLab",
+        checked: prefs.showSidebarLab,
+      })}
+      ${renderSwitchRow({
+        icon: "#i-zap",
+        title: "Reduzir animações",
+        desc: "Desativa transições e animações de entrada para resposta visual instantânea.",
+        prefKey: "reduceMotion",
+        checked: prefs.reduceMotion,
+      })}
+    </div>
+  `;
+}
+
+function renderLauncherPane(prefs) {
+  const layoutOpts = Object.entries(LAYOUT_LABELS)
+    .map(
+      ([val, label]) =>
+        `<option value="${escapeHtml(val)}" ${prefs.defaultLayout === val ? "selected" : ""}>${escapeHtml(label)}</option>`
+    )
+    .join("");
+
+  const startViewOpts = [
+    ["last", "Última vista usada"],
+    ["all", "Ferramentas"],
+    ["pinned", "Fixadas"],
+    ["workspaces", "Workspaces Rápidos"],
+    ["prompts", "Biblioteca de Prompts"],
+    ["blueprint", "Blueprint"],
+    ["ailab", "AI Lab"],
+  ]
+    .map(
+      ([val, label]) =>
+        `<option value="${val}" ${prefs.startView === val ? "selected" : ""}>${label}</option>`
+    )
+    .join("");
+
+  return `
+    <div class="settings-list">
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <span class="settings-row-icon" aria-hidden="true"><svg class="icon"><use href="#i-grid"></use></svg></span>
+          <div class="settings-row-copy">
+            <strong>Página inicial ao abrir</strong>
+            <small>Escolhe a vista que aparece por omissão quando abres o AI Center sem link direto (#hash).</small>
           </div>
         </div>
-        <div class="pref-range-card${isAutoCols ? " is-auto" : ""}" id="prefGridColsCard">
-          <input
-            type="range"
-            id="prefGridColsRange"
-            class="pref-range-input"
-            min="${GRID_COLS_MIN}"
-            max="${GRID_COLS_MAX}"
-            step="1"
-            value="${sliderVal}"
-            style="--range-pct:${rangePct}%"
-            aria-label="Número de cartões por linha (4 a 8)"
-          />
-          <div class="pref-range-ticks" id="prefGridColsTicks">
-            ${ticks
-              .map(
-                (n) =>
-                  `<button type="button" class="pref-range-tick${!isAutoCols && sliderVal === n ? " active" : ""}" data-cols-tick="${n}">${n}</button>`
-              )
-              .join("")}
+        <div class="settings-row-control">
+          <select class="control-select select-sm" data-pref-select="startView" aria-label="Página inicial">${startViewOpts}</select>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <span class="settings-row-icon" aria-hidden="true"><svg class="icon"><use href="#i-layout"></use></svg></span>
+          <div class="settings-row-copy">
+            <strong>Modo de abertura de ferramentas</strong>
+            <small>Janelas posicionadas lado a lado (Tiling) ou separadores normais no Chrome.</small>
+          </div>
+        </div>
+        <div class="settings-row-control">
+          <div class="seg-control" style="min-width:176px">
+            <button type="button" class="seg-btn${prefs.launchMode === "popup" ? " active" : ""}" data-pref-set="launchMode" data-val="popup">Janelas</button>
+            <button type="button" class="seg-btn${prefs.launchMode === "tab" ? " active" : ""}" data-pref-set="launchMode" data-val="tab">Separadores</button>
           </div>
         </div>
       </div>
 
-      <div class="prefs-grid-2">
-        ${buildSeg("Modo de abertura", "launchMode", p.launchMode, [
-          { id: "popup", label: "Janelas" },
-          { id: "tab", label: "Separadores" },
-        ])}
-        <div class="prefs-section">
-          <h4 class="prefs-title">Layout seleção múltipla</h4>
-          <select id="prefDefaultLayout" class="control-select">${layoutOptionsHtml}</select>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <span class="settings-row-icon" aria-hidden="true"><svg class="icon"><use href="#i-columns"></use></svg></span>
+          <div class="settings-row-copy">
+            <strong>Layout padrão Multi-Janela</strong>
+            <small>Disposição sugerida quando selecionas várias ferramentas para abrir em simultâneo.</small>
+          </div>
+        </div>
+        <div class="settings-row-control">
+          <select class="control-select select-sm" data-pref-select="defaultLayout" aria-label="Layout padrão">${layoutOpts}</select>
         </div>
       </div>
 
-      <div class="prefs-toggles">
-        ${buildToggleRow("showDescriptions", "Mostrar descrições nos cartões", "Aplicado nos modos Normal e Compacto.", p.showDescriptions)}
-        ${buildToggleRow("showTags", "Mostrar tags nos cartões", "Mantém as tags pesquisáveis mesmo se as ocultares visualmente.", p.showTags)}
-        ${buildToggleRow("sidebarCollapsed", "Barra lateral recolhida (modo carril)", "Maximiza a largura útil em ecrãs desktop.", p.sidebarCollapsed)}
-      </div>
-    `;
-  } else {
-    const themeMeta = getThemeMeta(p.theme);
-    const densityLabels = { comfortable: "Normal", compact: "Compacto", ultra: "Super Compacto" };
-    bodyHtml = `
-      <div class="prefs-system-card">
-        <div class="prefs-system-meta">
-          <span>Tema: <strong>${escapeHtml(themeMeta.label)}</strong></span>
-          <span>Destaque: <strong>${p.accent === "custom" ? escapeHtml(customHex.toUpperCase()) : escapeHtml(getAccentMeta(p.accent).label)}</strong></span>
-          <span>Cartões: <strong>${escapeHtml(densityLabels[p.density] || "Normal")} · ${p.gridColumns ? `${p.gridColumns}/linha` : "Auto"}</strong></span>
-          <span>Ferramentas: <strong>${stats.tools}</strong></span>
-          <span>Workspaces: <strong>${stats.workspaces}</strong></span>
-          <span>Prompts: <strong>${stats.prompts}</strong></span>
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <span class="settings-row-icon" aria-hidden="true"><svg class="icon"><use href="#i-clock"></use></svg></span>
+          <div class="settings-row-copy">
+            <strong>Duração das notificações (Toasts)</strong>
+            <small>Tempo que os avisos ficam no canto inferior direito antes de desaparecerem.</small>
+          </div>
         </div>
-        <p class="field-hint">As preferências visuais e edições na interface ficam guardadas no browser. Exporta o catalog.json para versionar no GitHub Pages.</p>
-      </div>
-
-      <div class="prefs-section">
-        <h4 class="prefs-title">Sincronização de catálogo</h4>
-        <div class="prefs-actions-row">
-          <button type="button" id="prefExportBtn" class="btn btn-outline btn-sm">Exportar catalog.json</button>
-          <button type="button" id="prefImportBtn" class="btn btn-outline btn-sm">Importar catalog.json</button>
+        <div class="settings-row-control">
+          <div class="seg-control seg-cols-3" style="min-width:196px">
+            <button type="button" class="seg-btn${prefs.toastDuration === "short" ? " active" : ""}" data-pref-set="toastDuration" data-val="short">Curta</button>
+            <button type="button" class="seg-btn${prefs.toastDuration === "normal" ? " active" : ""}" data-pref-set="toastDuration" data-val="normal">Normal</button>
+            <button type="button" class="seg-btn${prefs.toastDuration === "long" ? " active" : ""}" data-pref-set="toastDuration" data-val="long">Longa</button>
+          </div>
         </div>
       </div>
 
-      <div class="prefs-section">
-        <h4 class="prefs-title">Reposição</h4>
-        <div class="prefs-actions-row">
-          <button type="button" id="prefResetVisualBtn" class="btn btn-outline btn-sm">Repor aspeto padrão</button>
-          <button type="button" id="prefResetCatalogBtn" class="btn btn-danger-ghost btn-sm">Repor catálogo do repositório</button>
+      ${renderSwitchRow({
+        icon: "#i-search",
+        title: "Limpar pesquisa ao mudar de vista",
+        desc: "Limpa automaticamente o campo de filtro quando trocas entre Ferramentas, Workspaces e Prompts.",
+        prefKey: "clearSearchOnNav",
+        checked: prefs.clearSearchOnNav,
+      })}
+
+      ${renderSwitchRow({
+        icon: "#i-trash",
+        title: "Pedir confirmação ao apagar",
+        desc: "Mostra um aviso antes de remover ferramentas, workspaces ou prompts do catálogo.",
+        prefKey: "confirmDeletes",
+        checked: prefs.confirmDeletes,
+      })}
+    </div>
+  `;
+}
+
+function renderShortcutsPane(prefs) {
+  return `
+    <div class="settings-list">
+      ${renderSwitchRow({
+        icon: "#i-terminal",
+        title: "Atalhos numéricos 1–9 e 0 nos cartões",
+        desc: "Permite abrir as 10 primeiras ferramentas com uma tecla e mostra o número no canto de cada cartão.",
+        prefKey: "showShortcuts",
+        checked: prefs.showShortcuts,
+      })}
+    </div>
+
+    <section class="prefs-section">
+      <span class="prefs-title">Guia de Atalhos do AI Center</span>
+      <div class="settings-shortcuts-list">
+        <div class="settings-shortcut-item">
+          <span>Abrir pesquisa rápida e comandos (Command Palette)</span>
+          <span class="settings-shortcut-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </div>
+        <div class="settings-shortcut-item">
+          <span>Focar barra de filtro da vista atual</span>
+          <span class="settings-shortcut-keys"><kbd>/</kbd></span>
+        </div>
+        <div class="settings-shortcut-item">
+          <span>Lançar rapidamente as 10 primeiras ferramentas</span>
+          <span class="settings-shortcut-keys"><kbd>1</kbd> … <kbd>9</kbd> <kbd>0</kbd></span>
+        </div>
+        <div class="settings-shortcut-item">
+          <span>Navegar entre builds dentro do Palco Fullscreen (AI Lab)</span>
+          <span class="settings-shortcut-keys"><kbd>Alt</kbd><kbd>←</kbd> / <kbd>Alt</kbd><kbd>→</kbd></span>
+        </div>
+        <div class="settings-shortcut-item">
+          <span>Fechar modal, Palco Fullscreen ou barra lateral mobile</span>
+          <span class="settings-shortcut-keys"><kbd>Esc</kbd></span>
         </div>
       </div>
-    `;
+    </section>
+  `;
+}
+
+function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImportFullBackup }) {
+  return `
+    <div class="settings-stats-grid">
+      <div class="settings-stat-box">
+        <strong>${stats.tools}</strong>
+        <span>Ferramentas</span>
+      </div>
+      <div class="settings-stat-box">
+        <strong>${stats.workspaces + stats.prompts}</strong>
+        <span>WS & Prompts</span>
+      </div>
+      <div class="settings-stat-box">
+        <strong>${labStats.runs}</strong>
+        <span>Avaliações Lab</span>
+      </div>
+      <div class="settings-stat-box">
+        <strong>${storageKb} KB</strong>
+        <span>Cache Local</span>
+      </div>
+    </div>
+
+    ${
+      onExportFullBackup || onImportFullBackup
+        ? `<div class="settings-card-group is-featured">
+             <div class="settings-card-head">
+               <div>
+                 <strong>Backup Completo Unificado (.json)</strong>
+                 <small>Guarda ou restaura num único ficheiro: Catálogo, AI Lab (${labStats.models} modelos · ${labStats.runs} avaliações), Blueprint e Definições/Temas.</small>
+               </div>
+             </div>
+             <div class="prefs-actions-row">
+               ${
+                 onExportFullBackup
+                   ? '<button type="button" class="btn btn-primary btn-xs" id="prefsExportFullBtn"><svg class="icon"><use href="#i-download"></use></svg><span>Exportar Tudo</span></button>'
+                   : ""
+               }
+               ${
+                 onImportFullBackup
+                   ? '<button type="button" class="btn btn-secondary btn-xs" id="prefsImportFullBtn"><svg class="icon"><use href="#i-upload"></use></svg><span>Importar Backup</span></button>'
+                   : ""
+               }
+             </div>
+           </div>`
+        : ""
+    }
+
+    <div class="settings-card-group">
+      <div class="settings-card-head">
+        <div>
+          <strong>Catálogo (data/catalog.json)</strong>
+          <small>Exporta apenas ferramentas, workspaces e prompts para sincronizar com o repositório GitHub.</small>
+        </div>
+      </div>
+      <div class="prefs-actions-row">
+        <button type="button" class="btn btn-secondary btn-xs" id="prefsExportCatBtn">
+          <svg class="icon"><use href="#i-download"></use></svg>
+          <span>Exportar catalog.json</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-xs" id="prefsImportCatBtn">
+          <svg class="icon"><use href="#i-upload"></use></svg>
+          <span>Importar JSON</span>
+        </button>
+        <button type="button" class="btn btn-danger-ghost btn-xs" id="prefsResetCatBtn">
+          <svg class="icon"><use href="#i-refresh"></use></svg>
+          <span>Repor Catálogo Original</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="settings-card-group">
+      <div class="settings-card-head">
+        <div>
+          <strong>Definições & Versão</strong>
+          <small>AI Center v${escapeHtml(APP_VERSION)} · Repor definições restaura temas, grelha e switches sem apagar o catálogo nem o AI Lab.</small>
+        </div>
+      </div>
+      <div class="prefs-actions-row">
+        <button type="button" class="btn btn-outline btn-xs" id="prefsResetAllBtn">
+          <svg class="icon"><use href="#i-undo"></use></svg>
+          <span>Repor Definições de Fábrica</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function renderPrefsContent(
+  container,
+  {
+    stats = { tools: 0, workspaces: 0, prompts: 0 },
+    labStats = { models: 0, runs: 0 },
+    onExport,
+    onImport,
+    onResetCatalog,
+    onExportFullBackup,
+    onImportFullBackup,
+    onClose,
+    onToast,
   }
+) {
+  const navGroupsHtml = NAV_GROUPS.map(
+    (grp) => `
+      <div class="settings-nav-group">
+        <div class="settings-nav-group-label">${escapeHtml(grp.label)}</div>
+        ${grp.items
+          .map(
+            (item) => `
+          <button
+            type="button"
+            class="settings-nav-btn${item.id === activeCategoryId ? " active" : ""}"
+            data-settings-cat="${escapeHtml(item.id)}"
+          >
+            <svg class="icon"><use href="${item.icon}"></use></svg>
+            <span class="settings-nav-label">${escapeHtml(item.label)}</span>
+            <svg class="icon settings-nav-arrow" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </button>`
+          )
+          .join("")}
+      </div>
+    `
+  ).join("");
 
   container.innerHTML = `
-    <div class="prefs-stack">
-      <div class="prefs-tabs" role="tablist">
-        <button type="button" role="tab" class="prefs-tab-btn ${activeModalTab === "appearance" ? "active" : ""}" data-pref-tab="appearance">Aspeto</button>
-        <button type="button" role="tab" class="prefs-tab-btn ${activeModalTab === "workspace" ? "active" : ""}" data-pref-tab="workspace">Interface & Janelas</button>
-        <button type="button" role="tab" class="prefs-tab-btn ${activeModalTab === "system" ? "active" : ""}" data-pref-tab="system">Dados e Sistema</button>
-      </div>
-      <div class="prefs-panel-body">${bodyHtml}</div>
+    <div class="settings-shell">
+      <aside class="settings-nav" aria-label="Categorias de definições">
+        <div class="settings-nav-head">
+          <svg class="icon"><use href="#i-settings"></use></svg>
+          <span>Definições</span>
+        </div>
+        <div class="settings-nav-body">${navGroupsHtml}</div>
+      </aside>
+
+      <section class="settings-main">
+        <header class="settings-main-head">
+          <div class="settings-main-title" id="settingsPaneTitle"></div>
+          <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Fechar definições" title="Fechar (Esc)">
+            <svg class="icon"><use href="#i-close"></use></svg>
+          </button>
+        </header>
+        <div class="settings-main-body" id="settingsPaneBody"></div>
+      </section>
     </div>
   `;
 
-  const syncColsSliderUi = (colsVal) => {
-    const rangeEl = container.querySelector("#prefGridColsRange");
-    const badgeEl = container.querySelector("#prefGridColsBadge");
-    const autoBtn = container.querySelector("#prefGridColsAutoBtn");
-    const cardEl = container.querySelector("#prefGridColsCard");
-    if (!rangeEl || !badgeEl || !autoBtn || !cardEl) return;
+  const titleEl = container.querySelector("#settingsPaneTitle");
+  const bodyEl = container.querySelector("#settingsPaneBody");
+  const navBtns = container.querySelectorAll("[data-settings-cat]");
 
-    const isAuto = !colsVal;
-    cardEl.classList.toggle("is-auto", isAuto);
-    autoBtn.classList.toggle("active", isAuto);
-    badgeEl.textContent = isAuto ? "Automático" : `${colsVal} por linha`;
-    if (!isAuto) {
-      rangeEl.value = String(colsVal);
-      rangeEl.style.setProperty("--range-pct", `${computeRangePercent(colsVal)}%`);
+  container.querySelector("#settingsCloseBtn")?.addEventListener("click", () => {
+    if (onClose) onClose();
+  });
+
+  const renderActivePane = ({ preserveScroll = false } = {}) => {
+    const prevScroll = preserveScroll ? bodyEl.scrollTop : 0;
+    const prefs = getPrefs();
+    const cat = ALL_CATEGORIES.find((c) => c.id === activeCategoryId) || ALL_CATEGORIES[0];
+
+    titleEl.innerHTML = `<svg class="icon"><use href="${cat.icon}"></use></svg><span>${escapeHtml(cat.label)}</span>`;
+    navBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.settingsCat === activeCategoryId);
+    });
+
+    if (activeCategoryId === "themes") {
+      bodyEl.innerHTML = renderThemesPane(prefs);
+    } else if (activeCategoryId === "appearance") {
+      bodyEl.innerHTML = renderAppearancePane(prefs);
+    } else if (activeCategoryId === "features") {
+      bodyEl.innerHTML = renderFeaturesPane(prefs);
+    } else if (activeCategoryId === "launcher") {
+      bodyEl.innerHTML = renderLauncherPane(prefs);
+    } else if (activeCategoryId === "shortcuts") {
+      bodyEl.innerHTML = renderShortcutsPane(prefs);
     } else {
-      rangeEl.style.setProperty("--range-pct", "0%");
-    }
-    container.querySelectorAll("[data-cols-tick]").forEach((t) => {
-      t.classList.toggle("active", !isAuto && Number(t.dataset.colsTick) === colsVal);
-    });
-  };
-
-  container.onclick = (e) => {
-    const tabBtn = e.target.closest("[data-pref-tab]");
-    if (tabBtn) {
-      activeModalTab = tabBtn.dataset.prefTab;
-      renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast });
-      return;
-    }
-
-    const segBtn = e.target.closest("[data-pref-key]");
-    if (segBtn) {
-      const key = segBtn.dataset.prefKey;
-      const val = segBtn.dataset.prefVal;
-      updatePrefs({ [key]: val });
-      renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast });
-      return;
-    }
-
-    if (e.target.closest("#prefGridColsAutoBtn")) {
-      persistLiveDebounced.cancel();
-      updatePrefs({ gridColumns: 0 });
-      syncColsSliderUi(0);
-      return;
-    }
-
-    const tickBtn = e.target.closest("[data-cols-tick]");
-    if (tickBtn) {
-      const val = Number(tickBtn.dataset.colsTick);
-      persistLiveDebounced.cancel();
-      updatePrefs({ gridColumns: val });
-      syncColsSliderUi(val);
-      return;
-    }
-
-    if (e.target.closest("#prefExportBtn")) { onExport(); return; }
-    if (e.target.closest("#prefImportBtn")) { onImport(); return; }
-    if (e.target.closest("#prefResetVisualBtn")) {
-      resetVisualPrefs();
-      renderPrefsContent(container, { stats, onExport, onImport, onResetCatalog, onToast });
-      onToast("Preferências visuais repostas.");
-      return;
-    }
-    if (e.target.closest("#prefResetCatalogBtn")) { onResetCatalog(); }
-  };
-
-  container.onchange = (e) => {
-    const toggle = e.target.closest("[data-pref-toggle]");
-    if (toggle) {
-      updatePrefs({ [toggle.dataset.prefToggle]: toggle.checked });
-      return;
-    }
-    if (e.target.id === "prefDefaultLayout") {
-      updatePrefs({ defaultLayout: e.target.value });
-      return;
-    }
-    if (e.target.id === "prefCustomAccent" || e.target.id === "prefGridColsRange") {
-      persistLiveDebounced.cancel();
-      persistCurrentPrefs();
-    }
-  };
-
-  const rangeInput = container.querySelector("#prefGridColsRange");
-  if (rangeInput) {
-    const onRangeInteract = () => {
-      const val = Number(rangeInput.value);
-      updatePrefs({ gridColumns: val }, { persist: false });
-      persistLiveDebounced();
-      syncColsSliderUi(val);
-    };
-    rangeInput.addEventListener("input", onRangeInteract);
-    // Permite ativar o valor atual ao clicar no track mesmo quando estava em "Auto"
-    rangeInput.addEventListener("pointerdown", () => {
-      if (!getPrefs().gridColumns) {
-        const val = Number(rangeInput.value);
-        updatePrefs({ gridColumns: val }, { persist: false });
-        syncColsSliderUi(val);
-      }
-    });
-  }
-
-  const colorInput = container.querySelector("#prefCustomAccent");
-  if (colorInput) {
-    colorInput.addEventListener("input", (e) => {
-      const hex = e.target.value;
-      updatePrefs({ accent: "custom", customAccent: hex }, { persist: false });
-      persistLiveDebounced();
-      const labelSpan = colorInput.parentElement?.querySelector("span");
-      if (labelSpan) labelSpan.textContent = `Livre (${hex.toUpperCase()})`;
-      container.querySelectorAll(".accent-pill").forEach((pill) => {
-        pill.classList.toggle("active", pill.classList.contains("accent-pill-custom"));
+      bodyEl.innerHTML = renderDataPane({
+        stats,
+        labStats,
+        storageKb: estimateLocalStorageKb(),
+        onExportFullBackup,
+        onImportFullBackup,
       });
+    }
+
+    bodyEl.scrollTop = preserveScroll ? prevScroll : 0;
+  };
+
+  // Switch category WITHOUT touching modal dimensions or rebuilding left sidebar
+  navBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextId = btn.dataset.settingsCat;
+      if (nextId === activeCategoryId) return;
+      activeCategoryId = nextId;
+      renderActivePane({ preserveScroll: false });
     });
-  }
+  });
+
+  // Delegated click handlers inside right pane
+  bodyEl.addEventListener("click", (e) => {
+    const themeBtn = e.target.closest("[data-pref-theme]");
+    if (themeBtn) {
+      updatePrefs({ theme: themeBtn.dataset.prefTheme });
+      renderActivePane({ preserveScroll: true });
+      return;
+    }
+
+    const accentBtn = e.target.closest("[data-pref-accent]");
+    if (accentBtn) {
+      updatePrefs({ accent: accentBtn.dataset.prefAccent });
+      renderActivePane({ preserveScroll: true });
+      return;
+    }
+
+    const setBtn = e.target.closest("[data-pref-set]");
+    if (setBtn) {
+      updatePrefs({ [setBtn.dataset.prefSet]: setBtn.dataset.val });
+      renderActivePane({ preserveScroll: true });
+      return;
+    }
+
+    const colsBtn = e.target.closest("[data-pref-cols]");
+    if (colsBtn) {
+      updatePrefs({ gridColumns: Number(colsBtn.dataset.prefCols) });
+      renderActivePane({ preserveScroll: true });
+      return;
+    }
+
+    if (e.target.closest("#prefFeatAllOnBtn")) {
+      updatePrefs({
+        showDescriptions: true,
+        showTags: true,
+        showHoverActions: false,
+        showSidebarBadges: true,
+        showSidebarLab: true,
+        reduceMotion: false,
+      });
+      renderActivePane({ preserveScroll: true });
+      if (onToast) onToast("Todas as funcionalidades visuais ativadas.");
+      return;
+    }
+
+    if (e.target.closest("#prefFeatMinimalBtn")) {
+      updatePrefs({
+        showDescriptions: false,
+        showTags: false,
+        showHoverActions: true,
+        showSidebarBadges: false,
+      });
+      renderActivePane({ preserveScroll: true });
+      if (onToast) onToast("Modo Minimalista aplicado.");
+      return;
+    }
+
+    if (e.target.closest("#prefFeatDefaultBtn")) {
+      updatePrefs({
+        showDescriptions: true,
+        showTags: true,
+        showHoverActions: true,
+        showSidebarBadges: true,
+        showSidebarLab: true,
+        reduceMotion: false,
+      });
+      renderActivePane({ preserveScroll: true });
+      if (onToast) onToast("Funcionalidades repostas para o padrão.");
+      return;
+    }
+
+    if (e.target.closest("#prefsExportFullBtn") && onExportFullBackup) {
+      onExportFullBackup();
+      return;
+    }
+
+    if (e.target.closest("#prefsImportFullBtn") && onImportFullBackup) {
+      onImportFullBackup();
+      return;
+    }
+
+    if (e.target.closest("#prefsExportCatBtn") && onExport) {
+      onExport();
+      return;
+    }
+
+    if (e.target.closest("#prefsImportCatBtn") && onImport) {
+      onImport();
+      return;
+    }
+
+    if (e.target.closest("#prefsResetCatBtn") && onResetCatalog) {
+      onResetCatalog();
+      return;
+    }
+
+    const resetPrefsBtn = e.target.closest("#prefsResetAllBtn");
+    if (resetPrefsBtn) {
+      if (resetPrefsBtn.dataset.confirming === "1") {
+        resetPrefs();
+        renderActivePane({ preserveScroll: true });
+        if (onToast) onToast("Definições repostas para os valores de fábrica.");
+        return;
+      }
+      resetPrefsBtn.dataset.confirming = "1";
+      resetPrefsBtn.classList.add("btn-danger-ghost");
+      resetPrefsBtn.innerHTML = '<svg class="icon"><use href="#i-alert-triangle"></use></svg><span>Clica novamente para confirmar</span>';
+      setTimeout(() => {
+        if (resetPrefsBtn.isConnected) {
+          resetPrefsBtn.dataset.confirming = "0";
+          resetPrefsBtn.classList.remove("btn-danger-ghost");
+          resetPrefsBtn.innerHTML = '<svg class="icon"><use href="#i-undo"></use></svg><span>Repor Definições de Fábrica</span>';
+        }
+      }, 2800);
+    }
+  });
+
+  // Delegated input/change handlers (color picker, range slider, toggles, selects)
+  bodyEl.addEventListener("input", (e) => {
+    if (e.target.id === "prefCustomAccent") {
+      updatePrefs({ accent: "custom", customAccent: e.target.value });
+      bodyEl.querySelectorAll("[data-pref-accent]").forEach((b) => b.classList.remove("active"));
+      e.target.closest(".accent-pill-custom")?.classList.add("active");
+      return;
+    }
+
+    if (e.target.id === "prefColsRange") {
+      const val = Number(e.target.value);
+      updatePrefs({ gridColumns: val });
+      const pct = ((val - 4) / 4) * 100;
+      e.target.style.setProperty("--range-pct", `${pct}%`);
+      const badge = bodyEl.querySelector("#prefColsBadge");
+      if (badge) badge.textContent = `${val} colunas`;
+      bodyEl.querySelector("#prefColsCard")?.classList.remove("is-auto");
+      bodyEl.querySelector('[data-pref-cols="0"]')?.classList.remove("active");
+      bodyEl.querySelectorAll(".pref-range-tick").forEach((t) => {
+        t.classList.toggle("active", Number(t.dataset.prefCols) === val);
+      });
+    }
+  });
+
+  bodyEl.addEventListener("change", (e) => {
+    const toggleKey = e.target.dataset?.prefToggle;
+    if (toggleKey) {
+      updatePrefs({ [toggleKey]: e.target.checked });
+      return;
+    }
+
+    const selectKey = e.target.dataset?.prefSelect;
+    if (selectKey) {
+      updatePrefs({ [selectKey]: e.target.value });
+    }
+  });
+
+  renderActivePane({ preserveScroll: false });
 }

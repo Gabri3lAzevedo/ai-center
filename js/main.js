@@ -212,6 +212,11 @@ function setCurrentView(nextView, { animate = true } = {}) {
   if (prevView === "ailab" && safeView !== "ailab") {
     cleanupAiLabView({ revokeBlobs: true });
   }
+  if (changed && getPrefs().clearSearchOnNav && searchQuery) {
+    searchQuery = "";
+    const searchEl = document.getElementById("inlineSearchInput");
+    if (searchEl) searchEl.value = "";
+  }
   currentView = safeView;
   saveNavState({ includeScroll: !changed });
   setMobileSidebar(false);
@@ -1083,7 +1088,12 @@ function wireEvents() {
 
   document.getElementById("openPrefsBtn").addEventListener("click", () => {
     setMobileSidebar(false);
+    const labSnap = getLabState();
     openPrefsModal({
+      labStats: {
+        models: (labSnap.models || []).length,
+        runs: (labSnap.runs || []).length,
+      },
       onExport: triggerExport,
       onImport: triggerImport,
       onResetCatalog: triggerResetCatalog,
@@ -1303,7 +1313,12 @@ function wireEvents() {
 }
 
 async function bootstrap() {
-  applyPrefs(loadPrefs());
+  const initialPrefs = loadPrefs();
+  applyPrefs(initialPrefs);
+  if (!readHashView() && initialPrefs.startView && initialPrefs.startView !== "last" && isValidViewName(initialPrefs.startView)) {
+    currentView = initialPrefs.startView;
+    pendingRestoreScrollY = 0;
+  }
   wireEvents();
   initRailTooltips();
 
@@ -1383,6 +1398,7 @@ async function bootstrap() {
       setMobileSidebar(false);
     },
     onLaunchByNumber: (digit) => {
+      if (getPrefs().showShortcuts === false) return;
       const idx = TOP_SHORTCUT_KEYS.indexOf(digit);
       const tool = idx >= 0 ? getState().tools[idx] : null;
       if (tool) handleOpenTool(tool, false);
