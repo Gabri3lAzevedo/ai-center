@@ -36,6 +36,7 @@ import {
 } from "./windowManager.js";
 
 import {
+  APP_VERSION,
   TOP_SHORTCUT_KEYS,
   MAX_IMPORT_BYTES,
   escapeHtml,
@@ -62,6 +63,7 @@ import {
   openBlueprintBlockModal,
   openLabRunModal,
   openLabModelModal,
+  openFullBackupImportModal,
 } from "./modals.js";
 
 import {
@@ -115,6 +117,8 @@ import {
   compileSingleModulePrompt,
   generateBootstrapPython,
   onBlueprintStorageError,
+  exportBlueprintSnapshot,
+  importBlueprintSnapshot,
 } from "./blueprint.js";
 import { initShortcuts } from "./shortcuts.js";
 
@@ -169,6 +173,7 @@ let sortMode = initialNav.sortMode;
 let pendingRestoreScrollY = initialNav.scrollY;
 const selectedIds = new Set();
 
+let pendingLabRerender = false;
 let cmdActiveIndex = 0;
 let cmdItems = [];
 
@@ -224,7 +229,16 @@ function setMobileSidebar(open) {
   overlay.setAttribute("aria-hidden", String(!open));
 }
 
+function syncSearchInputAffordances() {
+  const kbdHint = document.getElementById("searchKbdHint");
+  const clearInlineBtn = document.getElementById("inlineSearchClearBtn");
+  const hasText = Boolean(searchQuery);
+  if (kbdHint) kbdHint.classList.toggle("hidden", hasText);
+  if (clearInlineBtn) clearInlineBtn.classList.toggle("hidden", !hasText);
+}
+
 function syncClearFiltersButton() {
+  syncSearchInputAffordances();
   const btn = document.getElementById("clearFiltersBtn");
   if (!btn) return;
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
@@ -367,6 +381,25 @@ function triggerExport() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast("catalog.json exportado. Substitui em data/catalog.json para sincronizar.");
+}
+
+function triggerExportFullBackup() {
+  const payload = {
+    app: "ai-center-full-backup",
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    catalog: JSON.parse(exportCatalogJson()),
+    ailab: JSON.parse(exportLabJson()),
+    blueprint: exportBlueprintSnapshot(),
+    prefs: getPrefs(),
+  };
+  const dateTag = new Date().toISOString().slice(0, 10);
+  downloadTextFile(
+    `ai_center_backup_${dateTag}.json`,
+    JSON.stringify(payload, null, 2),
+    "application/json"
+  );
+  showToast("Backup completo exportado (Catálogo + AI Lab + Blueprint + Preferências).");
 }
 
 function triggerImport() {
@@ -882,6 +915,18 @@ function buildPaletteItems(query) {
         showToast(ok ? "AGENTS.md copiado." : "Falha ao copiar.", ok ? "info" : "error");
       },
     },
+    {
+      title: "Exportar Backup Completo (.json)",
+      subtitle: "Guarda Catálogo, AI Lab, Blueprint e Preferências num único ficheiro",
+      search: "backup exportar tudo completo catalog ailab blueprint prefs temas json",
+      run: () => triggerExportFullBackup(),
+    },
+    {
+      title: "Importar Backup Completo ou Catálogo (.json)",
+      subtitle: "Restaura um backup unificado ou catalog.json com seleção de módulos",
+      search: "backup importar restaurar tudo completo catalog ailab blueprint prefs json",
+      run: () => triggerImport(),
+    },
     ...(bp.modules || []).map((mod) => ({
       title: `Copiar peça: ${mod.name}`,
       subtitle: mod.shortDesc,
@@ -1042,6 +1087,8 @@ function wireEvents() {
       onExport: triggerExport,
       onImport: triggerImport,
       onResetCatalog: triggerResetCatalog,
+      onExportFullBackup: triggerExportFullBackup,
+      onImportFullBackup: triggerImport,
     });
   });
 
@@ -1049,10 +1096,32 @@ function wireEvents() {
     saveNavState();
     renderContentOnly();
   }, 120);
-  document.getElementById("inlineSearchInput").addEventListener("input", (e) => {
+  const inlineSearchEl = document.getElementById("inlineSearchInput");
+  inlineSearchEl.addEventListener("input", (e) => {
     searchQuery = e.target.value;
     syncClearFiltersButton();
     debouncedSearchRender();
+  });
+
+  document.getElementById("inlineSearchClearBtn")?.addEventListener("click", () => {
+    searchQuery = "";
+    inlineSearchEl.value = "";
+    syncClearFiltersButton();
+    saveNavState();
+    renderContentOnly();
+    inlineSearchEl.focus();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isAnyModalOpen() || isArenaStageOpen()) return;
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+    const filterBar = document.getElementById("filterBar");
+    if (!filterBar || filterBar.classList.contains("hidden")) return;
+    e.preventDefault();
+    inlineSearchEl.focus();
+    inlineSearchEl.select();
   });
 
   document.getElementById("clearFiltersBtn").addEventListener("click", clearActiveFilters);
@@ -1107,6 +1176,45 @@ function wireEvents() {
         throw new Error("Ficheiro demasiado grande (máximo permitido: 2 MB).");
       }
       const text = await file.text();
+      const rawParsed = JSON.parse(text);
+
+      if (rawParsed && rawParsed.app === "ai-center-full-backup") {
+        let previewCat = null;
+        let catalogSummary = "";
+        if (rawParsed.catalog && Array.isArray(rawParsed.catalog.tools)) {
+          previewCat = previewImportCatalogJson(JSON.stringify(rawParsed.catalog));
+          catalogSummary = `${previewCat.catalog.tools.length} ferramentas · ${previewCat.catalog.workspaces.length} workspaces · ${previewCat.catalog.prompts.length} prompts`;
+        }
+        openFullBackupImportModal({
+          filename: file.name,
+          backup: rawParsed,
+          catalogSummary,
+          onApply: (chosen) => {
+            const restored = [];
+            if (chosen.catalog && previewCat) {
+              commitImportedCatalog(previewCat.catalog);
+              resetTransientFilters();
+              restored.push("Catálogo");
+            }
+            if (chosen.ailab && rawParsed.ailab) {
+              importLabJson(JSON.stringify(rawParsed.ailab));
+              restored.push("AI Lab");
+            }
+            if (chosen.blueprint && rawParsed.blueprint) {
+              importBlueprintSnapshot(rawParsed.blueprint);
+              restored.push("Blueprint");
+            }
+            if (chosen.prefs && rawParsed.prefs && typeof rawParsed.prefs === "object") {
+              updatePrefs(rawParsed.prefs);
+              restored.push("Preferências");
+            }
+            renderAll({ animate: true });
+            showToast(`Backup restaurado: ${restored.join(", ")}.`);
+          },
+        });
+        return;
+      }
+
       const { catalog, discarded, desktopProtocols } = previewImportCatalogJson(text);
 
       const summaryLines = [
@@ -1293,9 +1401,20 @@ async function bootstrap() {
 
   initBlueprint().catch(() => {});
 
+  window.addEventListener("ailab:stage-closed", () => {
+    if (pendingLabRerender && currentView === "ailab") {
+      pendingLabRerender = false;
+      renderContentOnly();
+    }
+  });
+
   subscribeLab((lab) => {
     syncLabNavBadge((lab.runs || []).length);
     if (currentView === "ailab") {
+      if (isArenaStageOpen()) {
+        pendingLabRerender = true;
+        return;
+      }
       renderContentOnly();
       if (pendingRestoreScrollY > 0) {
         const y = pendingRestoreScrollY;

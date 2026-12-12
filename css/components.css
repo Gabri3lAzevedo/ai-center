@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v4.3 · Componentes, Animações, Hover Seguro & Responsividade
+   AI Center v4.4 · Componentes, Animações, Hover Seguro & Responsividade
    ========================================================================== */
 
 /* ==================== SIDEBAR CONTROLS ==================== */
@@ -2888,4 +2888,127 @@ html[data-density="ultra"] .tool-card:focus-within .tool-top-actions .card-icon-
 .bp-md-quote {
   color: var(--text-muted);
   font-style: italic;
+}
+
+
+/* ==================== POLIMENTO UI v4.4 (PESQUISA / & BACKUP UNIFICADO) ==================== */
+.search-input-wrap input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-kbd-hint {
+  flex-shrink: 0;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.search-input-wrap:focus-within .search-kbd-hint {
+  opacity: 0.35;
+}
+
+.search-clear-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-clear-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.backup-strip {
+  margin-top: 1rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-page));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.backup-strip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.backup-strip-copy strong {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.backup-strip-copy small {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.backup-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.backup-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.backup-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.62rem;
+  padding: 0.62rem 0.76rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  cursor: pointer;
+}
+
+.backup-check-row.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.backup-check-row input {
+  margin-top: 0.16rem;
+  accent-color: var(--accent);
+}
+
+.backup-check-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.backup-check-copy strong {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.backup-check-copy small {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
 }

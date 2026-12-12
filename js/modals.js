@@ -89,9 +89,80 @@ export function showToast(message, type = "info") {
     }
   });
   el.addEventListener("mouseleave", () => schedule(remainingMs));
-  el.addEventListener("click", dismiss);
+  closeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    dismiss();
+  });
+  el.addEventListener("click", () => {
+    if (window.getSelection && window.getSelection().toString().trim()) return;
+    dismiss();
+  });
 
   schedule(remainingMs);
+}
+
+const focusTrapMeta = new WeakMap();
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.offsetParent !== null && !el.closest(".hidden")
+  );
+}
+
+export function installFocusTrap(container, { previousFocus = null, autoFocus = true } = {}) {
+  if (!container) return;
+  releaseFocusTrap(container, { restore: false });
+  const prev =
+    previousFocus ||
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
+  const onKeydown = (e) => {
+    if (e.key !== "Tab") return;
+    const focusables = getFocusableElements(container);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  container.addEventListener("keydown", onKeydown);
+  focusTrapMeta.set(container, { onKeydown, prev });
+
+  if (autoFocus) {
+    requestAnimationFrame(() => {
+      if (!container.isConnected || container.classList.contains("hidden")) return;
+      if (container.contains(document.activeElement)) return;
+      const focusables = getFocusableElements(container);
+      if (focusables.length) focusables[0].focus();
+    });
+  }
+}
+
+export function releaseFocusTrap(container, { restore = true } = {}) {
+  if (!container) return null;
+  const meta = focusTrapMeta.get(container);
+  if (!meta) return null;
+  container.removeEventListener("keydown", meta.onKeydown);
+  focusTrapMeta.delete(container);
+  if (restore && meta.prev && meta.prev.isConnected) {
+    try {
+      meta.prev.focus({ preventScroll: true });
+    } catch {
+      // ignora
+    }
+  }
+  return meta.prev;
 }
 
 export function showModalBackdrop(modalEl) {
@@ -102,6 +173,7 @@ export function showModalBackdrop(modalEl) {
     modalCloseTimers.delete(modalEl);
   }
   modalEl.classList.remove("hidden", "is-closing");
+  installFocusTrap(modalEl);
 }
 
 export function hideModalBackdrop(modalEl, durationMs = 170) {
@@ -113,6 +185,7 @@ export function hideModalBackdrop(modalEl, durationMs = 170) {
     modalEl.classList.add("hidden");
     modalEl.classList.remove("is-closing");
     modalCloseTimers.delete(modalEl);
+    releaseFocusTrap(modalEl, { restore: true });
   }, durationMs);
   modalCloseTimers.set(modalEl, timer);
 }
@@ -152,7 +225,13 @@ export function closeEditorModal() {
   hideModalBackdrop(document.getElementById("editorModal"), 170);
 }
 
-export function openPrefsModal({ onExport, onImport, onResetCatalog }) {
+export function openPrefsModal({
+  onExport,
+  onImport,
+  onResetCatalog,
+  onExportFullBackup,
+  onImportFullBackup,
+}) {
   const { tools, workspaces, prompts } = getState();
   const wrap = document.createElement("div");
   renderPrefsContent(wrap, {
@@ -166,8 +245,133 @@ export function openPrefsModal({ onExport, onImport, onResetCatalog }) {
     onResetCatalog,
     onToast: showToast,
   });
+
+  if (onExportFullBackup || onImportFullBackup) {
+    const strip = document.createElement("div");
+    strip.className = "backup-strip";
+    strip.innerHTML = `
+      <div class="backup-strip-copy">
+        <strong>Backup Completo Unificado (.json)</strong>
+        <small>Exporta ou restaura num único ficheiro: Catálogo, AI Lab, Blueprint e Preferências/Temas.</small>
+      </div>
+      <div class="backup-strip-actions">
+        ${
+          onExportFullBackup
+            ? '<button type="button" class="btn btn-primary btn-xs" id="prefsExportFullBtn"><svg class="icon"><use href="#i-download"></use></svg><span>Exportar Tudo</span></button>'
+            : ""
+        }
+        ${
+          onImportFullBackup
+            ? '<button type="button" class="btn btn-secondary btn-xs" id="prefsImportFullBtn"><svg class="icon"><use href="#i-upload"></use></svg><span>Importar Backup</span></button>'
+            : ""
+        }
+      </div>
+    `;
+    strip.querySelector("#prefsExportFullBtn")?.addEventListener("click", onExportFullBackup);
+    strip.querySelector("#prefsImportFullBtn")?.addEventListener("click", onImportFullBackup);
+    wrap.appendChild(strip);
+  }
+
   openEditorModal("Preferências", wrap, {
     subtitle: "Temas visuais, cor de destaque, densidade e gestão de dados locais.",
+    wide: true,
+  });
+}
+
+export function openFullBackupImportModal({ filename, backup, catalogSummary = "", onApply }) {
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const hasCatalog = Boolean(backup.catalog && Array.isArray(backup.catalog.tools));
+  const hasLab = Boolean(backup.ailab && Array.isArray(backup.ailab.runs));
+  const hasBlueprint = Boolean(backup.blueprint && typeof backup.blueprint === "object");
+  const hasPrefs = Boolean(backup.prefs && typeof backup.prefs === "object");
+
+  const exportedAt = backup.exportedAt
+    ? new Date(backup.exportedAt).toLocaleString("pt-PT", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "data desconhecida";
+
+  const labModelsCount = Array.isArray(backup.ailab?.models) ? backup.ailab.models.length : 0;
+  const labRunsCount = Array.isArray(backup.ailab?.runs) ? backup.ailab.runs.length : 0;
+  const bpCustomCount = backup.blueprint?.customBlocks
+    ? Object.keys(backup.blueprint.customBlocks).length
+    : 0;
+
+  form.innerHTML = `
+    <div class="field-hint">
+      Ficheiro: <strong>${escapeHtml(filename)}</strong> · Versão ${escapeHtml(backup.version || "?")} · Exportado em ${escapeHtml(exportedAt)}
+    </div>
+
+    <div class="backup-checklist">
+      <label class="backup-check-row${hasCatalog ? "" : " is-disabled"}">
+        <input type="checkbox" name="includeCatalog" ${hasCatalog ? "checked" : "disabled"} />
+        <span class="backup-check-copy">
+          <strong>Catálogo (Ferramentas, Workspaces & Prompts)</strong>
+          <small>${escapeHtml(catalogSummary || (hasCatalog ? `${backup.catalog.tools.length} ferramentas` : "Não incluído neste backup"))}</small>
+        </span>
+      </label>
+
+      <label class="backup-check-row${hasLab ? "" : " is-disabled"}">
+        <input type="checkbox" name="includeLab" ${hasLab ? "checked" : "disabled"} />
+        <span class="backup-check-copy">
+          <strong>AI Lab (Modelos & Avaliações)</strong>
+          <small>${hasLab ? `${labModelsCount} modelos · ${labRunsCount} avaliações` : "Não incluído neste backup"}</small>
+        </span>
+      </label>
+
+      <label class="backup-check-row${hasBlueprint ? "" : " is-disabled"}">
+        <input type="checkbox" name="includeBlueprint" ${hasBlueprint ? "checked" : "disabled"} />
+        <span class="backup-check-copy">
+          <strong>Base de Projetos (Blueprint)</strong>
+          <small>${hasBlueprint ? `Seleção atual + ${bpCustomCount} bloco(s) personalizado(s)` : "Não incluído neste backup"}</small>
+        </span>
+      </label>
+
+      <label class="backup-check-row${hasPrefs ? "" : " is-disabled"}">
+        <input type="checkbox" name="includePrefs" ${hasPrefs ? "checked" : "disabled"} />
+        <span class="backup-check-copy">
+          <strong>Preferências & Temas</strong>
+          <small>${hasPrefs ? `Tema "${escapeHtml(backup.prefs.theme || "amoled")}", cor de destaque, densidade e grelha` : "Não incluído neste backup"}</small>
+        </span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">Restaurar Selecionados</button>
+    </div>
+  `;
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const chosen = {
+      catalog: fd.get("includeCatalog") === "on",
+      ailab: fd.get("includeLab") === "on",
+      blueprint: fd.get("includeBlueprint") === "on",
+      prefs: fd.get("includePrefs") === "on",
+    };
+    if (!chosen.catalog && !chosen.ailab && !chosen.blueprint && !chosen.prefs) {
+      showToast("Seleciona pelo menos uma secção para restaurar.", "warn");
+      return;
+    }
+    try {
+      onApply(chosen);
+      closeEditorModal();
+    } catch (err) {
+      showToast(err.message || "Falha ao restaurar backup.", "error");
+    }
+  });
+
+  openEditorModal("Importar Backup Completo", form, {
+    subtitle: "Escolhe exatamente o que pretendes restaurar neste browser.",
     wide: true,
   });
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v4.3)
+AI Center — Utilitário CLI Local (manage.py v4.4)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -439,7 +439,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "4.3.0",
+        "serverVersion": "4.4.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -1949,7 +1949,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.3)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.4)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

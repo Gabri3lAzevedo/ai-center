@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.3 — GitHub Pages Bridge & Arena):
+ * Vista "AI Lab" (v4.4 — GitHub Pages Bridge & Arena):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -12,6 +12,7 @@ import {
   isLabLoaded,
   getArenaConnectionInfo,
   getLocalArtifacts,
+  getLocalArtifact,
   getRecentDownloads,
   scanLocalArtifacts,
   connectLocalFolderViaChrome,
@@ -75,6 +76,17 @@ function renderEffortBars(effortId) {
   return `<span class="lab-signal-bars lv-${lv}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
 }
 
+function bindInlineImgFallbacks(root) {
+  if (!root) return;
+  root.querySelectorAll("img[data-hide-on-error]").forEach((img) => {
+    if (img.dataset.errBound === "1") return;
+    img.dataset.errBound = "1";
+    img.addEventListener("error", () => {
+      img.style.display = "none";
+    });
+  });
+}
+
 function renderModelVisual(model, { blindMode = false, blindMap = null } = {}) {
   if (blindMode && blindMap) {
     const alias = blindMap.get(model.id) || { label: "Candidato ?", color: "#64748b" };
@@ -88,7 +100,7 @@ function renderModelVisual(model, { blindMode = false, blindMap = null } = {}) {
   }
   const color = sanitizeCssColor(model.color, "#38bdf8");
   const dotHtml = model.logo
-    ? `<img class="lab-inline-logo" src="${escapeHtml(model.logo)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
+    ? `<img class="lab-inline-logo" src="${escapeHtml(model.logo)}" alt="" loading="lazy" data-hide-on-error="1" />`
     : `<span class="lab-model-dot" style="background:${color}"></span>`;
   return {
     name: model.name,
@@ -159,11 +171,19 @@ function hydrateArenaThumbnails(container) {
     ifr.addEventListener("load", markLoaded, { once: true });
     ifr.addEventListener("error", markLoaded, { once: true });
 
-    const { challengeId, modelId, effortId } = parseSlotKey(ifr.dataset.previewSlot);
+    const slotKey = ifr.dataset.previewSlot;
+    const { challengeId, modelId, effortId } = parseSlotKey(slotKey);
     resolveArtifactPreviewUrl(challengeId, modelId, effortId)
       .then((src) => {
         if (src && ifr.isConnected) {
           ifr.src = src;
+          const updatedArt = getLocalArtifact(challengeId, modelId, effortId);
+          if (updatedArt && updatedArt.lines !== null && updatedArt.lines !== undefined) {
+            const label = `${formatBytesCompact(updatedArt.bytes)} · ${updatedArt.lines} ln`;
+            container.querySelectorAll(`[data-slot-metrics="${CSS.escape(slotKey)}"]`).forEach((el) => {
+              el.textContent = label;
+            });
+          }
         } else {
           markLoaded();
         }
@@ -373,6 +393,16 @@ function renderArenaTab(lab, container) {
           const group = byModel.get(mid);
           const vis = renderModelVisual(group.model, { blindMode, blindMap });
           const readyInRow = group.slots.filter((s) => s.artifact).length;
+          const ratedSlots = group.slots.filter((s) => s.metrics);
+          let effortDeltaHtml = "";
+          if (ratedSlots.length >= 2) {
+            const first = ratedSlots[0];
+            const last = ratedSlots[ratedSlots.length - 1];
+            const delta = Math.round((last.metrics.sum - first.metrics.sum) * 10) / 10;
+            const cls = delta > 0 ? "is-pos" : delta < 0 ? "is-neg" : "is-flat";
+            const sign = delta > 0 ? "+" : "";
+            effortDeltaHtml = `<span class="lab-effort-delta-pill ${cls}" title="Evolução da nota com o nível de Effort">${escapeHtml(first.effort.label)} ${formatScore(first.metrics.sum)} → ${escapeHtml(last.effort.label)} ${formatScore(last.metrics.sum)} (${sign}${formatScore(delta)})</span>`;
+          }
 
           const cardsHtml = group.slots
             .map((s) => renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }))
@@ -385,6 +415,7 @@ function renderArenaTab(lab, container) {
                   ${vis.dotHtml}
                   <strong>${escapeHtml(vis.name)}</strong>
                   ${vis.plan ? `<span class="lab-plan-badge">${escapeHtml(vis.plan)}</span>` : ""}
+                  ${effortDeltaHtml}
                 </div>
                 <span class="lab-matrix-row-count">${readyInRow}/${group.slots.length} prontos</span>
               </div>
@@ -560,7 +591,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl }) {
       <div class="lab-arena-card-foot">
         <div class="lab-arena-metrics-row">
           <span title="Ficheiro detetado">${escapeHtml(artifact.filename)}</span>
-          <span title="Tamanho & linhas">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
+          <span title="Tamanho & linhas" data-slot-metrics="${escapeHtml(slotKey)}">${formatBytesCompact(artifact.bytes)}${artifact.lines !== null && artifact.lines !== undefined ? ` · ${artifact.lines} ln` : ""}</span>
         </div>
         ${badgesHtml ? `<div class="lab-win-badges-row">${badgesHtml}</div>` : ""}
       </div>
@@ -608,7 +639,7 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
             ${s.run?.firstTryOk ? '<span class="lab-tag-chip is-ok">À 1.ª</span>' : ""}
           </td>
           <td class="mono">
-            ${s.artifact ? `${formatBytesCompact(s.artifact.bytes)}${s.artifact.lines !== null && s.artifact.lines !== undefined ? ` · ${s.artifact.lines} ln` : ""}` : "—"}
+            ${s.artifact ? `<span data-slot-metrics="${escapeHtml(s.slotKey)}">${formatBytesCompact(s.artifact.bytes)}${s.artifact.lines !== null && s.artifact.lines !== undefined ? ` · ${s.artifact.lines} ln` : ""}</span>` : "—"}
             ${s.isSmallest ? '<span class="lab-win-badge is-compact">COMPACTO</span>' : ""}
           </td>
           ${
@@ -672,7 +703,7 @@ function renderArenaScoreboard(sessions, { sortBy, blindMode, blindMap, isD3 }) 
   `;
 }
 
-/* ==================== PURE SVG RADAR CHART (v4.3 INTERACTIVE) ==================== */
+/* ==================== PURE SVG RADAR CHART (v4.4 INTERACTIVE) ==================== */
 function renderRadarSvg({ axes, series }) {
   const width = 390;
   const height = 340;
@@ -1695,6 +1726,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   else if (ui.tab === "rankings") renderRankingsTab(lab, bodyEl);
   else if (ui.tab === "compare") renderCompareTab(lab, bodyEl);
   else renderChallengesTab(lab, tools, bodyEl);
+  bindInlineImgFallbacks(bodyEl);
 
   // Top-level controls
   shell.querySelectorAll("[data-lab-tab]").forEach((btn) => {
@@ -1929,7 +1961,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       e.stopPropagation();
       const { modelId, effortId } = parseSlotKey(runD3Btn.dataset.arenaRunD3);
       runD3Btn.disabled = true;
-      runD3Btn.innerHTML = '<svg class="icon"><use href="#i-refresh"></use></svg><span>A testar...</span>';
+      runD3Btn.innerHTML = '<svg class="icon is-spinning"><use href="#i-refresh"></use></svg><span>A testar...</span>';
       try {
         const res = await runDesafio3Tests(modelId, effortId);
         handlers.onToast(`Desafio 3: ${res.passedCount}/${res.totalCount} testes passaram!`);
@@ -2108,11 +2140,16 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   const setRadarHighlight = (seriesId) => {
     const panel = bodyEl.querySelector(".lab-radar-panel");
     if (!panel) return;
+    let highlightedGroup = null;
     panel.querySelectorAll("[data-radar-group]").forEach((g) => {
       const match = Boolean(seriesId) && g.dataset.radarGroup === seriesId;
       g.classList.toggle("is-highlighted", match);
       g.classList.toggle("is-dimmed", Boolean(seriesId) && !match);
+      if (match) highlightedGroup = g;
     });
+    if (highlightedGroup && highlightedGroup.parentNode) {
+      highlightedGroup.parentNode.appendChild(highlightedGroup);
+    }
     panel.querySelectorAll("[data-radar-series]").forEach((item) => {
       const match = Boolean(seriesId) && item.dataset.radarSeries === seriesId;
       item.classList.toggle("is-active", match);

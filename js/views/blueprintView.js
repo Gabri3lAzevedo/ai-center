@@ -36,9 +36,11 @@ function formatBlueprintPreviewHtml(raw = "") {
       if (/^&gt;\s*/.test(esc)) {
         return `<span class="bp-md-quote">${esc}</span>`;
       }
-      return esc
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="bp-md-b">$1</strong>')
-        .replace(/`([^`\n]+)`/g, '<code class="bp-md-code">$1</code>');
+      return esc.replace(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g, (_, code, bold) =>
+        code !== undefined
+          ? `<code class="bp-md-code">${code}</code>`
+          : `<strong class="bp-md-b">${bold}</strong>`
+      );
     })
     .join("\n");
 }

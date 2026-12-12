@@ -379,18 +379,19 @@ export function commitImportedCatalog(catalog) {
 
 export function applyVisibleToolOrder(newVisibleIds) {
   if (!Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return false;
-  const visibleSet = new Set(newVisibleIds);
   const byId = new Map(state.tools.map((t) => [t.id, t]));
-  const orderedSubset = newVisibleIds.map((id) => byId.get(id)).filter(Boolean);
-
-  let subsetCursor = 0;
+  const orderedSubset = Array.from(new Set(newVisibleIds.map(String))).filter((id) => byId.has(id));
+  if (orderedSubset.length < 2) return false;
+  const visibleSet = new Set(orderedSubset);
+  const matchedCount = state.tools.reduce((acc, t) => acc + (visibleSet.has(t.id) ? 1 : 0), 0);
+  if (orderedSubset.length !== matchedCount) return false;
+  let cursor = 0;
   state.tools = state.tools.map((tool) => {
     if (!visibleSet.has(tool.id)) return tool;
-    const replacement = orderedSubset[subsetCursor];
-    subsetCursor += 1;
+    const replacement = byId.get(orderedSubset[cursor]);
+    cursor += 1;
     return replacement || tool;
   });
-
   return persistState();
 }
 

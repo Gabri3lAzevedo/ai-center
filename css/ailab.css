@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v4.3 · AI Lab (Rankings, Radar SVG, Comparador & Desafios)
+   AI Center v4.4 · AI Lab (Rankings, Radar SVG, Comparador & Desafios)
    ========================================================================== */
 
 .lab-shell {
@@ -1209,7 +1209,7 @@
 
 
 /* ==========================================================================
-   AI Center v4.3 · AI Lab Arena (ClearBench Matrix, Previews, Scoreboard & Stage)
+   AI Center v4.4 · AI Lab Arena (ClearBench Matrix, Previews, Scoreboard & Stage)
    ========================================================================== */
 
 body.lab-stage-open {
@@ -2440,6 +2440,7 @@ body.lab-stage-open {
 
 .lab-radar-series.is-dimmed {
   opacity: 0.16;
+  pointer-events: none;
 }
 
 .lab-radar-series.is-highlighted polygon {
@@ -2450,6 +2451,10 @@ body.lab-stage-open {
 .lab-radar-dot {
   cursor: pointer;
   transition: r 140ms ease;
+}
+
+.lab-radar-dot:hover {
+  r: 5.5;
 }
 
 .lab-legend-item[data-radar-series] {
@@ -2467,4 +2472,74 @@ body.lab-stage-open {
 
 .lab-legend-item[data-radar-series].is-dimmed {
   opacity: 0.45;
+}
+
+
+/* ==================== AI LAB v4.4 (SPINNER, STAGE NAV, EFFORT DELTA) ==================== */
+@keyframes lab-spin {
+  to { transform: rotate(360deg); }
+}
+
+.icon.is-spinning {
+  animation: lab-spin 0.85s linear infinite;
+}
+
+.lab-stage-drawer-score-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lab-stage-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+}
+
+.lab-stage-nav-group .icon-btn {
+  width: 28px;
+  height: 28px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.lab-stage-nav-counter {
+  padding: 0 0.34rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.lab-effort-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26rem;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-effort-delta-pill.is-pos {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success-fill) 38%, transparent);
+  color: var(--success);
+}
+
+.lab-effort-delta-pill.is-neg {
+  background: var(--warning-soft);
+  border-color: color-mix(in srgb, var(--warning-fill) 40%, transparent);
+  color: var(--warning);
 }

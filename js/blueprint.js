@@ -611,18 +611,19 @@ export function generateBootstrapPython(sel = bpState.selection) {
     "PROJECT_STATE.md": buildStarterProjectState(rawName, goal, profile, modules),
   };
 
+  const safeCommentName = rawName.replace(/\*\//g, "* /").replace(/[\r\n]+/g, " ");
   if (isWeb) {
     if (hasThemes) {
-      starterFiles["css/tokens.css"] = STARTER_TOKENS_CSS.replace("__PROJECT_NAME__", rawName);
+      starterFiles["css/tokens.css"] = STARTER_TOKENS_CSS.replace("__PROJECT_NAME__", safeCommentName);
     }
     starterFiles["css/layout.css"] = [
-      `/* ${rawName} · Layout Base */`,
+      `/* ${safeCommentName} · Layout Base */`,
       ".app-shell { display: flex; min-height: 100dvh; }",
       ".main-content { flex: 1; min-width: 0; max-width: 1440px; margin: 0 auto; padding: 1.5rem 2rem; container-type: inline-size; container-name: workspace; }",
       "",
     ].join("\n");
     starterFiles["js/utils.js"] = [
-      `/* ${rawName} · Utilitários de Segurança e Formatação */`,
+      `/* ${safeCommentName} · Utilitários de Segurança e Formatação */`,
       'export function escapeHtml(str = "") {',
       '  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g, "&#39;");',
       "}",
@@ -775,4 +776,36 @@ export function generateBootstrapPython(sel = bpState.selection) {
   ].join("\n");
 
   return { filename: `criar_${slug.replace(/-/g, "_")}.py`, content: pyScript };
+}
+
+
+export function exportBlueprintSnapshot() {
+  return {
+    version: bpState.version,
+    selection: structuredClone(bpState.selection),
+    customBlocks: structuredClone(bpState.customBlocks || {}),
+  };
+}
+
+export function importBlueprintSnapshot(snap) {
+  if (!snap || typeof snap !== "object") {
+    throw new Error("Dados de Blueprint inválidos no backup.");
+  }
+  const base = defaultBlueprint || {
+    version: bpState.version,
+    core: bpState.core,
+    profiles: bpState.profiles,
+    modules: bpState.modules,
+    updatePresets: bpState.updatePresets,
+  };
+  hydrateFromBase(base, {
+    selection: snap.selection && typeof snap.selection === "object" ? snap.selection : bpState.selection,
+    customBlocks:
+      snap.customBlocks && typeof snap.customBlocks === "object" ? snap.customBlocks : {},
+  });
+  saveBlueprintLocal();
+  notify();
+  return {
+    customBlocksCount: Object.keys(bpState.customBlocks || {}).length,
+  };
 }
