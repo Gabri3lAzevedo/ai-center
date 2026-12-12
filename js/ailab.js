@@ -14,7 +14,7 @@ const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
 
 let defaultLabData = null;
 let labState = {
-  version: "3.4.1",
+  version: "3.4.2",
   platforms: [],
   effortLevels: [],
   challenges: [],
@@ -83,7 +83,11 @@ function normalizeRun(raw, modelIds, challengeMap, platformIds) {
 
   const scores = {};
   for (const cat of ch.categories) {
-    scores[cat.id] = clampScore(raw.scores?.[cat.id] ?? 0);
+    const rawVal =
+      raw.scores?.[cat.id] ??
+      (cat.id === "velocidade_entrega" ? raw.scores?.codigo_seguranca : undefined) ??
+      0;
+    scores[cat.id] = clampScore(rawVal);
   }
 
   const effort = EFFORT_RANK[raw.effort] ? raw.effort : "high";
