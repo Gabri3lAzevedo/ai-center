@@ -950,6 +950,10 @@ function renderChallengesTab(lab, tools, container) {
                      <span>100% Procedural · Zero anexos</span>
                    </span>`
             }
+            <button type="button" class="btn btn-outline btn-sm" data-lab-open-folder="${escapeHtml(ch.code)}" title="Abrir pasta Desafios/${escapeHtml(ch.code)}">
+              <svg class="icon"><use href="#i-folder"></use></svg>
+              <span>Abrir Pasta</span>
+            </button>
             <button type="button" class="btn btn-outline btn-sm lab-rate-btn" data-lab-add-run="" data-lab-ch="${escapeHtml(ch.id)}">
               <svg class="icon"><use href="#i-plus"></use></svg>
               <span>Registar Nota</span>
@@ -1026,6 +1030,10 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       </div>
 
       <div class="lab-top-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no explorador de ficheiros">
+          <svg class="icon"><use href="#i-folder"></use></svg>
+          <span>Pasta Desafios</span>
+        </button>
         <button type="button" class="btn btn-primary btn-sm" id="labNewRunBtn">
           <svg class="icon"><use href="#i-plus"></use></svg>
           <span>Avaliar Modelo</span>
@@ -1057,6 +1065,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   shell.querySelectorAll("[data-lab-tab]").forEach((btn) => {
     btn.addEventListener("click", () => updateLabUi({ tab: btn.dataset.labTab }));
   });
+  shell.querySelector("#labOpenDesafiosBtn").addEventListener("click", () => handlers.onOpenDesafiosFolder(""));
   shell.querySelector("#labNewRunBtn").addEventListener("click", () => handlers.onOpenRunModal({}));
   shell.querySelector("#labNewModelBtn").addEventListener("click", () => handlers.onOpenModelModal(null));
   shell.querySelector("#labExportBtn").addEventListener("click", handlers.onExportLab);
@@ -1169,6 +1178,12 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
       if (ch) {
         await handlers.onCopyText(ch.prompt, `Prompt do ${ch.code} (${ch.shortName}) copiado.`);
       }
+      return;
+    }
+
+    const openFolderBtn = e.target.closest("[data-lab-open-folder]");
+    if (openFolderBtn) {
+      await handlers.onOpenDesafiosFolder(openFolderBtn.dataset.labOpenFolder || "");
       return;
     }
 

@@ -97,6 +97,7 @@ import {
   exportLabJson,
   importLabJson,
   downloadChallengeAttachment,
+  openDesafiosFolder,
 } from "./ailab.js";
 import {
   initBlueprint,
@@ -500,6 +501,15 @@ function renderContentOnly({ animate = false } = {}) {
             ok ? "info" : "warn"
           );
         },
+        onOpenDesafiosFolder: async (subpath = "") => {
+          const res = await openDesafiosFolder(subpath);
+          if (res.mode === "local-api") {
+            showToast(`Pasta aberta: ${subpath ? `Desafios/${subpath}` : "Desafios"}`);
+          } else {
+            await copyText(res.path);
+            showToast(`A invocar pasta ${subpath ? `Desafios/${subpath}` : "Desafios"} (caminho copiado).`);
+          }
+        },
         onDownloadAttachment: async (challengeId) => {
           try {
             const res = await downloadChallengeAttachment(challengeId);
@@ -710,6 +720,20 @@ function buildPaletteItems(query) {
   const lab = getLabState();
   const labItems = [];
   const labActions = [
+    {
+      title: "Abrir Pasta Desafios (AI Lab)",
+      subtitle: "Abre diretamente a pasta local Desafios/ no explorador de ficheiros",
+      search: "ai lab pasta desafios abrir dolphin folder diretorio",
+      run: async () => {
+        const res = await openDesafiosFolder("");
+        showToast(
+          res.mode === "local-api"
+            ? "Pasta Desafios aberta."
+            : "A invocar aicenter://desafios (caminho copiado)."
+        );
+        if (res.mode !== "local-api") await copyText(res.path);
+      },
+    },
     {
       title: "Abrir AI Lab (Rankings)",
       subtitle: "Ver rankings global e por desafio dos modelos testados",

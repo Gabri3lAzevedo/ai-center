@@ -788,7 +788,7 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
     <div class="form-row-2">
       <div class="field">
         <label for="labMdlName">Nome do modelo</label>
-        <input id="labMdlName" name="name" required value="${escapeHtml(model?.name || "")}" placeholder="Ex.: GPT-6.2 Astra, Neon..." />
+        <input id="labMdlName" name="name" required value="${escapeHtml(model?.name || "")}" placeholder="Ex.: Gemini 4 Neon, Claude Opus 5.5, GPT-6.2..." />
       </div>
       <div class="field">
         <label for="labMdlProvider">Fornecedor</label>

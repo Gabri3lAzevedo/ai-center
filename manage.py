@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.5)
+AI Center — Utilitário CLI Local (manage.py v3.6)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -11,6 +11,8 @@ Comandos:
     python3 manage.py set-logo /caminho/para/logo.png
     python3 manage.py set-tool-logo <tool_id> /caminho/para/imagem.png
     python3 manage.py install-deadliner-uri
+    python3 manage.py install-aicenter-uri
+    python3 manage.py sync-desafios
     python3 manage.py deploy [-m "Mensagem de commit"]
 """
 
@@ -81,6 +83,78 @@ SAFE_HOST_RE = re.compile(r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$", 
 
 DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado.\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef get_log_path() -> Path:\n    if platform.system() == "Windows":\n        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"\n    else:\n        base = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "ai-center"\n    base.mkdir(parents=True, exist_ok=True, mode=0o700)\n    return base / "deadliner.log"\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = get_log_path()\n    with log_path.open("a", encoding="utf-8") as log_fh:\n        kwargs: dict = {\n            "stdin": subprocess.DEVNULL,\n            "stdout": log_fh,\n            "stderr": subprocess.STDOUT,\n            "cwd": str(cwd) if cwd else None,\n            "close_fds": True,\n        }\n\n        if platform.system() == "Windows":\n            kwargs["creationflags"] = (\n                getattr(subprocess, "CREATE_NO_WINDOW", 0)\n                | getattr(subprocess, "DETACHED_PROCESS", 0)\n                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n            )\n        else:\n            kwargs["start_new_session"] = True\n\n        subprocess.Popen(argv, **kwargs)\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
+AICENTER_URI_HANDLER_TEMPLATE = """#!/usr/bin/env python3
+\"\"\"
+Protocol Handler local para aicenter:// (usado pelo AI Center para abrir a pasta Desafios/).
+Aceita apenas aicenter://desafios e aicenter://desafios/<subpasta> dentro de AI_CENTER_DIR/Desafios.
+\"\"\"
+
+from __future__ import annotations
+
+import os
+import platform
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+AI_CENTER_DIR = Path(__AI_CENTER_DIR__)
+DESAFIOS_ROOT = (AI_CENTER_DIR / "Desafios").resolve()
+
+
+def open_dir_os(target: Path) -> None:
+    target.mkdir(parents=True, exist_ok=True)
+    if platform.system() == "Windows":
+        os.startfile(str(target))  # type: ignore[attr-defined]
+        return
+    cmd = ["open", str(target)] if platform.system() == "Darwin" else ["xdg-open", str(target)]
+    subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+
+def main() -> None:
+    raw_uri = sys.argv[1] if len(sys.argv) > 1 else "aicenter://desafios"
+    parsed = urllib.parse.urlsplit(raw_uri)
+    if parsed.scheme.lower() != "aicenter":
+        return
+    host = (parsed.netloc or "").lower()
+    if host not in ("desafios", ""):
+        return
+
+    rel = urllib.parse.unquote(parsed.path or "").strip("/")
+    candidate = DESAFIOS_ROOT if not rel else (DESAFIOS_ROOT / rel).resolve()
+    if not candidate.is_relative_to(DESAFIOS_ROOT):
+        return
+    open_dir_os(candidate if candidate.exists() else DESAFIOS_ROOT)
+
+
+if __name__ == "__main__":
+    main()
+"""
+
+
+def open_folder_native(target: Path) -> None:
+    target.mkdir(parents=True, exist_ok=True)
+    if platform.system() == "Windows":
+        os.startfile(str(target))  # type: ignore[attr-defined]
+        return
+    cmd = ["open", str(target)] if platform.system() == "Darwin" else ["xdg-open", str(target)]
+    subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+
 class ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = platform.system() != "Windows"
     daemon_threads = True
@@ -125,6 +199,68 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         if not self._guard_request():
             return
         super().do_HEAD()
+
+    def _is_loopback_origin(self) -> bool:
+        for hdr in ("Origin", "Referer"):
+            val = (self.headers.get(hdr) or "").strip()
+            if val:
+                try:
+                    u = urllib.parse.urlsplit(val)
+                    if u.scheme not in ("http", "https") or not SAFE_HOST_RE.match(u.netloc):
+                        return False
+                except Exception:
+                    return False
+        return True
+
+    def do_POST(self) -> None:
+        raw_path = urllib.parse.urlsplit(self.path).path
+        if raw_path != "/api/open-desafios":
+            self.send_error(404, "Not Found")
+            return
+        if (
+            not self._is_valid_host()
+            or not self._is_loopback_origin()
+            or self.headers.get("X-AI-Center-Action") != "open-desafios"
+        ):
+            self.send_error(403, "Forbidden")
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length")
+            return
+        if length < 0 or length > 2048:
+            self.send_error(413, "Payload Too Large")
+            return
+
+        subpath = ""
+        if length > 0:
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                if isinstance(body, dict) and isinstance(body.get("subpath"), str):
+                    subpath = body["subpath"].strip().strip("/\\")
+            except Exception:
+                self.send_error(400, "Invalid JSON")
+                return
+
+        desafios_root = (ROOT_DIR / "Desafios").resolve()
+        try:
+            target = desafios_root if not subpath else (desafios_root / subpath).resolve()
+            if not target.is_relative_to(desafios_root):
+                self.send_error(403, "Path Traversal Blocked")
+                return
+            open_folder_native(target)
+        except Exception as exc:
+            self.send_error(500, f"Erro ao abrir pasta: {exc}")
+            return
+
+        resp = json.dumps({"ok": True, "path": str(target)}, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(resp)))
+        self.end_headers()
+        self.wfile.write(resp)
 
     def list_directory(self, path):  # noqa: ANN001, ANN201
         self.send_error(403, "Directory listing disabled")
@@ -732,30 +868,171 @@ def run_git(git_args: list[str], check: bool = True) -> subprocess.CompletedProc
     )
 
 
-def cmd_sync_desafios(args: argparse.Namespace) -> None:
-    lab_path = ROOT_DIR / "data" / "ailab.json"
+def resolve_model_logo_icon(model: dict, root_dir: Path) -> str:
+    logos_dir = root_dir / "assets" / "logos"
+    raw_logo = str(model.get("logo") or "").strip()
+    if raw_logo:
+        cand = (root_dir / raw_logo).resolve()
+        if cand.is_file():
+            return str(cand)
+
+    mid = str(model.get("id") or "").lower().strip()
+    if mid:
+        cand = (logos_dir / f"{mid}.png").resolve()
+        if cand.is_file():
+            return str(cand)
+
+    text = f"{model.get('provider', '')} {model.get('name', '')}".lower()
+    mapping = [
+        (("gemini", "google", "neon", "hydrogen", "carbon"), "gemini.png"),
+        (("claude", "anthropic", "opus", "sonnet", "haiku"), "claude.png"),
+        (("gpt", "openai", "chatgpt"), "chatgpt.png"),
+        (("deepseek",), "deepseek.png"),
+        (("grok", "xai"), "grok.png"),
+    ]
+    for keywords, filename in mapping:
+        if any(k in text for k in keywords):
+            cand = (logos_dir / filename).resolve()
+            if cand.is_file():
+                return str(cand)
+
+    return "folder-blue"
+
+
+def write_kde_directory_icon(folder: Path, icon_value: str) -> str:
+    dot_dir = folder / ".directory"
+    content = f"[Desktop Entry]\nIcon={icon_value}\n"
+    if dot_dir.exists() and dot_dir.read_text(encoding="utf-8") == content:
+        return "inalterado"
+    existed = dot_dir.exists()
+    dot_dir.write_text(content, encoding="utf-8", newline="\n")
+    return "atualizado" if existed else "criado"
+
+
+def safe_move_contents(src_dir: Path, dst_dir: Path) -> int:
+    moved = 0
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for item in sorted(src_dir.iterdir()):
+        if item.name == ".directory":
+            continue
+        dest = dst_dir / item.name
+        if dest.exists():
+            stem = dest.stem
+            suffix = dest.suffix
+            idx = 1
+            while dest.exists():
+                dest = dst_dir / f"{stem}_migrado{idx}{suffix}"
+                idx += 1
+        shutil.move(str(item), str(dest))
+        moved += 1
+    return moved
+
+
+def migrate_legacy_challenge_dir(ch_dir: Path, models: list[dict]) -> tuple[int, int]:
+    legacy_model_map = {
+        "neon": "Gemini 4 Neon",
+        "gemini 4 neon": "Gemini 4 Neon",
+        "hydrogen": "Gemini 4 Hydrogen",
+        "gemini 4 hydrogen": "Gemini 4 Hydrogen",
+        "carbon": "Gemini 4 Carbon",
+        "gemini 4 carbon": "Gemini 4 Carbon",
+        "gemini 3.8 flash": "Gemini 3.8 Flash",
+        "sonnet 5.5": "Claude Sonnet 5.5",
+        "claude sonnet 5.5": "Claude Sonnet 5.5",
+        "opus 5.5": "Claude Opus 5.5",
+        "claude opus 5.5": "Claude Opus 5.5",
+        "haiku 5.5": "Claude Haiku 5.5",
+        "claude haiku 5.5": "Claude Haiku 5.5",
+    }
+    for m in models:
+        m_name = str(m.get("name") or "").strip()
+        if m_name:
+            legacy_model_map[m_name.lower()] = m_name
+
+    effort_suffix_map = [
+        ("extra high", "Extra High"),
+        ("extra alto", "Extra High"),
+        ("extra-high", "Extra High"),
+        ("high", "High"),
+        ("alto", "High"),
+        ("medium", "Medium"),
+        ("médio", "Medium"),
+        ("medio", "Medium"),
+        ("low", "Low"),
+        ("baixo", "Low"),
+    ]
+
+    migrated_files = 0
+    cleaned_dirs = 0
+    for entry in sorted(ch_dir.iterdir()):
+        if not entry.is_dir():
+            continue
+        low_name = entry.name.lower().strip()
+        matched_target = None
+        for suf, target_effort in effort_suffix_map:
+            token = f" {suf}"
+            if low_name.endswith(token):
+                prefix = low_name[: -len(token)].strip()
+                if prefix in legacy_model_map:
+                    matched_target = (legacy_model_map[prefix], target_effort)
+                    break
+        if not matched_target:
+            continue
+
+        new_model_name, target_effort = matched_target
+        dst_effort_dir = ch_dir / new_model_name / target_effort
+        moved = safe_move_contents(entry, dst_effort_dir)
+        migrated_files += moved
+        if moved:
+            print(f"  [migrado   ] {entry.name}/ -> {new_model_name}/{target_effort}/ ({moved} item(s))")
+
+        # Remove old folder only if empty (or only containing an old .directory)
+        rem = [p for p in entry.iterdir() if p.name != ".directory"]
+        if not rem:
+            old_dot = entry / ".directory"
+            old_dot.unlink(missing_ok=True)
+            entry.rmdir()
+            cleaned_dirs += 1
+            print(f"  [removido  ] {entry.name}/ (vazia após migração)")
+
+    return migrated_files, cleaned_dirs
+
+
+def sync_desafios_structure(root_dir: Path) -> None:
+    lab_path = root_dir / "data" / "ailab.json"
     if not lab_path.exists():
         sys.exit(f"[ERRO] Ficheiro não encontrado: {lab_path}")
     lab = json.loads(lab_path.read_text(encoding="utf-8"))
     models = lab.get("models", [])
     challenges = lab.get("challenges", [])
-    suffix = f" {args.effort.strip()}" if args.effort.strip() else ""
+    efforts = [str(e.get("label") or "").strip() for e in lab.get("effortLevels", []) if str(e.get("label") or "").strip()]
+    if not efforts:
+        efforts = ["Low", "Medium", "High", "Extra High"]
 
-    desafios_root = ROOT_DIR / "Desafios"
+    desafios_root = root_dir / "Desafios"
     desafios_root.mkdir(parents=True, exist_ok=True)
 
     created_dirs = 0
     copied_files = 0
+    icons_written = 0
+    total_migrated = 0
+    total_cleaned = 0
+
     for ch in challenges:
         ch_code = str(ch.get("code") or ch.get("id") or "Desafio").strip()
         ch_dir = desafios_root / ch_code
         if not ch_dir.exists():
             ch_dir.mkdir(parents=True, exist_ok=True)
             created_dirs += 1
+            print(f"  [criado    ] Desafios/{ch_code}/")
+
+        mig_f, cln_d = migrate_legacy_challenge_dir(ch_dir, models)
+        total_migrated += mig_f
+        total_cleaned += cln_d
 
         att = ch.get("attachment")
         if isinstance(att, dict) and att.get("path") and att.get("filename"):
-            src = resolve_within_root(str(att["path"]))
+            src = (root_dir / str(att["path"])).resolve()
             dst = ch_dir / str(att["filename"])
             if src.exists() and not dst.exists():
                 shutil.copy2(src, dst)
@@ -766,17 +1043,87 @@ def cmd_sync_desafios(args: argparse.Namespace) -> None:
             m_name = str(m.get("name") or "").strip()
             if not m_name:
                 continue
-            safe_folder = re.sub(r'[\\/:*?"<>|]+', "", f"{m_name}{suffix}").strip()
-            m_dir = ch_dir / safe_folder
+            safe_model = re.sub(r'[\\/:*?"<>|]+', "", m_name).strip()
+            m_dir = ch_dir / safe_model
             if not m_dir.exists():
                 m_dir.mkdir(parents=True, exist_ok=True)
                 created_dirs += 1
-                print(f"  [criado    ] Desafios/{ch_code}/{safe_folder}/")
+                print(f"  [criado    ] Desafios/{ch_code}/{safe_model}/")
+
+            icon_val = resolve_model_logo_icon(m, root_dir)
+            icon_status = write_kde_directory_icon(m_dir, icon_val)
+            if icon_status != "inalterado":
+                icons_written += 1
+
+            for eff in efforts:
+                safe_eff = re.sub(r'[\\/:*?"<>|]+', "", eff).strip()
+                eff_dir = m_dir / safe_eff
+                if not eff_dir.exists():
+                    eff_dir.mkdir(parents=True, exist_ok=True)
+                    created_dirs += 1
 
     print(
         f"[OK] Desafios sincronizados em {desafios_root}: "
-        f"{created_dirs} pasta(s) nova(s), {copied_files} ficheiro(s) copiado(s)."
+        f"{created_dirs} pasta(s) nova(s), {icons_written} ícone(s) .directory atualizado(s), "
+        f"{total_migrated} item(s) migrado(s), {total_cleaned} pasta(s) antiga(s) limpa(s), "
+        f"{copied_files} anexo(s) copiado(s)."
     )
+
+
+def cmd_sync_desafios(_args: argparse.Namespace) -> None:
+    sync_desafios_structure(ROOT_DIR)
+
+
+def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
+    handler_code = AICENTER_URI_HANDLER_TEMPLATE.replace("__AI_CENTER_DIR__", repr(str(ROOT_DIR)))
+
+    if platform.system() == "Windows":
+        install_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
+        install_dir.mkdir(parents=True, exist_ok=True)
+        script_path = install_dir / "aicenter_uri_handler.py"
+        script_path.write_text(handler_code, encoding="utf-8")
+
+        import winreg  # type: ignore
+
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        py_cmd = str(pythonw if pythonw.exists() else Path(sys.executable))
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\aicenter") as key:
+            winreg.SetValue(key, "", winreg.REG_SZ, "URL:AI Center Protocol")
+            winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\aicenter\shell\open\command") as key:
+            winreg.SetValue(key, "", winreg.REG_SZ, f'"{py_cmd}" "{script_path}" "%1"')
+        print(f"[OK] Protocolo aicenter:// registado no Windows ({script_path}).")
+        return
+
+    bin_dir = Path.home() / ".local" / "bin"
+    apps_dir = Path.home() / ".local" / "share" / "applications"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    apps_dir.mkdir(parents=True, exist_ok=True)
+
+    script_path = bin_dir / "ai-center-uri-handler.py"
+    script_path.write_text(handler_code, encoding="utf-8", newline="\n")
+    script_path.chmod(stat.S_IRWXU)
+
+    exec_cmd = f"{desktop_quote(sys.executable)} {desktop_quote(str(script_path))} %u"
+    desktop_path = apps_dir / "aicenter-uri.desktop"
+    desktop_content = (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=AI Center URI Handler\n"
+        f"Exec={exec_cmd}\n"
+        "Terminal=false\n"
+        "NoDisplay=true\n"
+        "MimeType=x-scheme-handler/aicenter;\n"
+    )
+    desktop_path.write_text(desktop_content, encoding="utf-8", newline="\n")
+
+    subprocess.run(
+        ["xdg-mime", "default", "aicenter-uri.desktop", "x-scheme-handler/aicenter"],
+        check=False,
+    )
+    subprocess.run(["update-desktop-database", str(apps_dir)], check=False)
+
+    print(f"[OK] Protocolo aicenter:// registado em {desktop_path} (handler: {script_path}).")
 
 
 def cmd_deploy(args: argparse.Namespace) -> None:
@@ -820,7 +1167,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.5)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.6)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -863,8 +1210,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO")
     p_dl.set_defaults(func=cmd_install_deadliner_uri)
 
-    p_sd = sub.add_parser("sync-desafios", help="Cria pastas Desafios/<Desafio X>/<Modelo Alto> e copia anexos")
-    p_sd.add_argument("--effort", default="Alto", help="Sufixo de effort para as pastas (default: Alto)")
+    p_uri = sub.add_parser("install-aicenter-uri", help="Regista protocolo local aicenter:// no SO para abrir Desafios/")
+    p_uri.set_defaults(func=cmd_install_aicenter_uri)
+
+    p_sd = sub.add_parser("sync-desafios", help="Organiza Desafios/<Desafio X>/<Modelo>/{Low,Medium,High,Extra High} com ícones .directory")
     p_sd.set_defaults(func=cmd_sync_desafios)
 
     p_dep = sub.add_parser("deploy", help="Valida, faz commit seletivo e push para GitHub Pages")

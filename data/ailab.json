@@ -1,5 +1,5 @@
 {
-  "version": "3.5.2",
+  "version": "3.6.0",
   "platforms": [
     {
       "id": "gemini-web",
@@ -53,27 +53,30 @@
   "models": [
     {
       "id": "neon",
-      "name": "Neon",
+      "name": "Gemini 4 Neon",
       "provider": "Google",
       "plan": "Gemini 4",
       "color": "#38bdf8",
-      "defaultPlatform": "gemini-web"
+      "defaultPlatform": "gemini-web",
+      "logo": "assets/logos/gemini.png"
     },
     {
       "id": "hydrogen",
-      "name": "Hydrogen",
+      "name": "Gemini 4 Hydrogen",
       "provider": "Google",
       "plan": "Gemini 4",
       "color": "#22d3ee",
-      "defaultPlatform": "ai-studio"
+      "defaultPlatform": "ai-studio",
+      "logo": "assets/logos/gemini.png"
     },
     {
       "id": "carbon",
-      "name": "Carbon",
+      "name": "Gemini 4 Carbon",
       "provider": "Google",
       "plan": "Gemini 4",
       "color": "#3b82f6",
-      "defaultPlatform": "ai-studio"
+      "defaultPlatform": "ai-studio",
+      "logo": "assets/logos/gemini.png"
     },
     {
       "id": "gemini-38-flash",
@@ -81,31 +84,35 @@
       "provider": "Google",
       "plan": "Flash",
       "color": "#818cf8",
-      "defaultPlatform": "gemini-web"
+      "defaultPlatform": "gemini-web",
+      "logo": "assets/logos/gemini.png"
     },
     {
       "id": "claude-sonnet-55",
-      "name": "Sonnet 5.5",
+      "name": "Claude Sonnet 5.5",
       "provider": "Anthropic",
       "plan": "Free Plan",
       "color": "#f59e0b",
-      "defaultPlatform": "claude-desktop"
+      "defaultPlatform": "claude-desktop",
+      "logo": "assets/logos/claude.png"
     },
     {
       "id": "claude-opus-55",
-      "name": "Opus 5.5",
+      "name": "Claude Opus 5.5",
       "provider": "Anthropic",
       "plan": "Max Plan",
       "color": "#f97316",
-      "defaultPlatform": "zed-max"
+      "defaultPlatform": "zed-max",
+      "logo": "assets/logos/claude.png"
     },
     {
       "id": "claude-haiku-55",
-      "name": "Haiku 5.5",
+      "name": "Claude Haiku 5.5",
       "provider": "Anthropic",
       "plan": "Free Plan",
       "color": "#eab308",
-      "defaultPlatform": "claude-desktop"
+      "defaultPlatform": "claude-desktop",
+      "logo": "assets/logos/claude.png"
     }
   ],
   "challenges": [
@@ -245,5 +252,6 @@
         }
       ]
     }
-  ]
+  ],
+  "desafiosDir": "/home/gabriel/OneDrive/!Iscte Sintra/zExtra e Projetos (uni)/AI Center/Desafios/"
 }

@@ -4,18 +4,44 @@
  * rankings dinâmicos (Global + por desafio), comparador lado a lado e análise de Effort.
  */
 
-import { slugify, sanitizeCssColor } from "./utils.js";
+import { slugify, sanitizeCssColor, isSafeAssetPath } from "./utils.js";
 
 const LAB_STORAGE_KEY = "ai_center_ailab_v1";
 const LAB_BACKUP_KEY = "ai_center_ailab_v1_backup";
 const FETCH_TIMEOUT_MS = 5000;
 
 const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
+const DEFAULT_DESAFIOS_DIR = "/home/gabriel/OneDrive/!Iscte Sintra/zExtra e Projetos (uni)/AI Center/Desafios/";
+const LEGACY_MODEL_NAMES = {
+  neon: { old: "Neon", next: "Gemini 4 Neon" },
+  hydrogen: { old: "Hydrogen", next: "Gemini 4 Hydrogen" },
+  carbon: { old: "Carbon", next: "Gemini 4 Carbon" },
+  "claude-sonnet-55": { old: "Sonnet 5.5", next: "Claude Sonnet 5.5" },
+  "claude-opus-55": { old: "Opus 5.5", next: "Claude Opus 5.5" },
+  "claude-haiku-55": { old: "Haiku 5.5", next: "Claude Haiku 5.5" },
+};
+
+function inferModelLogo(name = "", provider = "") {
+  const txt = `${provider} ${name}`.toLowerCase();
+  if (txt.includes("gemini") || txt.includes("google") || txt.includes("neon") || txt.includes("hydrogen") || txt.includes("carbon")) {
+    return "assets/logos/gemini.png";
+  }
+  if (txt.includes("claude") || txt.includes("anthropic") || txt.includes("opus") || txt.includes("sonnet") || txt.includes("haiku")) {
+    return "assets/logos/claude.png";
+  }
+  if (txt.includes("gpt") || txt.includes("openai") || txt.includes("chatgpt")) {
+    return "assets/logos/chatgpt.png";
+  }
+  if (txt.includes("deepseek")) return "assets/logos/deepseek.png";
+  if (txt.includes("grok") || txt.includes("xai")) return "assets/logos/grok.png";
+  return "";
+}
 
 let defaultLabData = null;
 let labInitialized = false;
 let labState = {
-  version: "3.5.0",
+  version: "3.6.0",
+  desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
   challenges: [],
@@ -66,18 +92,26 @@ function clampScore(v) {
 
 function normalizeModel(raw, validPlatformIds) {
   if (!raw || typeof raw !== "object") return null;
-  const name = String(raw.name || "").trim();
+  let name = String(raw.name || "").trim();
   if (!name) return null;
   const id = String(raw.id || "").trim() || `mdl-${slugify(name)}`;
+  const legacy = LEGACY_MODEL_NAMES[id];
+  if (legacy && name === legacy.old) {
+    name = legacy.next;
+  }
+  const provider = String(raw.provider || "Outro").trim() || "Outro";
   const defaultPlatform =
     validPlatformIds.has(raw.defaultPlatform) ? raw.defaultPlatform : "gemini-web";
+  const rawLogo = typeof raw.logo === "string" ? raw.logo.trim() : "";
+  const logo = rawLogo && isSafeAssetPath(rawLogo) ? rawLogo : inferModelLogo(name, provider);
   return {
     id,
     name,
-    provider: String(raw.provider || "Outro").trim() || "Outro",
+    provider,
     plan: String(raw.plan || "").trim(),
     color: sanitizeCssColor(raw.color, "#38bdf8"),
     defaultPlatform,
+    logo,
   };
 }
 
@@ -126,6 +160,7 @@ function saveLabLocal() {
       ui: labState.ui,
       cachedBase: defaultLabData || {
         version: labState.version,
+        desafiosDir: labState.desafiosDir,
         platforms: labState.platforms,
         effortLevels: labState.effortLevels,
         challenges: labState.challenges,
@@ -217,7 +252,8 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "3.4.0",
+    version: baseData.version || "3.6.0",
+    desafiosDir: typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim() ? baseData.desafiosDir.trim() : DEFAULT_DESAFIOS_DIR,
     platforms,
     effortLevels,
     challenges,
@@ -720,4 +756,59 @@ export async function downloadChallengeAttachment(challengeId) {
   }
 
   throw new Error("Não foi possível descarregar o ficheiro (servidor local inativo).");
+}
+
+
+function triggerUriProtocol(uri) {
+  const iframe = document.createElement("iframe");
+  iframe.style.display = "none";
+  iframe.src = uri;
+  document.body.appendChild(iframe);
+  setTimeout(() => iframe.remove(), 1200);
+}
+
+/**
+ * Abre a pasta local Desafios/ (ou subpasta "Desafio 1", "Desafio 2", "Desafio 3"):
+ * 1. Em servidor local (manage.py serve) chama POST /api/open-desafios -> abre o Dolphin direto.
+ * 2. Em GitHub Pages ou servidor inativo invoca o protocolo aicenter://desafios.
+ */
+export async function openDesafiosFolder(subpath = "") {
+  const cleanSub = String(subpath || "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "");
+  const basePath = (labState.desafiosDir || DEFAULT_DESAFIOS_DIR).replace(/\/+$/, "");
+  const displayPath = cleanSub ? `${basePath}/${cleanSub}/` : `${basePath}/`;
+
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const isLoopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+
+  if (isLoopback) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+    try {
+      const res = await fetch("/api/open-desafios", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AI-Center-Action": "open-desafios",
+        },
+        body: JSON.stringify({ subpath: cleanSub }),
+        signal: controller?.signal,
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, mode: "local-api", path: data.path || displayPath };
+      }
+    } catch {
+      // Fallback para protocolo aicenter://
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  const encodedSub = cleanSub
+    ? "/" + cleanSub.split("/").map((seg) => encodeURIComponent(seg)).join("/")
+    : "";
+  triggerUriProtocol(`aicenter://desafios${encodedSub}`);
+  return { ok: true, mode: "protocol", path: displayPath };
 }
