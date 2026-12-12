@@ -1,0 +1,616 @@
+/**
+ * AI Lab — Motor de Benchmarks (v3.4):
+ * Gere modelos, plataformas, níveis de effort, 3 desafios (5 categorias 0–10 cada),
+ * rankings dinâmicos (Global + por desafio), comparador lado a lado e análise de Effort.
+ */
+
+import { slugify, sanitizeCssColor } from "./utils.js";
+
+const LAB_STORAGE_KEY = "ai_center_ailab_v1";
+const LAB_BACKUP_KEY = "ai_center_ailab_v1_backup";
+const FETCH_TIMEOUT_MS = 5000;
+
+const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
+
+let defaultLabData = null;
+let labState = {
+  version: "3.4.0",
+  platforms: [],
+  effortLevels: [],
+  challenges: [],
+  models: [],
+  runs: [],
+  ui: {
+    tab: "rankings", // "rankings" | "compare" | "challenges"
+    rankingScope: "global", // "global" | challengeId
+    globalSort: "avg", // "avg" | "total"
+    providerFilter: "all",
+    platformFilter: "all",
+    expandedModelId: null,
+    compareMode: "models", // "models" | "effort"
+    compareScope: "global", // "global" | challengeId
+    compareModelIds: ["neon", "claude-opus-55"],
+    compareEffortModelId: "neon",
+    compareEffortChallengeId: "d1-web-visual",
+    launchPlatformId: "gemini-web",
+  },
+};
+
+const listeners = new Set();
+
+function notify() {
+  for (const fn of listeners) fn(getLabState());
+}
+
+export function subscribeLab(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function getLabState() {
+  return labState;
+}
+
+function clampScore(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(10, Math.round(n * 2) / 2));
+}
+
+function normalizeModel(raw, validPlatformIds) {
+  if (!raw || typeof raw !== "object") return null;
+  const name = String(raw.name || "").trim();
+  if (!name) return null;
+  const id = String(raw.id || "").trim() || `mdl-${slugify(name)}`;
+  const defaultPlatform =
+    validPlatformIds.has(raw.defaultPlatform) ? raw.defaultPlatform : "gemini-web";
+  return {
+    id,
+    name,
+    provider: String(raw.provider || "Outro").trim() || "Outro",
+    plan: String(raw.plan || "").trim(),
+    color: sanitizeCssColor(raw.color, "#38bdf8"),
+    defaultPlatform,
+  };
+}
+
+function normalizeRun(raw, modelIds, challengeMap, platformIds) {
+  if (!raw || typeof raw !== "object") return null;
+  const modelId = String(raw.modelId || "").trim();
+  const challengeId = String(raw.challengeId || "").trim();
+  const ch = challengeMap.get(challengeId);
+  if (!modelIds.has(modelId) || !ch) return null;
+
+  const scores = {};
+  for (const cat of ch.categories) {
+    scores[cat.id] = clampScore(raw.scores?.[cat.id] ?? 0);
+  }
+
+  const effort = EFFORT_RANK[raw.effort] ? raw.effort : "high";
+  const platformId = platformIds.has(raw.platformId) ? raw.platformId : "gemini-web";
+  const id =
+    String(raw.id || "").trim() ||
+    `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  return {
+    id,
+    modelId,
+    challengeId,
+    platformId,
+    effort,
+    isOfficial: Boolean(raw.isOfficial),
+    firstTryOk: Boolean(raw.firstTryOk),
+    scores,
+    notes: String(raw.notes || "").trim(),
+    createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : new Date().toISOString(),
+  };
+}
+
+function saveLabLocal() {
+  try {
+    const payload = {
+      version: labState.version,
+      models: labState.models,
+      runs: labState.runs,
+      ui: labState.ui,
+      cachedBase: defaultLabData || {
+        version: labState.version,
+        platforms: labState.platforms,
+        effortLevels: labState.effortLevels,
+        challenges: labState.challenges,
+        models: labState.models,
+      },
+    };
+    localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch (err) {
+    console.warn("[AI Center] Falha ao guardar AI Lab em localStorage:", err);
+    return false;
+  }
+}
+
+function readCachedLab() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(LAB_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    if (raw) {
+      try {
+        localStorage.setItem(LAB_BACKUP_KEY, raw);
+      } catch {
+        // ignora
+      }
+    }
+    return null;
+  }
+}
+
+async function fetchRepoLab() {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch("data/ailab.json", {
+      cache: "no-cache",
+      signal: controller?.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !Array.isArray(data.challenges) || !Array.isArray(data.models)) {
+      throw new Error("Estrutura de data/ailab.json inválida.");
+    }
+    return data;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function hydrateLab(baseData, saved) {
+  const platforms = Array.isArray(baseData.platforms) ? baseData.platforms : [];
+  const effortLevels = Array.isArray(baseData.effortLevels) ? baseData.effortLevels : [];
+  const challenges = Array.isArray(baseData.challenges) ? baseData.challenges : [];
+
+  const platformIds = new Set(platforms.map((p) => p.id));
+  const challengeMap = new Map(challenges.map((c) => [c.id, c]));
+
+  const sourceModels = Array.isArray(saved?.models) && saved.models.length
+    ? saved.models
+    : baseData.models || [];
+
+  const seenModels = new Set();
+  const models = [];
+  for (const m of sourceModels) {
+    const clean = normalizeModel(m, platformIds);
+    if (clean && !seenModels.has(clean.id)) {
+      seenModels.add(clean.id);
+      models.push(clean);
+    }
+  }
+  const modelIds = new Set(models.map((m) => m.id));
+
+  const runs = [];
+  const seenRuns = new Set();
+  for (const r of Array.isArray(saved?.runs) ? saved.runs : []) {
+    const clean = normalizeRun(r, modelIds, challengeMap, platformIds);
+    if (clean && !seenRuns.has(clean.id)) {
+      seenRuns.add(clean.id);
+      runs.push(clean);
+    }
+  }
+
+  const savedUi = saved?.ui && typeof saved.ui === "object" ? saved.ui : {};
+  const validCompareIds = (Array.isArray(savedUi.compareModelIds) ? savedUi.compareModelIds : ["neon", "claude-opus-55"])
+    .filter((id) => modelIds.has(id))
+    .slice(0, 4);
+
+  labState = {
+    version: baseData.version || "3.4.0",
+    platforms,
+    effortLevels,
+    challenges,
+    models,
+    runs,
+    ui: {
+      tab: ["rankings", "compare", "challenges"].includes(savedUi.tab) ? savedUi.tab : "rankings",
+      rankingScope:
+        savedUi.rankingScope === "global" || challengeMap.has(savedUi.rankingScope)
+          ? savedUi.rankingScope
+          : "global",
+      globalSort: savedUi.globalSort === "total" ? "total" : "avg",
+      providerFilter: typeof savedUi.providerFilter === "string" ? savedUi.providerFilter : "all",
+      platformFilter:
+        savedUi.platformFilter === "all" || platformIds.has(savedUi.platformFilter)
+          ? savedUi.platformFilter
+          : "all",
+      expandedModelId: modelIds.has(savedUi.expandedModelId) ? savedUi.expandedModelId : null,
+      compareMode: savedUi.compareMode === "effort" ? "effort" : "models",
+      compareScope:
+        savedUi.compareScope === "global" || challengeMap.has(savedUi.compareScope)
+          ? savedUi.compareScope
+          : "global",
+      compareModelIds: validCompareIds.length ? validCompareIds : models.slice(0, 2).map((m) => m.id),
+      compareEffortModelId: modelIds.has(savedUi.compareEffortModelId)
+        ? savedUi.compareEffortModelId
+        : models[0]?.id || "",
+      compareEffortChallengeId: challengeMap.has(savedUi.compareEffortChallengeId)
+        ? savedUi.compareEffortChallengeId
+        : challenges[0]?.id || "",
+      launchPlatformId: platformIds.has(savedUi.launchPlatformId)
+        ? savedUi.launchPlatformId
+        : platforms[0]?.id || "gemini-web",
+    },
+  };
+}
+
+export async function initLab() {
+  const cached = readCachedLab();
+  if (cached?.cachedBase?.challenges?.length) {
+    hydrateLab(cached.cachedBase, cached);
+    notify();
+    fetchRepoLab()
+      .then((repoData) => {
+        defaultLabData = repoData;
+        hydrateLab(repoData, {
+          models: labState.models,
+          runs: labState.runs,
+          ui: labState.ui,
+        });
+        saveLabLocal();
+        notify();
+      })
+      .catch(() => {
+        // mantém cache offline
+      });
+    return labState;
+  }
+
+  try {
+    defaultLabData = await fetchRepoLab();
+    hydrateLab(defaultLabData, cached);
+    saveLabLocal();
+    notify();
+  } catch (err) {
+    console.warn("[AI Center] Falha ao carregar data/ailab.json:", err);
+  }
+  return labState;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== LAB_STORAGE_KEY || !event.newValue) return;
+    const synced = readCachedLab();
+    const base = defaultLabData || synced?.cachedBase;
+    if (base && synced) {
+      hydrateLab(base, synced);
+      notify();
+    }
+  });
+}
+
+/* ==================== UI STATE MUTATIONS ==================== */
+export function updateLabUi(patch) {
+  labState.ui = { ...labState.ui, ...patch };
+  saveLabLocal();
+  notify();
+}
+
+export function toggleCompareModel(modelId) {
+  const cur = new Set(labState.ui.compareModelIds || []);
+  if (cur.has(modelId)) {
+    if (cur.size <= 1) return;
+    cur.delete(modelId);
+  } else {
+    if (cur.size >= 4) {
+      const first = cur.values().next().value;
+      cur.delete(first);
+    }
+    cur.add(modelId);
+  }
+  updateLabUi({ compareModelIds: Array.from(cur) });
+}
+
+/* ==================== MODEL & RUN CRUD ==================== */
+export function upsertLabModel(raw) {
+  const platformIds = new Set(labState.platforms.map((p) => p.id));
+  const clean = normalizeModel(raw, platformIds);
+  if (!clean) throw new Error("Nome do modelo é obrigatório.");
+
+  const idx = labState.models.findIndex((m) => m.id === clean.id);
+  if (idx >= 0) {
+    labState.models[idx] = clean;
+  } else {
+    labState.models.push(clean);
+  }
+  saveLabLocal();
+  notify();
+  return clean;
+}
+
+export function deleteLabModel(modelId) {
+  labState.models = labState.models.filter((m) => m.id !== modelId);
+  labState.runs = labState.runs.filter((r) => r.modelId !== modelId);
+  if (labState.ui.expandedModelId === modelId) labState.ui.expandedModelId = null;
+  labState.ui.compareModelIds = (labState.ui.compareModelIds || []).filter((id) => id !== modelId);
+  if (!labState.ui.compareModelIds.length && labState.models.length) {
+    labState.ui.compareModelIds = labState.models.slice(0, 2).map((m) => m.id);
+  }
+  saveLabLocal();
+  notify();
+}
+
+export function upsertLabRun(raw) {
+  const modelIds = new Set(labState.models.map((m) => m.id));
+  const challengeMap = new Map(labState.challenges.map((c) => [c.id, c]));
+  const platformIds = new Set(labState.platforms.map((p) => p.id));
+  const clean = normalizeRun(raw, modelIds, challengeMap, platformIds);
+  if (!clean) throw new Error("Avaliação inválida: verifica o modelo e o desafio.");
+
+  // If this is the first run for (modelId, challengeId), auto-mark as Official
+  const siblings = labState.runs.filter(
+    (r) => r.modelId === clean.modelId && r.challengeId === clean.challengeId && r.id !== clean.id
+  );
+  if (!siblings.length) {
+    clean.isOfficial = true;
+  }
+
+  // Only one Official run per (modelId, challengeId)
+  if (clean.isOfficial) {
+    for (const r of siblings) {
+      r.isOfficial = false;
+    }
+  }
+
+  const idx = labState.runs.findIndex((r) => r.id === clean.id);
+  if (idx >= 0) {
+    labState.runs[idx] = clean;
+  } else {
+    labState.runs.unshift(clean);
+  }
+
+  saveLabLocal();
+  notify();
+  return clean;
+}
+
+export function setRunOfficial(runId) {
+  const target = labState.runs.find((r) => r.id === runId);
+  if (!target) return;
+  for (const r of labState.runs) {
+    if (r.modelId === target.modelId && r.challengeId === target.challengeId) {
+      r.isOfficial = r.id === target.id;
+    }
+  }
+  saveLabLocal();
+  notify();
+}
+
+export function deleteLabRun(runId) {
+  const target = labState.runs.find((r) => r.id === runId);
+  if (!target) return;
+  labState.runs = labState.runs.filter((r) => r.id !== runId);
+  // If we deleted the official run, promote the best remaining sibling
+  if (target.isOfficial) {
+    const remaining = labState.runs.filter(
+      (r) => r.modelId === target.modelId && r.challengeId === target.challengeId
+    );
+    if (remaining.length) {
+      remaining.sort((a, b) => (EFFORT_RANK[b.effort] || 0) - (EFFORT_RANK[a.effort] || 0));
+      remaining[0].isOfficial = true;
+    }
+  }
+  saveLabLocal();
+  notify();
+}
+
+/* ==================== SCORING & RANKING CALCULATORS ==================== */
+export function computeRunMetrics(run, challenge) {
+  if (!run || !challenge) return { sum: 0, max: 50, pct: 0 };
+  const cats = challenge.categories || [];
+  const max = cats.length * 10 || 50;
+  let sum = 0;
+  for (const c of cats) {
+    sum += Number(run.scores?.[c.id] || 0);
+  }
+  sum = Math.round(sum * 10) / 10;
+  const pct = Math.round((sum / max) * 1000) / 10;
+  return { sum, max, pct };
+}
+
+export function getOfficialRun(modelId, challengeId, { platformFilter = "all" } = {}) {
+  const candidates = labState.runs.filter(
+    (r) =>
+      r.modelId === modelId &&
+      r.challengeId === challengeId &&
+      (platformFilter === "all" || r.platformId === platformFilter)
+  );
+  if (!candidates.length) return null;
+  const official = candidates.find((r) => r.isOfficial);
+  if (official) return official;
+  const ch = labState.challenges.find((c) => c.id === challengeId);
+  return [...candidates].sort((a, b) => {
+    const effDiff = (EFFORT_RANK[b.effort] || 0) - (EFFORT_RANK[a.effort] || 0);
+    if (effDiff !== 0) return effDiff;
+    return computeRunMetrics(b, ch).sum - computeRunMetrics(a, ch).sum;
+  })[0];
+}
+
+export function getFilteredModels({ providerFilter = "all" } = {}) {
+  if (providerFilter === "all") return labState.models;
+  if (providerFilter === "other") {
+    return labState.models.filter((m) => m.provider !== "Google" && m.provider !== "Anthropic");
+  }
+  return labState.models.filter((m) => m.provider === providerFilter);
+}
+
+export function buildChallengeRanking(challengeId, { providerFilter = "all", platformFilter = "all" } = {}) {
+  const challenge = labState.challenges.find((c) => c.id === challengeId);
+  if (!challenge) return [];
+
+  const models = getFilteredModels({ providerFilter });
+  const rows = models.map((model) => {
+    const run = getOfficialRun(model.id, challengeId, { platformFilter });
+    const allRuns = labState.runs.filter((r) => r.modelId === model.id && r.challengeId === challengeId);
+    const metrics = run ? computeRunMetrics(run, challenge) : null;
+    return {
+      model,
+      run,
+      metrics,
+      totalRunsCount: allRuns.length,
+      effortCount: new Set(allRuns.map((r) => r.effort)).size,
+    };
+  });
+
+  const tested = rows
+    .filter((r) => r.run)
+    .sort((a, b) => {
+      if (b.metrics.sum !== a.metrics.sum) return b.metrics.sum - a.metrics.sum;
+      if (b.run.firstTryOk !== a.run.firstTryOk) return b.run.firstTryOk ? 1 : -1;
+      return String(b.run.createdAt).localeCompare(String(a.run.createdAt));
+    });
+
+  const untested = rows.filter((r) => !r.run);
+
+  return [
+    ...tested.map((row, idx) => ({ ...row, rank: idx + 1 })),
+    ...untested.map((row) => ({ ...row, rank: null })),
+  ];
+}
+
+export function buildGlobalRanking({
+  providerFilter = "all",
+  platformFilter = "all",
+  sortBy = "avg",
+} = {}) {
+  const models = getFilteredModels({ providerFilter });
+  const challenges = labState.challenges;
+  const maxPossible = challenges.reduce((acc, ch) => acc + ch.categories.length * 10, 0) || 150;
+
+  const rows = models.map((model) => {
+    const byChallenge = {};
+    let totalSum = 0;
+    let totalMax = 0;
+    let testedCount = 0;
+    let firstTryCount = 0;
+    const platformsUsed = new Set();
+    const effortsUsed = new Set();
+
+    for (const ch of challenges) {
+      const run = getOfficialRun(model.id, ch.id, { platformFilter });
+      if (run) {
+        const m = computeRunMetrics(run, ch);
+        byChallenge[ch.id] = { run, metrics: m };
+        totalSum += m.sum;
+        totalMax += m.max;
+        testedCount += 1;
+        if (run.firstTryOk) firstTryCount += 1;
+        platformsUsed.add(run.platformId);
+        effortsUsed.add(run.effort);
+      } else {
+        byChallenge[ch.id] = null;
+      }
+    }
+
+    totalSum = Math.round(totalSum * 10) / 10;
+    const avgPct = testedCount > 0 ? Math.round((totalSum / totalMax) * 1000) / 10 : null;
+    const allModelRuns = labState.runs.filter((r) => r.modelId === model.id);
+
+    return {
+      model,
+      byChallenge,
+      testedCount,
+      totalChallenges: challenges.length,
+      totalSum,
+      maxPossible,
+      avgPct,
+      firstTryCount,
+      platformsUsed: Array.from(platformsUsed),
+      effortsUsed: Array.from(effortsUsed),
+      allRunsCount: allModelRuns.length,
+    };
+  });
+
+  const tested = rows
+    .filter((r) => r.testedCount > 0)
+    .sort((a, b) => {
+      if (sortBy === "total") {
+        if (b.totalSum !== a.totalSum) return b.totalSum - a.totalSum;
+        return (b.avgPct || 0) - (a.avgPct || 0);
+      }
+      if ((b.avgPct || 0) !== (a.avgPct || 0)) return (b.avgPct || 0) - (a.avgPct || 0);
+      if (b.testedCount !== a.testedCount) return b.testedCount - a.testedCount;
+      return b.totalSum - a.totalSum;
+    });
+
+  const untested = rows.filter((r) => r.testedCount === 0);
+
+  return [
+    ...tested.map((row, idx) => ({ ...row, rank: idx + 1 })),
+    ...untested.map((row) => ({ ...row, rank: null })),
+  ];
+}
+
+export function getEffortBreakdown(modelId, challengeId) {
+  const challenge = labState.challenges.find((c) => c.id === challengeId);
+  if (!challenge) return [];
+  const runs = labState.runs.filter((r) => r.modelId === modelId && r.challengeId === challengeId);
+  if (!runs.length) return [];
+
+  // Best/official run per effort level
+  const byEffort = new Map();
+  for (const r of runs) {
+    const prev = byEffort.get(r.effort);
+    if (!prev || r.isOfficial || computeRunMetrics(r, challenge).sum > computeRunMetrics(prev, challenge).sum) {
+      byEffort.set(r.effort, r);
+    }
+  }
+
+  return labState.effortLevels
+    .filter((lv) => byEffort.has(lv.id))
+    .map((lv) => {
+      const run = byEffort.get(lv.id);
+      return {
+        effort: lv,
+        run,
+        metrics: computeRunMetrics(run, challenge),
+      };
+    });
+}
+
+/* ==================== EXPORT / IMPORT ==================== */
+export function exportLabJson() {
+  return JSON.stringify(
+    {
+      app: "ai-center-ailab",
+      version: labState.version,
+      exportedAt: new Date().toISOString(),
+      models: labState.models,
+      runs: labState.runs,
+    },
+    null,
+    2
+  );
+}
+
+export function importLabJson(rawText) {
+  const parsed = JSON.parse(rawText);
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.runs)) {
+    throw new Error('JSON inválido do AI Lab: falta o array "runs".');
+  }
+  const base = defaultLabData || {
+    version: labState.version,
+    platforms: labState.platforms,
+    effortLevels: labState.effortLevels,
+    challenges: labState.challenges,
+    models: labState.models,
+  };
+  hydrateLab(base, {
+    models: Array.isArray(parsed.models) && parsed.models.length ? parsed.models : labState.models,
+    runs: parsed.runs,
+    ui: labState.ui,
+  });
+  saveLabLocal();
+  notify();
+  return { models: labState.models.length, runs: labState.runs.length };
+}

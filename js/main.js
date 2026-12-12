@@ -60,6 +60,8 @@ import {
   confirmDeleteWorkspace,
   confirmDeletePrompt,
   openBlueprintBlockModal,
+  openLabRunModal,
+  openLabModelModal,
 } from "./modals.js";
 
 import {
@@ -70,6 +72,7 @@ import {
   syncTopbarPrimaryAction,
   syncLaunchModeButtons,
   syncBlueprintNavBadge,
+  syncLabNavBadge,
 } from "./views/sidebarView.js";
 
 import {
@@ -82,6 +85,18 @@ import {
 import { renderWorkspacesView } from "./views/workspacesView.js";
 import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
 import { renderBlueprintView } from "./views/blueprintView.js";
+import { renderAiLabView } from "./views/ailabView.js";
+import {
+  initLab,
+  subscribeLab,
+  getLabState,
+  updateLabUi,
+  upsertLabModel,
+  deleteLabModel,
+  upsertLabRun,
+  exportLabJson,
+  importLabJson,
+} from "./ailab.js";
 import {
   initBlueprint,
   subscribeBlueprint,
@@ -322,8 +337,9 @@ function renderContentOnly({ animate = false } = {}) {
   }
 
   const isBlueprintView = currentView === "blueprint";
+  const isAiLabView = currentView === "ailab";
   const filterBar = document.getElementById("filterBar");
-  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView);
+  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView || isAiLabView);
 
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
   toolsFilterControls.classList.toggle("hidden", !isToolView);
@@ -358,6 +374,55 @@ function renderContentOnly({ animate = false } = {}) {
           openBlueprintBlockModal(block, {
             onSave: (patch) => updateBlueprintBlock(block.id, patch),
           });
+        },
+        onToast: (msg, type = "info") => showToast(msg, type),
+      },
+    });
+    return;
+  }
+
+  if (isAiLabView) {
+    renderAiLabView({
+      root,
+      titleEl,
+      subtitleEl,
+      tools,
+      handlers: {
+        onOpenRunModal: ({ modelId, challengeId, run } = {}) => {
+          openLabRunModal({
+            labState: getLabState(),
+            modelId,
+            challengeId,
+            run,
+            onSave: (payload) => upsertLabRun(payload),
+          });
+        },
+        onOpenModelModal: (model) => {
+          openLabModelModal({
+            labState: getLabState(),
+            model,
+            onSave: (payload) => upsertLabModel(payload),
+            onDelete: (id) => deleteLabModel(id),
+          });
+        },
+        onCopyText: async (text, okMsg) => {
+          const ok = await copyText(text);
+          showToast(ok ? okMsg : "Falha ao copiar.", ok ? "info" : "error");
+        },
+        onCopyAndOpen: async (text, tool, code) => {
+          const ok = await copyText(text);
+          handleOpenTool(tool, false);
+          showToast(
+            ok ? `Prompt ${code} copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar.`,
+            ok ? "info" : "warn"
+          );
+        },
+        onExportLab: () => {
+          downloadTextFile("ailab_benchmarks.json", exportLabJson(), "application/json");
+          showToast("Benchmarks do AI Lab exportados para ailab_benchmarks.json.");
+        },
+        onImportLab: () => {
+          document.getElementById("importLabFileInput")?.click();
         },
         onToast: (msg, type = "info") => showToast(msg, type),
       },
@@ -554,6 +619,64 @@ function buildPaletteItems(query) {
     }
   }
 
+  const lab = getLabState();
+  const labItems = [];
+  const labActions = [
+    {
+      title: "Abrir AI Lab (Rankings)",
+      subtitle: "Ver rankings global e por desafio dos modelos testados",
+      search: "ai lab benchmark ranking neon hydrogen carbon claude opus sonnet",
+      run: () => {
+        updateLabUi({ tab: "rankings" });
+        currentView = "ailab";
+        renderAll({ animate: true });
+      },
+    },
+    {
+      title: "Comparar Modelos (AI Lab)",
+      subtitle: "Gráfico radar e barras lado a lado entre modelos ou níveis de Effort",
+      search: "ai lab comparar modelos radar effort lado a lado",
+      run: () => {
+        updateLabUi({ tab: "compare" });
+        currentView = "ailab";
+        renderAll({ animate: true });
+      },
+    },
+    {
+      title: "Nova Avaliação de Modelo (AI Lab)",
+      subtitle: "Registar notas 0–10 para um modelo num dos 3 desafios",
+      search: "ai lab avaliar modelo nota pontuacao desafio",
+      run: () => {
+        currentView = "ailab";
+        renderAll({ animate: true });
+        openLabRunModal({
+          labState: getLabState(),
+          onSave: (payload) => upsertLabRun(payload),
+        });
+      },
+    },
+    ...(lab.challenges || []).map((ch) => ({
+      title: `Copiar Prompt · ${ch.code} (${ch.shortName})`,
+      subtitle: ch.pillar,
+      search: `ai lab benchmark prompt ${ch.code} ${ch.shortName} ${ch.name}`.toLowerCase(),
+      run: async () => {
+        const ok = await copyText(ch.prompt);
+        showToast(ok ? `Prompt do ${ch.code} copiado.` : "Falha ao copiar.", ok ? "info" : "error");
+      },
+    })),
+  ];
+
+  for (const act of labActions) {
+    if (!q || act.title.toLowerCase().includes(q) || act.search.includes(q)) {
+      labItems.push({
+        type: "AI Lab",
+        title: act.title,
+        subtitle: act.subtitle,
+        run: act.run,
+      });
+    }
+  }
+
   const bp = getBlueprintState();
   const bpItems = [];
   const bpActions = [
@@ -646,10 +769,11 @@ function buildPaletteItems(query) {
 
   if (!q) {
     return [
-      ...toolItems.slice(0, 6),
+      ...toolItems.slice(0, 5),
       ...wsItems.slice(0, 3),
-      ...promptItems.slice(0, 3),
+      ...promptItems.slice(0, 2),
       ...bpItems.slice(0, 2),
+      ...labItems.slice(0, 2),
     ];
   }
 
@@ -660,15 +784,18 @@ function buildPaletteItems(query) {
   const chosenTools = toolItems.slice(0, toolBudget);
   const remaining = maxTotal - chosenTools.length - reservedWs.length - reservedPr.length;
 
-  const reservedBp = bpItems.slice(0, 3);
-  const adjustedToolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length - reservedBp.length);
+  const reservedBp = bpItems.slice(0, 2);
+  const reservedLab = labItems.slice(0, 3);
+  const adjustedToolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length - reservedBp.length - reservedLab.length);
   const finalTools = toolItems.slice(0, adjustedToolBudget);
   return [
     ...finalTools,
+    ...reservedLab,
+    ...reservedBp,
     ...reservedWs,
     ...reservedPr,
-    ...reservedBp,
-    ...bpItems.slice(3),
+    ...labItems.slice(3),
+    ...bpItems.slice(2),
     ...wsItems.slice(4),
     ...promptItems.slice(4),
   ].slice(0, maxTotal);
@@ -867,6 +994,23 @@ function wireEvents() {
     }
   });
 
+  const labFileInput = document.getElementById("importLabFileInput");
+  if (labFileInput) {
+    labFileInput.addEventListener("change", async () => {
+      const file = labFileInput.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > MAX_IMPORT_BYTES) throw new Error("Ficheiro demasiado grande (máx. 2 MB).");
+        const res = importLabJson(await file.text());
+        showToast(`AI Lab importado: ${res.models} modelos e ${res.runs} avaliações.`);
+      } catch (err) {
+        showToast(err.message || "Erro ao importar JSON do AI Lab.", "error");
+      } finally {
+        labFileInput.value = "";
+      }
+    });
+  }
+
   document.getElementById("openCmdPaletteBtn").addEventListener("click", openCmdPalette);
   const cmdInput = document.getElementById("cmdInput");
   cmdInput.addEventListener("input", () => {
@@ -972,6 +1116,14 @@ async function bootstrap() {
   });
 
   initBlueprint().catch(() => {});
+
+  subscribeLab((lab) => {
+    syncLabNavBadge((lab.runs || []).length);
+    if (currentView === "ailab") {
+      renderContentOnly();
+    }
+  });
+  initLab().catch(() => {});
 
   try {
     await initState();

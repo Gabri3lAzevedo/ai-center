@@ -1,0 +1,411 @@
+{
+  "meta": {
+    "projeto": "DataPulse · Telemetria Académica & Projetos LTDIA",
+    "geradoEm": "2026-12-12T10:00:00Z",
+    "versao": "1.0"
+  },
+  "registos": [
+    {
+      "id": "dp-01",
+      "titulo": "Análise de Regressão Linear — F.A.D",
+      "categoria": "Análise de Dados",
+      "estado": "concluido",
+      "prioridade": "alta",
+      "duracaoMin": 95,
+      "pontuacao": 18.5,
+      "data": "2026-12-01T09:30:00Z",
+      "autor": "Álvaro Mendes",
+      "tags": [
+        "excel",
+        "regressão",
+        "estatística"
+      ],
+      "notas": "Correlação confirmada (r = 0.89). Gráficos exportados sem erros."
+    },
+    {
+      "id": "dp-02",
+      "titulo": "Teste <img src=x onerror=alert('XSS_TITULO')> Sanitização DOM",
+      "categoria": "Segurança",
+      "estado": "em_curso",
+      "prioridade": "alta",
+      "duracaoMin": 60,
+      "pontuacao": 14.0,
+      "data": "2026-12-02T14:15:00Z",
+      "autor": "Inês Ferreira",
+      "tags": [
+        "xss",
+        "dom",
+        "auditoria"
+      ],
+      "notas": "Payload de teste <script>window.__pwned=true</script> nunca pode executar no browser."
+    },
+    {
+      "id": "dp-03",
+      "titulo": "Motor de Sentimento em Python (POO)",
+      "categoria": "Programação",
+      "estado": "concluido",
+      "prioridade": "alta",
+      "duracaoMin": 145,
+      "pontuacao": 19.2,
+      "data": "2026-12-03T18:00:00Z",
+      "autor": "João Pedro",
+      "tags": [
+        "python",
+        "poo",
+        "acentos"
+      ],
+      "notas": "Normalização de negações e diacríticos validada em 120 frases PT-PT."
+    },
+    {
+      "id": "dp-04",
+      "titulo": "Valores e Vetores Próprios — Diagonalização em ℝ",
+      "categoria": "Matemática",
+      "estado": "atrasado",
+      "prioridade": "alta",
+      "duracaoMin": 110,
+      "pontuacao": 11.5,
+      "data": "2026-12-04T21:40:00Z",
+      "autor": "Érica Silva",
+      "tags": [
+        "álgebra",
+        "matrizes",
+        "teste3"
+      ],
+      "notas": "Rever multiplicidade algébrica vs geométrica em matrizes 3x3."
+    },
+    {
+      "id": "dp-05",
+      "titulo": "Registo sem pontuação nem tags (campos em falta)",
+      "categoria": "Organização",
+      "estado": "pendente",
+      "prioridade": "baixa",
+      "duracaoMin": null,
+      "pontuacao": null,
+      "data": null,
+      "autor": null,
+      "tags": null,
+      "notas": null
+    },
+    {
+      "id": "dp-06",
+      "titulo": "Título propositadamente gigantesco para testar quebra de linha, elipses, altura uniforme de cartões e ausência de overflow horizontal em ecrãs estreitos ou split-screen quando a barra lateral está expandida no monitor de 24 polegadas em CachyOS Wayland",
+      "categoria": "Interface",
+      "estado": "em_curso",
+      "prioridade": "media",
+      "duracaoMin": 75,
+      "pontuacao": 16.0,
+      "data": "2026-12-05T11:20:00Z",
+      "autor": "Francisco Cansado",
+      "tags": [
+        "css",
+        "overflow",
+        "responsivo",
+        "split-screen",
+        "container-queries"
+      ],
+      "notas": "Texto longo nas observações: verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha; verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha; verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha; verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha; verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha; verificação de layout e truncagem sem cortar botões de ação nem deformar a grelha;"
+    },
+    {
+      "id": "dp-07",
+      "titulo": "Automelhoria Recursiva na IA — Slides TOT",
+      "categoria": "Investigação",
+      "estado": "concluido",
+      "prioridade": "media",
+      "duracaoMin": 130,
+      "pontuacao": 18.8,
+      "data": "2026-12-05T16:00:00Z",
+      "autor": "Pedro Martins",
+      "tags": [
+        "tot",
+        "ia",
+        "apresentação"
+      ],
+      "notas": "Apresentação concluída com 14 minutos exatos e Q&A sólido."
+    },
+    {
+      "id": "dp-08",
+      "titulo": "Sessão rápida de revisão (0 minutos)",
+      "categoria": "Matemática",
+      "estado": "pendente",
+      "prioridade": "baixa",
+      "duracaoMin": 0,
+      "pontuacao": 0,
+      "data": "2026-12-06T08:00:00Z",
+      "autor": "Luís Ramos",
+      "tags": [],
+      "notas": ""
+    },
+    {
+      "id": "dp-09",
+      "titulo": "Benchmark de Modelos Fronteira — Neon vs Opus",
+      "categoria": "Investigação",
+      "estado": "em_curso",
+      "prioridade": "alta",
+      "duracaoMin": 180,
+      "pontuacao": 17.6,
+      "data": "2026-12-06T22:10:00Z",
+      "autor": "Gabriel Azevedo",
+      "tags": [
+        "benchmark",
+        "llm",
+        "one-shot"
+      ],
+      "notas": "Comparação controlada em High/Extra High sem mensagens de correção."
+    },
+    {
+      "id": "dp-10",
+      "titulo": "Cache Offline PWA & Service Worker SWR",
+      "categoria": "Programação",
+      "estado": "concluido",
+      "prioridade": "alta",
+      "duracaoMin": 120,
+      "pontuacao": 19.0,
+      "data": "2026-12-07T10:45:00Z",
+      "autor": "Stefano Riccobelli",
+      "tags": [
+        "pwa",
+        "offline",
+        "sw"
+      ],
+      "notas": "Arranque instantâneo no comboio sem rede móvel."
+    },
+    {
+      "id": "dp-11",
+      "titulo": "Auditoria de Contraste WCAG AA em Temas Claros",
+      "categoria": "Interface",
+      "estado": "concluido",
+      "prioridade": "media",
+      "duracaoMin": 50,
+      "pontuacao": 17.2,
+      "data": "2026-12-07T15:30:00Z",
+      "autor": "Cláudia Pereira",
+      "tags": [
+        "wcag",
+        "temas",
+        "acessibilidade"
+      ],
+      "notas": "Rácio de contraste > 5.8:1 verificado em Claro Suave, Sépia e Menta."
+    },
+    {
+      "id": "dp-12",
+      "titulo": "Polinómio de Taylor & Limites Notáveis",
+      "categoria": "Matemática",
+      "estado": "em_curso",
+      "prioridade": "alta",
+      "duracaoMin": 165,
+      "pontuacao": 15.4,
+      "data": "2026-12-08T09:00:00Z",
+      "autor": "Vlad Isac",
+      "tags": [
+        "cálculo",
+        "limites",
+        "derivadas"
+      ],
+      "notas": "Atenção às gralhas oficiais nas fichas 4(a) e 4(c)."
+    },
+    {
+      "id": "dp-13",
+      "titulo": "Hardening de Servidor Local Python (Host & Traversal)",
+      "categoria": "Segurança",
+      "estado": "concluido",
+      "prioridade": "alta",
+      "duracaoMin": 85,
+      "pontuacao": 19.5,
+      "data": "2026-12-08T19:20:00Z",
+      "autor": "Gabriel Azevedo",
+      "tags": [
+        "python",
+        "http",
+        "segurança"
+      ],
+      "notas": "Bloqueio 403 fora da whitelist e proteção anti-DNS rebinding."
+    },
+    {
+      "id": "dp-14",
+      "titulo": "Entrevista Qualitativa — Adoção de IA no Trabalho",
+      "categoria": "Investigação",
+      "estado": "concluido",
+      "prioridade": "media",
+      "duracaoMin": 90,
+      "pontuacao": 18.0,
+      "data": "2026-12-09T11:00:00Z",
+      "autor": "Nuno Bonifácio",
+      "tags": [
+        "tot",
+        "entrevista",
+        "qualitativo"
+      ],
+      "notas": "Transcrição limpa e validação de citações concluída."
+    },
+    {
+      "id": "dp-15",
+      "titulo": "Limpeza de Dados CSV com Valores Extremos",
+      "categoria": "Análise de Dados",
+      "estado": "atrasado",
+      "prioridade": "media",
+      "duracaoMin": 420,
+      "pontuacao": 13.0,
+      "data": "data-invalida-aqui",
+      "autor": "Óscar Tavares",
+      "tags": [
+        "csv",
+        "outliers",
+        "limpeza"
+      ],
+      "notas": "Data inválida para validar fallback limpo sem 'Invalid Date'."
+    },
+    {
+      "id": "dp-16",
+      "titulo": "Design Thinking — Protótipo Interativo APTT",
+      "categoria": "Interface",
+      "estado": "concluido",
+      "prioridade": "baixa",
+      "duracaoMin": 65,
+      "pontuacao": 16.8,
+      "data": "2026-12-09T17:15:00Z",
+      "autor": "Nicole Gusanu",
+      "tags": [
+        "aptt",
+        "ux",
+        "slides"
+      ],
+      "notas": "Fluxo de navegação testado com 5 colegas da turma."
+    },
+    {
+      "id": "dp-17",
+      "titulo": "Escrita Atómica para Sincronização OneDrive",
+      "categoria": "Programação",
+      "estado": "concluido",
+      "prioridade": "alta",
+      "duracaoMin": 55,
+      "pontuacao": 19.4,
+      "data": "2026-12-10T10:10:00Z",
+      "autor": "Gabriel Azevedo",
+      "tags": [
+        "onedrive",
+        "fsync",
+        "python"
+      ],
+      "notas": "Retry 3x em PermissionError elimina corrupção entre CachyOS e Windows."
+    },
+    {
+      "id": "dp-18",
+      "titulo": "Injeção de Atributo \" onmouseover=\"alert(1) no Autor",
+      "categoria": "Segurança",
+      "estado": "pendente",
+      "prioridade": "alta",
+      "duracaoMin": 40,
+      "pontuacao": null,
+      "data": "2026-12-10T14:50:00Z",
+      "autor": "\"><svg onload=alert(2)>",
+      "tags": [
+        "segurança",
+        "escape",
+        "atributos"
+      ],
+      "notas": "Verifica escape de aspas duplas em atributos data-* e title."
+    },
+    {
+      "id": "dp-19",
+      "titulo": "Planeamento Semanal & Blocos de Estudo",
+      "categoria": "Organização",
+      "estado": "em_curso",
+      "prioridade": "media",
+      "duracaoMin": 45,
+      "pontuacao": 15.0,
+      "data": "2026-12-11T08:30:00Z",
+      "autor": "Tomás Graça",
+      "tags": [
+        "rotina",
+        "prazos",
+        "foco"
+      ],
+      "notas": "Regra 8h trabalho, 8h sono, 8h tempo livre aplicada na semana de testes."
+    },
+    {
+      "id": "dp-20",
+      "titulo": "Correlação & Heatmap de Carga Semanal",
+      "categoria": "Análise de Dados",
+      "estado": "concluido",
+      "prioridade": "media",
+      "duracaoMin": 105,
+      "pontuacao": 17.9,
+      "data": "2026-12-11T16:40:00Z",
+      "autor": "Lucas Delloye",
+      "tags": [
+        "heatmap",
+        "gráficos",
+        "svg"
+      ],
+      "notas": "Visualização de picos de avaliações nas últimas 8 semanas."
+    },
+    {
+      "id": "dp-21",
+      "titulo": "Refatoração de ES Modules & Eliminação de Globais",
+      "categoria": "Programação",
+      "estado": "em_curso",
+      "prioridade": "alta",
+      "duracaoMin": 135,
+      "pontuacao": 18.1,
+      "data": "2026-12-11T20:15:00Z",
+      "autor": "Lautaro Sebastian",
+      "tags": [
+        "esm",
+        "arquitetura",
+        "vanilla-js"
+      ],
+      "notas": "Separação limpa entre state.js, prefs.js, utils.js e vistas."
+    },
+    {
+      "id": "dp-22",
+      "titulo": "Revisão Final — Exame 1.ª Época",
+      "categoria": "Matemática",
+      "estado": "pendente",
+      "prioridade": "alta",
+      "duracaoMin": 200,
+      "pontuacao": null,
+      "data": "2026-12-12T09:00:00Z",
+      "autor": "Ângela Costa",
+      "tags": [
+        "exame",
+        "revisão",
+        "fórmulas"
+      ],
+      "notas": "Preparar folha de erros recorrentes antes da prova."
+    },
+    {
+      "id": "dp-23",
+      "titulo": "Animações GPU 60fps & Reduced Motion",
+      "categoria": "Interface",
+      "estado": "concluido",
+      "prioridade": "media",
+      "duracaoMin": 70,
+      "pontuacao": 18.4,
+      "data": "2026-12-12T11:30:00Z",
+      "autor": "Gabriel Azevedo",
+      "tags": [
+        "animações",
+        "gpu",
+        "a11y"
+      ],
+      "notas": "Apenas transform e opacity; hover isolado para rato."
+    },
+    {
+      "id": "dp-24",
+      "titulo": "Backup & Migração de Esquemas JSON",
+      "categoria": "Organização",
+      "estado": "atrasado",
+      "prioridade": "baixa",
+      "duracaoMin": 30,
+      "pontuacao": 12.0,
+      "data": "2026-12-12T13:10:00Z",
+      "autor": "Matilde Oliveira",
+      "tags": [
+        "backup",
+        "json",
+        "sync"
+      ],
+      "notas": "Validar limites de tamanho (2 MB) antes de importar ficheiros externos."
+    }
+  ]
+}
