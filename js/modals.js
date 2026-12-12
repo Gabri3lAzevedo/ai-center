@@ -586,3 +586,280 @@ export function openBlueprintBlockModal(block, { onSave }) {
     wide: true,
   });
 }
+
+
+export function openLabRunModal({ labState, modelId = "", challengeId = "", run = null, onSave }) {
+  const { models, challenges, platforms, effortLevels } = labState;
+  const isEdit = Boolean(run);
+  const initialModelId = run?.modelId || modelId || models[0]?.id || "";
+  const initialChallengeId = run?.challengeId || challengeId || challenges[0]?.id || "";
+  const initialModel = models.find((m) => m.id === initialModelId);
+  const initialPlatformId = run?.platformId || initialModel?.defaultPlatform || platforms[0]?.id || "gemini-web";
+  const initialEffort = run?.effort || "high";
+
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const modelOpts = models
+    .map(
+      (m) =>
+        `<option value="${escapeHtml(m.id)}" ${m.id === initialModelId ? "selected" : ""}>${escapeHtml(m.name)}${m.plan ? ` (${escapeHtml(m.plan)})` : ""}</option>`
+    )
+    .join("");
+
+  const chOpts = challenges
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === initialChallengeId ? "selected" : ""}>${escapeHtml(c.code)} · ${escapeHtml(c.shortName)}</option>`
+    )
+    .join("");
+
+  const platOpts = platforms
+    .map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === initialPlatformId ? "selected" : ""}>${escapeHtml(p.name)}</option>`
+    )
+    .join("");
+
+  const effOpts = effortLevels
+    .map(
+      (e) =>
+        `<option value="${escapeHtml(e.id)}" ${e.id === initialEffort ? "selected" : ""}>${escapeHtml(e.label)}</option>`
+    )
+    .join("");
+
+  form.innerHTML = `
+    <div class="form-row-2">
+      <div class="field">
+        <label for="labRunModel">Modelo avaliado</label>
+        <select id="labRunModel" name="modelId">${modelOpts}</select>
+      </div>
+      <div class="field">
+        <label for="labRunChallenge">Desafio</label>
+        <select id="labRunChallenge" name="challengeId">${chOpts}</select>
+      </div>
+    </div>
+
+    <div class="form-row-2">
+      <div class="field">
+        <label for="labRunPlatform">Onde foi testado</label>
+        <select id="labRunPlatform" name="platformId">${platOpts}</select>
+      </div>
+      <div class="field">
+        <label for="labRunEffort">Nível de Effort</label>
+        <select id="labRunEffort" name="effort">${effOpts}</select>
+      </div>
+    </div>
+
+    <div class="lab-live-total">
+      <div>
+        <div style="font-size:0.78rem;font-weight:650;color:var(--text-primary)">Pontuação Total</div>
+        <div class="field-hint">0 Falhou · 4 Parcial · 7 Bom · 9 Excelente · 10 Impecável</div>
+      </div>
+      <strong id="labRunLiveScore">35 / 50 (70%)</strong>
+    </div>
+
+    <div class="lab-sliders-stack" id="labRunSliders"></div>
+
+    <div class="lab-toggles-inline">
+      <label class="select-toggle">
+        <input type="checkbox" name="firstTryOk" ${run ? (run.firstTryOk ? "checked" : "") : "checked"} />
+        <span>Correu à 1.ª sem erros</span>
+      </label>
+      <label class="select-toggle">
+        <input type="checkbox" name="isOfficial" ${run ? (run.isOfficial ? "checked" : "") : "checked"} />
+        <span>Usar como avaliação Oficial no Ranking</span>
+      </label>
+    </div>
+
+    <div class="field">
+      <label for="labRunNotes">Observações (opcional)</label>
+      <textarea id="labRunNotes" name="notes" rows="2" placeholder="O que impressionou ou o que falhou?">${escapeHtml(run?.notes || "")}</textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Guardar Avaliação"}</button>
+    </div>
+  `;
+
+  const modelSel = form.querySelector("#labRunModel");
+  const chSel = form.querySelector("#labRunChallenge");
+  const platSel = form.querySelector("#labRunPlatform");
+  const slidersRoot = form.querySelector("#labRunSliders");
+  const totalEl = form.querySelector("#labRunLiveScore");
+
+  const syncTotal = () => {
+    let sum = 0;
+    let count = 0;
+    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
+      const v = Number(inp.value) || 0;
+      sum += v;
+      count += 1;
+      inp.style.setProperty("--range-pct", `${v * 10}%`);
+      const badge = slidersRoot.querySelector(`[data-val-for="${inp.dataset.catId}"]`);
+      if (badge) badge.textContent = `${Number.isInteger(v) ? v : v.toFixed(1)} / 10`;
+    });
+    const max = count * 10 || 50;
+    const pct = Math.round((sum / max) * 1000) / 10;
+    totalEl.textContent = `${Number.isInteger(sum) ? sum : sum.toFixed(1)} / ${max} (${pct}%)`;
+  };
+
+  const renderSliders = () => {
+    const ch = challenges.find((c) => c.id === chSel.value) || challenges[0];
+    slidersRoot.innerHTML = ch.categories
+      .map((cat) => {
+        const val = run && run.challengeId === ch.id ? Number(run.scores?.[cat.id] ?? 7) : 7;
+        return `
+          <div class="lab-slider-card">
+            <div class="lab-slider-head">
+              <strong>${escapeHtml(cat.name)}</strong>
+              <span class="lab-slider-val" data-val-for="${escapeHtml(cat.id)}">${val} / 10</span>
+            </div>
+            <input type="range" class="pref-range-input" min="0" max="10" step="0.5" value="${val}" data-cat-id="${escapeHtml(cat.id)}" />
+            <span class="lab-slider-hint">${escapeHtml(cat.hint)}</span>
+          </div>
+        `;
+      })
+      .join("");
+    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
+      inp.addEventListener("input", syncTotal);
+    });
+    syncTotal();
+  };
+
+  if (!isEdit) {
+    modelSel.addEventListener("change", () => {
+      const m = models.find((x) => x.id === modelSel.value);
+      if (m?.defaultPlatform) platSel.value = m.defaultPlatform;
+    });
+  }
+  chSel.addEventListener("change", renderSliders);
+  renderSliders();
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const scores = {};
+    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
+      scores[inp.dataset.catId] = Number(inp.value) || 0;
+    });
+    try {
+      onSave({
+        id: run?.id,
+        modelId: String(fd.get("modelId")),
+        challengeId: String(fd.get("challengeId")),
+        platformId: String(fd.get("platformId")),
+        effort: String(fd.get("effort")),
+        firstTryOk: fd.get("firstTryOk") === "on",
+        isOfficial: fd.get("isOfficial") === "on",
+        scores,
+        notes: String(fd.get("notes") || "").trim(),
+        createdAt: run?.createdAt || new Date().toISOString(),
+      });
+      closeEditorModal();
+      showToast(isEdit ? "Avaliação atualizada." : "Avaliação guardada no AI Lab.");
+    } catch (err) {
+      showToast(err.message || "Erro ao guardar avaliação.", "error");
+    }
+  });
+
+  openEditorModal(isEdit ? "Editar Avaliação" : "Registar Avaliação · AI Lab", form, {
+    subtitle: "Avalia cada categoria de 0 a 10 com base no resultado one-shot.",
+    wide: true,
+  });
+}
+
+export function openLabModelModal({ labState, model = null, onSave, onDelete }) {
+  const { platforms } = labState;
+  const isEdit = Boolean(model);
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const platOpts = platforms
+    .map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}" ${(model?.defaultPlatform || platforms[0]?.id) === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`
+    )
+    .join("");
+
+  form.innerHTML = `
+    <div class="form-row-2">
+      <div class="field">
+        <label for="labMdlName">Nome do modelo</label>
+        <input id="labMdlName" name="name" required value="${escapeHtml(model?.name || "")}" placeholder="Ex.: GPT-6.2 Astra, Neon..." />
+      </div>
+      <div class="field">
+        <label for="labMdlProvider">Fornecedor</label>
+        <input id="labMdlProvider" name="provider" value="${escapeHtml(model?.provider || "Google")}" placeholder="Google, Anthropic, OpenAI..." />
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="field">
+        <label for="labMdlPlan">Plano / Versão (opcional)</label>
+        <input id="labMdlPlan" name="plan" value="${escapeHtml(model?.plan || "")}" placeholder="Ex.: Max Plan, Free Plan, Gemini 4" />
+      </div>
+      <div class="field">
+        <label for="labMdlPlat">Plataforma habitual</label>
+        <select id="labMdlPlat" name="defaultPlatform">${platOpts}</select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="labMdlColor">Cor no gráfico Radar e Rankings</label>
+      <input id="labMdlColor" name="color" type="color" value="${escapeHtml(model?.color || "#38bdf8")}" style="height:40px;padding:4px" />
+    </div>
+    <div class="form-actions">
+      ${
+        isEdit
+          ? '<button type="button" class="btn btn-danger-ghost btn-sm" id="labDelModelBtn" style="margin-right:auto">Apagar Modelo</button>'
+          : ""
+      }
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Modelo" : "Adicionar Modelo"}</button>
+    </div>
+  `;
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+
+  const delBtn = form.querySelector("#labDelModelBtn");
+  if (delBtn && onDelete) {
+    delBtn.addEventListener("click", () => {
+      if (delBtn.dataset.confirming === "1") {
+        onDelete(model.id);
+        closeEditorModal();
+        showToast(`Modelo "${model.name}" removido.`);
+        return;
+      }
+      delBtn.dataset.confirming = "1";
+      delBtn.textContent = "Confirmar remoção?";
+      setTimeout(() => {
+        if (delBtn.isConnected) {
+          delBtn.dataset.confirming = "0";
+          delBtn.textContent = "Apagar Modelo";
+        }
+      }, 2800);
+    });
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    try {
+      onSave({
+        id: model?.id,
+        name: String(fd.get("name") || "").trim(),
+        provider: String(fd.get("provider") || "Outro").trim(),
+        plan: String(fd.get("plan") || "").trim(),
+        defaultPlatform: String(fd.get("defaultPlatform") || "gemini-web"),
+        color: String(fd.get("color") || "#38bdf8"),
+      });
+      closeEditorModal();
+      showToast(isEdit ? "Modelo atualizado." : "Modelo adicionado ao AI Lab.");
+    } catch (err) {
+      showToast(err.message || "Dados do modelo inválidos.", "error");
+    }
+  });
+
+  openEditorModal(isEdit ? `Editar Modelo: ${model.name}` : "Novo Modelo · AI Lab", form);
+}

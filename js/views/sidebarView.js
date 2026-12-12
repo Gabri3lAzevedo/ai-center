@@ -118,6 +118,11 @@ export function syncVersionBadge(version) {
   if (chip.textContent !== shortVer) chip.textContent = shortVer;
 }
 
+export function syncLabNavBadge(runsCount) {
+  const badge = document.getElementById("countAiLab");
+  if (badge) badge.textContent = String(runsCount);
+}
+
 export function syncBlueprintNavBadge(activeModuleCount) {
   const badge = document.getElementById("countBlueprint");
   if (badge) badge.textContent = String(activeModuleCount);

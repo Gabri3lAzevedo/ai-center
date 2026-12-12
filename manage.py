@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.3)
+AI Center — Utilitário CLI Local (manage.py v3.4)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -425,6 +425,31 @@ def cmd_validate(_args: argparse.Namespace) -> None:
             print(f"[ERRO] Falha ao validar data/blueprint.json: {exc}")
             sys.exit(1)
 
+    lab_path = ROOT_DIR / "data" / "ailab.json"
+    if lab_path.exists():
+        try:
+            lab_data = json.loads(lab_path.read_text(encoding="utf-8"))
+            if not isinstance(lab_data, dict) or not isinstance(lab_data.get("challenges"), list) or not isinstance(lab_data.get("models"), list):
+                print("[ERRO] Estrutura inválida em data/ailab.json.")
+                sys.exit(1)
+            missing_att = []
+            for ch in lab_data["challenges"]:
+                att = ch.get("attachment")
+                if isinstance(att, dict) and att.get("path"):
+                    if not resolve_within_root(str(att["path"])).exists():
+                        missing_att.append(str(att["path"]))
+            if missing_att:
+                print(f"[ERRO] Ficheiros de benchmark em falta: {', '.join(missing_att)}")
+                sys.exit(1)
+            print(
+                f"[OK] ailab.json válido (v{lab_data.get('version', '?')}): "
+                f"{len(lab_data['challenges'])} desafios, {len(lab_data['models'])} modelos, "
+                f"{len(lab_data.get('platforms', []))} plataformas."
+            )
+        except Exception as exc:
+            print(f"[ERRO] Falha ao validar data/ailab.json: {exc}")
+            sys.exit(1)
+
     if missing_logos:
         print(f"[AVISO] Logos ainda não presentes em disco (a usar fallback SVG): {', '.join(missing_logos)}")
 
@@ -744,7 +769,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.3)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.4)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

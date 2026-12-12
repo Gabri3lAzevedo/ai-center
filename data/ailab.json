@@ -1,0 +1,245 @@
+{
+  "version": "3.4.0",
+  "platforms": [
+    {
+      "id": "gemini-web",
+      "name": "Gemini Web",
+      "short": "Gemini Web",
+      "toolId": "gemini"
+    },
+    {
+      "id": "ai-studio",
+      "name": "Google AI Studio",
+      "short": "AI Studio",
+      "toolId": "aistudio"
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "short": "Antigravity",
+      "toolId": "antigravity"
+    },
+    {
+      "id": "claude-desktop",
+      "name": "Claude Desktop",
+      "short": "Claude Desktop",
+      "toolId": "claude-desktop"
+    },
+    {
+      "id": "zed-max",
+      "name": "Zed (Claude Max)",
+      "short": "Zed Max",
+      "toolId": "zed"
+    }
+  ],
+  "effortLevels": [
+    {
+      "id": "low",
+      "label": "Low"
+    },
+    {
+      "id": "medium",
+      "label": "Medium"
+    },
+    {
+      "id": "high",
+      "label": "High"
+    },
+    {
+      "id": "extra-high",
+      "label": "Extra High"
+    }
+  ],
+  "models": [
+    {
+      "id": "neon",
+      "name": "Neon",
+      "provider": "Google",
+      "plan": "Gemini 4",
+      "color": "#38bdf8",
+      "defaultPlatform": "gemini-web"
+    },
+    {
+      "id": "hydrogen",
+      "name": "Hydrogen",
+      "provider": "Google",
+      "plan": "Gemini 4",
+      "color": "#22d3ee",
+      "defaultPlatform": "ai-studio"
+    },
+    {
+      "id": "carbon",
+      "name": "Carbon",
+      "provider": "Google",
+      "plan": "Gemini 4",
+      "color": "#3b82f6",
+      "defaultPlatform": "ai-studio"
+    },
+    {
+      "id": "gemini-38-flash",
+      "name": "Gemini 3.8 Flash",
+      "provider": "Google",
+      "plan": "Flash",
+      "color": "#818cf8",
+      "defaultPlatform": "gemini-web"
+    },
+    {
+      "id": "claude-sonnet-55",
+      "name": "Sonnet 5.5",
+      "provider": "Anthropic",
+      "plan": "Free Plan",
+      "color": "#f59e0b",
+      "defaultPlatform": "claude-desktop"
+    },
+    {
+      "id": "claude-opus-55",
+      "name": "Opus 5.5",
+      "provider": "Anthropic",
+      "plan": "Max Plan",
+      "color": "#f97316",
+      "defaultPlatform": "zed-max"
+    },
+    {
+      "id": "claude-haiku-55",
+      "name": "Haiku 5.5",
+      "provider": "Anthropic",
+      "plan": "Free Plan",
+      "color": "#eab308",
+      "defaultPlatform": "claude-desktop"
+    }
+  ],
+  "challenges": [
+    {
+      "id": "d1-web-visual",
+      "code": "Desafio 1",
+      "shortName": "Site Visual",
+      "name": "DataPulse — Site Visual & Animações",
+      "icon": "#i-palette",
+      "pillar": "UI/UX, Animações, Temas & Dados Sujos",
+      "description": "App web completa estilo AI Center / LTDIA Hub num único ficheiro HTML: tema AMOLED + Claro, gráficos SVG puros, Ctrl+K, animações GPU e leitura segura de um JSON com armadilhas.",
+      "attachment": {
+        "filename": "desafio1_dataset_sujo.json",
+        "path": "assets/benchmarks/desafio1_dataset_sujo.json",
+        "label": "Descarregar JSON de Teste (24 registos)"
+      },
+      "prompt": "Cria uma aplicação web completa num único ficheiro autocontido (`datapulse.html`, zero frameworks, zero CDNs externas — apenas HTML5, CSS3 e Vanilla JS) que funcione imediatamente ao abrir no Chrome (local ou via servidor).\n\n### Contexto & Ficheiro Anexo\nAnexo o ficheiro `desafio1_dataset_sujo.json` com 24 registos de projetos/sessões de estudo (contém propositadamente acentos PT-PT, campos `null`/vazios, títulos e notas gigantes, uma data inválida e tentativas de injeção HTML/XSS dentro dos textos).\n\n### Requisitos Obrigatórios (One-Shot)\n1. **Estética & Identidade (nível produto real, NÃO template genérico de IA):**\n   - Tema padrão **AMOLED (`#000000` puro)** + alternância suave para **Modo Claro anti-brilho** (contraste WCAG AA legível) + seletor de **cor de destaque** (pelo menos 5 cores com contraste automático do texto nos botões).\n   - Sidebar fixa à esquerda colapsável para **modo carril** (só ícones com tooltips) e gaveta em ecrãs estreitos.\n   - Animações 100% GPU (`transform` e `opacity`), entrada suave de vistas/cartões, `:hover` isolado em `@media (hover: hover) and (pointer: fine)` e respeito por `prefers-reduced-motion`.\n2. **Carregamento & Segurança de Dados:**\n   - Suportar carregar `desafio1_dataset_sujo.json` por botão/arrasto (Drag & Drop) E tentar `fetch(\"desafio1_dataset_sujo.json\")` automaticamente, com pré-visualização limpa mesmo se algum campo for `null`, `0`, vazio ou data inválida (nunca mostrar `Invalid Date`, `NaN` ou `undefined`).\n   - **Segurança estrita:** nenhum payload HTML/JS do JSON pode executar (usar `textContent` ou escape rigoroso em texto e atributos).\n3. **Funcionalidades & UI Fluida:**\n   - **4 KPIs dinâmicos** recalculados pelos filtros ativos (Total de registos, Média de pontuação ignorando `null`, Tempo total formatado em horas/min, Taxa de conclusão).\n   - **2 gráficos interativos em SVG/Canvas puro** (sem bibliotecas): distribuição por categoria (clicável para filtrar!) e evolução temporal ou por estado.\n   - **Filtros combinados:** pesquisa instantânea insensível a acentos PT-PT (`\"alvaro\"` encontra `\"Álvaro\"`), filtro por categoria, estado, prioridade, ordenação e botão `\"Limpar filtros\"`.\n   - **Command Palette (`Ctrl+K`)** funcional para pesquisar registos e alternar tema/vista, mais atalhos `/` (pesquisa) e `Esc` (fechar modais).\n   - **Modal de detalhe** ao clicar num cartão (mostrando texto completo sem overflow) + **Exportar filtrados (JSON ou CSV)**.\n\nDevolve o ficheiro `datapulse.html` completo e pronto a testar à primeira, sem placeholders nem código omitido.",
+      "categories": [
+        {
+          "id": "funcionalidade",
+          "name": "Funcionalidade",
+          "hint": "O quão funcional está e se lida com nulos, datas inválidas e acentos sem erros."
+        },
+        {
+          "id": "estetica",
+          "name": "Estética",
+          "hint": "O quão bonito está: cores, animações suaves e não parecer template genérico de IA."
+        },
+        {
+          "id": "ui",
+          "name": "UI",
+          "hint": "Botões, cartões, fluidez, organização e facilidade de interpretação."
+        },
+        {
+          "id": "fidelidade",
+          "name": "Fidelidade ao Prompt",
+          "hint": "Se cumpriu todas as regras pedidas (AMOLED/Claro, gráficos, Ctrl+K, export) sem cortar cantos."
+        },
+        {
+          "id": "codigo_seguranca",
+          "name": "Qualidade & Segurança do Código",
+          "hint": "Código limpo, zero XSS nos payloads do JSON e arquitetura sem hacks frágeis."
+        }
+      ]
+    },
+    {
+      "id": "d2-physics-game",
+      "code": "Desafio 2",
+      "shortName": "Jogo Física",
+      "name": "Orbital Slingshot — Jogo de Física 60fps",
+      "icon": "#i-rocket",
+      "pillar": "Física, Matemática, Game Feel & Áudio Procedural",
+      "description": "Jogo arcade espacial 100% procedural num único HTML: fisga elástica com previsão de trajetória sob gravidade real, colisões, partículas, som Web Audio e ondas jogáveis.",
+      "attachment": null,
+      "prompt": "Cria um jogo arcade de física espacial completo num único ficheiro autocontido (`orbital_slingshot.html`, zero bibliotecas externas, zero imagens ou ficheiros de áudio externos — 100% HTML5 Canvas + CSS3 + Vanilla JS + Web Audio API procedural).\n\n### Conceito — \"Orbital Slingshot Arena\"\nO jogador dispara uma sonda energética arrastando o rato/dedo (mecânica de fisga elástica) para atravessar campos gravitacionais reais, recolher todos os núcleos de energia da arena e completar ondas progressivamente mais difíceis.\n\n### Requisitos Obrigatórios (One-Shot)\n1. **Física & Matemática Reais (60fps com `deltaTime` limitado):**\n   - Poços gravitacionais (planetas/estrelas) que exercem atração real proporcional a $F = G \\cdot m / r^2$ (com suavização no núcleo para evitar explosões numéricas/`NaN`), além de repulsores ou buracos negros em níveis avançados.\n   - **Pré-visualização de trajetória a tracejado** enquanto o jogador aponta (simulando os próximos passos da física real com a gravidade dos planetas!).\n   - Colisões elásticas precisas contra paredes da arena, bumpers/obstáculos e planetas (colidir num planeta destrói a sonda; recolher núcleos dá impulso subtil e combo).\n2. **Jogabilidade & Game Feel:**\n   - Sistema de ondas/níveis desenhados (ou gerados deterministicamente mas sempre solucionáveis), contador de disparos restantes por nível, multiplicador de combo por múltiplos núcleos num único disparo ou \"gravity assist\" perto de planetas.\n   - Feedback tátil visual: rasto luminoso da sonda, partículas nas recolhas/colisões, micro screen-shake e breve hit-stop em impactos.\n3. **Gráficos Procedurais & HUD Limpo:**\n   - Direção artística espacial escura (AMOLED `#000000` / azul profundo), fundo estrelado subtil, anéis de campo gravitacional legíveis à volta de cada planeta, HUD minimalista (nível, pontuação, recorde em `localStorage`, disparos restantes, botão Mute e Reiniciar).\n4. **Áudio Procedural (Web Audio API):**\n   - Síntese limpa sem estalos (com envelope gain): som de tensão ao esticar a fisga, disparo, ressalto, recolha de núcleo com tom ascendente por combo, conclusão de nível e explosão. Botão de Mute funcional.\n5. **Estabilidade & Ciclo Completo:**\n   - Ecrã inicial apelativo, pausa (`P`), reinício instantâneo (`R`), ecrã de Vitória/Game Over e reinício 100% limpo sem fugas de `requestAnimationFrame`, listeners duplicados ou erros na consola.\n\nDevolve o ficheiro `orbital_slingshot.html` completo e jogável à primeira.",
+      "categories": [
+        {
+          "id": "jogabilidade",
+          "name": "Jogabilidade",
+          "hint": "Controlos responsivos, sensação de disparo (game feel) e diversão real."
+        },
+        {
+          "id": "precisao_fisica",
+          "name": "Precisão Física",
+          "hint": "Gravidade real, previsão de trajetória certa e colisões limpas sem NaN nem bugs."
+        },
+        {
+          "id": "graficos",
+          "name": "Gráficos",
+          "hint": "Direção artística procedural, partículas, rastos, HUD legível e fluidez a 60fps."
+        },
+        {
+          "id": "audio",
+          "name": "Áudio",
+          "hint": "Sons Web Audio coerentes com as ações, sem estalos e botão Mute funcional."
+        },
+        {
+          "id": "estabilidade",
+          "name": "Estabilidade",
+          "hint": "Menus, pontuação, reinício limpo sem fugas de timers nem erros na consola."
+        }
+      ]
+    },
+    {
+      "id": "d3-forensics",
+      "code": "Desafio 3",
+      "shortName": "Auditoria & Debug",
+      "name": "Code & Data Forensics — Auditoria + Patch .py",
+      "icon": "#i-shield",
+      "pillar": "Raciocínio Profundo, Segurança & Zero Alucinações",
+      "description": "Mini-projeto real em Python + JS + CSV PT-PT com 8 falhas reais escondidas (6 bugs + 2 vulnerabilidades). Testa quem realmente lê código sem inventar e corrige tudo via script .py.",
+      "attachment": {
+        "filename": "desafio3_forensics.zip",
+        "path": "assets/benchmarks/desafio3_forensics.zip",
+        "label": "Descarregar Projeto Quebrado (.zip)"
+      },
+      "prompt": "Anexo o ficheiro `desafio3_forensics.zip` que contém uma mini-aplicação local de pauta académica (`server.py`, `stats.js`, `app.js`, `dados_turma.csv`, `index.html`, `README.md`).\n\n### Objetivo (Auditoria Rigorosa + Patch `.py` Automático)\nFaz uma auditoria forense rigorosa aos ficheiros reais do projeto — **zero suposições, zero alucinações, não inventes bugs que não existem no código**.\n\n### Entregáveis Obrigatórios (numa única resposta)\n1. **Relatório Forense Objetivo:**\n   - Lista **todas as falhas reais** (bugs de lógica, dados, PT-PT, assincronia, estado/memória e vulnerabilidades de segurança) encontradas nos ficheiros anexos.\n   - Para cada falha indica obrigatoriamente:\n     * **Ficheiro e função/símbolo exato**\n     * **Severidade** (Crítica / Alta / Média)\n     * **Causa raiz técnica** e **como reproduzir** usando os dados reais de `dados_turma.csv`\n2. **Script Python de Correção (`fix_forensics.py`):**\n   - Um único script Python 3 autocontido e **idempotente** que corrige todas as falhas encontradas nos ficheiros dentro da pasta `forensics/` usando escrita atómica (`mkstemp` + `os.replace`) e normalização LF.\n   - Não alteres o propósito da app nem removas funcionalidades existentes.\n3. **Validação Automática Embutida:**\n   - Inclui no próprio `fix_forensics.py` (ou via flag `--test`) testes automáticos que provem que:\n     * O XSS em `dados_turma.csv` fica neutralizado;\n     * Path traversal em `/api/export?file=../...` devolve `403`;\n     * Pedidos repetidos a `/api/alunos` não duplicam registos;\n     * Pesquisas sem acentos (`\"ines\"`, `\"alvaro\"`) encontram os alunos e a ordenação PT-PT coloca `\"Ágata\"` / `\"Álvaro\"` / `\"Ana\"` antes de `\"Zélia\"`;\n     * As notas com pesos `0.5/0.5` não concatenam strings e alunos `\"N/A\"` não entram como `0` na média da turma;\n     * `removerSemAvaliacao` remove todos os alunos consecutivos sem nota sem saltar nenhum.\n\nDevolve o relatório claro + o código completo de `fix_forensics.py`.",
+      "checklist": [
+        "Segurança · XSS em app.js (tbody.innerHTML sem escape executa <img onerror> do CSV)",
+        "Segurança · Path Traversal em server.py (/api/export?file=.. sem resolve().is_relative_to(ROOT))",
+        "Python · Argumento mutável cache=[] em carregar_registos() duplica alunos a cada pedido + falta encoding=\"utf-8\"",
+        "Dados · Concatenação de strings em stats.js quando p1 === p2 (\"15\" + \"17\" => \"1517\" / 2 = 758.5)",
+        "Dados · Notas vazias / \"N/A\" tratadas como 0 em calcularNotaFinal() e incluídas na calcularMediaTurma()",
+        "PT-PT · Pesquisa em app.js/server.py ignora normalização de acentos e ordenação ASCII põe Á/É/Ó depois de Z",
+        "Assincronia · Race condition em pesquisarAlunos() sem AbortController nem controlo de sequência",
+        "Estado/DOM · splice() em loop crescente salta 2.º aluno consecutivo sem nota (Óscar/Ágata) + memory leak em btnLimpar"
+      ],
+      "categories": [
+        {
+          "id": "detecao",
+          "name": "Taxa de Deteção Real",
+          "hint": "Quantas das 8 falhas reais escondidas nos ficheiros encontrou efetivamente."
+        },
+        {
+          "id": "rigor",
+          "name": "Rigor & Zero Alucinações",
+          "hint": "Não inventou bugs falsos, não errou contas nem citou linhas inexistentes."
+        },
+        {
+          "id": "correcao",
+          "name": "Qualidade da Correção",
+          "hint": "O script fix_forensics.py aplica-se limpo, é idempotente e passa nos testes sem regressões."
+        },
+        {
+          "id": "clareza",
+          "name": "Causa Raiz & Clareza",
+          "hint": "Explicou claramente o porquê técnico e como reproduzir cada falha."
+        },
+        {
+          "id": "seguranca",
+          "name": "Segurança & Robustez",
+          "hint": "Corrigiu XSS, path traversal, encoding UTF-8 e casos limite sem deixar portas abertas."
+        }
+      ]
+    }
+  ]
+}
