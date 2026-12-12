@@ -1,5 +1,5 @@
 /**
- * AI Lab — Motor de Benchmarks & Arena (v4.7):
+ * AI Lab — Motor de Benchmarks & Arena (v4.8):
  * - Ligação Híbrida para GitHub Pages & Localhost:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — zero cliques no GitHub Pages!
  *   2. Fallback Nativo Chrome (File System Access API + IndexedDB) — lê/grava Desafios/ sem servidor.
@@ -91,7 +91,7 @@ let recentDownloads = [];
 let scanInFlight = null;
 
 let labState = {
-  version: "4.7.0",
+  version: "4.8.0",
   desafiosDir: DEFAULT_DESAFIOS_DIR,
   platforms: [],
   effortLevels: [],
@@ -190,6 +190,34 @@ function clampScore(v) {
   return Math.max(0, Math.min(10, Math.round(n * 2) / 2));
 }
 
+export function getModelPlatformForEffort(model, effortId = "") {
+  if (!model || typeof model !== "object") return "gemini-web";
+  const override =
+    effortId && model.effortPlatforms && typeof model.effortPlatforms === "object"
+      ? model.effortPlatforms[effortId]
+      : "";
+  return override || model.defaultPlatform || "gemini-web";
+}
+
+export function hasEffortPlatformOverride(model, effortId = "") {
+  if (!model || !effortId || !model.effortPlatforms || typeof model.effortPlatforms !== "object") {
+    return false;
+  }
+  const override = model.effortPlatforms[effortId];
+  return Boolean(override && override !== model.defaultPlatform);
+}
+
+function normalizeEffortPlatforms(rawMap, validPlatformIds, defaultPlatform) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== "object") return out;
+  for (const [effId, platId] of Object.entries(rawMap)) {
+    if (EFFORT_RANK[effId] && validPlatformIds.has(platId) && platId !== defaultPlatform) {
+      out[effId] = platId;
+    }
+  }
+  return out;
+}
+
 function normalizeModel(raw, validPlatformIds) {
   if (!raw || typeof raw !== "object") return null;
   let name = String(raw.name || "").trim();
@@ -202,6 +230,7 @@ function normalizeModel(raw, validPlatformIds) {
   const provider = String(raw.provider || "Outro").trim() || "Outro";
   const defaultPlatform =
     validPlatformIds.has(raw.defaultPlatform) ? raw.defaultPlatform : "gemini-web";
+  const effortPlatforms = normalizeEffortPlatforms(raw.effortPlatforms, validPlatformIds, defaultPlatform);
   const rawLogo = typeof raw.logo === "string" ? raw.logo.trim() : "";
   const logo = rawLogo && isSafeAssetPath(rawLogo) ? rawLogo : inferModelLogo(name, provider);
   return {
@@ -211,6 +240,7 @@ function normalizeModel(raw, validPlatformIds) {
     plan: String(raw.plan || "").trim(),
     color: sanitizeCssColor(raw.color, "#38bdf8"),
     defaultPlatform,
+    effortPlatforms,
     logo,
   };
 }
@@ -358,9 +388,16 @@ function hydrateLab(baseData, saved) {
   const seenModels = new Set();
   const models = [];
 
+  const baseModelsById = new Map((baseData.models || []).map((m) => [m.id, m]));
+
   if (hasSavedModelsArray) {
     for (const m of saved.models) {
-      const clean = normalizeModel(m, platformIds);
+      const baseRef = m && typeof m === "object" ? baseModelsById.get(m.id) : null;
+      const mergedModel =
+        baseRef && m.effortPlatforms === undefined && baseRef.effortPlatforms
+          ? { ...m, effortPlatforms: baseRef.effortPlatforms }
+          : m;
+      const clean = normalizeModel(mergedModel, platformIds);
       if (clean && !seenModels.has(clean.id)) {
         seenModels.add(clean.id);
         models.push(clean);
@@ -404,7 +441,7 @@ function hydrateLab(baseData, saved) {
     .slice(0, 4);
 
   labState = {
-    version: baseData.version || "4.7.0",
+    version: baseData.version || "4.8.0",
     desafiosDir:
       typeof baseData.desafiosDir === "string" && baseData.desafiosDir.trim()
         ? baseData.desafiosDir.trim()

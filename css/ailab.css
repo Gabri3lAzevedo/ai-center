@@ -2665,3 +2665,34 @@ body.lab-stage-open {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+
+
+/* ==================== PLATAFORMA EXCLUSIVA POR EFFORT (v4.8) ==================== */
+.lab-row-plat-btn.is-override {
+  border-color: color-mix(in srgb, #f97316 42%, var(--border-color));
+  background: color-mix(in srgb, #f97316 12%, var(--bg-surface-alt));
+  color: color-mix(in srgb, #f97316 78%, var(--text-primary));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lab-row-plat-btn.is-override:hover {
+    border-color: #f97316;
+    background: color-mix(in srgb, #f97316 20%, var(--bg-surface-alt));
+    color: var(--text-primary);
+  }
+}
+
+.lab-slot-plat-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #f97316 42%, var(--border-color));
+  background: color-mix(in srgb, #f97316 12%, var(--bg-page));
+  color: color-mix(in srgb, #f97316 80%, var(--text-primary));
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

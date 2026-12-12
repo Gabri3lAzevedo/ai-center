@@ -1,5 +1,5 @@
 {
-  "version": "4.7.0",
+  "version": "4.8.0",
   "platforms": [
     {
       "id": "gemini-web",
@@ -58,7 +58,10 @@
       "plan": "Gemini 4",
       "color": "#38bdf8",
       "defaultPlatform": "gemini-web",
-      "logo": "assets/logos/gemini.png"
+      "logo": "assets/logos/gemini.png",
+      "effortPlatforms": {
+        "extra-high": "antigravity"
+      }
     },
     {
       "id": "hydrogen",
@@ -67,7 +70,10 @@
       "plan": "Gemini 4",
       "color": "#22d3ee",
       "defaultPlatform": "ai-studio",
-      "logo": "assets/logos/gemini.png"
+      "logo": "assets/logos/gemini.png",
+      "effortPlatforms": {
+        "extra-high": "antigravity"
+      }
     },
     {
       "id": "carbon",

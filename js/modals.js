@@ -27,6 +27,7 @@ import {
 import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
 import { getPrefs } from "./prefs.js";
 import { renderPrefsContent } from "./views/prefsView.js";
+import { getModelPlatformForEffort, hasEffortPlatformOverride } from "./ailab.js";
 
 const modalCloseTimers = new WeakMap();
 
@@ -912,8 +913,9 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   const initialModelId = run?.modelId || modelId || models[0]?.id || "";
   const initialChallengeId = run?.challengeId || challengeId || challenges[0]?.id || "";
   const initialModel = models.find((m) => m.id === initialModelId);
-  const initialPlatformId = run?.platformId || initialModel?.defaultPlatform || platforms[0]?.id || "gemini-web";
   const initialEffort = run?.effort || effortId || "high";
+  const initialPlatformId =
+    run?.platformId || getModelPlatformForEffort(initialModel, initialEffort) || platforms[0]?.id || "gemini-web";
 
   const form = document.createElement("form");
   form.className = "form-grid";
@@ -962,6 +964,7 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
       <div class="field">
         <label for="labRunPlatform">Onde foi testado</label>
         <select id="labRunPlatform" name="platformId">${platOpts}</select>
+        <span class="field-hint hidden" id="labRunPlatHint"></span>
       </div>
       <div class="field">
         <label for="labRunEffort">Nível de Effort</label>
@@ -1004,6 +1007,8 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   const modelSel = form.querySelector("#labRunModel");
   const chSel = form.querySelector("#labRunChallenge");
   const platSel = form.querySelector("#labRunPlatform");
+  const effortSel = form.querySelector("#labRunEffort");
+  const platHintEl = form.querySelector("#labRunPlatHint");
   const slidersRoot = form.querySelector("#labRunSliders");
   const totalEl = form.querySelector("#labRunLiveScore");
 
@@ -1046,12 +1051,34 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     syncTotal();
   };
 
+  const syncPlatHint = () => {
+    const m = models.find((x) => x.id === modelSel.value);
+    const effId = effortSel.value;
+    if (m && hasEffortPlatformOverride(m, effId)) {
+      const targetPlatId = getModelPlatformForEffort(m, effId);
+      const platName = platforms.find((p) => p.id === targetPlatId)?.name || targetPlatId;
+      const effName = effortLevels.find((e) => e.id === effId)?.label || effId;
+      platHintEl.textContent = `${effName} neste modelo é exclusivo de ${platName}.`;
+      platHintEl.classList.remove("hidden");
+    } else {
+      platHintEl.textContent = "";
+      platHintEl.classList.add("hidden");
+    }
+  };
+
   if (!isEdit) {
-    modelSel.addEventListener("change", () => {
+    const syncSuggestedPlatform = () => {
       const m = models.find((x) => x.id === modelSel.value);
-      if (m?.defaultPlatform) platSel.value = m.defaultPlatform;
-    });
+      if (m) platSel.value = getModelPlatformForEffort(m, effortSel.value);
+      syncPlatHint();
+    };
+    modelSel.addEventListener("change", syncSuggestedPlatform);
+    effortSel.addEventListener("change", syncSuggestedPlatform);
+  } else {
+    modelSel.addEventListener("change", syncPlatHint);
+    effortSel.addEventListener("change", syncPlatHint);
   }
+  syncPlatHint();
   chSel.addEventListener("change", renderSliders);
   renderSliders();
 
@@ -1102,6 +1129,15 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
     )
     .join("");
 
+  const curExtraHighPlat = model?.effortPlatforms?.["extra-high"] || "";
+  const extraHighPlatOpts = [
+    `<option value="" ${!curExtraHighPlat ? "selected" : ""}>Igual à plataforma habitual</option>`,
+    ...platforms.map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}" ${curExtraHighPlat === p.id ? "selected" : ""}>Apenas ${escapeHtml(p.name)}</option>`
+    ),
+  ].join("");
+
   form.innerHTML = `
     <div class="form-row-2">
       <div class="field">
@@ -1123,9 +1159,15 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
         <select id="labMdlPlat" name="defaultPlatform">${platOpts}</select>
       </div>
     </div>
-    <div class="field">
-      <label for="labMdlColor">Cor no gráfico Radar e Rankings</label>
-      <input id="labMdlColor" name="color" type="color" value="${escapeHtml(model?.color || "#38bdf8")}" style="height:40px;padding:4px" />
+    <div class="form-row-2">
+      <div class="field">
+        <label for="labMdlExtraHighPlat">Plataforma para Extra High</label>
+        <select id="labMdlExtraHighPlat" name="extraHighPlatform">${extraHighPlatOpts}</select>
+      </div>
+      <div class="field">
+        <label for="labMdlColor">Cor no gráfico Radar e Rankings</label>
+        <input id="labMdlColor" name="color" type="color" value="${escapeHtml(model?.color || "#38bdf8")}" style="height:40px;padding:4px" />
+      </div>
     </div>
     <div class="form-actions">
       ${
@@ -1164,12 +1206,21 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
     e.preventDefault();
     const fd = new FormData(form);
     try {
+      const defPlat = String(fd.get("defaultPlatform") || "gemini-web");
+      const ehPlat = String(fd.get("extraHighPlatform") || "").trim();
+      const nextEffortPlatforms = { ...(model?.effortPlatforms || {}) };
+      if (ehPlat && ehPlat !== defPlat) {
+        nextEffortPlatforms["extra-high"] = ehPlat;
+      } else {
+        delete nextEffortPlatforms["extra-high"];
+      }
       onSave({
         id: model?.id,
         name: String(fd.get("name") || "").trim(),
         provider: String(fd.get("provider") || "Outro").trim(),
         plan: String(fd.get("plan") || "").trim(),
-        defaultPlatform: String(fd.get("defaultPlatform") || "gemini-web"),
+        defaultPlatform: defPlat,
+        effortPlatforms: nextEffortPlatforms,
         color: String(fd.get("color") || "#38bdf8"),
       });
       closeEditorModal();

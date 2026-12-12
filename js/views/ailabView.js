@@ -1,5 +1,5 @@
 /**
- * Vista "AI Lab" (v4.7 — Arena 1-Click Gerar + Ctrl+V & GitHub Pages Bridge):
+ * Vista "AI Lab" (v4.8 — Arena 1-Click Gerar, Plataformas por Effort & GitHub Pages Bridge):
  * - Funciona diretamente em https://gabri3lazevedo.github.io/ai-center/:
  *   1. Ponte Local Automática (127.0.0.1:8090 via systemd --user) — 0 cliques!
  *   2. Pasta Chrome Nativa (File System Access API + IndexedDB) — 1 clique, sem servidor.
@@ -39,6 +39,8 @@ import {
   formatBytesCompact,
   parseSlotKey,
   releaseLabPreviewUrls,
+  getModelPlatformForEffort,
+  hasEffortPlatformOverride,
 } from "../ailab.js";
 import { openArenaStageModal, openArenaDuelModal, isArenaStageOpen } from "./ailabStage.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
@@ -95,8 +97,8 @@ export function cleanupAiLabView({ revokeBlobs = false } = {}) {
   }
 }
 
-function resolveToolForModel(model, platforms, tools) {
-  const plat = getPlatformMeta(platforms, model?.defaultPlatform);
+function resolveToolForModel(model, platforms, tools, effortId = "") {
+  const plat = getPlatformMeta(platforms, getModelPlatformForEffort(model, effortId));
   const byToolId = plat.toolId ? tools.find((t) => t.id === plat.toolId) : null;
   if (byToolId) return { platform: plat, tool: byToolId };
 
@@ -479,6 +481,19 @@ function renderArenaTab(lab, container) {
           }
 
           const rowPlat = getPlatformMeta(platforms, group.model.defaultPlatform);
+          const overridePillsHtml = !blindMode
+            ? effortLevels
+                .filter((lv) => hasEffortPlatformOverride(group.model, lv.id))
+                .map((lv) => {
+                  const ovPlat = getPlatformMeta(platforms, getModelPlatformForEffort(group.model, lv.id));
+                  const ovShort = ovPlat.short || ovPlat.name;
+                  return `<button type="button" class="lab-row-plat-btn is-override" data-lab-edit-model="${escapeHtml(group.model.id)}" title="${escapeHtml(`${lv.label} está disponível apenas em ${ovPlat.name} (clica para alterar)`)}">
+                            <span>${escapeHtml(lv.label)} → ${escapeHtml(ovShort)}</span>
+                          </button>`;
+                })
+                .join("")
+            : "";
+
           const cardsHtml = group.slots
             .map((s) =>
               renderArenaSlotCard(s, {
@@ -502,10 +517,11 @@ function renderArenaTab(lab, container) {
                   ${vis.plan ? `<span class="lab-plan-badge">${escapeHtml(vis.plan)}</span>` : ""}
                   ${
                     !blindMode
-                      ? `<button type="button" class="lab-row-plat-btn" data-lab-edit-model="${escapeHtml(group.model.id)}" title="Plataforma usada pelo botão Gerar (clica para alterar)">
+                      ? `<button type="button" class="lab-row-plat-btn" data-lab-edit-model="${escapeHtml(group.model.id)}" title="Plataforma habitual usada pelo botão Gerar (clica para alterar)">
                            <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
                            <span>${escapeHtml(rowPlat.short || rowPlat.name)}</span>
-                         </button>`
+                         </button>
+                         ${overridePillsHtml}`
                       : ""
                   }
                   ${effortDeltaHtml}
@@ -547,15 +563,21 @@ function renderArenaTab(lab, container) {
 function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, platforms = [], blindMode = false }) {
   const { slotKey, challenge, model, effort, artifact, d3Result, metrics } = s;
   const isSelectedForDuel = compareSlots.has(slotKey);
+  const slotPlatId = getModelPlatformForEffort(model, effort.id);
+  const slotPlat = getPlatformMeta(platforms, slotPlatId);
+  const slotPlatShort = slotPlat.short || slotPlat.name || "Modelo";
+  const isPlatOverride = hasEffortPlatformOverride(model, effort.id);
+  const slotPlatTagHtml =
+    !blindMode && isPlatOverride
+      ? `<span class="lab-slot-plat-tag" title="${escapeHtml(`${effort.label} neste modelo é exclusivo de ${slotPlat.name}`)}">Só ${escapeHtml(slotPlatShort)}</span>`
+      : "";
 
   if (!artifact) {
     const isAwaiting = pendingGenSlotKey === slotKey;
-    const plat = getPlatformMeta(platforms, model.defaultPlatform);
-    const platShort = plat.short || plat.name || "Modelo";
-    const genLabel = blindMode ? "Gerar Build" : `Gerar · ${platShort}`;
+    const genLabel = blindMode ? "Gerar Build" : `Gerar · ${slotPlatShort}`;
     const genTitle = blindMode
       ? `Copiar prompt do ${challenge.code} e abrir plataforma deste candidato (${effort.label})`
-      : `Copiar prompt do ${challenge.code} e abrir ${plat.name} (Effort: ${effort.label})`;
+      : `Copiar prompt do ${challenge.code} e abrir ${slotPlat.name} (Effort: ${effort.label}${isPlatOverride ? ` · apenas em ${slotPlat.name}` : ""})`;
     const att = challenge.attachment;
     const attShort = att?.filename?.endsWith(".zip") ? "ZIP" : "JSON";
     const dlHint = conn.canImportDownloads
@@ -579,6 +601,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
           <div class="lab-arena-card-meta">
             ${renderEffortBars(effort.id)}
             <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
+            ${slotPlatTagHtml}
           </div>
           <div class="lab-slot-head-status">${headerRightHtml}</div>
         </div>
@@ -716,6 +739,7 @@ function renderArenaSlotCard(s, { vis, isD3, compareSlots, conn, matchingDl, pla
           ${renderEffortBars(effort.id)}
           <span class="lab-arena-eff-name">${escapeHtml(effort.label)}</span>
           <span class="lab-arena-stack-tag">${isD3 ? "Python 3" : "HTML/CSS/JS"}</span>
+          ${slotPlatTagHtml}
         </div>
         <div class="lab-arena-card-status">
           ${
@@ -2083,7 +2107,7 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         card.querySelector("[data-arena-paste]")?.classList.toggle("is-awaiting-cta", isTarget);
       });
 
-      const { platform, tool } = resolveToolForModel(mdl, st.platforms, tools);
+      const { platform, tool } = resolveToolForModel(mdl, st.platforms, tools, effortId);
       if (handlers.onGenerateSlot) {
         await handlers.onGenerateSlot({ challenge: ch, model: mdl, effort: eff, platform, tool });
       } else if (handlers.onCopyAndOpen) {

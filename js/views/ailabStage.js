@@ -1,5 +1,5 @@
 /**
- * AI Lab Stage (v4.6):
+ * AI Lab Stage (v4.8):
  * - Palco Interativo Fullscreen ("Testar & Avaliar") com saída animada (.is-closing),
  *   navegação direta "‹ Anterior / Seguinte ›" (Alt+← / Alt+→) preservando Modo Cego, gaveta e viewport,
  *   focus trap + restauro de foco, evento "ailab:stage-closed" para suspender re-render da Arena em background,
@@ -24,6 +24,7 @@ import {
   resolveArtifactPreviewUrl,
   resolveArtifactRawText,
   getArtifactExternalUrl,
+  getModelPlatformForEffort,
 } from "../ailab.js";
 import { installFocusTrap, releaseFocusTrap } from "../modals.js";
 import { escapeHtml, sanitizeCssColor } from "../utils.js";
@@ -136,7 +137,7 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
   const blindMap = getBlindDisplayMap();
   const blindMode = lab.ui.blindMode;
 
-  const initialPlatform = existingRun?.platformId || model.defaultPlatform || lab.platforms[0]?.id || "gemini-web";
+  const initialPlatform = existingRun?.platformId || getModelPlatformForEffort(model, effortId) || lab.platforms[0]?.id || "gemini-web";
   const platOpts = lab.platforms
     .map(
       (p) =>
