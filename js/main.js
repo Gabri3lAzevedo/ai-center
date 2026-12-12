@@ -87,6 +87,7 @@ import {
 import { renderWorkspacesView } from "./views/workspacesView.js";
 import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
 import { renderBlueprintView } from "./views/blueprintView.js";
+import { SETTINGS_CATEGORIES } from "./views/prefsView.js";
 import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
 import { isArenaStageOpen, closeArenaStage } from "./views/ailabStage.js";
 import {
@@ -409,6 +410,23 @@ function triggerExportFullBackup() {
 
 function triggerImport() {
   document.getElementById("importFileInput").click();
+}
+
+function openSettingsDialog(initialCategory = null) {
+  setMobileSidebar(false);
+  const labSnap = getLabState();
+  openPrefsModal({
+    initialCategory,
+    labStats: {
+      models: (labSnap.models || []).length,
+      runs: (labSnap.runs || []).length,
+    },
+    onExport: triggerExport,
+    onImport: triggerImport,
+    onResetCatalog: triggerResetCatalog,
+    onExportFullBackup: triggerExportFullBackup,
+    onImportFullBackup: triggerImport,
+  });
 }
 
 function resetTransientFilters() {
@@ -954,6 +972,19 @@ function buildPaletteItems(query) {
     }
   }
 
+  for (const cat of SETTINGS_CATEGORIES) {
+    const title = `Definições: ${cat.label}`;
+    const hay = `definicoes preferencias configuracoes settings ${cat.label} ${cat.search || ""}`.toLowerCase();
+    if (q && (title.toLowerCase().includes(q) || hay.includes(q))) {
+      bpItems.push({
+        type: "Definições",
+        title,
+        subtitle: "Abrir diretamente esta secção nas Definições (Ctrl+,)",
+        run: () => openSettingsDialog(cat.id),
+      });
+    }
+  }
+
   if (!q) {
     return [
       ...toolItems.slice(0, 5),
@@ -1086,21 +1117,7 @@ function wireEvents() {
 
   document.getElementById("themeToggleBtn").addEventListener("click", () => toggleDarkLight());
 
-  document.getElementById("openPrefsBtn").addEventListener("click", () => {
-    setMobileSidebar(false);
-    const labSnap = getLabState();
-    openPrefsModal({
-      labStats: {
-        models: (labSnap.models || []).length,
-        runs: (labSnap.runs || []).length,
-      },
-      onExport: triggerExport,
-      onImport: triggerImport,
-      onResetCatalog: triggerResetCatalog,
-      onExportFullBackup: triggerExportFullBackup,
-      onImportFullBackup: triggerImport,
-    });
-  });
+  document.getElementById("openPrefsBtn").addEventListener("click", () => openSettingsDialog(null));
 
   const debouncedSearchRender = debounce(() => {
     saveNavState();
@@ -1123,6 +1140,13 @@ function wireEvents() {
   });
 
   document.addEventListener("keydown", (e) => {
+    if (e.key === "," && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      if (isArenaStageOpen()) return;
+      closeCmdPalette();
+      openSettingsDialog(null);
+      return;
+    }
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (isAnyModalOpen() || isArenaStageOpen()) return;
     const tag = e.target?.tagName;
@@ -1199,6 +1223,8 @@ function wireEvents() {
           filename: file.name,
           backup: rawParsed,
           catalogSummary,
+          catalogDiscarded: previewCat?.discarded || null,
+          desktopProtocols: previewCat?.desktopProtocols || [],
           onApply: (chosen) => {
             const restored = [];
             if (chosen.catalog && previewCat) {
@@ -1377,6 +1403,13 @@ async function bootstrap() {
     }
     if (changedKeys.has("showDescriptions") || changedKeys.has("showTags")) {
       renderContentOnly();
+    }
+    if (
+      changedKeys.has("showSidebarLab") &&
+      prefs.showSidebarLab === false &&
+      (currentView === "blueprint" || currentView === "ailab")
+    ) {
+      setCurrentView("all", { animate: false });
     }
   });
 

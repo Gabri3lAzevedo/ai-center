@@ -10,6 +10,8 @@ import {
   deleteWorkspace,
   upsertPrompt,
   deletePrompt,
+  exportCatalogJson,
+  commitImportedCatalog,
 } from "./state.js";
 
 import {
@@ -34,7 +36,7 @@ const TOAST_ICONS = {
   error: "#i-alert-circle",
 };
 
-export function showToast(message, type = "info") {
+export function showToast(message, type = "info", { actionLabel = "", onAction = null, durationMs = null } = {}) {
   const stack = document.getElementById("toastStack");
   if (!stack) return;
   const normalizedType = TOAST_ICONS[type] ? type : "info";
@@ -51,6 +53,14 @@ export function showToast(message, type = "info") {
   msgSpan.className = "toast-msg";
   msgSpan.textContent = String(message || "");
 
+  let actionBtn = null;
+  if (actionLabel && typeof onAction === "function") {
+    actionBtn = document.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = "toast-action-btn";
+    actionBtn.textContent = actionLabel;
+  }
+
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "toast-close";
@@ -59,13 +69,20 @@ export function showToast(message, type = "info") {
 
   el.appendChild(iconWrap);
   el.appendChild(msgSpan);
+  if (actionBtn) el.appendChild(actionBtn);
   el.appendChild(closeBtn);
   stack.appendChild(el);
 
   let dismissed = false;
   const durPref = getPrefs().toastDuration || "normal";
   const baseMs = durPref === "short" ? 2200 : durPref === "long" ? 5500 : 3400;
-  let remainingMs = normalizedType === "info" ? baseMs : Math.round(baseMs * 1.35);
+  const defaultMs = normalizedType === "info" ? baseMs : Math.round(baseMs * 1.35);
+  let remainingMs =
+    Number.isFinite(Number(durationMs)) && Number(durationMs) > 0
+      ? Number(durationMs)
+      : actionBtn
+        ? Math.max(5200, defaultMs)
+        : defaultMs;
   let timerStart = Date.now();
   let hideTimer = null;
 
@@ -92,6 +109,17 @@ export function showToast(message, type = "info") {
     }
   });
   el.addEventListener("mouseleave", () => schedule(remainingMs));
+  if (actionBtn) {
+    actionBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      dismiss();
+      try {
+        onAction();
+      } catch (err) {
+        console.warn("[AI Center] Erro na ação do toast:", err);
+      }
+    });
+  }
   closeBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     dismiss();
@@ -175,8 +203,13 @@ export function showModalBackdrop(modalEl) {
     clearTimeout(prevTimer);
     modalCloseTimers.delete(modalEl);
   }
+  const existingMeta = focusTrapMeta.get(modalEl);
+  const preservedPrev =
+    !modalEl.classList.contains("hidden") && existingMeta?.prev?.isConnected
+      ? existingMeta.prev
+      : null;
   modalEl.classList.remove("hidden", "is-closing");
-  installFocusTrap(modalEl);
+  installFocusTrap(modalEl, { previousFocus: preservedPrev });
 }
 
 export function hideModalBackdrop(modalEl, durationMs = 170) {
@@ -234,6 +267,7 @@ export function closeEditorModal() {
 }
 
 export function openPrefsModal({
+  initialCategory = null,
   labStats = { models: 0, runs: 0 },
   onExport,
   onImport,
@@ -243,12 +277,10 @@ export function openPrefsModal({
 }) {
   const { tools, workspaces, prompts } = getState();
   const wrap = document.createElement("div");
-  wrap.style.width = "100%";
-  wrap.style.height = "100%";
-  wrap.style.display = "flex";
-  wrap.style.minHeight = "0";
+  wrap.className = "settings-modal-host";
 
   renderPrefsContent(wrap, {
+    initialCategory,
     stats: {
       tools: tools.length,
       workspaces: workspaces.length,
@@ -269,7 +301,14 @@ export function openPrefsModal({
   });
 }
 
-export function openFullBackupImportModal({ filename, backup, catalogSummary = "", onApply }) {
+export function openFullBackupImportModal({
+  filename,
+  backup,
+  catalogSummary = "",
+  catalogDiscarded = null,
+  desktopProtocols = [],
+  onApply,
+}) {
   const form = document.createElement("form");
   form.className = "form-grid";
 
@@ -294,10 +333,30 @@ export function openFullBackupImportModal({ filename, backup, catalogSummary = "
     ? Object.keys(backup.blueprint.customBlocks).length
     : 0;
 
+  const warnLines = [];
+  if (catalogDiscarded && catalogDiscarded.total > 0) {
+    warnLines.push(
+      `<div><strong>Registos descartados:</strong> ${catalogDiscarded.total} item(s) inválido(s) ou duplicado(s) no catálogo serão ignorados (${catalogDiscarded.tools} ferr., ${catalogDiscarded.workspaces} ws., ${catalogDiscarded.prompts} prompts).</div>`
+    );
+  }
+  if (Array.isArray(desktopProtocols) && desktopProtocols.length > 0) {
+    const protHtml = desktopProtocols
+      .map((d) => `${escapeHtml(d.name)} (<code>${escapeHtml(d.protocolUrl)}</code>)`)
+      .join(", ");
+    warnLines.push(
+      `<div><strong>Protocolos locais incluídos:</strong> ${protHtml}</div>`
+    );
+  }
+  const warningsHtml = warnLines.length
+    ? `<div class="backup-warn-box" role="alert">${warnLines.join("")}</div>`
+    : "";
+
   form.innerHTML = `
     <div class="field-hint">
       Ficheiro: <strong>${escapeHtml(filename)}</strong> · Versão ${escapeHtml(backup.version || "?")} · Exportado em ${escapeHtml(exportedAt)}
     </div>
+
+    ${warningsHtml}
 
     <div class="backup-checklist">
       <label class="backup-check-row${hasCatalog ? "" : " is-disabled"}">
@@ -738,24 +797,53 @@ export function openWindowHelpModal() {
   openEditorModal("Modo Multi-Janela, Atalhos & Apps Locais", wrap);
 }
 
+function buildUndoToastOptions(prevCatalog, restoreMessage) {
+  return {
+    actionLabel: "Desfazer",
+    durationMs: 5200,
+    onAction: () => {
+      commitImportedCatalog(prevCatalog);
+      showToast(restoreMessage);
+    },
+  };
+}
+
 export function confirmDeleteTool(tool) {
-  if (getPrefs().confirmDeletes !== false && !confirm(`Remover "${tool.name}" do catálogo?`)) return false;
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  if (needsConfirm && !confirm(`Remover "${tool.name}" do catálogo?`)) return false;
+  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
   deleteTool(tool.id);
-  showToast(`"${tool.name}" removida.`);
+  showToast(
+    `"${tool.name}" removida.`,
+    "info",
+    prevCatalog ? buildUndoToastOptions(prevCatalog, `"${tool.name}" restaurada.`) : {}
+  );
   return true;
 }
 
 export function confirmDeleteWorkspace(ws) {
-  if (getPrefs().confirmDeletes !== false && !confirm(`Remover o workspace "${ws.name}"?`)) return false;
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  if (needsConfirm && !confirm(`Remover o workspace "${ws.name}"?`)) return false;
+  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
   deleteWorkspace(ws.id);
-  showToast(`Workspace "${ws.name}" removido.`);
+  showToast(
+    `Workspace "${ws.name}" removido.`,
+    "info",
+    prevCatalog ? buildUndoToastOptions(prevCatalog, `Workspace "${ws.name}" restaurado.`) : {}
+  );
   return true;
 }
 
 export function confirmDeletePrompt(prompt) {
-  if (getPrefs().confirmDeletes !== false && !confirm(`Remover o prompt "${prompt.title}"?`)) return false;
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  if (needsConfirm && !confirm(`Remover o prompt "${prompt.title}"?`)) return false;
+  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
   deletePrompt(prompt.id);
-  showToast(`Prompt "${prompt.title}" removido.`);
+  showToast(
+    `Prompt "${prompt.title}" removido.`,
+    "info",
+    prevCatalog ? buildUndoToastOptions(prevCatalog, `Prompt "${prompt.title}" restaurado.`) : {}
+  );
   return true;
 }
 

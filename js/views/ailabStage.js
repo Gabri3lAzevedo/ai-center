@@ -1,5 +1,5 @@
 /**
- * AI Lab Stage (v4.4):
+ * AI Lab Stage (v4.6):
  * - Palco Interativo Fullscreen ("Testar & Avaliar") com saída animada (.is-closing),
  *   navegação direta "‹ Anterior / Seguinte ›" (Alt+← / Alt+→) preservando Modo Cego, gaveta e viewport,
  *   focus trap + restauro de foco, evento "ailab:stage-closed" para suspender re-render da Arena em background,
@@ -385,10 +385,19 @@ export function openArenaStageModal({
   let viewport = preserveState?.viewport || "desktop";
   let drawerOpen = preserveState?.drawerOpen !== undefined ? preserveState.drawerOpen : true;
 
-  const populatedSlots = buildArenaSessions(challengeId).filter((s) => s.artifact?.exists);
-  const currentIdx = populatedSlots.findIndex(
+  let populatedSlots = buildArenaSessions(challengeId, {
+    providerFilter: lab.ui.arenaProviderFilter,
+    effortFilter: lab.ui.arenaEffortFilter,
+  }).filter((s) => s.artifact?.exists);
+  let currentIdx = populatedSlots.findIndex(
     (s) => s.model.id === modelId && s.effort.id === effortId
   );
+  if (currentIdx < 0) {
+    populatedSlots = buildArenaSessions(challengeId).filter((s) => s.artifact?.exists);
+    currentIdx = populatedSlots.findIndex(
+      (s) => s.model.id === modelId && s.effort.id === effortId
+    );
+  }
   const hasMultipleSlots = populatedSlots.length > 1 && currentIdx >= 0;
 
   const effLabel = getEffortLabel(lab.effortLevels, effortId);

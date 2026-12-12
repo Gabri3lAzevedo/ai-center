@@ -1,5 +1,5 @@
 /**
- * AI Center v4.5 · Gestão de Preferências, 9 Temas & Sincronização entre Separadores
+ * AI Center v4.6 · Gestão de Preferências, 9 Temas & Sincronização entre Separadores
  * Preserva integralmente a chave "ai_center_prefs_v21" e os valores existentes.
  */
 
@@ -325,7 +325,15 @@ export function applyPrefs(prefs = currentPrefs) {
   }
 }
 
-export function updatePrefs(patch = {}) {
+export function persistCurrentPrefs(changedKeys = null) {
+  const ok = savePrefs(currentPrefs);
+  if (changedKeys && changedKeys.size > 0) {
+    notify(changedKeys);
+  }
+  return ok;
+}
+
+export function updatePrefs(patch = {}, { persist = true } = {}) {
   const prev = currentPrefs;
   const merged = { ...prev, ...patch };
   if (patch.theme && THEME_MAP.has(patch.theme)) {
@@ -340,9 +348,11 @@ export function updatePrefs(patch = {}) {
   }
   currentPrefs = next;
   applyPrefs(currentPrefs);
-  savePrefs(currentPrefs);
-  if (changedKeys.size > 0) {
-    notify(changedKeys);
+  if (persist) {
+    savePrefs(currentPrefs);
+    if (changedKeys.size > 0) {
+      notify(changedKeys);
+    }
   }
   return getPrefs();
 }

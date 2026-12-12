@@ -1,9 +1,9 @@
 /**
- * Vista "Definições" (v4.5):
- * - Layout de 2 colunas com dimensões fixas (barra lateral de categorias à esquerda + painel fixo à direita),
- *   garantindo que nenhum botão ou separador muda de sítio ao alternar categorias.
- * - 6 secções organizadas (Temas & Cores, Aparência & Grelha, Funcionalidades, Lançador & Navegação,
- *   Atalhos, Dados & Backup) com novos controlos úteis e diretos.
+ * Vista "Definições" (v4.6):
+ * - Layout de 2 colunas com dimensões fixas (barra lateral de categorias à esquerda + painel fixo à direita).
+ * - Atualizações in-place no DOM (zero perda de foco por teclado ao clicar em opções) e debounce de 180ms
+ *   na gravação em localStorage do slider de colunas e color picker (flush imediato em change).
+ * - Exporta SETTINGS_CATEGORIES para navegação direta via Command Palette (Ctrl+K) e atalho Ctrl+,.
  */
 
 import {
@@ -11,9 +11,10 @@ import {
   ACCENT_OPTIONS,
   getPrefs,
   updatePrefs,
+  persistCurrentPrefs,
   resetPrefs,
 } from "../prefs.js";
-import { APP_VERSION, LAYOUT_LABELS, escapeHtml } from "../utils.js";
+import { APP_VERSION, LAYOUT_LABELS, escapeHtml, debounce } from "../utils.js";
 
 let activeCategoryId = "themes";
 
@@ -21,27 +22,27 @@ const NAV_GROUPS = [
   {
     label: "Interface",
     items: [
-      { id: "themes", label: "Temas & Cores", icon: "#i-palette" },
-      { id: "appearance", label: "Aparência & Grelha", icon: "#i-grid" },
-      { id: "features", label: "Funcionalidades", icon: "#i-zap" },
+      { id: "themes", label: "Temas & Cores", icon: "#i-palette", search: "tema escuro claro amoled accent cor cartoes medalhao" },
+      { id: "appearance", label: "Aparência & Grelha", icon: "#i-grid", search: "densidade colunas largura cantos tipografia fonte letra" },
+      { id: "features", label: "Funcionalidades", icon: "#i-zap", search: "descricoes tags hover botoes contadores laboratorio animacoes minimalista" },
     ],
   },
   {
     label: "Comportamento",
     items: [
-      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket" },
-      { id: "shortcuts", label: "Atalhos", icon: "#i-terminal" },
+      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket", search: "pagina inicial janelas separadores layout toasts limpar pesquisa confirmar apagar" },
+      { id: "shortcuts", label: "Atalhos", icon: "#i-terminal", search: "teclado ctrl k virgula barra numeros 1 9 0 alt setas esc" },
     ],
   },
   {
     label: "Sistema",
     items: [
-      { id: "data", label: "Dados & Backup", icon: "#i-shield" },
+      { id: "data", label: "Dados & Backup", icon: "#i-shield", search: "exportar importar backup completo catalog json repor fabrica cache" },
     ],
   },
 ];
 
-const ALL_CATEGORIES = NAV_GROUPS.flatMap((g) => g.items);
+export const SETTINGS_CATEGORIES = NAV_GROUPS.flatMap((g) => g.items);
 
 function estimateLocalStorageKb() {
   try {
@@ -116,6 +117,8 @@ function renderThemesPane(prefs) {
     `
   ).join("");
 
+  const isLightTheme = !prefs.isDark;
+
   return `
     <section class="prefs-section">
       <span class="prefs-title">Tema Visual (9 opções)</span>
@@ -127,14 +130,23 @@ function renderThemesPane(prefs) {
       <div class="accent-pills">
         ${accentPillsHtml}
         <label class="accent-pill accent-pill-custom${prefs.accent === "custom" ? " active" : ""}" title="Escolher cor livre">
-          <input type="color" id="prefCustomAccent" value="${escapeHtml(prefs.customAccent)}" />
+          <input
+            type="color"
+            id="prefCustomAccent"
+            aria-label="Cor de destaque personalizada"
+            value="${escapeHtml(prefs.customAccent)}"
+          />
           <span>Livre</span>
+          <span class="accent-hex-code" id="prefCustomAccentHex">${escapeHtml(String(prefs.customAccent || "#2563eb").toUpperCase())}</span>
         </label>
       </div>
     </section>
 
-    <section class="prefs-section">
-      <span class="prefs-title">Estilo dos Cartões em Modo Escuro</span>
+    <section class="prefs-section${isLightTheme ? " is-inactive-hint" : ""}" id="prefBannerStyleSection">
+      <div class="settings-title-row">
+        <span class="prefs-title">Estilo dos Cartões em Modo Escuro</span>
+        <span class="settings-context-badge${isLightTheme ? "" : " hidden"}" id="prefBannerLightBadge">Só em temas escuros</span>
+      </div>
       <div class="seg-control seg-cols-3" role="group" aria-label="Estilo dos cartões em modo escuro">
         <button type="button" class="seg-btn${prefs.bannerStyle === "soft" ? " active" : ""}" data-pref-set="bannerStyle" data-val="soft">Suave</button>
         <button type="button" class="seg-btn${prefs.bannerStyle === "medallion" ? " active" : ""}" data-pref-set="bannerStyle" data-val="medallion">Medalhão AMOLED</button>
@@ -335,7 +347,7 @@ function renderLauncherPane(prefs) {
           </div>
         </div>
         <div class="settings-row-control">
-          <div class="seg-control" style="min-width:176px">
+          <div class="seg-control settings-seg-md">
             <button type="button" class="seg-btn${prefs.launchMode === "popup" ? " active" : ""}" data-pref-set="launchMode" data-val="popup">Janelas</button>
             <button type="button" class="seg-btn${prefs.launchMode === "tab" ? " active" : ""}" data-pref-set="launchMode" data-val="tab">Separadores</button>
           </div>
@@ -364,7 +376,7 @@ function renderLauncherPane(prefs) {
           </div>
         </div>
         <div class="settings-row-control">
-          <div class="seg-control seg-cols-3" style="min-width:196px">
+          <div class="seg-control seg-cols-3 settings-seg-lg">
             <button type="button" class="seg-btn${prefs.toastDuration === "short" ? " active" : ""}" data-pref-set="toastDuration" data-val="short">Curta</button>
             <button type="button" class="seg-btn${prefs.toastDuration === "normal" ? " active" : ""}" data-pref-set="toastDuration" data-val="normal">Normal</button>
             <button type="button" class="seg-btn${prefs.toastDuration === "long" ? " active" : ""}" data-pref-set="toastDuration" data-val="long">Longa</button>
@@ -383,7 +395,7 @@ function renderLauncherPane(prefs) {
       ${renderSwitchRow({
         icon: "#i-trash",
         title: "Pedir confirmação ao apagar",
-        desc: "Mostra um aviso antes de remover ferramentas, workspaces ou prompts do catálogo.",
+        desc: "Desligado apaga de imediato mas mostra um botão \"Desfazer\" durante 5 segundos na notificação.",
         prefKey: "confirmDeletes",
         checked: prefs.confirmDeletes,
       })}
@@ -409,6 +421,10 @@ function renderShortcutsPane(prefs) {
         <div class="settings-shortcut-item">
           <span>Abrir pesquisa rápida e comandos (Command Palette)</span>
           <span class="settings-shortcut-keys"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </div>
+        <div class="settings-shortcut-item">
+          <span>Abrir janela de Definições</span>
+          <span class="settings-shortcut-keys"><kbd>Ctrl</kbd><kbd>,</kbd></span>
         </div>
         <div class="settings-shortcut-item">
           <span>Focar barra de filtro da vista atual</span>
@@ -520,6 +536,7 @@ function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImpo
 export function renderPrefsContent(
   container,
   {
+    initialCategory = null,
     stats = { tools: 0, workspaces: 0, prompts: 0 },
     labStats = { models: 0, runs: 0 },
     onExport,
@@ -531,6 +548,10 @@ export function renderPrefsContent(
     onToast,
   }
 ) {
+  if (initialCategory && SETTINGS_CATEGORIES.some((c) => c.id === initialCategory)) {
+    activeCategoryId = initialCategory;
+  }
+
   const navGroupsHtml = NAV_GROUPS.map(
     (grp) => `
       <div class="settings-nav-group">
@@ -579,14 +600,78 @@ export function renderPrefsContent(
   const bodyEl = container.querySelector("#settingsPaneBody");
   const navBtns = container.querySelectorAll("[data-settings-cat]");
 
+  const debouncedPersist = debounce(() => persistCurrentPrefs(), 180);
+
   container.querySelector("#settingsCloseBtn")?.addEventListener("click", () => {
+    debouncedPersist.cancel();
+    persistCurrentPrefs();
     if (onClose) onClose();
   });
+
+  // Sincronização cirúrgica no DOM sem destruir o foco do teclado
+  const syncActivePaneDom = () => {
+    const prefs = getPrefs();
+
+    bodyEl.querySelectorAll("[data-pref-theme]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.prefTheme === prefs.theme);
+    });
+
+    bodyEl.querySelectorAll("[data-pref-accent]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.prefAccent === prefs.accent);
+    });
+    const customAccentPill = bodyEl.querySelector(".accent-pill-custom");
+    if (customAccentPill) {
+      customAccentPill.classList.toggle("active", prefs.accent === "custom");
+    }
+    const hexSpan = bodyEl.querySelector("#prefCustomAccentHex");
+    if (hexSpan) {
+      hexSpan.textContent = String(prefs.customAccent || "#2563eb").toUpperCase();
+    }
+
+    const bannerSection = bodyEl.querySelector("#prefBannerStyleSection");
+    if (bannerSection) {
+      bannerSection.classList.toggle("is-inactive-hint", !prefs.isDark);
+    }
+    const bannerBadge = bodyEl.querySelector("#prefBannerLightBadge");
+    if (bannerBadge) {
+      bannerBadge.classList.toggle("hidden", Boolean(prefs.isDark));
+    }
+
+    bodyEl.querySelectorAll("[data-pref-set]").forEach((b) => {
+      b.classList.toggle("active", String(prefs[b.dataset.prefSet]) === b.dataset.val);
+    });
+
+    const isAutoCols = !prefs.gridColumns || prefs.gridColumns < 4;
+    const sliderVal = isAutoCols ? 5 : prefs.gridColumns;
+    const pct = ((sliderVal - 4) / 4) * 100;
+    const rangeInp = bodyEl.querySelector("#prefColsRange");
+    if (rangeInp) {
+      rangeInp.value = String(sliderVal);
+      rangeInp.style.setProperty("--range-pct", `${isAutoCols ? 0 : pct}%`);
+    }
+    const colsBadge = bodyEl.querySelector("#prefColsBadge");
+    if (colsBadge) {
+      colsBadge.textContent = isAutoCols ? "Automático" : `${prefs.gridColumns} colunas`;
+    }
+    bodyEl.querySelector("#prefColsCard")?.classList.toggle("is-auto", isAutoCols);
+    bodyEl.querySelectorAll("[data-pref-cols]").forEach((b) => {
+      const target = Number(b.dataset.prefCols);
+      b.classList.toggle("active", target === 0 ? isAutoCols : !isAutoCols && prefs.gridColumns === target);
+    });
+
+    bodyEl.querySelectorAll("[data-pref-toggle]").forEach((inp) => {
+      inp.checked = Boolean(prefs[inp.dataset.prefToggle]);
+    });
+
+    bodyEl.querySelectorAll("[data-pref-select]").forEach((sel) => {
+      sel.value = String(prefs[sel.dataset.prefSelect] ?? "");
+    });
+  };
 
   const renderActivePane = ({ preserveScroll = false } = {}) => {
     const prevScroll = preserveScroll ? bodyEl.scrollTop : 0;
     const prefs = getPrefs();
-    const cat = ALL_CATEGORIES.find((c) => c.id === activeCategoryId) || ALL_CATEGORIES[0];
+    const cat = SETTINGS_CATEGORIES.find((c) => c.id === activeCategoryId) || SETTINGS_CATEGORIES[0];
 
     titleEl.innerHTML = `<svg class="icon"><use href="${cat.icon}"></use></svg><span>${escapeHtml(cat.label)}</span>`;
     navBtns.forEach((btn) => {
@@ -616,7 +701,6 @@ export function renderPrefsContent(
     bodyEl.scrollTop = preserveScroll ? prevScroll : 0;
   };
 
-  // Switch category WITHOUT touching modal dimensions or rebuilding left sidebar
   navBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const nextId = btn.dataset.settingsCat;
@@ -626,33 +710,33 @@ export function renderPrefsContent(
     });
   });
 
-  // Delegated click handlers inside right pane
+  // Delegated click handlers inside right pane (atualização in-place -> foco preservado!)
   bodyEl.addEventListener("click", (e) => {
     const themeBtn = e.target.closest("[data-pref-theme]");
     if (themeBtn) {
       updatePrefs({ theme: themeBtn.dataset.prefTheme });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       return;
     }
 
     const accentBtn = e.target.closest("[data-pref-accent]");
     if (accentBtn) {
       updatePrefs({ accent: accentBtn.dataset.prefAccent });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       return;
     }
 
     const setBtn = e.target.closest("[data-pref-set]");
     if (setBtn) {
       updatePrefs({ [setBtn.dataset.prefSet]: setBtn.dataset.val });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       return;
     }
 
     const colsBtn = e.target.closest("[data-pref-cols]");
     if (colsBtn) {
       updatePrefs({ gridColumns: Number(colsBtn.dataset.prefCols) });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       return;
     }
 
@@ -665,7 +749,7 @@ export function renderPrefsContent(
         showSidebarLab: true,
         reduceMotion: false,
       });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       if (onToast) onToast("Todas as funcionalidades visuais ativadas.");
       return;
     }
@@ -677,7 +761,7 @@ export function renderPrefsContent(
         showHoverActions: true,
         showSidebarBadges: false,
       });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       if (onToast) onToast("Modo Minimalista aplicado.");
       return;
     }
@@ -691,7 +775,7 @@ export function renderPrefsContent(
         showSidebarLab: true,
         reduceMotion: false,
       });
-      renderActivePane({ preserveScroll: true });
+      syncActivePaneDom();
       if (onToast) onToast("Funcionalidades repostas para o padrão.");
       return;
     }
@@ -725,7 +809,7 @@ export function renderPrefsContent(
     if (resetPrefsBtn) {
       if (resetPrefsBtn.dataset.confirming === "1") {
         resetPrefs();
-        renderActivePane({ preserveScroll: true });
+        syncActivePaneDom();
         if (onToast) onToast("Definições repostas para os valores de fábrica.");
         return;
       }
@@ -742,31 +826,30 @@ export function renderPrefsContent(
     }
   });
 
-  // Delegated input/change handlers (color picker, range slider, toggles, selects)
+  // Live preview sem escrita síncrona em localStorage (debounced 180ms + flush no change)
   bodyEl.addEventListener("input", (e) => {
     if (e.target.id === "prefCustomAccent") {
-      updatePrefs({ accent: "custom", customAccent: e.target.value });
-      bodyEl.querySelectorAll("[data-pref-accent]").forEach((b) => b.classList.remove("active"));
-      e.target.closest(".accent-pill-custom")?.classList.add("active");
+      updatePrefs({ accent: "custom", customAccent: e.target.value }, { persist: false });
+      syncActivePaneDom();
+      debouncedPersist();
       return;
     }
 
     if (e.target.id === "prefColsRange") {
       const val = Number(e.target.value);
-      updatePrefs({ gridColumns: val });
-      const pct = ((val - 4) / 4) * 100;
-      e.target.style.setProperty("--range-pct", `${pct}%`);
-      const badge = bodyEl.querySelector("#prefColsBadge");
-      if (badge) badge.textContent = `${val} colunas`;
-      bodyEl.querySelector("#prefColsCard")?.classList.remove("is-auto");
-      bodyEl.querySelector('[data-pref-cols="0"]')?.classList.remove("active");
-      bodyEl.querySelectorAll(".pref-range-tick").forEach((t) => {
-        t.classList.toggle("active", Number(t.dataset.prefCols) === val);
-      });
+      updatePrefs({ gridColumns: val }, { persist: false });
+      syncActivePaneDom();
+      debouncedPersist();
     }
   });
 
   bodyEl.addEventListener("change", (e) => {
+    if (e.target.id === "prefCustomAccent" || e.target.id === "prefColsRange") {
+      debouncedPersist.cancel();
+      persistCurrentPrefs();
+      return;
+    }
+
     const toggleKey = e.target.dataset?.prefToggle;
     if (toggleKey) {
       updatePrefs({ [toggleKey]: e.target.checked });

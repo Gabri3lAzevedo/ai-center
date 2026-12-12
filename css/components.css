@@ -1,15 +1,18 @@
 /* ==========================================================================
-   AI Center v4.5 · Componentes, Animações, Hover Seguro & Responsividade
+   AI Center v4.6 · Componentes, Animações, Hover Seguro & Responsividade
    ========================================================================== */
 
 /* ==================== SIDEBAR CONTROLS ==================== */
 .cmd-trigger {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  height: 34px;
   min-height: 34px;
-  padding: 0.32rem 0.62rem;
+  padding: 0 8px 0 12.5px;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-surface);
@@ -22,7 +25,14 @@
 .cmd-trigger-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.48rem;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cmd-trigger-left .icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
 }
 
 .launch-mode-card {
@@ -3130,7 +3140,15 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
 }
 
 .modal-dialog.modal-settings > .modal-header {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .modal-dialog.modal-settings > .modal-body {
@@ -3564,5 +3582,116 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
 
   .settings-row {
     flex-wrap: wrap;
+  }
+}
+
+
+/* ==================== POLIMENTO v4.6 (TOAST UNDO, BACKUP WARNINGS & SETTINGS HELPERS) ==================== */
+.settings-modal-host {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+
+.settings-seg-md {
+  min-width: 176px;
+}
+
+.settings-seg-lg {
+  min-width: 196px;
+}
+
+.settings-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.settings-context-badge {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.prefs-section.is-inactive-hint .seg-control {
+  opacity: 0.56;
+}
+
+.accent-hex-code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.toast-action-btn {
+  margin-left: 0.25rem;
+  padding: 0.2rem 0.56rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toast-action-btn:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+}
+
+.backup-warn-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--warning-fill) 42%, var(--border-color));
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+  line-height: 1.44;
+}
+
+.backup-warn-box strong {
+  color: var(--warning);
+}
+
+.backup-warn-box code {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  padding: 0.04rem 0.28rem;
+  border-radius: 4px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+@media (max-width: 460px) {
+  .settings-seg-md,
+  .settings-seg-lg {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .settings-row-control {
+    width: 100%;
+  }
+
+  .settings-row-control .control-select {
+    min-width: 0;
+    width: 100%;
   }
 }
