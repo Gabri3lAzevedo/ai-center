@@ -1,5 +1,5 @@
 {
-  "version": "3.4.1",
+  "version": "3.4.2",
   "platforms": [
     {
       "id": "gemini-web",
@@ -147,9 +147,9 @@
           "hint": "Se cumpriu todas as regras pedidas (AMOLED/Claro, gráficos, Ctrl+K, export) sem cortar cantos."
         },
         {
-          "id": "codigo_seguranca",
-          "name": "Qualidade & Segurança do Código",
-          "hint": "Código limpo, zero XSS nos payloads do JSON e arquitetura sem hacks frágeis."
+          "id": "velocidade_entrega",
+          "name": "Velocidade & Entrega",
+          "hint": "Tempo que demorou a realizar a tarefa e forma como entregou (pronto a usar, bem explicado, sem cortes). 10 = tempo perfeito e entrega impecável."
         }
       ]
     },
