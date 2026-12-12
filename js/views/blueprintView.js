@@ -1,19 +1,22 @@
 /**
- * Vista "Project Blueprint" (Default de projetos futuros):
- * Configurador modular à esquerda + Pré-visualização com orçamento de tokens à direita.
+ * Vista "Base de Projetos" (Blueprint v3.3):
+ * - Linguagem simples e direta
+ * - Ícones em todos os modos, perfis, peças e ações
+ * - Dois modos: "Novo Projeto" (do zero) e "Atualizar Projeto" (aplicar peças em projetos antigos)
  */
 
 import {
   getBlueprintState,
   estimateTokens,
   getTokenBudgetMeta,
+  setBlueprintMode,
   selectBlueprintProfile,
   toggleBlueprintModule,
+  applyUpdatePreset,
   updateBlueprintMeta,
   hasCustomBlueprintBlocks,
   resetBlueprintToDefaults,
-  compileKickoffPrompt,
-  compileAgentsMd,
+  compileCurrentOutput,
   compileSingleModulePrompt,
   generateBootstrapPython,
 } from "../blueprint.js";
@@ -31,15 +34,18 @@ export function renderBlueprintView({
 }) {
   const bp = getBlueprintState();
   const sel = bp.selection;
+  const isUpdate = sel.mode === "update";
 
-  titleEl.textContent = "Project Blueprint";
-  subtitleEl.textContent = "Base modular de preferências para novos projetos · otimizada para gastar poucos tokens.";
+  titleEl.textContent = "Base de Projetos";
+  subtitleEl.textContent = isUpdate
+    ? "Escolhe apenas as peças que queres levar para um projeto antigo (ex.: Deadliner)."
+    : "Escolhe o tipo de projeto e as peças que queres para começar rápido sem gastar muitos tokens.";
 
   if (!bp.profiles.length) {
     root.innerHTML = `
       <div class="empty-state">
         <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#i-blueprint"></use></svg></span>
-        <strong class="empty-state-title">Blueprint indisponível</strong>
+        <strong class="empty-state-title">Base de Projetos indisponível</strong>
         <p class="empty-state-desc">Verifica se o ficheiro <code>data/blueprint.json</code> existe no projeto e recarrega.</p>
       </div>
     `;
@@ -54,23 +60,32 @@ export function renderBlueprintView({
       : (tools.find((t) => t.id === "gemini" || t.id === "claude") || candidateTools[0])?.id || "";
 
   const activeProfile = bp.profiles.find((p) => p.id === sel.profileId) || bp.profiles[0];
-  const selectedMods = new Set(sel.moduleIds || []);
-  const coreTokens = estimateTokens(bp.core.content);
+  const activeModIds = new Set(isUpdate ? sel.updateModuleIds || [] : sel.moduleIds || []);
+
+  const toolOptionsHtml = [
+    '<option value="">Só copiar (não abrir ferramenta)</option>',
+    ...candidateTools.map(
+      (t) =>
+        `<option value="${escapeHtml(t.id)}" ${t.id === resolvedToolId ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+    ),
+  ].join("");
 
   const profileCardsHtml = bp.profiles
     .map((prof) => {
       const isSelected = prof.id === activeProfile.id;
-      const tok = estimateTokens(prof.content);
       return `
         <div class="bp-profile-card${isSelected ? " active" : ""}" data-bp-profile="${escapeHtml(prof.id)}" role="button" tabindex="0">
           <div class="bp-profile-top">
             <span class="bp-profile-icon" aria-hidden="true"><svg class="icon"><use href="${escapeHtml(prof.icon || "#i-layers")}"></use></svg></span>
             <strong class="bp-profile-name">${escapeHtml(prof.name)}</strong>
-            <span class="bp-tok-chip">~${tok} tok</span>
+            ${isSelected ? '<span class="bp-selected-dot" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>' : ""}
           </div>
           <p class="bp-profile-desc">${escapeHtml(prof.shortDesc)}</p>
           <div class="bp-profile-foot">
-            <button type="button" class="bp-mini-link" data-bp-edit="${escapeHtml(prof.id)}" title="Editar regras deste perfil">Editar</button>
+            <button type="button" class="bp-mini-link" data-bp-edit="${escapeHtml(prof.id)}" title="Personalizar regras deste tipo">
+              <svg class="icon"><use href="#i-edit"></use></svg>
+              <span>Editar</span>
+            </button>
           </div>
         </div>
       `;
@@ -79,26 +94,26 @@ export function renderBlueprintView({
 
   const modulesListHtml = bp.modules
     .map((mod) => {
-      const checked = selectedMods.has(mod.id);
+      const checked = activeModIds.has(mod.id);
       const tok = estimateTokens(mod.content);
       return `
         <div class="bp-mod-row${checked ? " is-enabled" : ""}" data-bp-mod-row="${escapeHtml(mod.id)}">
           <label class="bp-mod-check">
             <input type="checkbox" data-bp-toggle-mod="${escapeHtml(mod.id)}" ${checked ? "checked" : ""} />
+            <span class="bp-mod-icon" aria-hidden="true">
+              <svg class="icon"><use href="${escapeHtml(mod.icon || "#i-layers")}"></use></svg>
+            </span>
             <span class="bp-mod-copy">
-              <span class="bp-mod-title-row">
-                <strong>${escapeHtml(mod.name)}</strong>
-                ${mod.code ? `<span class="bp-code-tag">${escapeHtml(mod.code)}</span>` : ""}
-              </span>
+              <strong>${escapeHtml(mod.name)}</strong>
               <small>${escapeHtml(mod.shortDesc)}</small>
             </span>
           </label>
           <div class="bp-mod-actions">
-            <span class="bp-tok-chip">~${tok}</span>
-            <button type="button" class="card-icon-btn" data-bp-copy-mod="${escapeHtml(mod.id)}" title="Copiar só este módulo (on-demand)" aria-label="Copiar módulo ${escapeHtml(mod.name)}">
+            <span class="bp-tok-chip" title="Peso aproximado no prompt">~${tok}</span>
+            <button type="button" class="card-icon-btn" data-bp-copy-mod="${escapeHtml(mod.id)}" title="Copiar só esta peça para colar num chat" aria-label="Copiar peça ${escapeHtml(mod.name)}">
               <svg class="icon"><use href="#i-copy"></use></svg>
             </button>
-            <button type="button" class="card-icon-btn" data-bp-edit="${escapeHtml(mod.id)}" title="Editar módulo" aria-label="Editar módulo ${escapeHtml(mod.name)}">
+            <button type="button" class="card-icon-btn" data-bp-edit="${escapeHtml(mod.id)}" title="Editar texto desta peça" aria-label="Editar peça ${escapeHtml(mod.name)}">
               <svg class="icon"><use href="#i-edit"></use></svg>
             </button>
           </div>
@@ -107,69 +122,136 @@ export function renderBlueprintView({
     })
     .join("");
 
-  const toolOptionsHtml = [
-    '<option value="">Apenas copiar (sem abrir ferramenta)</option>',
-    ...candidateTools.map(
-      (t) =>
-        `<option value="${escapeHtml(t.id)}" ${t.id === resolvedToolId ? "selected" : ""}>${escapeHtml(t.name)}</option>`
-    ),
-  ].join("");
+  const presetsHtml = (bp.updatePresets || [])
+    .map((pr) => {
+      const ids = pr.moduleIds || [];
+      const isMatch =
+        ids.length > 0 &&
+        ids.length === activeModIds.size &&
+        ids.every((id) => activeModIds.has(id));
+      return `
+        <button type="button" class="bp-preset-chip${isMatch ? " active" : ""}" data-bp-preset="${escapeHtml(pr.id)}">
+          <svg class="icon"><use href="${escapeHtml(pr.icon || "#i-sparkles")}"></use></svg>
+          <span>${escapeHtml(pr.label)}</span>
+        </button>
+      `;
+    })
+    .join("");
 
-  const wrap = document.createElement("div");
-  wrap.className = "bp-layout";
-  wrap.innerHTML = `
-    <div class="bp-config-col">
+  const resetBtnHtml = hasCustomBlueprintBlocks()
+    ? `<button type="button" class="bp-reset-btn" id="bpResetBtn">
+         <svg class="icon"><use href="#i-refresh"></use></svg>
+         <span>Repor padrão</span>
+       </button>`
+    : "";
+
+  const leftSectionsHtml = isUpdate
+    ? `
       <section class="bp-panel">
         <div class="bp-panel-head">
-          <h2 class="bp-section-title">1. Novo Projeto (Opcional)</h2>
-          <span class="field-hint">Injetado no topo do prompt e no script Bootstrap</span>
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-folder"></use></svg>
+            <span>1. Qual é o projeto?</span>
+          </h2>
+          <span class="field-hint">Opcional · ajuda a IA a adaptar ao projeto certo</span>
         </div>
         <div class="bp-meta-grid">
           <div class="field">
-            <label for="bpProjectName">Nome do projeto</label>
-            <input id="bpProjectName" type="text" value="${escapeHtml(sel.projectName)}" placeholder="Ex.: StudyTracker, Portfolio v2..." autocomplete="off" />
+            <label for="bpUpdateProjectName">Nome do projeto antigo</label>
+            <input id="bpUpdateProjectName" type="text" value="${escapeHtml(sel.updateProjectName)}" placeholder="Ex.: Deadliner, LTDIA Hub..." autocomplete="off" />
           </div>
           <div class="field">
-            <label for="bpTargetTool">Abrir com ferramenta</label>
+            <label for="bpTargetTool">Abrir com</label>
             <select id="bpTargetTool" class="control-select">${toolOptionsHtml}</select>
           </div>
         </div>
         <div class="field">
-          <label for="bpProjectGoal">Objetivo curto (1–2 linhas)</label>
-          <textarea id="bpProjectGoal" rows="2" placeholder="O que faz este projeto e qual o primeiro marco?">${escapeHtml(sel.projectGoal)}</textarea>
+          <label for="bpUpdateNotes">O que já existe ou queres manter? (opcional)</label>
+          <textarea id="bpUpdateNotes" rows="2" placeholder="Ex.: Já tem 7 temas e quero passar para os 9 temas + animações sem mexer no resto...">${escapeHtml(sel.updateNotes)}</textarea>
         </div>
       </section>
 
       <section class="bp-panel">
         <div class="bp-panel-head">
-          <h2 class="bp-section-title">2. Perfil do Projeto</h2>
-          <span class="field-hint">Ajusta persistência e ativa os módulos recomendados</span>
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-sliders"></use></svg>
+            <span>2. O que queres adicionar?</span>
+          </h2>
+          ${resetBtnHtml || '<span class="field-hint">Marca 1 ou mais peças</span>'}
+        </div>
+
+        <div class="bp-presets-bar">
+          ${presetsHtml}
+          <button type="button" class="bp-preset-chip bp-preset-clear" id="bpClearUpdateModsBtn">
+            <svg class="icon"><use href="#i-close"></use></svg>
+            <span>Limpar</span>
+          </button>
+        </div>
+
+        <div class="bp-mods-list">${modulesListHtml}</div>
+      </section>
+    `
+    : `
+      <section class="bp-panel">
+        <div class="bp-panel-head">
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-file-text"></use></svg>
+            <span>1. Sobre o novo projeto</span>
+          </h2>
+          <span class="field-hint">Opcional · preenchido no prompt e no script inicial</span>
+        </div>
+        <div class="bp-meta-grid">
+          <div class="field">
+            <label for="bpProjectName">Nome do projeto</label>
+            <input id="bpProjectName" type="text" value="${escapeHtml(sel.projectName)}" placeholder="Ex.: StudyTracker, Portfolio..." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="bpTargetTool">Abrir com</label>
+            <select id="bpTargetTool" class="control-select">${toolOptionsHtml}</select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bpProjectGoal">O que vai fazer? (1–2 linhas)</label>
+          <textarea id="bpProjectGoal" rows="2" placeholder="Ex.: App para organizar notas, prazos e resumos da faculdade...">${escapeHtml(sel.projectGoal)}</textarea>
+        </div>
+      </section>
+
+      <section class="bp-panel">
+        <div class="bp-panel-head">
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-layers"></use></svg>
+            <span>2. Tipo de projeto</span>
+          </h2>
+          <span class="field-hint">Escolhe as peças recomendadas automaticamente</span>
         </div>
         <div class="bp-profiles-grid">${profileCardsHtml}</div>
       </section>
 
       <section class="bp-panel">
         <div class="bp-panel-head">
-          <h2 class="bp-section-title">3. Núcleo & Módulos</h2>
-          ${
-            hasCustomBlueprintBlocks()
-              ? '<button type="button" class="bp-reset-btn" id="bpResetBtn">Repor padrão</button>'
-              : '<span class="field-hint">Liga só o necessário para poupar tokens</span>'
-          }
+          <h2 class="bp-section-title">
+            <svg class="icon"><use href="#i-sliders"></use></svg>
+            <span>3. Peças a incluir</span>
+          </h2>
+          ${resetBtnHtml || '<span class="field-hint">Desliga o que não precisares</span>'}
         </div>
 
         <div class="bp-core-banner">
-          <div class="bp-core-copy">
-            <div class="bp-mod-title-row">
-              <strong>${escapeHtml(bp.core.name)}</strong>
-              <span class="bp-code-tag">Sempre ativo</span>
-              ${bp.core.code ? `<span class="bp-code-tag">${escapeHtml(bp.core.code)}</span>` : ""}
+          <div class="bp-core-left">
+            <span class="bp-mod-icon is-core" aria-hidden="true">
+              <svg class="icon"><use href="${escapeHtml(bp.core.icon || "#i-cpu")}"></use></svg>
+            </span>
+            <div class="bp-core-copy">
+              <div class="bp-mod-title-row">
+                <strong>${escapeHtml(bp.core.name)}</strong>
+                <span class="bp-code-tag">Sempre ligada</span>
+              </div>
+              <small>${escapeHtml(bp.core.shortDesc)}</small>
             </div>
-            <small>${escapeHtml(bp.core.shortDesc)}</small>
           </div>
           <div class="bp-mod-actions">
-            <span class="bp-tok-chip">~${coreTokens}</span>
-            <button type="button" class="card-icon-btn" data-bp-edit="core" title="Editar Núcleo Universal" aria-label="Editar Núcleo Universal">
+            <span class="bp-tok-chip">~${estimateTokens(bp.core.content)}</span>
+            <button type="button" class="card-icon-btn" data-bp-edit="core" title="Editar Base Obrigatória" aria-label="Editar Base Obrigatória">
               <svg class="icon"><use href="#i-edit"></use></svg>
             </button>
           </div>
@@ -177,46 +259,82 @@ export function renderBlueprintView({
 
         <div class="bp-mods-list">${modulesListHtml}</div>
       </section>
+    `;
+
+  const wrap = document.createElement("div");
+  wrap.className = "bp-shell";
+  wrap.innerHTML = `
+    <div class="bp-mode-bar" role="tablist" aria-label="Modo da Base de Projetos">
+      <button type="button" role="tab" class="bp-mode-btn${!isUpdate ? " active" : ""}" data-bp-mode="new" aria-selected="${!isUpdate}">
+        <span class="bp-mode-icon" aria-hidden="true"><svg class="icon"><use href="#i-rocket"></use></svg></span>
+        <span class="bp-mode-copy">
+          <strong>Novo Projeto</strong>
+          <small>Começar do zero com a tua base pronta</small>
+        </span>
+      </button>
+      <button type="button" role="tab" class="bp-mode-btn${isUpdate ? " active" : ""}" data-bp-mode="update" aria-selected="${isUpdate}">
+        <span class="bp-mode-icon" aria-hidden="true"><svg class="icon"><use href="#i-wrench"></use></svg></span>
+        <span class="bp-mode-copy">
+          <strong>Atualizar Projeto</strong>
+          <small>Levar peças escolhidas para um projeto antigo</small>
+        </span>
+      </button>
     </div>
 
-    <aside class="bp-preview-col">
-      <div class="bp-preview-card">
-        <div class="bp-preview-top">
-          <div class="seg-control bp-preview-tabs" role="tablist" aria-label="Formato de saída">
-            <button type="button" role="tab" class="seg-btn${sel.previewTab === "kickoff" ? " active" : ""}" data-bp-tab="kickoff">Prompt Kickoff</button>
-            <button type="button" role="tab" class="seg-btn${sel.previewTab === "agents" ? " active" : ""}" data-bp-tab="agents">AGENTS.md</button>
+    <div class="bp-layout">
+      <div class="bp-config-col">${leftSectionsHtml}</div>
+
+      <aside class="bp-preview-col">
+        <div class="bp-preview-card">
+          <div class="bp-preview-top">
+            <div class="seg-control bp-preview-tabs" role="tablist" aria-label="O que copiar">
+              <button type="button" role="tab" class="seg-btn${sel.previewTab === "prompt" ? " active" : ""}" data-bp-tab="prompt">
+                <svg class="icon"><use href="${isUpdate ? "#i-wrench" : "#i-sparkles"}"></use></svg>
+                <span>${isUpdate ? "Prompt de Atualização" : "Prompt Inicial"}</span>
+              </button>
+              <button type="button" role="tab" class="seg-btn${sel.previewTab === "rules" ? " active" : ""}" data-bp-tab="rules">
+                <svg class="icon"><use href="#i-book-open"></use></svg>
+                <span>${isUpdate ? "Só as Regras" : "Ficheiro AGENTS.md"}</span>
+              </button>
+            </div>
+            <div class="bp-budget-row">
+              <span class="bp-budget-pill" id="bpBudgetPill"></span>
+              <span class="bp-lines-meta" id="bpLinesMeta"></span>
+            </div>
           </div>
-          <div class="bp-budget-row">
-            <span class="bp-budget-pill" id="bpBudgetPill"></span>
-            <span class="bp-lines-meta" id="bpLinesMeta"></span>
+
+          <pre class="bp-preview-output" id="bpPreviewOutput"></pre>
+
+          <div class="bp-preview-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="bpPrimaryActionBtn"></button>
+            <button type="button" class="btn btn-secondary btn-sm" id="bpCopyOnlyBtn">
+              <svg class="icon"><use href="#i-copy"></use></svg>
+              <span>Copiar</span>
+            </button>
+            ${
+              !isUpdate
+                ? `<button type="button" class="btn btn-outline btn-sm" id="bpDownloadBootstrapBtn" title="Descarrega script Python que cria a pasta, AGENTS.md, PROJECT_STATE.md, 9 temas e manage.py">
+                     <svg class="icon"><use href="#i-download"></use></svg>
+                     <span>Criar Pasta (.py)</span>
+                   </button>`
+                : ""
+            }
           </div>
+
+          <p class="bp-workflow-tip">
+            ${
+              isUpdate
+                ? '<strong>Como usar:</strong> cola este prompt diretamente no chat do projeto antigo (ex.: <em>Deadliner</em>) — a IA aplica só as peças marcadas sem mexer no resto.'
+                : '<strong>Como usar:</strong> corre primeiro <code>Criar Pasta (.py)</code> para gerar os ficheiros base no PC e depois cola o <em>Prompt Inicial</em> no 1.º turno da IA.'
+            }
+          </p>
         </div>
-
-        <pre class="bp-preview-output" id="bpPreviewOutput"></pre>
-
-        <div class="bp-preview-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="bpPrimaryActionBtn"></button>
-          <button type="button" class="btn btn-secondary btn-sm" id="bpCopyOnlyBtn">
-            <svg class="icon"><use href="#i-copy"></use></svg>
-            <span>Copiar</span>
-          </button>
-          <button type="button" class="btn btn-outline btn-sm" id="bpDownloadBootstrapBtn" title="Descarrega script Python que cria pasta, AGENTS.md, PROJECT_STATE.md, tokens.css e manage.py">
-            <svg class="icon"><use href="#i-download"></use></svg>
-            <span>Bootstrap (.py)</span>
-          </button>
-        </div>
-
-        <p class="bp-workflow-tip">
-          <strong>Fluxo económico:</strong> corre o <code>Bootstrap (.py)</code> para largar <code>AGENTS.md</code>, <code>PROJECT_STATE.md</code> e <code>tokens.css</code> no disco e cola o <em>Prompt Kickoff</em> no 1.º turno.
-        </p>
-      </div>
-    </aside>
+      </aside>
+    </div>
   `;
 
   root.appendChild(wrap);
 
-  const nameInput = wrap.querySelector("#bpProjectName");
-  const goalInput = wrap.querySelector("#bpProjectGoal");
   const toolSelect = wrap.querySelector("#bpTargetTool");
   const outputEl = wrap.querySelector("#bpPreviewOutput");
   const budgetPill = wrap.querySelector("#bpBudgetPill");
@@ -225,51 +343,91 @@ export function renderBlueprintView({
   const copyOnlyBtn = wrap.querySelector("#bpCopyOnlyBtn");
   const downloadBtn = wrap.querySelector("#bpDownloadBootstrapBtn");
 
-  const getCurrentCompiled = () => {
-    const curSel = getBlueprintState().selection;
-    return curSel.previewTab === "agents"
-      ? compileAgentsMd(curSel)
-      : compileKickoffPrompt(curSel);
-  };
-
   const syncPreviewUi = () => {
     const curSel = getBlueprintState().selection;
-    const text = getCurrentCompiled();
+    const text = compileCurrentOutput(curSel);
+    const isEmpty = !text.trim();
+
+    if (isEmpty) {
+      outputEl.classList.add("is-empty");
+      outputEl.textContent =
+        'Marca pelo menos uma peça à esquerda (por exemplo "9 Temas & Design System" + "Animações Suaves") para gerar o prompt.';
+      budgetPill.className = "bp-budget-pill is-muted";
+      budgetPill.innerHTML = '<svg class="icon"><use href="#i-sliders"></use></svg><span>Nenhuma peça selecionada</span>';
+      linesMeta.textContent = "0 linhas";
+      primaryBtn.disabled = true;
+      copyOnlyBtn.disabled = true;
+      primaryBtn.innerHTML = '<svg class="icon"><use href="#i-copy"></use></svg><span>Escolhe peças</span>';
+      return;
+    }
+
+    outputEl.classList.remove("is-empty");
+    primaryBtn.disabled = false;
+    copyOnlyBtn.disabled = false;
+
     const tokens = estimateTokens(text);
     const budget = getTokenBudgetMeta(tokens);
     const lines = text.split("\n").length;
 
     outputEl.textContent = text;
     budgetPill.className = `bp-budget-pill is-${budget.level}`;
-    budgetPill.textContent = `~${tokens} tokens · ${budget.label}`;
+    budgetPill.innerHTML = `<svg class="icon"><use href="${budget.icon}"></use></svg><span>${budget.label} (~${tokens} tokens)</span>`;
     linesMeta.textContent = `${lines} linhas`;
 
-    const chosenTool = tools.find((t) => t.id === (toolSelect.value || ""));
-    if (curSel.previewTab === "agents") {
-      primaryBtn.innerHTML = '<svg class="icon"><use href="#i-copy"></use></svg><span>Copiar AGENTS.md</span>';
+    const chosenTool = tools.find((t) => t.id === (toolSelect?.value || ""));
+    if (curSel.previewTab === "rules") {
+      primaryBtn.innerHTML = `<svg class="icon"><use href="#i-copy"></use></svg><span>${curSel.mode === "update" ? "Copiar Regras" : "Copiar AGENTS.md"}</span>`;
     } else if (chosenTool) {
       primaryBtn.innerHTML = `${renderToolMiniLogo(chosenTool, 14, { framed: true })}<span>Copiar + ${escapeHtml(chosenTool.name)}</span><svg class="icon"><use href="#i-arrow-up-right"></use></svg>`;
       bindLogoFallbacks(primaryBtn);
     } else {
-      primaryBtn.innerHTML = '<svg class="icon"><use href="#i-copy"></use></svg><span>Copiar Kickoff</span>';
+      primaryBtn.innerHTML = `<svg class="icon"><use href="#i-copy"></use></svg><span>${curSel.mode === "update" ? "Copiar Atualização" : "Copiar Prompt"}</span>`;
     }
   };
 
-  nameInput.addEventListener("input", () => {
-    updateBlueprintMeta({ projectName: nameInput.value }, { silent: true });
-    syncPreviewUi();
+  // Mode switcher
+  wrap.querySelectorAll("[data-bp-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setBlueprintMode(btn.dataset.bpMode));
   });
 
-  goalInput.addEventListener("input", () => {
-    updateBlueprintMeta({ projectGoal: goalInput.value }, { silent: true });
-    syncPreviewUi();
-  });
+  // Live text inputs (no DOM re-render while typing)
+  const nameInput = wrap.querySelector("#bpProjectName");
+  const goalInput = wrap.querySelector("#bpProjectGoal");
+  const updNameInput = wrap.querySelector("#bpUpdateProjectName");
+  const updNotesInput = wrap.querySelector("#bpUpdateNotes");
 
-  toolSelect.addEventListener("change", () => {
-    updateBlueprintMeta({ targetToolId: toolSelect.value }, { silent: true });
-    syncPreviewUi();
-  });
+  if (nameInput) {
+    nameInput.addEventListener("input", () => {
+      updateBlueprintMeta({ projectName: nameInput.value }, { silent: true });
+      syncPreviewUi();
+    });
+  }
+  if (goalInput) {
+    goalInput.addEventListener("input", () => {
+      updateBlueprintMeta({ projectGoal: goalInput.value }, { silent: true });
+      syncPreviewUi();
+    });
+  }
+  if (updNameInput) {
+    updNameInput.addEventListener("input", () => {
+      updateBlueprintMeta({ updateProjectName: updNameInput.value }, { silent: true });
+      syncPreviewUi();
+    });
+  }
+  if (updNotesInput) {
+    updNotesInput.addEventListener("input", () => {
+      updateBlueprintMeta({ updateNotes: updNotesInput.value }, { silent: true });
+      syncPreviewUi();
+    });
+  }
+  if (toolSelect) {
+    toolSelect.addEventListener("change", () => {
+      updateBlueprintMeta({ targetToolId: toolSelect.value }, { silent: true });
+      syncPreviewUi();
+    });
+  }
 
+  // Profiles (Novo Projeto)
   wrap.querySelectorAll("[data-bp-profile]").forEach((card) => {
     const activate = () => selectBlueprintProfile(card.dataset.bpProfile);
     card.addEventListener("click", (e) => {
@@ -284,21 +442,38 @@ export function renderBlueprintView({
     });
   });
 
+  // Quick presets (Atualizar Projeto)
+  wrap.querySelectorAll("[data-bp-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = (getBlueprintState().updatePresets || []).find((p) => p.id === btn.dataset.bpPreset);
+      if (preset) applyUpdatePreset(preset.moduleIds || []);
+    });
+  });
+
+  const clearUpdBtn = wrap.querySelector("#bpClearUpdateModsBtn");
+  if (clearUpdBtn) {
+    clearUpdBtn.addEventListener("click", () => applyUpdatePreset([]));
+  }
+
+  // Module toggles
   wrap.querySelectorAll("[data-bp-toggle-mod]").forEach((cb) => {
     cb.addEventListener("change", () => toggleBlueprintModule(cb.dataset.bpToggleMod));
   });
 
+  // Single module quick copy
   wrap.querySelectorAll("[data-bp-copy-mod]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const mod = getBlueprintState().modules.find((m) => m.id === btn.dataset.bpCopyMod);
       if (!mod) return;
+      const compiled = compileSingleModulePrompt(mod);
       await handlers.onCopyText(
-        compileSingleModulePrompt(mod),
-        `Módulo "${mod.name}" copiado (~${estimateTokens(mod.content)} tok).`
+        compiled,
+        `Peça "${mod.name}" copiada (~${estimateTokens(compiled)} tokens).`
       );
     });
   });
 
+  // Edit core/profile/module
   wrap.querySelectorAll("[data-bp-edit]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -312,6 +487,7 @@ export function renderBlueprintView({
     });
   });
 
+  // Preview tab switch
   wrap.querySelectorAll("[data-bp-tab]").forEach((tabBtn) => {
     tabBtn.addEventListener("click", () => {
       updateBlueprintMeta({ previewTab: tabBtn.dataset.bpTab }, { silent: true });
@@ -322,48 +498,57 @@ export function renderBlueprintView({
     });
   });
 
+  // Primary CTA
   primaryBtn.addEventListener("click", async () => {
     const curSel = getBlueprintState().selection;
-    const text = getCurrentCompiled();
-    const chosenTool = tools.find((t) => t.id === (toolSelect.value || ""));
-    if (curSel.previewTab === "agents" || !chosenTool) {
+    const text = compileCurrentOutput(curSel);
+    if (!text.trim()) return;
+    const chosenTool = tools.find((t) => t.id === (toolSelect?.value || ""));
+    if (curSel.previewTab === "rules" || !chosenTool) {
       await handlers.onCopyText(
         text,
-        curSel.previewTab === "agents" ? "AGENTS.md copiado." : "Prompt Kickoff copiado."
+        curSel.previewTab === "rules" ? "Regras copiadas." : "Prompt copiado."
       );
     } else {
       await handlers.onCopyAndOpen(text, chosenTool);
     }
   });
 
+  // Copy only
   copyOnlyBtn.addEventListener("click", async () => {
     const curSel = getBlueprintState().selection;
+    const text = compileCurrentOutput(curSel);
+    if (!text.trim()) return;
     await handlers.onCopyText(
-      getCurrentCompiled(),
-      curSel.previewTab === "agents" ? "AGENTS.md copiado." : "Prompt Kickoff copiado."
+      text,
+      curSel.previewTab === "rules" ? "Regras copiadas." : "Prompt copiado."
     );
   });
 
-  downloadBtn.addEventListener("click", () => {
-    const { filename, content } = generateBootstrapPython(getBlueprintState().selection);
-    handlers.onDownloadFile(filename, content);
-  });
+  // Download starter script
+  if (downloadBtn) {
+    downloadBtn.addEventListener("click", () => {
+      const { filename, content } = generateBootstrapPython(getBlueprintState().selection);
+      handlers.onDownloadFile(filename, content);
+    });
+  }
 
+  // 2-click inline reset
   const resetBtn = wrap.querySelector("#bpResetBtn");
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       if (resetBtn.dataset.confirming === "1") {
         clearTimeout(resetConfirmTimer);
         resetBlueprintToDefaults();
-        handlers.onToast("Blueprint reposta para os valores padrão.");
+        handlers.onToast("Base de Projetos reposta para os valores padrão.");
         return;
       }
       resetBtn.dataset.confirming = "1";
-      resetBtn.textContent = "Confirmar reposição?";
+      resetBtn.innerHTML = '<svg class="icon"><use href="#i-alert-triangle"></use></svg><span>Confirmar?</span>';
       resetBtn.classList.add("is-confirming");
       resetConfirmTimer = setTimeout(() => {
         resetBtn.dataset.confirming = "0";
-        resetBtn.textContent = "Repor padrão";
+        resetBtn.innerHTML = '<svg class="icon"><use href="#i-refresh"></use></svg><span>Repor padrão</span>';
         resetBtn.classList.remove("is-confirming");
       }, 2800);
     });

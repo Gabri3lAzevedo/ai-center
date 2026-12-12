@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.2)
+AI Center — Utilitário CLI Local (manage.py v3.3)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -744,7 +744,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.2)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.3)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
