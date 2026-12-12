@@ -118,6 +118,11 @@ export function syncVersionBadge(version) {
   if (chip.textContent !== shortVer) chip.textContent = shortVer;
 }
 
+export function syncBlueprintNavBadge(activeModuleCount) {
+  const badge = document.getElementById("countBlueprint");
+  if (badge) badge.textContent = String(activeModuleCount);
+}
+
 export function syncLaunchModeButtons() {
   const { launchMode } = getPrefs();
   document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {

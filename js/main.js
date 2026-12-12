@@ -59,6 +59,7 @@ import {
   confirmDeleteTool,
   confirmDeleteWorkspace,
   confirmDeletePrompt,
+  openBlueprintBlockModal,
 } from "./modals.js";
 
 import {
@@ -68,6 +69,7 @@ import {
   renderSelectionBar,
   syncTopbarPrimaryAction,
   syncLaunchModeButtons,
+  syncBlueprintNavBadge,
 } from "./views/sidebarView.js";
 
 import {
@@ -79,6 +81,17 @@ import {
 
 import { renderWorkspacesView } from "./views/workspacesView.js";
 import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
+import { renderBlueprintView } from "./views/blueprintView.js";
+import {
+  initBlueprint,
+  subscribeBlueprint,
+  getBlueprintState,
+  updateBlueprintBlock,
+  compileKickoffPrompt,
+  compileAgentsMd,
+  compileSingleModulePrompt,
+  generateBootstrapPython,
+} from "./blueprint.js";
 import { initShortcuts } from "./shortcuts.js";
 
 let currentView = "all";
@@ -219,6 +232,19 @@ function openPromptRunnerFlow(prompt, preferredTool) {
   });
 }
 
+function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function triggerExport() {
   const blob = new Blob([exportCatalogJson()], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -293,10 +319,48 @@ function renderContentOnly({ animate = false } = {}) {
     root.classList.add("view-enter");
   }
 
+  const isBlueprintView = currentView === "blueprint";
+  const filterBar = document.getElementById("filterBar");
+  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView);
+
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
   toolsFilterControls.classList.toggle("hidden", !isToolView);
   if (catFilterSelect) {
     catFilterSelect.classList.toggle("hidden", currentView.startsWith("cat:"));
+  }
+
+  if (isBlueprintView) {
+    renderBlueprintView({
+      root,
+      titleEl,
+      subtitleEl,
+      tools,
+      handlers: {
+        onCopyText: async (text, okMsg) => {
+          const ok = await copyText(text);
+          showToast(ok ? okMsg : "Falha ao copiar para o clipboard.", ok ? "info" : "error");
+        },
+        onCopyAndOpen: async (text, tool) => {
+          const ok = await copyText(text);
+          handleOpenTool(tool, false);
+          showToast(
+            ok ? `Kickoff copiado e ${tool.name} aberto.` : `${tool.name} aberto, mas falhou ao copiar.`,
+            ok ? "info" : "warn"
+          );
+        },
+        onDownloadFile: (filename, content) => {
+          downloadTextFile(filename, content, "text/x-python;charset=utf-8");
+          showToast(`Script ${filename} descarregado. Corre no Fish: python3 ~/Downloads/${filename}`);
+        },
+        onEditBlock: (block) => {
+          openBlueprintBlockModal(block, {
+            onSave: (patch) => updateBlueprintBlock(block.id, patch),
+          });
+        },
+        onToast: (msg, type = "info") => showToast(msg, type),
+      },
+    });
+    return;
   }
 
   if (currentView === "workspaces") {
@@ -488,11 +552,74 @@ function buildPaletteItems(query) {
     }
   }
 
+  const bp = getBlueprintState();
+  const bpItems = [];
+  const bpActions = [
+    {
+      title: "Abrir Project Blueprint",
+      subtitle: "Configurar perfil, módulos e gerar bootstrap para novo projeto",
+      search: "blueprint default projeto novo bootstrap kickoff agents",
+      run: () => {
+        currentView = "blueprint";
+        renderAll({ animate: true });
+      },
+    },
+    {
+      title: "Copiar Prompt Kickoff (Blueprint)",
+      subtitle: "Copia o prompt de arranque com o perfil e módulos ativos",
+      search: "blueprint kickoff prompt copiar novo projeto",
+      run: async () => {
+        const ok = await copyText(compileKickoffPrompt(bp.selection));
+        showToast(ok ? "Prompt Kickoff da Blueprint copiado." : "Falha ao copiar.", ok ? "info" : "error");
+      },
+    },
+    {
+      title: "Copiar AGENTS.md (Blueprint)",
+      subtitle: "Copia o ficheiro de regras fixas para a raiz do projeto",
+      search: "blueprint agents md regras copiar",
+      run: async () => {
+        const ok = await copyText(compileAgentsMd(bp.selection));
+        showToast(ok ? "AGENTS.md copiado." : "Falha ao copiar.", ok ? "info" : "error");
+      },
+    },
+    {
+      title: "Descarregar Bootstrap (.py)",
+      subtitle: "Gera script init_*.py com AGENTS.md, PROJECT_STATE.md e tokens.css",
+      search: "blueprint bootstrap script python init criar pasta",
+      run: () => {
+        const { filename, content } = generateBootstrapPython(bp.selection);
+        downloadTextFile(filename, content, "text/x-python;charset=utf-8");
+        showToast(`Script ${filename} descarregado.`);
+      },
+    },
+    ...(bp.modules || []).map((mod) => ({
+      title: `Copiar módulo: ${mod.name}`,
+      subtitle: mod.shortDesc,
+      search: `blueprint modulo ${mod.name} ${mod.code || ""} ${mod.shortDesc}`.toLowerCase(),
+      run: async () => {
+        const ok = await copyText(compileSingleModulePrompt(mod));
+        showToast(ok ? `Módulo "${mod.name}" copiado.` : "Falha ao copiar.", ok ? "info" : "error");
+      },
+    })),
+  ];
+
+  for (const act of bpActions) {
+    if (!q || act.title.toLowerCase().includes(q) || act.search.includes(q)) {
+      bpItems.push({
+        type: "Blueprint",
+        title: act.title,
+        subtitle: act.subtitle,
+        run: act.run,
+      });
+    }
+  }
+
   if (!q) {
     return [
-      ...toolItems.slice(0, 7),
-      ...wsItems.slice(0, 4),
-      ...promptItems.slice(0, 4),
+      ...toolItems.slice(0, 6),
+      ...wsItems.slice(0, 3),
+      ...promptItems.slice(0, 3),
+      ...bpItems.slice(0, 2),
     ];
   }
 
@@ -503,12 +630,17 @@ function buildPaletteItems(query) {
   const chosenTools = toolItems.slice(0, toolBudget);
   const remaining = maxTotal - chosenTools.length - reservedWs.length - reservedPr.length;
 
+  const reservedBp = bpItems.slice(0, 3);
+  const adjustedToolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length - reservedBp.length);
+  const finalTools = toolItems.slice(0, adjustedToolBudget);
   return [
-    ...chosenTools,
+    ...finalTools,
     ...reservedWs,
     ...reservedPr,
-    ...(remaining > 0 ? wsItems.slice(4, 4 + remaining) : []),
-    ...(remaining > 0 ? promptItems.slice(4, 4 + remaining) : []),
+    ...reservedBp,
+    ...bpItems.slice(3),
+    ...wsItems.slice(4),
+    ...promptItems.slice(4),
   ].slice(0, maxTotal);
 }
 
@@ -799,6 +931,15 @@ async function bootstrap() {
     },
     isModalOpen: isAnyModalOpen,
   });
+
+  subscribeBlueprint((bp) => {
+    syncBlueprintNavBadge((bp.selection?.moduleIds || []).length);
+    if (currentView === "blueprint") {
+      renderContentOnly();
+    }
+  });
+
+  initBlueprint().catch(() => {});
 
   try {
     await initState();
