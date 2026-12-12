@@ -7,7 +7,10 @@
 
 import {
   getLabState,
+  isLabLoaded,
   updateLabUi,
+  setLabDetailOpen,
+  setLabChecklistItem,
   toggleCompareModel,
   deleteLabRun,
   setRunOfficial,
@@ -820,6 +823,8 @@ function renderComparisonCanvas({ title, axes, series }) {
 /* ==================== TAB 3: CHALLENGES & PROMPTS ==================== */
 function renderChallengesTab(lab, tools, container) {
   const { challenges, platforms, ui } = lab;
+  const openDetailsSet = new Set(ui.openDetails || []);
+  const checkState = ui.checklistState || {};
   const activePlat = getPlatformMeta(platforms, ui.launchPlatformId);
   const linkedTool = tools.find((t) => t.id === activePlat.toolId) || null;
 
@@ -860,9 +865,11 @@ function renderChallengesTab(lab, tools, container) {
         )
         .join("");
 
+      const checklistKey = `checklist:${ch.id}`;
+      const checklistOpen = openDetailsSet.has(checklistKey) ? " open" : "";
       const checklistHtml = Array.isArray(ch.checklist) && ch.checklist.length
         ? `
-          <details class="lab-details-box">
+          <details class="lab-details-box" data-lab-detail="${escapeHtml(checklistKey)}"${checklistOpen}>
             <summary>
               <svg class="icon"><use href="#i-shield"></use></svg>
               <span>Gabarito de Correção (${ch.checklist.length} falhas escondidas — não enviar à IA)</span>
@@ -870,11 +877,15 @@ function renderChallengesTab(lab, tools, container) {
             <div class="lab-checklist-body">
               ${ch.checklist
                 .map(
-                  (item) => `
+                  (item, idx) => {
+                    const ckKey = `${ch.id}:${idx}`;
+                    const isChecked = checkState[ckKey] ? " checked" : "";
+                    return `
                 <label class="lab-check-item">
-                  <input type="checkbox" />
+                  <input type="checkbox" data-lab-check="${escapeHtml(ckKey)}"${isChecked} />
                   <span>${escapeHtml(item)}</span>
-                </label>`
+                </label>`;
+                  }
                 )
                 .join("")}
             </div>
@@ -945,7 +956,7 @@ function renderChallengesTab(lab, tools, container) {
             </button>
           </div>
 
-          <details class="lab-details-box">
+          <details class="lab-details-box" data-lab-detail="prompt:${escapeHtml(ch.id)}"${openDetailsSet.has(`prompt:${ch.id}`) ? " open" : ""}>
             <summary>
               <svg class="icon"><use href="#i-file-text"></use></svg>
               <span>Ver Prompt Completo (${ch.prompt.split("\n").length} linhas)</span>
@@ -975,13 +986,21 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   subtitleEl.textContent = `Benchmark pessoal one-shot · ${models.length} modelos · ${challenges.length} desafios · ${runs.length} avaliações.`;
 
   if (!challenges.length) {
-    root.innerHTML = `
-      <div class="empty-state">
-        <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
-        <strong class="empty-state-title">AI Lab indisponível</strong>
-        <p class="empty-state-desc">Verifica se o ficheiro <code>data/ailab.json</code> existe no projeto e recarrega.</p>
-      </div>
-    `;
+    root.innerHTML = isLabLoaded()
+      ? `
+        <div class="empty-state">
+          <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
+          <strong class="empty-state-title">AI Lab indisponível</strong>
+          <p class="empty-state-desc">Verifica se o ficheiro <code>data/ailab.json</code> existe no projeto e recarrega.</p>
+        </div>
+      `
+      : `
+        <div class="empty-state">
+          <span class="empty-state-icon"><svg class="icon"><use href="#i-flask"></use></svg></span>
+          <strong class="empty-state-title">A carregar AI Lab...</strong>
+          <p class="empty-state-desc">A preparar desafios, modelos e avaliações guardadas.</p>
+        </div>
+      `;
     return;
   }
 
@@ -1182,8 +1201,25 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
     }
   });
 
-  // Select change handlers
+  // Persist open <details> sub-menus across refresh (toggle does not bubble -> capture=true)
+  bodyEl.addEventListener(
+    "toggle",
+    (e) => {
+      const det = e.target;
+      if (det instanceof HTMLDetailsElement && det.dataset.labDetail) {
+        setLabDetailOpen(det.dataset.labDetail, det.open);
+      }
+    },
+    true
+  );
+
+  // Select & checklist change handlers
   bodyEl.addEventListener("change", (e) => {
+    const checkKey = e.target?.dataset?.labCheck;
+    if (checkKey) {
+      setLabChecklistItem(checkKey, e.target.checked);
+      return;
+    }
     const id = e.target.id;
     if (id === "labProviderFilter") updateLabUi({ providerFilter: e.target.value });
     else if (id === "labPlatformFilter") updateLabUi({ platformFilter: e.target.value });

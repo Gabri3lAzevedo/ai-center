@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v3.4)
+AI Center — Utilitário CLI Local (manage.py v3.5)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -732,6 +732,53 @@ def run_git(git_args: list[str], check: bool = True) -> subprocess.CompletedProc
     )
 
 
+def cmd_sync_desafios(args: argparse.Namespace) -> None:
+    lab_path = ROOT_DIR / "data" / "ailab.json"
+    if not lab_path.exists():
+        sys.exit(f"[ERRO] Ficheiro não encontrado: {lab_path}")
+    lab = json.loads(lab_path.read_text(encoding="utf-8"))
+    models = lab.get("models", [])
+    challenges = lab.get("challenges", [])
+    suffix = f" {args.effort.strip()}" if args.effort.strip() else ""
+
+    desafios_root = ROOT_DIR / "Desafios"
+    desafios_root.mkdir(parents=True, exist_ok=True)
+
+    created_dirs = 0
+    copied_files = 0
+    for ch in challenges:
+        ch_code = str(ch.get("code") or ch.get("id") or "Desafio").strip()
+        ch_dir = desafios_root / ch_code
+        if not ch_dir.exists():
+            ch_dir.mkdir(parents=True, exist_ok=True)
+            created_dirs += 1
+
+        att = ch.get("attachment")
+        if isinstance(att, dict) and att.get("path") and att.get("filename"):
+            src = resolve_within_root(str(att["path"]))
+            dst = ch_dir / str(att["filename"])
+            if src.exists() and not dst.exists():
+                shutil.copy2(src, dst)
+                copied_files += 1
+                print(f"  [copiado   ] Desafios/{ch_code}/{dst.name}")
+
+        for m in models:
+            m_name = str(m.get("name") or "").strip()
+            if not m_name:
+                continue
+            safe_folder = re.sub(r'[\\/:*?"<>|]+', "", f"{m_name}{suffix}").strip()
+            m_dir = ch_dir / safe_folder
+            if not m_dir.exists():
+                m_dir.mkdir(parents=True, exist_ok=True)
+                created_dirs += 1
+                print(f"  [criado    ] Desafios/{ch_code}/{safe_folder}/")
+
+    print(
+        f"[OK] Desafios sincronizados em {desafios_root}: "
+        f"{created_dirs} pasta(s) nova(s), {copied_files} ficheiro(s) copiado(s)."
+    )
+
+
 def cmd_deploy(args: argparse.Namespace) -> None:
     data = load_catalog()
     errors = validate_catalog_data(data)
@@ -773,7 +820,7 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.4)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v3.5)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -815,6 +862,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_dl = sub.add_parser("install-deadliner-uri", help="Regista protocolo local deadliner:// no SO")
     p_dl.set_defaults(func=cmd_install_deadliner_uri)
+
+    p_sd = sub.add_parser("sync-desafios", help="Cria pastas Desafios/<Desafio X>/<Modelo Alto> e copia anexos")
+    p_sd.add_argument("--effort", default="Alto", help="Sufixo de effort para as pastas (default: Alto)")
+    p_sd.set_defaults(func=cmd_sync_desafios)
 
     p_dep = sub.add_parser("deploy", help="Valida, faz commit seletivo e push para GitHub Pages")
     p_dep.add_argument("-m", "--message", default="Update AI Center", help="Mensagem de commit")

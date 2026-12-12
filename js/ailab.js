@@ -13,8 +13,9 @@ const FETCH_TIMEOUT_MS = 5000;
 const EFFORT_RANK = { low: 1, medium: 2, high: 3, "extra-high": 4 };
 
 let defaultLabData = null;
+let labInitialized = false;
 let labState = {
-  version: "3.4.2",
+  version: "3.5.0",
   platforms: [],
   effortLevels: [],
   challenges: [],
@@ -33,6 +34,8 @@ let labState = {
     compareEffortModelId: "neon",
     compareEffortChallengeId: "d1-web-visual",
     launchPlatformId: "gemini-web",
+    openDetails: [],
+    checklistState: {},
   },
 };
 
@@ -49,6 +52,10 @@ export function subscribeLab(fn) {
 
 export function getLabState() {
   return labState;
+}
+
+export function isLabLoaded() {
+  return labInitialized;
 }
 
 function clampScore(v) {
@@ -244,6 +251,15 @@ function hydrateLab(baseData, saved) {
       launchPlatformId: platformIds.has(savedUi.launchPlatformId)
         ? savedUi.launchPlatformId
         : platforms[0]?.id || "gemini-web",
+      openDetails: Array.isArray(savedUi.openDetails)
+        ? Array.from(new Set(savedUi.openDetails.map(String).filter(Boolean)))
+        : [],
+      checklistState:
+        savedUi.checklistState && typeof savedUi.checklistState === "object"
+          ? Object.fromEntries(
+              Object.entries(savedUi.checklistState).map(([k, v]) => [String(k), Boolean(v)])
+            )
+          : {},
     },
   };
 }
@@ -252,6 +268,7 @@ export async function initLab() {
   const cached = readCachedLab();
   if (cached?.cachedBase?.challenges?.length) {
     hydrateLab(cached.cachedBase, cached);
+    labInitialized = true;
     notify();
     fetchRepoLab()
       .then((repoData) => {
@@ -273,10 +290,13 @@ export async function initLab() {
   try {
     defaultLabData = await fetchRepoLab();
     hydrateLab(defaultLabData, cached);
+    labInitialized = true;
     saveLabLocal();
     notify();
   } catch (err) {
+    labInitialized = true;
     console.warn("[AI Center] Falha ao carregar data/ailab.json:", err);
+    notify();
   }
   return labState;
 }
@@ -294,10 +314,26 @@ if (typeof window !== "undefined") {
 }
 
 /* ==================== UI STATE MUTATIONS ==================== */
-export function updateLabUi(patch) {
+export function updateLabUi(patch, { silent = false } = {}) {
   labState.ui = { ...labState.ui, ...patch };
   saveLabLocal();
-  notify();
+  if (!silent) notify();
+}
+
+export function setLabDetailOpen(detailKey, isOpen) {
+  const key = String(detailKey || "").trim();
+  if (!key) return;
+  const set = new Set(labState.ui.openDetails || []);
+  if (isOpen) set.add(key);
+  else set.delete(key);
+  updateLabUi({ openDetails: Array.from(set) }, { silent: true });
+}
+
+export function setLabChecklistItem(itemKey, checked) {
+  const key = String(itemKey || "").trim();
+  if (!key) return;
+  const next = { ...(labState.ui.checklistState || {}), [key]: Boolean(checked) };
+  updateLabUi({ checklistState: next }, { silent: true });
 }
 
 export function toggleCompareModel(modelId) {

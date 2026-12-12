@@ -5,3 +5,6 @@ Thumbs.db
 .env
 
 .directory
+
+# Pastas locais de testes de modelos (AI Lab)
+Desafios/
