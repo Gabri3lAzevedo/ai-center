@@ -6,6 +6,7 @@ import {
   getState,
   getToolsMap,
   canResetToDefaults,
+  upsertTool,
   togglePinTool,
   togglePinPrompt,
   duplicatePrompt,
@@ -43,6 +44,7 @@ import {
   debounce,
   getToolShortcutByIndex,
   extractPromptVariables,
+  getRecommendedToolGlowColor,
 } from "./utils.js";
 
 import {
@@ -1420,6 +1422,33 @@ function wireEvents() {
   document.getElementById("closeEditorModalBtn").addEventListener("click", closeEditorModal);
 }
 
+
+const GLOW_MIGRATION_V414_KEY = "ai_center_glow_palette_v414";
+
+function migrateToolGlowPaletteV414() {
+  try {
+    if (localStorage.getItem(GLOW_MIGRATION_V414_KEY) === "1") return;
+  } catch {
+    return;
+  }
+  const { tools } = getState();
+  for (const tool of tools) {
+    const rec = getRecommendedToolGlowColor(tool);
+    if (rec && String(tool.color || "").toLowerCase() !== rec.toLowerCase()) {
+      try {
+        upsertTool({ ...tool, color: rec });
+      } catch {
+        // ignora
+      }
+    }
+  }
+  try {
+    localStorage.setItem(GLOW_MIGRATION_V414_KEY, "1");
+  } catch {
+    // ignora
+  }
+}
+
 async function bootstrap() {
   const initialPrefs = loadPrefs();
   loadIdeas();
@@ -1564,6 +1593,7 @@ async function bootstrap() {
 
   try {
     await initState();
+    migrateToolGlowPaletteV414();
   } catch (err) {
     document.getElementById("contentRoot").innerHTML = `
       <div class="empty-state">

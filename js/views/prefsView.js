@@ -156,16 +156,25 @@ function renderThemesPane(prefs) {
 
       <div class="prefs-subswitch-wrap${!prefs.isDark || prefs.bannerStyle !== "medallion" ? " is-inactive-hint" : ""}" id="prefMedallionGlowWrap">
         <div class="settings-title-row">
-          <span class="prefs-subtitle">Brilho do Medalhão</span>
+          <span class="prefs-subtitle">Brilho e Contorno do Medalhão</span>
           <span class="settings-context-badge${prefs.isDark && prefs.bannerStyle === "medallion" ? " hidden" : ""}" id="prefMedallionGlowBadge">Só em Medalhão AMOLED</span>
         </div>
-        ${renderSwitchRow({
-          icon: "#i-sparkles",
-          title: "Glow suave da cor da ferramenta",
-          desc: "Adiciona um brilho subtil atrás do logotipo com a cor de cada ferramenta.",
-          prefKey: "medallionGlow",
-          checked: prefs.medallionGlow !== false,
-        })}
+        <div class="settings-list">
+          ${renderSwitchRow({
+            icon: "#i-sparkles",
+            title: "Glow suave da cor da ferramenta",
+            desc: "Adiciona um brilho subtil atrás do logotipo com a cor de cada ferramenta.",
+            prefKey: "medallionGlow",
+            checked: prefs.medallionGlow !== false,
+          })}
+          ${renderSwitchRow({
+            icon: "#i-layout",
+            title: "Contorno colorido no cartão",
+            desc: "Tinge a borda do cartão com a cor da ferramenta (desliga para manter apenas o glow).",
+            prefKey: "medallionBorder",
+            checked: prefs.medallionBorder !== false,
+          })}
+        </div>
       </div>
     </section>
   `;

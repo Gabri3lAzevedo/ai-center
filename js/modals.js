@@ -22,6 +22,8 @@ import {
   extractPromptVariables,
   formatPromptPreviewHtml,
   substitutePromptVariables,
+  TOOL_GLOW_PRESETS,
+  resolveMedallionGlowColor,
 } from "./utils.js";
 
 import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
@@ -461,6 +463,20 @@ export function openToolModal(tool = null) {
   const autoShortcutInfo = currentShortcut
     ? `Tecla ${currentShortcut} (automático pela posição)`
     : "Automático nas 10 primeiras posições (1–9, 0)";
+  const initialGlowColor = tool ? resolveMedallionGlowColor(tool.color) : "#38bdf8";
+  const initialBannerBg = tool?.bannerBg || "#f4f6fb";
+  const glowSwatchesHtml = TOOL_GLOW_PRESETS.map(
+    (p) => `
+      <button
+        type="button"
+        class="glow-swatch-dot${initialGlowColor.toLowerCase() === p.hex.toLowerCase() ? " active" : ""}"
+        data-tool-glow="${p.hex}"
+        style="background:${p.hex}"
+        title="${escapeHtml(p.label)} (${p.hex.toUpperCase()})"
+        aria-label="${escapeHtml(p.label)}"
+      ></button>
+    `
+  ).join("");
 
   form.innerHTML = `
     <div class="field">
@@ -487,14 +503,27 @@ export function openToolModal(tool = null) {
         <input type="text" value="${escapeHtml(autoShortcutInfo)}" disabled class="input-muted" />
       </div>
     </div>
+    <div class="field">
+      <label for="toolLogo">Caminho do logotipo (opcional)</label>
+      <input id="toolLogo" name="logo" value="${escapeHtml(tool?.logo || "")}" placeholder="assets/logos/nome.png" />
+    </div>
     <div class="form-row-2">
       <div class="field">
-        <label for="toolLogo">Caminho do logotipo (opcional)</label>
-        <input id="toolLogo" name="logo" value="${escapeHtml(tool?.logo || "")}" placeholder="assets/logos/nome.png" />
+        <label for="toolColor">Cor do Glow (Medalhão)</label>
+        <div class="color-picker-field">
+          <input id="toolColor" name="color" type="color" value="${escapeHtml(initialGlowColor)}" />
+          <span class="color-picker-hex" id="toolColorHex">${escapeHtml(initialGlowColor.toUpperCase())}</span>
+        </div>
+        <div class="glow-swatch-row" role="group" aria-label="Sugestões rápidas de cor do glow">
+          ${glowSwatchesHtml}
+        </div>
       </div>
       <div class="field">
         <label for="toolBannerBg">Fundo do cartão (Hero)</label>
-        <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(tool?.bannerBg || "#f4f6fb")}" style="height:40px;padding:4px" />
+        <div class="color-picker-field">
+          <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(initialBannerBg)}" />
+          <span class="color-picker-hex" id="toolBannerBgHex">${escapeHtml(initialBannerBg.toUpperCase())}</span>
+        </div>
       </div>
     </div>
     <div class="field">
@@ -510,6 +539,28 @@ export function openToolModal(tool = null) {
       <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
     </div>
   `;
+
+  const glowColorInp = form.querySelector("#toolColor");
+  const glowColorHex = form.querySelector("#toolColorHex");
+  const bannerBgInp = form.querySelector("#toolBannerBg");
+  const bannerBgHex = form.querySelector("#toolBannerBgHex");
+
+  const syncGlowColorUi = (hex) => {
+    const norm = String(hex || "#38bdf8").toLowerCase();
+    glowColorInp.value = norm;
+    if (glowColorHex) glowColorHex.textContent = norm.toUpperCase();
+    form.querySelectorAll("[data-tool-glow]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.toolGlow.toLowerCase() === norm);
+    });
+  };
+
+  form.querySelectorAll("[data-tool-glow]").forEach((btn) => {
+    btn.addEventListener("click", () => syncGlowColorUi(btn.dataset.toolGlow));
+  });
+  glowColorInp.addEventListener("input", () => syncGlowColorUi(glowColorInp.value));
+  bannerBgInp.addEventListener("input", () => {
+    if (bannerBgHex) bannerBgHex.textContent = String(bannerBgInp.value || "#f4f6fb").toUpperCase();
+  });
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -531,7 +582,7 @@ export function openToolModal(tool = null) {
         isDesktopApp: Boolean(protocolUrl),
         logo: logoPath || undefined,
         category: String(fd.get("category")),
-        color: tool?.color || "#2563eb",
+        color: String(fd.get("color") || tool?.color || "#38bdf8"),
         bannerBg: String(fd.get("bannerBg") || "#f4f6fb"),
         icon: tool?.icon,
         description: String(fd.get("description") || "").trim(),

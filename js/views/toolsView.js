@@ -11,6 +11,7 @@ import {
   isLocalhostUrl,
   isSafeWebUrl,
   sanitizeCssColor,
+  resolveMedallionGlowColor,
 } from "../utils.js";
 import { renderToolBannerVisual, bindLogoFallbacks } from "../brandIcons.js";
 import { attachGridDragReorder, wasRecentlyDragged } from "../dragReorder.js";
@@ -70,25 +71,6 @@ function createEmptyState({ iconHref, title, desc, ctaLabel, onCta }) {
   return box;
 }
 
-
-/**
- * Devolve uma cor de brilho legível no fundo escuro AMOLED.
- * Para marcas muito escuras (#111827, #000000), suaviza para prata-ardósia
- * para que o glow permaneça visível e elegante atrás do medalhão.
- */
-function resolveMedallionGlowColor(rawHex) {
-  const clean = sanitizeCssColor(rawHex, "#38bdf8");
-  let hex = clean.slice(1);
-  if (hex.length === 3) {
-    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-  }
-  const r = parseInt(hex.slice(0, 2), 16) / 255;
-  const g = parseInt(hex.slice(2, 4), 16) / 255;
-  const b = parseInt(hex.slice(4, 6), 16) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  if (lum < 0.08) return "#94a3b8";
-  return clean;
-}
 
 function sortIdeasList(list, sortMode) {
   const copy = [...list];

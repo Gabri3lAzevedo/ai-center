@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "4.13.0";
+export const APP_VERSION = "4.14.0";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 
@@ -479,4 +479,92 @@ export function sanitizeCatalog(raw, { strict = false } = {}) {
     },
     discarded,
   };
+}
+
+
+export const TOOL_GLOW_PRESETS = [
+  { id: "silver", label: "Prata / Neutro", hex: "#cbd5e1" },
+  { id: "blue", label: "Azul", hex: "#4285f4" },
+  { id: "cyan", label: "Ciano", hex: "#22a7f2" },
+  { id: "violet", label: "Indigo / Violeta", hex: "#6366f1" },
+  { id: "green", label: "Verde", hex: "#22c55e" },
+  { id: "amber", label: "Âmbar", hex: "#f59e0b" },
+  { id: "terracotta", label: "Terracota", hex: "#d97757" },
+  { id: "rose", label: "Rosa", hex: "#f472b6" },
+];
+
+const RECOMMENDED_GLOW_BY_KEY = {
+  gemini: "#4285f4",
+  "gemini web": "#4285f4",
+  deadliner: "#f59e0b",
+  tasks: "#f59e0b",
+  "ltdia-hub": "#3b82f6",
+  "ltdia hub": "#3b82f6",
+  aistudio: "#cbd5e1",
+  "google ai studio": "#cbd5e1",
+  docs: "#4285f4",
+  "google-docs": "#4285f4",
+  "google docs": "#4285f4",
+  notebooklm: "#cbd5e1",
+  flow: "#f472b6",
+  "google-flow": "#f472b6",
+  "google flow": "#f472b6",
+  drive: "#34a853",
+  "google-drive": "#34a853",
+  "google drive": "#34a853",
+  antigravity: "#4285f4",
+  "antigravity ide": "#4285f4",
+  github: "#cbd5e1",
+  zed: "#cbd5e1",
+  claude: "#d97757",
+  "claude-desktop": "#d97757",
+  "claude desktop": "#d97757",
+  chatgpt: "#cbd5e1",
+  sheets: "#22c55e",
+  "google-sheets": "#22c55e",
+  "google sheets": "#22c55e",
+  grok: "#cbd5e1",
+  deepseek: "#4d6bfe",
+  gamma: "#6366f1",
+  slides: "#fbbc04",
+  "google-slides": "#fbbc04",
+  "google slides": "#fbbc04",
+  vscode: "#22a7f2",
+  "vs code": "#22a7f2",
+  capcut: "#cbd5e1",
+  "capcut web": "#cbd5e1",
+  supabase: "#3ecf8e",
+  "supabase dashboard": "#3ecf8e",
+};
+
+export function getRecommendedToolGlowColor(tool) {
+  if (!tool || typeof tool !== "object") return null;
+  const idKey = String(tool.id || "").trim().toLowerCase();
+  if (idKey && RECOMMENDED_GLOW_BY_KEY[idKey]) {
+    return RECOMMENDED_GLOW_BY_KEY[idKey];
+  }
+  const nameKey = String(tool.name || "").trim().toLowerCase();
+  if (nameKey && RECOMMENDED_GLOW_BY_KEY[nameKey]) {
+    return RECOMMENDED_GLOW_BY_KEY[nameKey];
+  }
+  return null;
+}
+
+/**
+ * Calcula luminância relativa WCAG (com linearização sRGB real) para garantir
+ * que marcas escuras (#000000, #111827, #1e293b) não desapareçam no fundo AMOLED.
+ */
+export function resolveMedallionGlowColor(rawHex) {
+  const clean = sanitizeCssColor(rawHex, "#cbd5e1");
+  let hex = clean.slice(1);
+  if (hex.length === 3) {
+    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+  }
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  if (lum < 0.045) return "#cbd5e1";
+  return clean;
 }

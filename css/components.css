@@ -3727,7 +3727,6 @@ html.dark-mode[data-banner-style="medallion"][data-medallion-glow="true"] .tool-
       transparent 74%
     ),
     var(--bg-surface-alt);
-  border-color: color-mix(in srgb, var(--tool-color, var(--accent)) 22%, var(--border-color));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -3737,6 +3736,15 @@ html.dark-mode[data-banner-style="medallion"][data-medallion-glow="true"] .tool-
     0 8px 24px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.34);
   transition: transform 0.28s var(--ease-spring), box-shadow 0.28s ease;
+}
+
+/* Contorno colorido independente do glow (v4.14) */
+html.dark-mode[data-banner-style="medallion"][data-medallion-border="true"] .tool-banner {
+  border-color: color-mix(in srgb, var(--tool-color, var(--accent)) 28%, var(--border-color));
+}
+
+html.dark-mode[data-banner-style="medallion"]:not([data-medallion-border="true"]) .tool-banner {
+  border-color: var(--border-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3749,7 +3757,14 @@ html.dark-mode[data-banner-style="medallion"][data-medallion-glow="true"] .tool-
         transparent 76%
       ),
       var(--bg-surface-alt);
-    border-color: color-mix(in srgb, var(--tool-color, var(--accent)) 38%, var(--border-color));
+  }
+
+  html.dark-mode[data-banner-style="medallion"][data-medallion-border="true"] .tool-card:hover .tool-banner {
+    border-color: color-mix(in srgb, var(--tool-color, var(--accent)) 46%, var(--border-color));
+  }
+
+  html.dark-mode[data-banner-style="medallion"]:not([data-medallion-border="true"]) .tool-card:hover .tool-banner {
+    border-color: var(--border-color);
   }
 
   html.dark-mode[data-banner-style="medallion"][data-medallion-glow="true"] .tool-card:hover .tool-banner::before {
@@ -3850,7 +3865,14 @@ html.dark-mode[data-banner-style="medallion"][data-medallion-glow="true"] .idea-
       transparent 78%
     ),
     var(--bg-surface-alt);
+}
+
+html.dark-mode[data-banner-style="medallion"][data-medallion-border="true"] .idea-banner {
   border-color: color-mix(in srgb, var(--tool-color, var(--idea-color, var(--accent))) 36%, var(--border-color));
+}
+
+html.dark-mode[data-banner-style="medallion"]:not([data-medallion-border="true"]) .idea-banner {
+  border-color: var(--border-color);
 }
 
 html[data-density="compact"] .idea-banner {
@@ -4137,4 +4159,73 @@ html[data-density="ultra"] .idea-card:focus-within .tool-top-actions .card-icon-
 .idea-color-custom span {
   font-family: var(--font-mono);
   font-size: 0.68rem;
+}
+
+
+/* ==================== SELETOR DE COR DO GLOW NO MODAL DE FERRAMENTA (v4.14) ==================== */
+.color-picker-field {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 40px;
+  padding: 0 0.65rem 0 0.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.color-picker-field:focus-within {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.color-picker-field input[type="color"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.color-picker-hex {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+.glow-swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+}
+
+.glow-swatch-dot {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-spring), box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.glow-swatch-dot.active {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 3.5px var(--accent);
+  transform: scale(1.1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glow-swatch-dot:hover {
+    transform: scale(1.16);
+    border-color: var(--text-primary);
+  }
 }
