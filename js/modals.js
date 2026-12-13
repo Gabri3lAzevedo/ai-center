@@ -28,6 +28,13 @@ import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
 import { getPrefs } from "./prefs.js";
 import { renderPrefsContent } from "./views/prefsView.js";
 import { getModelPlatformForEffort, hasEffortPlatformOverride } from "./ailab.js";
+import {
+  IDEA_COLOR_PRESETS,
+  upsertIdea,
+  deleteIdea,
+  exportIdeasSnapshot,
+  importIdeasSnapshot,
+} from "./ideas.js";
 
 const modalCloseTimers = new WeakMap();
 
@@ -317,6 +324,7 @@ export function openFullBackupImportModal({
   const hasLab = Boolean(backup.ailab && Array.isArray(backup.ailab.runs));
   const hasBlueprint = Boolean(backup.blueprint && typeof backup.blueprint === "object");
   const hasPrefs = Boolean(backup.prefs && typeof backup.prefs === "object");
+  const hasIdeas = Array.isArray(backup.projectIdeas);
 
   const exportedAt = backup.exportedAt
     ? new Date(backup.exportedAt).toLocaleString("pt-PT", {
@@ -384,6 +392,14 @@ export function openFullBackupImportModal({
         </span>
       </label>
 
+      <label class="backup-check-row${hasIdeas ? "" : " is-disabled"}">
+        <input type="checkbox" name="includeIdeas" ${hasIdeas ? "checked" : "disabled"} />
+        <span class="backup-check-copy">
+          <strong>Ideias de Projetos (Meus Projetos)</strong>
+          <small>${hasIdeas ? `${backup.projectIdeas.length} ideia(s) guardada(s)` : "Não incluído neste backup"}</small>
+        </span>
+      </label>
+
       <label class="backup-check-row${hasPrefs ? "" : " is-disabled"}">
         <input type="checkbox" name="includePrefs" ${hasPrefs ? "checked" : "disabled"} />
         <span class="backup-check-copy">
@@ -407,9 +423,10 @@ export function openFullBackupImportModal({
       catalog: fd.get("includeCatalog") === "on",
       ailab: fd.get("includeLab") === "on",
       blueprint: fd.get("includeBlueprint") === "on",
+      ideas: fd.get("includeIdeas") === "on",
       prefs: fd.get("includePrefs") === "on",
     };
-    if (!chosen.catalog && !chosen.ailab && !chosen.blueprint && !chosen.prefs) {
+    if (!chosen.catalog && !chosen.ailab && !chosen.blueprint && !chosen.ideas && !chosen.prefs) {
       showToast("Seleciona pelo menos uma secção para restaurar.", "warn");
       return;
     }
@@ -1232,4 +1249,175 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
   });
 
   openEditorModal(isEdit ? `Editar Modelo: ${model.name}` : "Novo Modelo · AI Lab", form);
+}
+
+
+export function confirmDeleteIdea(idea) {
+  if (!idea) return false;
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  if (needsConfirm && !confirm(`Remover a ideia "${idea.title}"?`)) return false;
+  const prevIdeas = !needsConfirm ? exportIdeasSnapshot() : null;
+  deleteIdea(idea.id);
+  showToast(
+    `Ideia "${idea.title}" removida.`,
+    "info",
+    prevIdeas
+      ? {
+          actionLabel: "Desfazer",
+          durationMs: 5200,
+          onAction: () => {
+            importIdeasSnapshot(prevIdeas);
+            showToast(`Ideia "${idea.title}" restaurada.`);
+          },
+        }
+      : {}
+  );
+  return true;
+}
+
+export function openIdeaModal(idea = null) {
+  const isEdit = Boolean(idea);
+  const initialColor = idea?.color || "#2563eb";
+  const form = document.createElement("form");
+  form.className = "form-grid";
+
+  const colorPillsHtml = IDEA_COLOR_PRESETS.map(
+    (c) => `
+      <button
+        type="button"
+        class="idea-color-pill${initialColor.toLowerCase() === c.hex.toLowerCase() ? " active" : ""}"
+        data-idea-color="${c.hex}"
+        title="${escapeHtml(c.label)}"
+      >
+        <span class="idea-color-dot" style="background:${c.hex}"></span>
+        <span>${escapeHtml(c.label)}</span>
+      </button>
+    `
+  ).join("");
+
+  form.innerHTML = `
+    <div class="field">
+      <label for="ideaTitle">Nome da Ideia</label>
+      <input
+        id="ideaTitle"
+        name="title"
+        required
+        value="${escapeHtml(idea?.title || "")}"
+        placeholder="Ex.: Simulador de Estatística F.A.D ou App de Horários"
+      />
+    </div>
+
+    <div class="field">
+      <div class="field-label-row">
+        <label for="ideaDesc">Descrição da Ideia</label>
+        <span class="field-hint">Aparece diretamente no interior do cartão</span>
+      </div>
+      <textarea
+        id="ideaDesc"
+        name="description"
+        rows="7"
+        maxlength="8000"
+        required
+        placeholder="Descreve o problema que resolve, funcionalidades principais, stack ou notas rápidas para o futuro..."
+      >${escapeHtml(idea?.description || "")}</textarea>
+    </div>
+
+    <div class="field">
+      <label>Cor do cartão (opcional)</label>
+      <div class="idea-color-row">
+        ${colorPillsHtml}
+        <label class="idea-color-custom" title="Escolher cor livre">
+          <input id="ideaColorInput" name="color" type="color" value="${escapeHtml(initialColor)}" />
+          <span id="ideaColorHex">${escapeHtml(initialColor.toUpperCase())}</span>
+        </label>
+      </div>
+    </div>
+
+    <label class="select-toggle">
+      <input type="checkbox" name="pinned" ${idea?.pinned ? "checked" : ""} />
+      <span>Fixar esta ideia no início da lista</span>
+    </label>
+
+    <div class="form-actions">
+      ${
+        isEdit
+          ? `<button type="button" class="btn btn-danger-ghost btn-sm" id="ideaDeleteBtn" style="margin-right:auto">Apagar</button>
+             <button type="button" class="btn btn-outline btn-sm" id="ideaCopyBtn">Copiar</button>`
+          : ""
+      }
+      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Ideia" : "Guardar Nova Ideia"}</button>
+    </div>
+  `;
+
+  const colorInput = form.querySelector("#ideaColorInput");
+  const colorHexEl = form.querySelector("#ideaColorHex");
+  const syncColorSelection = (hex) => {
+    const upper = String(hex || "#2563eb").toUpperCase();
+    colorInput.value = hex;
+    if (colorHexEl) colorHexEl.textContent = upper;
+    form.querySelectorAll("[data-idea-color]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.ideaColor.toLowerCase() === String(hex).toLowerCase());
+    });
+  };
+
+  form.querySelectorAll("[data-idea-color]").forEach((btn) => {
+    btn.addEventListener("click", () => syncColorSelection(btn.dataset.ideaColor));
+  });
+  colorInput.addEventListener("input", () => syncColorSelection(colorInput.value));
+
+  form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
+
+  const copyBtn = form.querySelector("#ideaCopyBtn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      const title = form.querySelector("#ideaTitle").value.trim();
+      const desc = form.querySelector("#ideaDesc").value.trim();
+      try {
+        await navigator.clipboard.writeText(`${title}
+
+${desc}`);
+        showToast("Ideia copiada para o clipboard.");
+      } catch {
+        showToast("Não foi possível copiar para o clipboard.", "error");
+      }
+    });
+  }
+
+  const delBtn = form.querySelector("#ideaDeleteBtn");
+  if (delBtn && idea) {
+    delBtn.addEventListener("click", () => {
+      if (confirmDeleteIdea(idea)) {
+        closeEditorModal();
+      }
+    });
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    try {
+      upsertIdea({
+        id: idea?.id,
+        title: String(fd.get("title") || "").trim(),
+        description: String(fd.get("description") || "").trim(),
+        color: String(fd.get("color") || initialColor),
+        pinned: fd.get("pinned") === "on",
+      });
+      closeEditorModal();
+      showToast(isEdit ? "Ideia atualizada." : "Ideia guardada em Meus Projetos.");
+    } catch (err) {
+      showToast(err.message || "Dados inválidos na ideia.", "warn");
+    }
+  });
+
+  openEditorModal(isEdit ? "Ideia de Projeto" : "Nova Ideia", form, {
+    subtitle: isEdit
+      ? "Lê a descrição completa ou atualiza os detalhes da tua ideia."
+      : "Guarda uma ideia de projeto futuro diretamente em Meus Projetos.",
+    wide: true,
+  });
+
+  const titleEl = form.querySelector("#ideaTitle");
+  if (titleEl && !isEdit) setTimeout(() => titleEl.focus(), 40);
 }

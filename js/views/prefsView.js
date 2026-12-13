@@ -153,6 +153,20 @@ function renderThemesPane(prefs) {
         <button type="button" class="seg-btn${prefs.bannerStyle === "vivid" ? " active" : ""}" data-pref-set="bannerStyle" data-val="vivid">Original</button>
       </div>
       <span class="field-hint">O modo <strong>Medalhão AMOLED</strong> escurece o fundo do banner mantendo uma cápsula clara atrás de cada logotipo (ideal para logos escuros como GitHub e ChatGPT).</span>
+
+      <div class="prefs-subswitch-wrap${!prefs.isDark || prefs.bannerStyle !== "medallion" ? " is-inactive-hint" : ""}" id="prefMedallionGlowWrap">
+        <div class="settings-title-row">
+          <span class="prefs-subtitle">Brilho do Medalhão</span>
+          <span class="settings-context-badge${prefs.isDark && prefs.bannerStyle === "medallion" ? " hidden" : ""}" id="prefMedallionGlowBadge">Só em Medalhão AMOLED</span>
+        </div>
+        ${renderSwitchRow({
+          icon: "#i-sparkles",
+          title: "Glow suave da cor da ferramenta",
+          desc: "Adiciona um brilho subtil atrás do logotipo com a cor de cada ferramenta.",
+          prefKey: "medallionGlow",
+          checked: prefs.medallionGlow !== false,
+        })}
+      </div>
     </section>
   `;
 }
@@ -635,6 +649,15 @@ export function renderPrefsContent(
     const bannerBadge = bodyEl.querySelector("#prefBannerLightBadge");
     if (bannerBadge) {
       bannerBadge.classList.toggle("hidden", Boolean(prefs.isDark));
+    }
+    const glowActive = Boolean(prefs.isDark && prefs.bannerStyle === "medallion");
+    const glowWrap = bodyEl.querySelector("#prefMedallionGlowWrap");
+    if (glowWrap) {
+      glowWrap.classList.toggle("is-inactive-hint", !glowActive);
+    }
+    const glowBadge = bodyEl.querySelector("#prefMedallionGlowBadge");
+    if (glowBadge) {
+      glowBadge.classList.toggle("hidden", glowActive);
     }
 
     bodyEl.querySelectorAll("[data-pref-set]").forEach((b) => {

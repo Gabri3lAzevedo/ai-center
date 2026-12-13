@@ -70,6 +70,128 @@ function createEmptyState({ iconHref, title, desc, ctaLabel, onCta }) {
   return box;
 }
 
+
+/**
+ * Devolve uma cor de brilho legível no fundo escuro AMOLED.
+ * Para marcas muito escuras (#111827, #000000), suaviza para prata-ardósia
+ * para que o glow permaneça visível e elegante atrás do medalhão.
+ */
+function resolveMedallionGlowColor(rawHex) {
+  const clean = sanitizeCssColor(rawHex, "#38bdf8");
+  let hex = clean.slice(1);
+  if (hex.length === 3) {
+    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+  }
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (lum < 0.08) return "#94a3b8";
+  return clean;
+}
+
+function sortIdeasList(list, sortMode) {
+  const copy = [...list];
+  if (sortMode === "az") {
+    return copy.sort((a, b) => a.title.localeCompare(b.title, "pt"));
+  }
+  return copy.sort(
+    (a, b) =>
+      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+      String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))
+  );
+}
+
+function createIdeaCard(
+  idea,
+  { index, onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea }
+) {
+  const card = document.createElement("article");
+  card.className = "idea-card";
+  card.dataset.ideaId = idea.id;
+  card.style.setProperty("--i", String(index));
+
+  const ideaColor = sanitizeCssColor(idea.color, "#2563eb");
+  const glowColor = resolveMedallionGlowColor(ideaColor);
+  card.style.setProperty("--idea-color", ideaColor);
+  card.style.setProperty("--tool-color", glowColor);
+
+  const pinClass = idea.pinned ? "card-icon-btn pinned" : "card-icon-btn";
+  const dateLabel = idea.updatedAt || idea.createdAt
+    ? new Date(idea.updatedAt || idea.createdAt).toLocaleDateString("pt-PT", {
+        day: "2-digit",
+        month: "short",
+      })
+    : "Ideia";
+
+  card.innerHTML = `
+    <div class="tool-card-top">
+      <div class="tool-title-wrap">
+        <div class="tool-name-row">
+          <h3 class="tool-name" title="${escapeHtml(idea.title)}">${escapeHtml(idea.title)}</h3>
+          <span class="idea-pill">Ideia</span>
+        </div>
+        <div class="tool-domain">Nota de projeto · ${escapeHtml(dateLabel)}</div>
+      </div>
+      <div class="tool-top-actions">
+        <button type="button" class="${pinClass}" data-idea-action="pin" title="${idea.pinned ? "Desafixar ideia" : "Fixar ideia"}" aria-label="Fixar ideia">
+          <svg class="icon"><use href="${idea.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
+        </button>
+        <button type="button" class="card-icon-btn" data-idea-action="edit" title="Editar ideia" aria-label="Editar ideia">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="idea-banner" data-idea-action="open" role="button" tabindex="0" title="Abrir e editar ideia: ${escapeHtml(idea.title)}">
+      <div class="idea-banner-head" aria-hidden="true">
+        <span class="idea-banner-badge">
+          <svg class="icon"><use href="#i-lightbulb"></use></svg>
+          <span>Ideia</span>
+        </span>
+      </div>
+      <p class="idea-banner-text">${escapeHtml(idea.description || "Sem descrição.")}</p>
+    </div>
+
+    <div class="tool-card-footer">
+      <span class="idea-date-foot">${escapeHtml(dateLabel)}</span>
+      <div class="card-btn-group">
+        <button type="button" class="card-icon-btn danger" data-idea-action="delete" title="Remover ideia" aria-label="Remover ideia">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+        </button>
+        <button type="button" class="btn btn-secondary btn-xs btn-pill" data-idea-action="open-btn">
+          <span>Ver / Editar</span>
+        </button>
+      </div>
+    </div>
+  `;
+
+  const openHandler = () => onOpenIdea && onOpenIdea(idea);
+  const banner = card.querySelector("[data-idea-action='open']");
+  banner.addEventListener("click", openHandler);
+  banner.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openHandler();
+    }
+  });
+  card.querySelector("[data-idea-action='open-btn']").addEventListener("click", openHandler);
+  card.querySelector("[data-idea-action='pin']").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onPinIdea) onPinIdea(idea.id);
+  });
+  card.querySelector("[data-idea-action='edit']").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onEditIdea) onEditIdea(idea);
+  });
+  card.querySelector("[data-idea-action='delete']").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onDeleteIdea) onDeleteIdea(idea);
+  });
+
+  return card;
+}
+
 function createToolCard(
   tool,
   { index, shortcutKey, isSelected, onOpen, onOpenWeb, onToggleSelect, onEdit, onDelete, onPin }
@@ -86,6 +208,7 @@ function createToolCard(
     : domainStr;
 
   const bannerBg = sanitizeCssColor(tool.bannerBg, "#f4f6fb");
+  const toolGlowColor = resolveMedallionGlowColor(tool.color);
 
   const tagsHtml =
     prefs.showTags && (tool.tags || []).length
@@ -136,7 +259,7 @@ function createToolCard(
       </div>
     </div>
 
-    <div class="tool-banner" style="--banner-bg:${bannerBg}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
+    <div class="tool-banner" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
       ${renderToolBannerVisual(tool)}
     </div>
 
@@ -197,6 +320,7 @@ export function renderToolsView({
   animate,
   categories,
   tools,
+  ideas = [],
   handlers,
 }) {
   cleanupToolsView();
@@ -236,33 +360,57 @@ export function renderToolsView({
     Boolean(q) ||
     (currentView === "all" && Boolean(categoryFilter) && categoryFilter !== "all");
 
+  const isProjectsView = currentView === "cat:projects";
+  const baseIdeas = isProjectsView && Array.isArray(ideas) ? ideas : [];
+  const matchesIdea = (idea) => {
+    if (!q) return true;
+    return (
+      idea.title.toLowerCase().includes(q) ||
+      (idea.description || "").toLowerCase().includes(q)
+    );
+  };
+
   let filteredTools = viewBaseTools.filter(matchesTool);
   if (currentView === "all" && categoryFilter && categoryFilter !== "all") {
     filteredTools = filteredTools.filter((t) => t.category === categoryFilter);
   }
   filteredTools = sortToolsList(filteredTools, sortMode);
 
+  const filteredIdeas = isProjectsView ? sortIdeasList(baseIdeas.filter(matchesIdea), sortMode) : [];
+
   const totalInView = viewBaseTools.length;
   const shownCount = filteredTools.length;
   const noun = totalInView === 1 ? "ferramenta" : "ferramentas";
+  const totalIdeas = baseIdeas.length;
+  const ideasNoun = totalIdeas === 1 ? "ideia" : "ideias";
 
   if (hasFilter) {
-    subtitleEl.textContent = `${shownCount} de ${totalInView} ${noun}`;
+    if (isProjectsView && totalIdeas > 0) {
+      subtitleEl.textContent = `${shownCount} de ${totalInView} ${noun} · ${filteredIdeas.length} de ${totalIdeas} ${ideasNoun}`;
+    } else {
+      subtitleEl.textContent = `${shownCount} de ${totalInView} ${noun}`;
+    }
   } else if (currentView === "pinned") {
     subtitleEl.textContent = `${totalInView} ${totalInView === 1 ? "ferramenta fixada" : "ferramentas fixadas"}`;
+  } else if (isProjectsView) {
+    subtitleEl.textContent = totalIdeas > 0
+      ? `${totalInView} ${noun} · ${totalIdeas} ${ideasNoun} nesta categoria`
+      : `${totalInView} ${noun} nesta categoria`;
   } else if (currentView.startsWith("cat:")) {
     subtitleEl.textContent = `${totalInView} ${noun} nesta categoria`;
   } else {
     subtitleEl.textContent = `${totalInView} ${noun} · atalhos 1–0 no topo`;
   }
 
-  if (!filteredTools.length) {
+  if (!filteredTools.length && !filteredIdeas.length) {
     if (hasFilter) {
       root.appendChild(
         createEmptyState({
           iconHref: "#i-search",
           title: "Sem resultados para o filtro atual",
-          desc: "Nenhuma ferramenta corresponde à pesquisa ou categoria selecionada.",
+          desc: isProjectsView
+            ? "Nenhum projeto ou ideia corresponde à pesquisa atual."
+            : "Nenhuma ferramenta corresponde à pesquisa ou categoria selecionada.",
           ctaLabel: "Limpar filtros",
           onCta: handlers.onClearFilters,
         })
@@ -275,6 +423,16 @@ export function renderToolsView({
           desc: "Usa a estrela num cartão para manter aqui as tuas ferramentas prioritárias.",
           ctaLabel: "Ver todas as ferramentas",
           onCta: handlers.onGoAllTools,
+        })
+      );
+    } else if (isProjectsView) {
+      root.appendChild(
+        createEmptyState({
+          iconHref: "#i-lightbulb",
+          title: "Ainda sem projetos nem ideias",
+          desc: "Regista ideias de futuros projetos com + Ideia ou adiciona um projeto existente.",
+          ctaLabel: "+ Ideia",
+          onCta: handlers.onCreateIdea || handlers.onCreateNew,
         })
       );
     } else {
@@ -301,6 +459,17 @@ export function renderToolsView({
         shortcutKey: shortcutById.get(tool.id) || "",
         isSelected: selectedIds.has(tool.id),
         ...handlers,
+      })
+    )
+  );
+  filteredIdeas.forEach((idea, i) =>
+    frag.appendChild(
+      createIdeaCard(idea, {
+        index: filteredTools.length + i,
+        onOpenIdea: handlers.onOpenIdea,
+        onEditIdea: handlers.onEditIdea,
+        onDeleteIdea: handlers.onDeleteIdea,
+        onPinIdea: handlers.onPinIdea,
       })
     )
   );

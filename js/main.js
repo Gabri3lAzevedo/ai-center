@@ -64,7 +64,18 @@ import {
   openLabRunModal,
   openLabModelModal,
   openFullBackupImportModal,
+  openIdeaModal,
+  confirmDeleteIdea,
 } from "./modals.js";
+import {
+  loadIdeas,
+  getIdeas,
+  subscribeIdeas,
+  togglePinIdea,
+  exportIdeasSnapshot,
+  importIdeasSnapshot,
+  onIdeasStorageError,
+} from "./ideas.js";
 
 import {
   initRailTooltips,
@@ -397,6 +408,7 @@ function triggerExportFullBackup() {
     catalog: JSON.parse(exportCatalogJson()),
     ailab: JSON.parse(exportLabJson()),
     blueprint: exportBlueprintSnapshot(),
+    projectIdeas: exportIdeasSnapshot(),
     prefs: getPrefs(),
   };
   const dateTag = new Date().toISOString().slice(0, 10);
@@ -405,7 +417,7 @@ function triggerExportFullBackup() {
     JSON.stringify(payload, null, 2),
     "application/json"
   );
-  showToast("Backup completo exportado (Catálogo + AI Lab + Blueprint + Preferências).");
+  showToast("Backup completo exportado (Catálogo + AI Lab + Blueprint + Ideias + Preferências).");
 }
 
 function triggerImport() {
@@ -703,8 +715,14 @@ function renderContentOnly({ animate = false } = {}) {
     animate,
     categories,
     tools,
+    ideas: currentView === "cat:projects" ? getIdeas() : [],
     handlers: {
       onOpen: (tool) => handleOpenTool(tool, false),
+      onCreateIdea: () => openIdeaModal(null),
+      onOpenIdea: (idea) => openIdeaModal(idea),
+      onEditIdea: (idea) => openIdeaModal(idea),
+      onDeleteIdea: (idea) => confirmDeleteIdea(idea),
+      onPinIdea: (id) => togglePinIdea(id),
       onOpenWeb: (tool) => handleOpenTool(tool, true),
       onPin: (id) => togglePinTool(id),
       onEdit: (tool) => openToolModal(tool),
@@ -772,6 +790,32 @@ function buildPaletteItems(query) {
       });
     }
   });
+
+  const ideaItems = [];
+  for (const idea of getIdeas()) {
+    if (!q || idea.title.toLowerCase().includes(q) || (idea.description || "").toLowerCase().includes(q)) {
+      ideaItems.push({
+        type: "Ideia",
+        title: idea.title,
+        subtitle: (idea.description || "").slice(0, 90),
+        run: () => {
+          setCurrentView("cat:projects", { animate: false });
+          openIdeaModal(idea);
+        },
+      });
+    }
+  }
+  if (q && "nova ideia projeto anotar meus projetos".includes(q)) {
+    ideaItems.push({
+      type: "Ideia",
+      title: "+ Nova Ideia (Meus Projetos)",
+      subtitle: "Criar um novo cartão de ideia em Meus Projetos",
+      run: () => {
+        setCurrentView("cat:projects", { animate: false });
+        openIdeaModal(null);
+      },
+    });
+  }
 
   for (const ws of workspaces) {
     if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
@@ -1014,6 +1058,7 @@ function buildPaletteItems(query) {
   if (!q) {
     return [
       ...toolItems.slice(0, 5),
+      ...ideaItems.slice(0, 2),
       ...wsItems.slice(0, 3),
       ...promptItems.slice(0, 2),
       ...bpItems.slice(0, 2),
@@ -1022,22 +1067,28 @@ function buildPaletteItems(query) {
   }
 
   const maxTotal = 16;
-  const reservedWs = wsItems.slice(0, 4);
-  const reservedPr = promptItems.slice(0, 4);
+  const reservedIdeas = ideaItems.slice(0, 3);
+  const reservedWs = wsItems.slice(0, 3);
+  const reservedPr = promptItems.slice(0, 3);
   const reservedBp = bpItems.slice(0, 2);
   const reservedLab = labItems.slice(0, 3);
-  const adjustedToolBudget = Math.max(4, maxTotal - reservedWs.length - reservedPr.length - reservedBp.length - reservedLab.length);
+  const adjustedToolBudget = Math.max(
+    4,
+    maxTotal - reservedIdeas.length - reservedWs.length - reservedPr.length - reservedBp.length - reservedLab.length
+  );
   const finalTools = toolItems.slice(0, adjustedToolBudget);
   return [
     ...finalTools,
+    ...reservedIdeas,
     ...reservedLab,
     ...reservedBp,
     ...reservedWs,
     ...reservedPr,
+    ...ideaItems.slice(3),
     ...labItems.slice(3),
     ...bpItems.slice(2),
-    ...wsItems.slice(4),
-    ...promptItems.slice(4),
+    ...wsItems.slice(3),
+    ...promptItems.slice(3),
   ].slice(0, maxTotal);
 }
 
@@ -1199,6 +1250,7 @@ function wireEvents() {
   });
 
   document.getElementById("newToolBtn").addEventListener("click", () => openToolModal(null));
+  document.getElementById("newIdeaBtn")?.addEventListener("click", () => openIdeaModal(null));
   document.getElementById("newWorkspaceBtn").addEventListener("click", () => openWorkspaceModal(null));
   document.getElementById("newPromptBtn").addEventListener("click", () => openPromptModal(null));
   document.getElementById("windowHelpBtn").addEventListener("click", openWindowHelpModal);
@@ -1265,6 +1317,10 @@ function wireEvents() {
             if (chosen.blueprint && rawParsed.blueprint) {
               importBlueprintSnapshot(rawParsed.blueprint);
               restored.push("Blueprint");
+            }
+            if (chosen.ideas && Array.isArray(rawParsed.projectIdeas)) {
+              importIdeasSnapshot(rawParsed.projectIdeas);
+              restored.push("Ideias");
             }
             if (chosen.prefs && rawParsed.prefs && typeof rawParsed.prefs === "object") {
               updatePrefs(rawParsed.prefs);
@@ -1366,6 +1422,7 @@ function wireEvents() {
 
 async function bootstrap() {
   const initialPrefs = loadPrefs();
+  loadIdeas();
   applyPrefs(initialPrefs);
   if (!readHashView() && initialPrefs.startView && initialPrefs.startView !== "last" && isValidViewName(initialPrefs.startView)) {
     currentView = initialPrefs.startView;
@@ -1412,6 +1469,11 @@ async function bootstrap() {
   onPrefsStorageError(handleStorageFailure);
   onLabStorageError(handleStorageFailure);
   onBlueprintStorageError(handleStorageFailure);
+  onIdeasStorageError(handleStorageFailure);
+  subscribeIdeas(() => {
+    renderSidebar(currentView, (nextView) => setCurrentView(nextView));
+    if (currentView === "cat:projects") renderContentOnly();
+  });
   onOfflineSyncFail(() => {
     showToast("Sem ligação ao repositório: a usar catálogo local em cache.", "warn");
   });

@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "4.12.0";
+export const APP_VERSION = "4.13.0";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 

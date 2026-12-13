@@ -4,6 +4,7 @@
  */
 
 import { getState } from "../state.js";
+import { getIdeas } from "../ideas.js";
 import { getPrefs } from "../prefs.js";
 import { escapeHtml } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
@@ -95,11 +96,15 @@ export function syncTopbarPrimaryAction(currentView) {
   const btnTool = document.getElementById("newToolBtn");
   const btnWs = document.getElementById("newWorkspaceBtn");
   const btnPrompt = document.getElementById("newPromptBtn");
+  const btnIdea = document.getElementById("newIdeaBtn");
   if (!btnTool || !btnWs || !btnPrompt) return;
 
   const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab";
   if (actionsWrap) {
     actionsWrap.classList.toggle("hidden", isLabOrBlueprint);
+  }
+  if (btnIdea) {
+    btnIdea.classList.toggle("hidden", currentView !== "cat:projects");
   }
   if (isLabOrBlueprint) return;
 
@@ -165,8 +170,9 @@ export function renderSidebar(currentView, onSelectView) {
 
   const catList = document.getElementById("categoryNavList");
   const frag = document.createDocumentFragment();
+  const ideasCount = getIdeas().length;
   categories.forEach((cat) => {
-    const count = catCounts.get(cat.id) || 0;
+    const count = (catCounts.get(cat.id) || 0) + (cat.id === "projects" ? ideasCount : 0);
     const iconHref = resolveCategoryIconSymbol(cat);
     const btn = document.createElement("button");
     btn.type = "button";

@@ -1,5 +1,5 @@
 /**
- * AI Center v4.6 · Gestão de Preferências, 9 Temas & Sincronização entre Separadores
+ * AI Center v4.13 · Gestão de Preferências, 9 Temas & Sincronização entre Separadores
  * Preserva integralmente a chave "ai_center_prefs_v21" e os valores existentes.
  */
 
@@ -140,6 +140,7 @@ export const DEFAULT_PREFS = {
   customAccent: "#2563eb",
   accentContrast: "#ffffff",
   bannerStyle: "soft",
+  medallionGlow: true,
   density: "comfortable",
   gridColumns: 0, // 0 = Automático, ou 4–8
   contentWidth: "wide",
@@ -223,6 +224,7 @@ function normalizePrefs(raw) {
     customAccent,
     accentContrast,
     bannerStyle: VALID_BANNER_STYLES.has(src.bannerStyle) ? src.bannerStyle : DEFAULT_PREFS.bannerStyle,
+    medallionGlow: src.medallionGlow !== undefined ? Boolean(src.medallionGlow) : true,
     density: VALID_DENSITIES.has(src.density) ? src.density : DEFAULT_PREFS.density,
     gridColumns,
     contentWidth: VALID_WIDTHS.has(src.contentWidth) ? src.contentWidth : DEFAULT_PREFS.contentWidth,
@@ -288,6 +290,8 @@ export function applyPrefs(prefs = currentPrefs) {
   root.setAttribute("data-font-scale", prefs.fontScale);
   root.setAttribute("data-radius", prefs.radius);
   root.setAttribute("data-banner-style", prefs.bannerStyle || "soft");
+  if (prefs.medallionGlow) root.setAttribute("data-medallion-glow", "true");
+  else root.removeAttribute("data-medallion-glow");
 
   if (prefs.gridColumns >= 4 && prefs.gridColumns <= 8) {
     root.setAttribute("data-grid-cols", String(prefs.gridColumns));
