@@ -100,7 +100,7 @@ import {
 
 import { renderWorkspacesView } from "./views/workspacesView.js";
 import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
-import { renderBlueprintView } from "./views/blueprintView.js";
+import { renderBlueprintView, cleanupBlueprintView } from "./views/blueprintView.js";
 import { SETTINGS_CATEGORIES } from "./views/prefsView.js";
 import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
 import { isArenaStageOpen, closeArenaStage } from "./views/ailabStage.js";
@@ -244,6 +244,9 @@ function setCurrentView(nextView, { animate = true } = {}) {
   }
   if (prevView === "chats" && safeView !== "chats") {
     cleanupChatsView();
+  }
+  if (prevView === "blueprint" && safeView !== "blueprint") {
+    cleanupBlueprintView();
   }
   if (changed && getPrefs().clearSearchOnNav && searchQuery) {
     searchQuery = "";
@@ -517,6 +520,7 @@ function renderContentOnly({ animate = false } = {}) {
   cleanupToolsView();
   cleanupAiLabView();
   if (currentView !== "chats") cleanupChatsView();
+  if (currentView !== "blueprint") cleanupBlueprintView();
 
   root.innerHTML = "";
   root.classList.remove("view-enter");
@@ -1105,7 +1109,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v5.4.2)",
+      title: "Abrir All The Chats (v5.5.0)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });

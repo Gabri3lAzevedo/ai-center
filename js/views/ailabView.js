@@ -83,6 +83,23 @@ let activeResizeObserver = null;
 let activeArenaPasteHandler = null;
 let pendingGenSlotKey = "";
 
+function ensureTopbarLabSlot() {
+  let slot = document.getElementById("topbarLabActions");
+  if (slot) return slot;
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return null;
+  slot = document.createElement("div");
+  slot.id = "topbarLabActions";
+  slot.className = "topbar-view-actions hidden";
+  const actionsWrap = document.getElementById("topbarActions");
+  if (actionsWrap && actionsWrap.parentNode === topbar) {
+    topbar.insertBefore(slot, actionsWrap.nextSibling);
+  } else {
+    topbar.appendChild(slot);
+  }
+  return slot;
+}
+
 export function cleanupAiLabView({ revokeBlobs = false } = {}) {
   if (activeResizeObserver) {
     activeResizeObserver.disconnect();
@@ -91,6 +108,11 @@ export function cleanupAiLabView({ revokeBlobs = false } = {}) {
   if (activeArenaPasteHandler) {
     window.removeEventListener("paste", activeArenaPasteHandler);
     activeArenaPasteHandler = null;
+  }
+  const slot = document.getElementById("topbarLabActions");
+  if (slot) {
+    slot.classList.add("hidden");
+    slot.innerHTML = "";
   }
   if (revokeBlobs) {
     releaseLabPreviewUrls();
@@ -320,17 +342,15 @@ function renderConnectionBanner(conn) {
 
 function renderConnectionBadge(conn) {
   if (conn.mode === "github-bridge" || conn.mode === "local-origin") {
-    return `<span class="lab-conn-badge is-bridge" title="Ligado automaticamente à Ponte Local em 127.0.0.1:8090">
-              <i class="lab-conn-dot"></i>Ponte Local
-            </span>`;
+    return `<span class="ac-bridge-pill is-online" title="Ligado automaticamente à Ponte Local em 127.0.0.1:8090">Ponte Local</span>`;
   }
   if (conn.mode === "fs-api") {
-    return `<span class="lab-conn-badge is-fs" title="Ligado diretamente à pasta Desafios via Chrome">
-              <i class="lab-conn-dot"></i>Pasta Chrome
+    return `<span class="ac-bridge-pill is-online" title="Ligado diretamente à pasta Desafios via Chrome">
+              <span>Pasta Chrome</span>
               <button type="button" class="lab-conn-disconnect" id="arenaDisconnectFolderBtn" title="Desligar pasta">×</button>
             </span>`;
   }
-  return "";
+  return `<span class="ac-bridge-pill is-warn" title="Sem ponte local ativa — liga a pasta Desafios ou inicia a Ponte Local">Modo Estático</span>`;
 }
 
 function renderArenaTab(lab, container) {
@@ -373,16 +393,6 @@ function renderArenaTab(lab, container) {
     ? modelsOrder.filter((mid) => byModel.get(mid).slots.some((s) => s.hasContent))
     : modelsOrder;
 
-  const chPillsHtml = challenges
-    .map(
-      (ch) => `
-      <button type="button" class="prompt-cat-pill${ch.id === activeCh.id ? " active" : ""}" data-arena-ch="${escapeHtml(ch.id)}">
-        <svg class="icon"><use href="${escapeHtml(ch.icon)}"></use></svg>
-        <span>${escapeHtml(ch.code)} · ${escapeHtml(ch.shortName)}</span>
-      </button>`
-    )
-    .join("");
-
   const effPillsHtml = [
     `<button type="button" class="lab-mini-pill${ui.arenaEffortFilter === "all" ? " active" : ""}" data-arena-eff="all">Todos</button>`,
     ...effortLevels.map(
@@ -397,38 +407,19 @@ function renderArenaTab(lab, container) {
   const duelReady = (ui.arenaCompareSlots || []).length === 2;
 
   const toolbarHtml = `
-    <div class="lab-arena-toolbar">
-      <div class="lab-arena-row-top">
-        <div class="lab-scope-pills">${chPillsHtml}</div>
-
-        <div class="lab-arena-right-tools">
-          ${renderConnectionBadge(conn)}
-
-          <span class="lab-arena-stat-pill" title="Builds detetados em Desafios/${escapeHtml(activeCh.code)}">
-            <svg class="icon"><use href="#i-check-circle"></use></svg>
-            <strong>${populatedCount}/${sessions.length}</strong> ficheiros · <strong>${ratedCount}</strong> avaliados
-          </span>
-
-          <button type="button" class="btn btn-secondary btn-xs${blindMode ? " is-blind-active" : ""}" id="arenaBlindToggleBtn" title="Esconde nomes e logos dos modelos para avaliação sem viés">
-            <svg class="icon"><use href="${blindMode ? "#i-eye" : "#i-eye-off"}"></use></svg>
-            <span>${blindMode ? "Revelar Modelos" : "Modo Cego"}</span>
-          </button>
-
-          <button type="button" class="btn btn-secondary btn-xs" id="arenaScanBtn" title="Re-analisar pastas em Desafios/">
-            <svg class="icon"><use href="#i-refresh"></use></svg>
-            <span>Atualizar</span>
-          </button>
-        </div>
-      </div>
-
+    <div class="lab-arena-toolbar is-compact-row">
       <div class="lab-arena-row-filters">
         <div class="lab-arena-filter-group">
           <span class="lab-filter-label">EFFORT</span>
           ${effPillsHtml}
+          <span class="lab-arena-stat-pill" title="Builds detetados em Desafios/${escapeHtml(activeCh.code)}">
+            <svg class="icon"><use href="#i-check-circle"></use></svg>
+            <strong>${populatedCount}/${sessions.length}</strong> · <strong>${ratedCount}</strong> aval.
+          </span>
         </div>
 
         <div class="lab-arena-filter-group">
-          <select id="arenaProviderFilter" class="control-select select-sm" aria-label="Filtrar modelos">
+          <select id="arenaProviderFilter" class="ac-select is-sm" aria-label="Filtrar modelos">
             <option value="all" ${ui.arenaProviderFilter === "all" ? "selected" : ""}>Modelos: Todos</option>
             <option value="Google" ${ui.arenaProviderFilter === "Google" ? "selected" : ""}>Google (Gemini)</option>
             <option value="Anthropic" ${ui.arenaProviderFilter === "Anthropic" ? "selected" : ""}>Anthropic (Claude)</option>
@@ -442,7 +433,7 @@ function renderArenaTab(lab, container) {
 
           ${
             !isD3 && (ui.arenaCompareSlots || []).length > 0
-              ? `<button type="button" class="btn ${duelReady ? "btn-primary" : "btn-secondary"} btn-xs" id="arenaLaunchDuelBtn" ${duelReady ? "" : "disabled"}>
+              ? `<button type="button" class="ac-btn is-sm ${duelReady ? "is-primary" : "is-secondary"}" id="arenaLaunchDuelBtn" ${duelReady ? "" : "disabled"}>
                    <svg class="icon"><use href="#i-columns"></use></svg>
                    <span>Duelar 50/50 (${(ui.arenaCompareSlots || []).length}/2)</span>
                  </button>
@@ -1866,31 +1857,61 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
         </button>
       </div>
 
-      <div class="lab-top-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no Dolphin">
-          <svg class="icon"><use href="#i-folder"></use></svg>
-          <span>Pasta Desafios</span>
-        </button>
-        <button type="button" class="btn btn-primary btn-sm" id="labNewRunBtn">
-          <svg class="icon"><use href="#i-plus"></use></svg>
-          <span>Avaliar</span>
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" id="labNewModelBtn">
-          <svg class="icon"><use href="#i-cpu"></use></svg>
-          <span>+ Modelo</span>
-        </button>
-        <button type="button" class="icon-btn" id="labExportBtn" title="Exportar dados do AI Lab (.json)" aria-label="Exportar AI Lab">
-          <svg class="icon"><use href="#i-download"></use></svg>
-        </button>
-        <button type="button" class="icon-btn" id="labImportBtn" title="Importar dados do AI Lab (.json)" aria-label="Importar AI Lab">
-          <svg class="icon"><use href="#i-upload"></use></svg>
-        </button>
-      </div>
+      ${
+        ui.tab === "arena"
+          ? `<div class="lab-top-actions">
+               <select id="arenaChallengeSelect" class="ac-select is-sm" aria-label="Selecionar desafio da Arena">
+                 ${challenges
+                   .map(
+                     (ch) =>
+                       `<option value="${escapeHtml(ch.id)}" ${ch.id === (ui.arenaChallengeId || challenges[0]?.id) ? "selected" : ""}>${escapeHtml(ch.code)} · ${escapeHtml(ch.shortName)}</option>`
+                   )
+                   .join("")}
+               </select>
+               <button type="button" class="ac-btn is-sm is-secondary${ui.blindMode ? " is-blind-active" : ""}" id="arenaBlindToggleBtn" title="Esconde nomes e logos dos modelos para avaliação sem viés">
+                 <svg class="icon"><use href="${ui.blindMode ? "#i-eye" : "#i-eye-off"}"></use></svg>
+                 <span>${ui.blindMode ? "Revelar Modelos" : "Modo Cego"}</span>
+               </button>
+               <button type="button" class="ac-btn is-sm is-secondary" id="arenaScanBtn" title="Re-analisar pastas em Desafios/">
+                 <svg class="icon"><use href="#i-refresh"></use></svg>
+                 <span>Atualizar</span>
+               </button>
+             </div>`
+          : ""
+      }
     </div>
 
     <input type="file" id="labSlotFileInput" accept=".html,.htm,.py,text/html,text/x-python" hidden />
     <div class="lab-tab-body" id="labTabBody"></div>
   `;
+
+  // Topbar Global Contextual (#topbarLabActions)
+  const topbarLabSlot = ensureTopbarLabSlot();
+  const connNow = getArenaConnectionInfo();
+  if (topbarLabSlot) {
+    topbarLabSlot.classList.remove("hidden");
+    topbarLabSlot.innerHTML = `
+      ${renderConnectionBadge(connNow)}
+      <button type="button" class="ac-btn is-sm is-secondary" id="labOpenDesafiosBtn" title="Abrir pasta local Desafios no Dolphin">
+        <svg class="icon"><use href="#i-folder"></use></svg>
+        <span>Pasta Desafios</span>
+      </button>
+      <button type="button" class="ac-btn is-sm is-primary" id="labNewRunBtn">
+        <svg class="icon"><use href="#i-plus"></use></svg>
+        <span>Avaliar</span>
+      </button>
+      <button type="button" class="ac-btn is-sm is-secondary" id="labNewModelBtn">
+        <svg class="icon"><use href="#i-cpu"></use></svg>
+        <span>+ Modelo</span>
+      </button>
+      <button type="button" class="icon-btn" id="labExportBtn" title="Exportar dados do AI Lab (.json)" aria-label="Exportar AI Lab">
+        <svg class="icon"><use href="#i-download"></use></svg>
+      </button>
+      <button type="button" class="icon-btn" id="labImportBtn" title="Importar dados do AI Lab (.json)" aria-label="Importar AI Lab">
+        <svg class="icon"><use href="#i-upload"></use></svg>
+      </button>
+    `;
+  }
 
   root.appendChild(shell);
   const bodyEl = shell.querySelector("#labTabBody");
@@ -1903,15 +1924,55 @@ export function renderAiLabView({ root, titleEl, subtitleEl, tools, handlers }) 
   else renderChallengesTab(lab, tools, bodyEl);
   bindInlineImgFallbacks(bodyEl);
 
-  // Top-level controls
+  // Top-level controls (Tabs + Arena Line 1 + Topbar Right Slot)
   shell.querySelectorAll("[data-lab-tab]").forEach((btn) => {
     btn.addEventListener("click", () => updateLabUi({ tab: btn.dataset.labTab }));
   });
-  shell.querySelector("#labOpenDesafiosBtn").addEventListener("click", () => handlers.onOpenDesafiosFolder(""));
-  shell.querySelector("#labNewRunBtn").addEventListener("click", () => handlers.onOpenRunModal({}));
-  shell.querySelector("#labNewModelBtn").addEventListener("click", () => handlers.onOpenModelModal(null));
-  shell.querySelector("#labExportBtn").addEventListener("click", handlers.onExportLab);
-  shell.querySelector("#labImportBtn").addEventListener("click", handlers.onImportLab);
+  shell.querySelector("#arenaChallengeSelect")?.addEventListener("change", (e) => {
+    updateLabUi({ arenaChallengeId: e.target.value, arenaCompareSlots: [] });
+  });
+  shell.querySelector("#arenaBlindToggleBtn")?.addEventListener("click", () => {
+    toggleBlindMode();
+    handlers.onToast(
+      getLabState().ui.blindMode
+        ? "Modo Cego ativo: modelos mascarados para avaliação imparcial."
+        : "Modelos revelados!"
+    );
+  });
+  shell.querySelector("#arenaScanBtn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    const icon = btn.querySelector("svg");
+    btn.disabled = true;
+    icon?.classList.add("is-spinning");
+    try {
+      const res = await scanLocalArtifacts();
+      if (res) {
+        handlers.onToast(
+          res.mode === "fs-api"
+            ? "Pasta Desafios atualizada via Chrome."
+            : "Ponte Local sincronizada com Desafios/ e ~/Downloads."
+        );
+      } else {
+        handlers.onToast(
+          'Ponte Local não detetada em 127.0.0.1:8090. Usa "Ligar Pasta Desafios" ou corre python3 manage.py install-bridge.',
+          "warn"
+        );
+      }
+    } finally {
+      btn.disabled = false;
+      icon?.classList.remove("is-spinning");
+    }
+  });
+
+  topbarLabSlot?.querySelector("#arenaDisconnectFolderBtn")?.addEventListener("click", async () => {
+    await disconnectLocalFolder();
+    handlers.onToast("Pasta Chrome desligada.");
+  });
+  topbarLabSlot?.querySelector("#labOpenDesafiosBtn")?.addEventListener("click", () => handlers.onOpenDesafiosFolder(""));
+  topbarLabSlot?.querySelector("#labNewRunBtn")?.addEventListener("click", () => handlers.onOpenRunModal({}));
+  topbarLabSlot?.querySelector("#labNewModelBtn")?.addEventListener("click", () => handlers.onOpenModelModal(null));
+  topbarLabSlot?.querySelector("#labExportBtn")?.addEventListener("click", handlers.onExportLab);
+  topbarLabSlot?.querySelector("#labImportBtn")?.addEventListener("click", handlers.onImportLab);
 
   // Hidden file picker for empty Arena slots
   slotFileInput.addEventListener("change", async () => {

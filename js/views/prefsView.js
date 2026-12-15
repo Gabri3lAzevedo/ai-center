@@ -17,6 +17,16 @@ import {
 import { APP_VERSION, LAYOUT_LABELS, escapeHtml, debounce } from "../utils.js";
 
 let activeCategoryId = "themes";
+let activePreviewTab = "all";
+let previewMobileOpen = false;
+
+const PREVIEW_CATEGORIES = new Set(["themes", "appearance", "features", "launcher", "chats"]);
+
+const PREVIEW_HEALTH_PRESETS = {
+  strict: { warn: 80_000, crit: 220_000, cap: 280_000, label: "Rigoroso" },
+  standard: { warn: 150_000, crit: 400_000, cap: 500_000, label: "Padrão" },
+  extended: { warn: 250_000, crit: 650_000, cap: 800_000, label: "Estendido" },
+};
 
 const NAV_GROUPS = [
   {
@@ -30,7 +40,7 @@ const NAV_GROUPS = [
   {
     label: "Comportamento",
     items: [
-      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket", search: "pagina inicial janelas separadores layout barra superior topo contextual global toasts limpar pesquisa confirmar apagar" },
+      { id: "launcher", label: "Lançador", icon: "#i-rocket", search: "lancador navegacao pagina inicial janelas separadores layout barra superior topo contextual global toasts limpar pesquisa confirmar apagar" },
       { id: "chats", label: "All The Chats", icon: "#i-message-square", search: "chats gemini barra lateral sidebar saude contexto limiares rigoroso padrao estendido tokens" },
       { id: "shortcuts", label: "Atalhos", icon: "#i-terminal", search: "teclado ctrl k virgula barra numeros 1 9 0 alt setas esc" },
     ],
@@ -209,7 +219,7 @@ function renderAppearancePane(prefs) {
         <div class="seg-control seg-cols-3" role="group" aria-label="Densidade dos cartões de ferramentas">
           <button type="button" class="seg-btn${prefs.density === "comfortable" ? " active" : ""}" data-pref-set="density" data-val="comfortable">Confortável</button>
           <button type="button" class="seg-btn${prefs.density === "compact" ? " active" : ""}" data-pref-set="density" data-val="compact">Compacto</button>
-          <button type="button" class="seg-btn${prefs.density === "ultra" ? " active" : ""}" data-pref-set="density" data-val="ultra">Super Compacto</button>
+          <button type="button" class="seg-btn${prefs.density === "ultra" ? " active" : ""}" data-pref-set="density" data-val="ultra">Ultra</button>
         </div>
       </section>
     </div>
@@ -647,6 +657,154 @@ function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImpo
   `;
 }
 
+function renderLivePreviewHtml(prefs, tabId) {
+  const preset = PREVIEW_HEALTH_PRESETS[prefs.chatsHealthPreset] || PREVIEW_HEALTH_PRESETS.standard;
+  const sampleTok = 240_000;
+  const chatHealth = sampleTok >= preset.crit ? "red" : sampleTok >= preset.warn ? "amber" : "green";
+  const chatPct = Math.max(8, Math.min(100, Math.round((sampleTok / preset.cap) * 100)));
+  const chatHealthText = chatHealth === "red" ? "Crítico" : chatHealth === "amber" ? "Médio" : "Leve";
+
+  const showControls = tabId === "all" || tabId === "tools";
+  const showTool = tabId === "all" || tabId === "tools";
+  const showChat = tabId === "all" || tabId === "chats";
+  const showLab = tabId === "all" || tabId === "ailab";
+
+  const isGlobalTopbar = prefs.topbarActionMode === "global";
+
+  const controlsBlock = showControls
+    ? `
+      <div class="settings-prev-block">
+        <span class="settings-prev-label">Controlos &amp; Topbar (${isGlobalTopbar ? "Global" : "Contextual"})</span>
+        <div class="settings-prev-controls">
+          ${
+            isGlobalTopbar
+              ? `<button type="button" class="btn btn-secondary btn-xs" tabindex="-1">+ Workspace</button>
+                 <button type="button" class="btn btn-secondary btn-xs" tabindex="-1">+ Prompt</button>`
+              : ""
+          }
+          <button type="button" class="btn btn-primary btn-xs" tabindex="-1">+ Ferramenta</button>
+          <select class="ac-select is-sm" tabindex="-1" aria-hidden="true"><option>Recentes</option></select>
+          <span class="ac-filter-pill active"><span>Todas</span><span class="ac-filter-count">4</span></span>
+          <span class="ac-bridge-pill is-online">Ponte Local</span>
+        </div>
+      </div>
+    `
+    : "";
+
+  const toolBlock = showTool
+    ? `
+      <div class="settings-prev-block">
+        <span class="settings-prev-label">Cartão de Ferramenta</span>
+        <article class="tool-card is-pinned settings-prev-tool-card">
+          <div class="tool-card-top">
+            <div class="tool-title-wrap">
+              <div class="tool-name-row">
+                <h4 class="tool-name">Gemini Web</h4>
+              </div>
+              <div class="tool-domain">gemini.google.com</div>
+            </div>
+            <div class="tool-top-actions">
+              <kbd class="shortcut-kbd">1</kbd>
+              <span class="card-icon-btn pinned"><svg class="icon"><use href="#i-star-fill"></use></svg></span>
+            </div>
+          </div>
+          <div class="tool-banner" style="--banner-bg:#e8f0fe;--tool-color:#4285f4">
+            <img class="banner-logo-img" src="assets/logos/gemini.svg" alt="" />
+          </div>
+          ${prefs.showDescriptions !== false ? '<p class="tool-desc">Assistente multimodal Google para pesquisa, código e escrita.</p>' : ""}
+          ${
+            prefs.showTags !== false
+              ? '<div class="tool-tags"><span class="tag-pill">LLM</span><span class="tag-pill">Google</span></div>'
+              : ""
+          }
+          <div class="tool-card-footer">
+            <span class="select-toggle"><input type="checkbox" tabindex="-1" /><span>Multi</span></span>
+            <span class="btn btn-primary btn-xs"><span>Abrir</span><svg class="icon"><use href="#i-arrow-up-right"></use></svg></span>
+          </div>
+        </article>
+      </div>
+    `
+    : "";
+
+  const chatBlock = showChat
+    ? `
+      <div class="settings-prev-block">
+        <span class="settings-prev-label">All The Chats · ${escapeHtml(preset.label)} (${chatHealthText})</span>
+        <article class="chat-card is-active is-pinned" style="--chat-folder-color:#38bdf8;">
+          <div class="chat-card-head">
+            <div class="chat-card-title-block">
+              <div class="chat-card-title">Álgebra Linear · Valores Próprios</div>
+              <div class="chat-card-subline">
+                <span class="chat-folder-inline">
+                  <span class="chat-folder-inline-dot"></span>
+                  <span class="chat-folder-label">ISCTE / UCs</span>
+                </span>
+                <span class="chat-sub-dot">·</span>
+                <span>Hoje</span>
+              </div>
+            </div>
+            <div class="chat-card-head-right">
+              <span class="chat-gen-badge">v2</span>
+              <span class="chat-card-icon-btn is-pinned"><svg class="icon"><use href="#i-star-fill"></use></svg></span>
+            </div>
+          </div>
+          <div class="chat-card-body">
+            <p class="chat-card-summary">Resumo de diagonalização e preparação para o teste prático.</p>
+            ${
+              prefs.showTags !== false
+                ? `<div class="chat-card-tags">
+                     <div class="chat-card-tags-track">
+                       <span class="chat-tag is-active">#matematica</span>
+                       <span class="chat-tag">#exame</span>
+                     </div>
+                   </div>`
+                : ""
+            }
+          </div>
+          <div class="chat-meter-minimal is-${chatHealth}">
+            <div class="chat-meter-row">
+              <span class="chat-meter-metrics">38t · ~240k tok</span>
+            </div>
+            <div class="chat-meter-track">
+              <div class="chat-meter-fill" style="width:${chatPct}%;"></div>
+            </div>
+          </div>
+          <div class="chat-card-footer">
+            <span class="chat-card-secondary-btn${chatHealth === "red" ? " is-urgent" : ""}">Renovar</span>
+            <span class="btn btn-primary btn-xs chat-card-open-btn">Abrir ↗</span>
+          </div>
+        </article>
+      </div>
+    `
+    : "";
+
+  const labBlock = showLab
+    ? `
+      <div class="settings-prev-block">
+        <span class="settings-prev-label">Badges AI Lab (${prefs.badgePalette === "vivid" ? "Viva" : "Minimalista"})</span>
+        <div class="settings-prev-lab-strip">
+          <span class="lab-tag-chip">Gemini 4</span>
+          <span class="lab-arena-stack-tag">HTML/CSS/JS</span>
+          <span class="lab-tag-chip is-effort">High</span>
+          <span class="lab-tag-chip is-ok">45/50</span>
+          <span class="lab-effort-delta-pill is-pos">+15.5</span>
+        </div>
+      </div>
+    `
+    : "";
+
+  return `${controlsBlock}${toolBlock}${chatBlock}${labBlock}`;
+}
+
+function formatPreviewSummary(prefs) {
+  const themeName = THEME_OPTIONS.find((t) => t.id === prefs.theme)?.name || prefs.theme;
+  const shapeMap = { rounded: "Arred.", pill: "Pílula", sharp: "Reto" };
+  const surfMap = { flat: "Plano", elevated: "Elevado", glass: "Vidro" };
+  const densMap = { compact: "Compacta", comfortable: "Confort.", spacious: "Espaçosa" };
+  const palMap = { minimal: "Minimal", vivid: "Viva" };
+  return `${themeName} · ${densMap[prefs.uiDensity] || "Confort."} · ${shapeMap[prefs.buttonShape] || "Arred."} · ${surfMap[prefs.surfaceStyle] || "Elevado"} · ${palMap[prefs.badgePalette] || "Minimal"}`;
+}
+
 export function renderPrefsContent(
   container,
   {
@@ -665,6 +823,8 @@ export function renderPrefsContent(
   if (initialCategory && SETTINGS_CATEGORIES.some((c) => c.id === initialCategory)) {
     activeCategoryId = initialCategory;
   }
+  activePreviewTab = activeCategoryId === "chats" ? "chats" : "all";
+  previewMobileOpen = false;
 
   const navGroupsHtml = NAV_GROUPS.map(
     (grp) => `
@@ -701,20 +861,81 @@ export function renderPrefsContent(
       <section class="settings-main">
         <header class="settings-main-head">
           <div class="settings-main-title" id="settingsPaneTitle"></div>
-          <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Fechar definições" title="Fechar (Esc)">
-            <svg class="icon"><use href="#i-close"></use></svg>
-          </button>
+          <div class="settings-main-head-actions">
+            <button type="button" class="btn btn-secondary btn-xs settings-preview-toggle" id="settingsPreviewToggleBtn" aria-expanded="false">
+              <svg class="icon"><use href="#i-eye"></use></svg>
+              <span>Preview</span>
+            </button>
+            <button type="button" class="icon-btn" id="settingsCloseBtn" aria-label="Fechar definições" title="Fechar (Esc)">
+              <svg class="icon"><use href="#i-close"></use></svg>
+            </button>
+          </div>
         </header>
         <div class="settings-main-body" id="settingsPaneBody"></div>
       </section>
+
+      <aside class="settings-preview" id="settingsPreviewPane" aria-label="Pré-visualização em tempo real">
+        <header class="settings-preview-head">
+          <span class="settings-preview-title">Live Preview</span>
+          <div class="settings-preview-tabs" role="tablist" aria-label="Secção da pré-visualização">
+            <button type="button" class="settings-prev-tab active" role="tab" data-preview-tab="all">Tudo</button>
+            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="tools">Ferramentas</button>
+            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="chats">Chats</button>
+            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="ailab">AI Lab</button>
+          </div>
+        </header>
+        <div class="settings-preview-stage" id="settingsPreviewStage"></div>
+        <footer class="settings-preview-foot" id="settingsPreviewFoot"></footer>
+      </aside>
     </div>
   `;
 
+  const shellEl = container.querySelector(".settings-shell");
   const titleEl = container.querySelector("#settingsPaneTitle");
   const bodyEl = container.querySelector("#settingsPaneBody");
+  const previewPane = container.querySelector("#settingsPreviewPane");
+  const previewStage = container.querySelector("#settingsPreviewStage");
+  const previewFoot = container.querySelector("#settingsPreviewFoot");
+  const previewToggleBtn = container.querySelector("#settingsPreviewToggleBtn");
   const navBtns = container.querySelectorAll("[data-settings-cat]");
+  const modalDialog = container.closest(".modal-dialog.modal-settings");
 
   const debouncedPersist = debounce(() => persistCurrentPrefs(), 180);
+
+  const syncPreviewVisibility = () => {
+    const showPreview = PREVIEW_CATEGORIES.has(activeCategoryId);
+    if (previewPane) previewPane.hidden = !showPreview;
+    if (modalDialog) modalDialog.classList.toggle("has-preview", showPreview);
+    if (shellEl) shellEl.classList.toggle("is-preview-open", showPreview && previewMobileOpen);
+    if (previewToggleBtn) {
+      previewToggleBtn.classList.toggle("hidden", !showPreview);
+      previewToggleBtn.setAttribute("aria-expanded", showPreview && previewMobileOpen ? "true" : "false");
+    }
+  };
+
+  const syncPreviewContent = () => {
+    if (!PREVIEW_CATEGORIES.has(activeCategoryId)) return;
+    const prefs = getPrefs();
+    container.querySelectorAll("[data-preview-tab]").forEach((b) => {
+      const isAct = b.dataset.previewTab === activePreviewTab;
+      b.classList.toggle("active", isAct);
+      b.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+    if (previewStage) previewStage.innerHTML = renderLivePreviewHtml(prefs, activePreviewTab);
+    if (previewFoot) previewFoot.textContent = formatPreviewSummary(prefs);
+  };
+
+  previewToggleBtn?.addEventListener("click", () => {
+    previewMobileOpen = !previewMobileOpen;
+    syncPreviewVisibility();
+  });
+
+  container.querySelectorAll("[data-preview-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activePreviewTab = btn.dataset.previewTab || "all";
+      syncPreviewContent();
+    });
+  });
 
   container.querySelector("#settingsCloseBtn")?.addEventListener("click", () => {
     debouncedPersist.cancel();
@@ -789,6 +1010,8 @@ export function renderPrefsContent(
     bodyEl.querySelectorAll("[data-pref-select]").forEach((sel) => {
       sel.value = String(prefs[sel.dataset.prefSelect] ?? "");
     });
+
+    syncPreviewContent();
   };
 
   const renderActivePane = ({ preserveScroll = false } = {}) => {
@@ -823,6 +1046,8 @@ export function renderPrefsContent(
       });
     }
 
+    syncPreviewVisibility();
+    syncPreviewContent();
     bodyEl.scrollTop = preserveScroll ? prevScroll : 0;
   };
 
@@ -831,6 +1056,8 @@ export function renderPrefsContent(
       const nextId = btn.dataset.settingsCat;
       if (nextId === activeCategoryId) return;
       activeCategoryId = nextId;
+      if (nextId === "chats") activePreviewTab = "chats";
+      else if (PREVIEW_CATEGORIES.has(nextId)) activePreviewTab = "all";
       renderActivePane({ preserveScroll: false });
     });
   });
@@ -980,12 +1207,14 @@ export function renderPrefsContent(
     const toggleKey = e.target.dataset?.prefToggle;
     if (toggleKey) {
       updatePrefs({ [toggleKey]: e.target.checked });
+      syncPreviewContent();
       return;
     }
 
     const selectKey = e.target.dataset?.prefSelect;
     if (selectKey) {
       updatePrefs({ [selectKey]: e.target.value });
+      syncPreviewContent();
     }
   });
 

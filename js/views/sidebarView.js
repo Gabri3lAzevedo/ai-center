@@ -94,6 +94,8 @@ export function initRailTooltips() {
 export function syncTopbarPrimaryAction(currentView) {
   const actionsWrap = document.getElementById("topbarActions");
   const chatsActionsWrap = document.getElementById("topbarChatsActions");
+  const labActionsWrap = document.getElementById("topbarLabActions");
+  const bpActionsWrap = document.getElementById("topbarBlueprintActions");
   const btnTool = document.getElementById("newToolBtn");
   const btnWs = document.getElementById("newWorkspaceBtn");
   const btnPrompt = document.getElementById("newPromptBtn");
@@ -101,13 +103,23 @@ export function syncTopbarPrimaryAction(currentView) {
   if (!btnTool || !btnWs || !btnPrompt) return;
 
   const isChats = currentView === "chats";
-  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab" || isChats;
+  const isLab = currentView === "ailab";
+  const isBp = currentView === "blueprint";
+  const isLabOrBlueprint = isBp || isLab || isChats;
   if (actionsWrap) {
     actionsWrap.classList.toggle("hidden", isLabOrBlueprint);
   }
   if (chatsActionsWrap) {
     chatsActionsWrap.classList.toggle("hidden", !isChats);
     if (!isChats) chatsActionsWrap.innerHTML = "";
+  }
+  if (labActionsWrap) {
+    labActionsWrap.classList.toggle("hidden", !isLab);
+    if (!isLab) labActionsWrap.innerHTML = "";
+  }
+  if (bpActionsWrap) {
+    bpActionsWrap.classList.toggle("hidden", !isBp);
+    if (!isBp) bpActionsWrap.innerHTML = "";
   }
   if (btnIdea) {
     btnIdea.classList.toggle("hidden", currentView !== "cat:projects");

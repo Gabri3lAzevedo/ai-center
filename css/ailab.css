@@ -2881,3 +2881,104 @@ body.lab-stage-open {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==================== DESIGN SYSTEM UNIFICATION (v5.5.0 · FASE 3) ==================== */
+.topbar-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.42rem;
+}
+
+.topbar-view-actions.hidden {
+  display: none !important;
+}
+
+.lab-main-tabs {
+  border-radius: var(--ui-control-radius, 10px);
+}
+
+.lab-tab-btn {
+  min-height: var(--ui-control-h-sm, 30px);
+  border-radius: calc(var(--ui-btn-radius, 10px) - 2px);
+}
+
+.lab-kpi-grid,
+.lab-arena-grid,
+.lab-challenges-grid {
+  gap: var(--ui-grid-gap, 0.9rem);
+}
+
+.lab-kpi-card,
+.lab-row-card,
+.lab-arena-card,
+.lab-challenge-card,
+.lab-radar-panel,
+.lab-cmp-card,
+.lab-arena-toolbar {
+  border-radius: var(--ui-card-radius, 16px);
+}
+
+.lab-challenge-card,
+.lab-radar-panel,
+.lab-cmp-card {
+  padding: var(--ui-card-pad, 1rem);
+}
+
+.lab-arena-toolbar.is-compact-row {
+  padding: 0.55rem 0.78rem;
+}
+
+.ac-btn.is-blind-active {
+  border-color: var(--blind-border);
+  background: var(--blind-bg);
+  color: var(--blind-accent);
+}
+
+/* Superfície global (flat | elevated | glass) */
+html[data-surface-style="flat"] :is(.lab-kpi-card, .lab-row-card, .lab-arena-card, .lab-challenge-card, .lab-radar-panel, .lab-cmp-card, .lab-arena-toolbar) {
+  box-shadow: none;
+}
+
+html[data-surface-style="elevated"] :is(.lab-kpi-card, .lab-row-card, .lab-arena-card, .lab-challenge-card, .lab-radar-panel, .lab-cmp-card) {
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-surface-style="glass"] :is(.lab-kpi-card, .lab-row-card, .lab-arena-card, .lab-challenge-card, .lab-radar-panel, .lab-cmp-card, .lab-arena-toolbar) {
+  background: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Paleta de Badges: Minimalista (default) vs Viva */
+html[data-badge-palette="minimal"] :is(.lab-tag-chip:not(.is-ok):not(.is-official-badge), .lab-arena-stack-tag, .lab-plan-badge, .lab-row-plat-btn, .lab-slot-plat-tag) {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+html[data-badge-palette="vivid"] .lab-tag-chip.is-effort {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+html[data-badge-palette="vivid"] .lab-arena-stack-tag {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+html[data-badge-palette="vivid"] .lab-mini-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+html[data-motion="reduced"] :is(.lab-tab-body, .lab-thumb-stage::before, .lab-awaiting-dot, .icon.is-spinning, .lab-stage-shell) {
+  animation: none !important;
+  transition: none !important;
+}

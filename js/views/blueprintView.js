@@ -25,6 +25,31 @@ import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
 let resetConfirmTimer = null;
 
+function ensureTopbarBlueprintSlot() {
+  let slot = document.getElementById("topbarBlueprintActions");
+  if (slot) return slot;
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return null;
+  slot = document.createElement("div");
+  slot.id = "topbarBlueprintActions";
+  slot.className = "topbar-view-actions hidden";
+  const actionsWrap = document.getElementById("topbarActions");
+  if (actionsWrap && actionsWrap.parentNode === topbar) {
+    topbar.insertBefore(slot, actionsWrap.nextSibling);
+  } else {
+    topbar.appendChild(slot);
+  }
+  return slot;
+}
+
+export function cleanupBlueprintView() {
+  const slot = document.getElementById("topbarBlueprintActions");
+  if (slot) {
+    slot.classList.add("hidden");
+    slot.innerHTML = "";
+  }
+}
+
 function formatBlueprintPreviewHtml(raw = "") {
   return String(raw)
     .split("\n")
@@ -62,6 +87,7 @@ export function renderBlueprintView({
     : "Escolhe o tipo de projeto e as peças que queres para começar rápido sem gastar muitos tokens.";
 
   if (!bp.profiles.length) {
+    cleanupBlueprintView();
     root.innerHTML = `
       <div class="empty-state">
         <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#i-blueprint"></use></svg></span>
@@ -355,6 +381,26 @@ export function renderBlueprintView({
 
   root.appendChild(wrap);
 
+  // Topbar Global Contextual (#topbarBlueprintActions)
+  const topbarBpSlot = ensureTopbarBlueprintSlot();
+  if (topbarBpSlot) {
+    topbarBpSlot.classList.remove("hidden");
+    topbarBpSlot.innerHTML = `
+      <button type="button" class="ac-btn is-sm is-primary" id="bpTopbarCopyBtn">
+        <svg class="icon"><use href="#i-copy"></use></svg>
+        <span>${isUpdate ? "Copiar Atualização" : "Copiar Prompt"}</span>
+      </button>
+      ${
+        !isUpdate
+          ? `<button type="button" class="ac-btn is-sm is-secondary" id="bpTopbarDownloadBtn" title="Descarrega script Python que cria a pasta, AGENTS.md, PROJECT_STATE.md, 9 temas e manage.py">
+               <svg class="icon"><use href="#i-download"></use></svg>
+               <span>Criar Pasta (.py)</span>
+             </button>`
+          : ""
+      }
+    `;
+  }
+
   const toolSelect = wrap.querySelector("#bpTargetTool");
   const outputEl = wrap.querySelector("#bpPreviewOutput");
   const budgetPill = wrap.querySelector("#bpBudgetPill");
@@ -362,6 +408,8 @@ export function renderBlueprintView({
   const primaryBtn = wrap.querySelector("#bpPrimaryActionBtn");
   const copyOnlyBtn = wrap.querySelector("#bpCopyOnlyBtn");
   const downloadBtn = wrap.querySelector("#bpDownloadBootstrapBtn");
+  const topbarCopyBtn = topbarBpSlot?.querySelector("#bpTopbarCopyBtn");
+  const topbarDownloadBtn = topbarBpSlot?.querySelector("#bpTopbarDownloadBtn");
 
   const syncPreviewUi = () => {
     const curSel = getBlueprintState().selection;
@@ -377,6 +425,7 @@ export function renderBlueprintView({
       linesMeta.textContent = "0 linhas";
       primaryBtn.disabled = true;
       copyOnlyBtn.disabled = true;
+      if (topbarCopyBtn) topbarCopyBtn.disabled = true;
       primaryBtn.innerHTML = '<svg class="icon"><use href="#i-copy"></use></svg><span>Escolhe peças</span>';
       return;
     }
@@ -384,6 +433,7 @@ export function renderBlueprintView({
     outputEl.classList.remove("is-empty");
     primaryBtn.disabled = false;
     copyOnlyBtn.disabled = false;
+    if (topbarCopyBtn) topbarCopyBtn.disabled = false;
 
     const tokens = estimateTokens(text);
     const budget = getTokenBudgetMeta(tokens);
@@ -534,8 +584,8 @@ export function renderBlueprintView({
     }
   });
 
-  // Copy only
-  copyOnlyBtn.addEventListener("click", async () => {
+  // Copy only (rodapé + topbar)
+  const handleCopyOnly = async () => {
     const curSel = getBlueprintState().selection;
     const text = compileCurrentOutput(curSel);
     if (!text.trim()) return;
@@ -543,14 +593,18 @@ export function renderBlueprintView({
       text,
       curSel.previewTab === "rules" ? "Regras copiadas." : "Prompt copiado."
     );
-  });
+  };
+  copyOnlyBtn.addEventListener("click", handleCopyOnly);
+  if (topbarCopyBtn) topbarCopyBtn.addEventListener("click", handleCopyOnly);
 
-  // Download starter script
+  // Download starter script (rodapé + topbar)
   if (downloadBtn) {
-    downloadBtn.addEventListener("click", () => {
+    const handleDownloadBootstrap = () => {
       const { filename, content } = generateBootstrapPython(getBlueprintState().selection);
       handlers.onDownloadFile(filename, content);
-    });
+    };
+    downloadBtn.addEventListener("click", handleDownloadBootstrap);
+    if (topbarDownloadBtn) topbarDownloadBtn.addEventListener("click", handleDownloadBootstrap);
   }
 
   // 2-click inline reset
