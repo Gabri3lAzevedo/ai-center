@@ -219,6 +219,9 @@ function createToolCard(
   const desktopBadge = tool.isDesktopApp
     ? `<span class="desktop-pill" title="Lançado via protocolo local (${escapeHtml(tool.protocolUrl || "URI")})">${badgeLabel}</span>`
     : "";
+  const ultraAppBadge = tool.isDesktopApp
+    ? `<span class="ultra-app-badge" title="App local (${escapeHtml(tool.protocolUrl || badgeLabel)})" aria-hidden="true"><svg class="icon"><use href="#i-monitor"></use></svg></span>`
+    : "";
 
   const safeHref = isSafeWebUrl(tool.url) ? tool.url : "";
   const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && safeHref
@@ -255,9 +258,11 @@ function createToolCard(
       safeHref
         ? `<a class="tool-banner" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" draggable="false" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" title="Abrir ${escapeHtml(tool.name)} (clique do meio abre em novo separador · arrasta para reordenar)">
              ${renderToolBannerVisual(tool)}
+             ${ultraAppBadge}
            </a>`
         : `<div class="tool-banner" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
              ${renderToolBannerVisual(tool)}
+             ${ultraAppBadge}
            </div>`
     }
 
@@ -271,6 +276,9 @@ function createToolCard(
       </label>
       <div class="card-btn-group">
         ${webFallbackBtn}
+        <button type="button" class="card-icon-btn" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
+          <svg class="icon"><use href="#i-edit"></use></svg>
+        </button>
         <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>

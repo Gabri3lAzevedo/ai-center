@@ -102,7 +102,7 @@ function renderThemesPane(prefs) {
         type="button"
         class="theme-card${active ? " active" : ""}"
         data-pref-theme="${escapeHtml(t.id)}"
-        style="--tp-page:${t.page};--tp-surface:${t.surface};--tp-text:${t.text};--tp-accent:${t.accent}"
+        style="--tp-page:${t.page};--tp-surface:${t.surface};--tp-text:${t.text};--tp-accent:var(--accent)"
       >
         <div class="theme-preview" aria-hidden="true">
           <div class="theme-preview-sb"><i></i><i></i><i></i></div>
@@ -808,10 +808,12 @@ function formatPreviewSummaryHtml(prefs) {
   const shapeMap = { rounded: "Arredondado", pill: "Pílula", sharp: "Reto" };
   const surfMap = { flat: "Plano", elevated: "Elevado", glass: "Vidro" };
   const densMap = { compact: "Compacta", comfortable: "Confortável", spacious: "Espaçosa" };
+  const cardDensMap = { comfortable: "Cartões Confort.", compact: "Cartões Compact.", ultra: "Ultra" };
   const palMap = { minimal: "Minimal", vivid: "Viva" };
   const chips = [
     themeName,
     densMap[prefs.uiDensity] || "Confortável",
+    cardDensMap[prefs.density] || "Cartões Confort.",
     shapeMap[prefs.buttonShape] || "Arredondado",
     surfMap[prefs.surfaceStyle] || "Elevado",
     palMap[prefs.badgePalette] || "Minimal",

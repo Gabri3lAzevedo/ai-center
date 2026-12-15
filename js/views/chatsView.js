@@ -1,5 +1,5 @@
 /**
- * AI Center v5.8 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.9 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -51,6 +51,14 @@ function fmtTokens(n) {
   if (v < 1000) return `~${v} tok`;
   if (v >= 1_000_000) return `~${(v / 1_000_000).toFixed(1)}M tok`;
   return `~${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k tok`;
+}
+
+function fmtCharCount(n) {
+  const v = Math.max(0, Number(n || 0));
+  if (v < 1000) return `${v} caracteres`;
+  const k = v / 1000;
+  const txt = k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace(".", ",");
+  return `${txt} mil caracteres`;
 }
 
 function fmtRelativeDays(days) {
@@ -180,8 +188,10 @@ export function cleanupChatsView() {
 function clampPopoverHorizontal(pop) {
   if (!pop || pop.hidden) return;
   pop.classList.remove("is-flip-left");
+  const sb = document.getElementById("sidebar");
+  const minLeft = window.innerWidth >= 900 && sb ? Math.max(12, Math.round(sb.getBoundingClientRect().right) + 12) : 12;
   const rect = pop.getBoundingClientRect();
-  if (rect.left < 12) {
+  if (rect.left < minLeft) {
     pop.classList.add("is-flip-left");
   }
 }
@@ -609,7 +619,7 @@ export async function openChatInspector(
           <div class="chat-turn-item role-${escapeHtml(t.role)}">
             <div class="chat-turn-role">
               <span>${t.role === "user" ? "Tu" : "Gemini"}</span>
-              <span>${t.char_count} chars</span>
+              <span>${fmtCharCount(t.char_count)}</span>
             </div>
             <div class="chat-turn-body">${escapeHtml(t.content)}</div>
           </div>

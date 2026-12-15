@@ -515,6 +515,7 @@ html[data-density="compact"] .banner-favicon {
 .tool-card.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
 }
 
 html[data-density="compact"] .tool-card {
@@ -1945,8 +1946,7 @@ html[data-density="ultra"] .tool-card .card-icon-btn.pinned {
   color: #fbbf24;
 }
 
-html[data-density="ultra"] .tool-top-actions [data-action="pin"]:not(.pinned),
-html[data-density="ultra"] .tool-top-actions [data-action="edit"] {
+html[data-density="ultra"] .tool-top-actions [data-action="pin"]:not(.pinned) {
   order: 1;
   opacity: 0;
   pointer-events: none;
@@ -1961,14 +1961,18 @@ html[data-density="ultra"] .select-toggle {
   top: 0.58rem;
   left: 0.58rem;
   z-index: 3;
-  padding: 0.22rem;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   border-radius: 6px;
   background: rgba(15, 23, 42, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(6px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease;
+  transition: opacity var(--dur-fast, 140ms) ease;
 }
 
 html[data-density="ultra"] .select-toggle span {
@@ -2016,9 +2020,35 @@ html[data-density="ultra"] .tool-card:focus-within .tool-top-actions .card-icon-
   }
 }
 
+/* Indicador discreto de App Desktop em modo Ultra (canto inferior esquerdo do banner) */
+.ultra-app-badge {
+  display: none;
+}
+
+html[data-density="ultra"] .ultra-app-badge {
+  position: absolute;
+  bottom: 0.42rem;
+  left: 0.42rem;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+html[data-density="ultra"] .ultra-app-badge .icon {
+  width: 11px;
+  height: 11px;
+}
+
 /* Em ecrãs táteis, mantém ações acessíveis sem depender de hover */
 @media (hover: none) {
-  html[data-density="ultra"] .tool-top-actions [data-action="edit"],
   html[data-density="ultra"] .card-btn-group {
     opacity: 0.92;
     pointer-events: auto;
@@ -2950,7 +2980,6 @@ html[data-density="ultra"] .tool-card:focus-within .tool-top-actions .card-icon-
 .search-kbd-hint {
   flex-shrink: 0;
   pointer-events: none;
-  opacity: 0.78;
 }
 
 .search-input-wrap:focus-within .search-kbd-hint {
@@ -3321,15 +3350,25 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
   border: 1px solid var(--border-color);
 }
 
-.settings-prev-tool-card .tool-banner {
+html:not([data-density="ultra"]) .settings-prev-tool-card .tool-banner {
   height: 76px;
   min-height: 76px;
   max-height: 76px;
 }
 
-.settings-prev-tool-card .banner-logo-img {
+html:not([data-density="ultra"]) .settings-prev-tool-card .banner-logo-img {
   width: 46px;
   height: 46px;
+}
+
+html[data-density="ultra"] .settings-prev-tool-card {
+  width: 168px;
+  margin-inline: auto;
+}
+
+html[data-density="ultra"] .settings-prev-tool-card .banner-logo-img {
+  width: 56px;
+  height: 56px;
 }
 
 .settings-prev-lab-strip {
@@ -4820,6 +4859,13 @@ html[data-surface-style="glass"] :is(.ac-card, .tool-card, .idea-card, .workspac
   -webkit-backdrop-filter: blur(12px);
   border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
   box-shadow: var(--shadow-sm);
+}
+
+html[data-surface-style="glass"] :is(.selection-bar, .settings-preview-float, .cmd-dialog, .toast) {
+  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-color: color-mix(in srgb, var(--border-strong) 82%, transparent);
 }
 
 /* Modificador global: Destaque de Fixados (accent-border) */

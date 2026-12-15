@@ -57,7 +57,7 @@ html[data-theme="amoled"] {
 
   --accent: #2563eb;
   --accent-hover: color-mix(in srgb, var(--accent) 84%, #ffffff);
-  --accent-text: color-mix(in srgb, var(--accent) 72%, #ffffff);
+  --accent-text: color-mix(in srgb, var(--accent) 68%, #ffffff);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-border: color-mix(in srgb, var(--accent) 52%, transparent);
   --accent-contrast: #ffffff;
@@ -112,8 +112,12 @@ html[data-theme="amoled"] {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+html.dark-mode { color-scheme: dark; }
+html:not(.dark-mode) { color-scheme: light; }
+
 /* ==================== TEMAS ESCUROS ==================== */
 html[data-theme="dark"] {
+  --accent-text: color-mix(in srgb, var(--accent) 62%, #ffffff);
   --bg-page: #090b13;
   --bg-surface: #11141f;
   --bg-surface-alt: #181c2b;
@@ -129,6 +133,7 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="nord"] {
+  --accent-text: color-mix(in srgb, var(--accent) 50%, #ffffff);
   --bg-page: #1e232e;
   --bg-surface: #252b38;
   --bg-surface-alt: #2e3440;
@@ -144,6 +149,7 @@ html[data-theme="nord"] {
 }
 
 html[data-theme="dracula"] {
+  --accent-text: color-mix(in srgb, var(--accent) 50%, #ffffff);
   --bg-page: #21222c;
   --bg-surface: #282a36;
   --bg-surface-alt: #343746;
@@ -159,6 +165,7 @@ html[data-theme="dracula"] {
 }
 
 html[data-theme="forest"] {
+  --accent-text: color-mix(in srgb, var(--accent) 58%, #ffffff);
   --bg-page: #101c17;
   --bg-surface: #162620;
   --bg-surface-alt: #1d3129;
@@ -174,6 +181,7 @@ html[data-theme="forest"] {
 }
 
 html[data-theme="espresso"] {
+  --accent-text: color-mix(in srgb, var(--accent) 58%, #ffffff);
   --bg-page: #1d1612;
   --bg-surface: #271e19;
   --bg-surface-alt: #322720;
@@ -207,7 +215,7 @@ html:not(.dark-mode) {
   --glow-2: rgba(14, 165, 233, 0.07);
 
   --accent-hover: color-mix(in srgb, var(--accent) 84%, #000000);
-  --accent-text: color-mix(in srgb, var(--accent) 84%, #0f172a);
+  --accent-text: color-mix(in srgb, var(--accent) 56%, #0f172a);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-border: color-mix(in srgb, var(--accent) 36%, transparent);
 
@@ -246,6 +254,7 @@ html:not(.dark-mode) {
 }
 
 html[data-theme="sepia"] {
+  --accent-text: color-mix(in srgb, var(--accent) 54%, #0f172a);
   --bg-page: #ebe2d0;
   --stage-canvas: #dfd4be;
   --bg-surface: #f6efe0;

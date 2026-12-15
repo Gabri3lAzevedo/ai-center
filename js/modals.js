@@ -184,8 +184,16 @@ export function installFocusTrap(container, { previousFocus = null, autoFocus = 
     requestAnimationFrame(() => {
       if (!container.isConnected || container.classList.contains("hidden")) return;
       if (container.contains(document.activeElement)) return;
-      const focusables = getFocusableElements(container);
-      if (focusables.length) focusables[0].focus();
+      const bodyRoot = container.querySelector(".modal-body");
+      const formField = bodyRoot
+        ? Array.from(
+            bodyRoot.querySelectorAll(
+              'form input:not([disabled]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), form textarea:not([disabled]), form select:not([disabled])'
+            )
+          ).find((el) => el.offsetParent !== null && !el.closest(".hidden"))
+        : null;
+      const preferred = formField || getFocusableElements(bodyRoot)[0] || getFocusableElements(container)[0];
+      if (preferred) preferred.focus();
     });
   }
 }

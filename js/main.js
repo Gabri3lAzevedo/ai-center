@@ -1115,7 +1115,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v5.8)",
+      title: "Abrir All The Chats (v5.9)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1167,8 +1167,8 @@ function buildPaletteItems(query) {
   );
   const finalTools = toolItems.slice(0, adjustedToolBudget);
   return [
-    ...chatPalItems,
     ...finalTools,
+    ...chatPalItems,
     ...reservedIdeas,
     ...reservedLab,
     ...reservedBp,
@@ -1192,10 +1192,19 @@ function syncCmdActiveItem() {
   });
 }
 
-function renderCmdPalette() {
+function getPaletteItemKey(item) {
+  return item ? `${item.type || ""}::${item.title || ""}` : "";
+}
+
+function renderCmdPalette({ preserveSelection = false } = {}) {
   const input = document.getElementById("cmdInput");
   const list = document.getElementById("cmdResults");
+  const prevKey = preserveSelection ? getPaletteItemKey(cmdItems[cmdActiveIndex]) : "";
   cmdItems = buildPaletteItems(input.value);
+  if (preserveSelection && prevKey) {
+    const keptIdx = cmdItems.findIndex((it) => getPaletteItemKey(it) === prevKey);
+    cmdActiveIndex = keptIdx >= 0 ? keptIdx : 0;
+  }
   if (cmdActiveIndex >= cmdItems.length) cmdActiveIndex = 0;
 
   list.innerHTML = "";
@@ -1490,7 +1499,7 @@ function wireEvents() {
         const modalEl = document.getElementById("cmdModal");
         if (!modalEl || modalEl.classList.contains("hidden")) return;
         cmdChatResults = hits;
-        renderCmdPalette();
+        renderCmdPalette({ preserveSelection: true });
       }, 150);
     }
     const qNow = cmdInput.value.trim();

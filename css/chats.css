@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v5.8 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v5.9 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -950,7 +950,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: var(--ui-grid-gap, 0.9rem);
-  padding: 6px 2px 0 6px;
+  padding: 9px 0 0;
 }
 
 .chats-grid.is-compact {
@@ -1048,8 +1048,8 @@
 /* Checkbox de seleção múltipla posicionada no canto exterior — ZERO jitter no título */
 .chat-select-cb {
   position: absolute;
-  top: -7px;
-  left: -7px;
+  top: -9px;
+  left: 10px;
   z-index: 5;
   width: 21px;
   height: 21px;
@@ -1149,7 +1149,6 @@
   color: var(--text-muted);
   border-color: var(--border-color);
   font-weight: 600;
-  opacity: 0.78;
 }
 
 .chat-card-icon-btn {
@@ -1251,13 +1250,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  padding: 0.08rem 0.36rem 0.08rem 0.34rem;
+  padding: 0.08rem 0.34rem;
   border-radius: 999px;
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-secondary);
   font-weight: 600;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, padding-right 0.15s ease;
 }
 
 .chat-folder-inline:hover,
@@ -1265,6 +1264,7 @@
   background: var(--bg-surface-alt);
   border-color: var(--border-color);
   color: var(--text-primary);
+  padding-right: 1.1rem;
 }
 
 .chat-folder-inline-dot {
@@ -1304,9 +1304,10 @@
 }
 
 .chat-folder-caret {
+  position: absolute;
+  right: 0.28rem;
   width: 11px;
   height: 11px;
-  flex-shrink: 0;
   color: var(--text-muted);
   opacity: 0;
   transform: translateX(-2px);
@@ -1314,11 +1315,9 @@
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
-.chat-card:hover .chat-folder-caret,
-.chat-list-row:hover .chat-folder-caret,
 .chat-folder-inline:hover .chat-folder-caret,
 .chat-folder-inline:focus-within .chat-folder-caret {
-  opacity: 0.78;
+  opacity: 0.9;
   transform: translateX(0);
 }
 
@@ -1629,6 +1628,27 @@
   font-size: 0.79rem !important;
   font-weight: 700 !important;
   justify-content: center;
+  background: var(--bg-surface-alt);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.chat-card:focus-within .chat-card-open-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-card:hover .chat-card-open-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .chat-card:hover .chat-card-open-btn:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
 }
 
 /* ---------- Vista Lista (estilo Linear com paridade completa) ---------- */
@@ -1747,6 +1767,7 @@
   bottom: 1.25rem;
   transform: translate3d(-50%, 0, 0);
   z-index: 55;
+  width: max-content;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2150,10 +2171,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.55rem 0.72rem;
-  border-radius: var(--ui-card-radius, 12px);
-  background: var(--bg-page);
-  border: 1px solid var(--border-color);
+  padding: 0.1rem 0;
 }
 
 .chat-read-meta-pill {
@@ -2269,10 +2287,7 @@
 }
 
 .chat-lineage-details {
-  border-radius: var(--ui-card-radius, 12px);
-  background: var(--bg-page);
-  border: 1px dashed var(--border-color);
-  padding: 0.48rem 0.75rem;
+  padding: 0.25rem 0;
 }
 
 .chat-lineage-details summary {
@@ -2726,6 +2741,13 @@ html[data-surface-style="glass"] :is(.chat-card, .chat-list-row) {
   -webkit-backdrop-filter: blur(12px);
   border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
   box-shadow: var(--shadow-sm);
+}
+
+html[data-surface-style="glass"] :is(.chats-popover, .chat-card-menu, .chats-bulk-bar) {
+  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-color: color-mix(in srgb, var(--border-strong) 82%, transparent);
 }
 
 html[data-pinned-highlight="accent-border"] :is(.chat-card.is-pinned, .chat-list-row.is-pinned) {
