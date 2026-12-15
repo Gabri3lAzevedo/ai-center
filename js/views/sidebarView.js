@@ -93,15 +93,21 @@ export function initRailTooltips() {
 
 export function syncTopbarPrimaryAction(currentView) {
   const actionsWrap = document.getElementById("topbarActions");
+  const chatsActionsWrap = document.getElementById("topbarChatsActions");
   const btnTool = document.getElementById("newToolBtn");
   const btnWs = document.getElementById("newWorkspaceBtn");
   const btnPrompt = document.getElementById("newPromptBtn");
   const btnIdea = document.getElementById("newIdeaBtn");
   if (!btnTool || !btnWs || !btnPrompt) return;
 
-  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab" || currentView === "chats";
+  const isChats = currentView === "chats";
+  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab" || isChats;
   if (actionsWrap) {
     actionsWrap.classList.toggle("hidden", isLabOrBlueprint);
+  }
+  if (chatsActionsWrap) {
+    chatsActionsWrap.classList.toggle("hidden", !isChats);
+    if (!isChats) chatsActionsWrap.innerHTML = "";
   }
   if (btnIdea) {
     btnIdea.classList.toggle("hidden", currentView !== "cat:projects");

@@ -136,7 +136,7 @@ import {
   importBlueprintSnapshot,
 } from "./blueprint.js";
 // === CHAT_OS_V50_MAIN_IMPORTS_START ===
-import { renderChatsView, renderChatSnippetHtml } from "./views/chatsView.js";
+import { renderChatsView, renderChatSnippetHtml, cleanupChatsView } from "./views/chatsView.js";
 import {
   initChats,
   subscribeChats,
@@ -241,6 +241,9 @@ function setCurrentView(nextView, { animate = true } = {}) {
   const changed = prevView !== safeView;
   if (prevView === "ailab" && safeView !== "ailab") {
     cleanupAiLabView({ revokeBlobs: true });
+  }
+  if (prevView === "chats" && safeView !== "chats") {
+    cleanupChatsView();
   }
   if (changed && getPrefs().clearSearchOnNav && searchQuery) {
     searchQuery = "";
@@ -513,6 +516,7 @@ function renderContentOnly({ animate = false } = {}) {
   syncClearFiltersButton();
   cleanupToolsView();
   cleanupAiLabView();
+  if (currentView !== "chats") cleanupChatsView();
 
   root.innerHTML = "";
   root.classList.remove("view-enter");

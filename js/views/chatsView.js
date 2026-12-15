@@ -1,5 +1,5 @@
 /**
- * AI Center v5.4.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.4.1 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -109,12 +109,121 @@ function renderMatchBadge(hit) {
   return '<span class="chat-match-badge">Título/Meta</span>';
 }
 
+function isReducedMotionPreferred() {
+  return (
+    document.documentElement.getAttribute("data-motion") === "reduced" ||
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
+}
+
 let inspectorSessionId = 0;
 let openPopoverName = null; // "status" | "filters" | null
 let openCardMenuId = null;
 const expandedTagCardIds = new Set();
 const collapsedFolderIds = new Set();
 let justDraggedUntil = 0;
+let activeChatDragCleanup = null;
+
+function ensureTopbarChatsSlot() {
+  let slot = document.getElementById("topbarChatsActions");
+  if (slot) return slot;
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return null;
+  slot = document.createElement("div");
+  slot.id = "topbarChatsActions";
+  slot.className = "topbar-chats-actions hidden";
+  const actionsWrap = document.getElementById("topbarActions");
+  if (actionsWrap && actionsWrap.parentNode === topbar) {
+    topbar.insertBefore(slot, actionsWrap.nextSibling);
+  } else {
+    topbar.appendChild(slot);
+  }
+  return slot;
+}
+
+export function cleanupChatsView() {
+  openPopoverName = null;
+  openCardMenuId = null;
+  if (activeChatDragCleanup) {
+    activeChatDragCleanup();
+    activeChatDragCleanup = null;
+  }
+  const slot = document.getElementById("topbarChatsActions");
+  if (slot) {
+    slot.classList.add("hidden");
+    slot.innerHTML = "";
+  }
+}
+
+function syncPopoversDom() {
+  const statusPop = document.getElementById("chatsStatusPopover");
+  const statusBtn = document.getElementById("chatsStatusPillBtn");
+  const filtersPop = document.getElementById("chatsFiltersPopover");
+  const filtersBtn = document.getElementById("chatsFiltersBtn");
+
+  const statusOpen = openPopoverName === "status";
+  const filtersOpen = openPopoverName === "filters";
+
+  if (statusPop) statusPop.hidden = !statusOpen;
+  if (statusBtn) statusBtn.setAttribute("aria-expanded", statusOpen ? "true" : "false");
+
+  if (filtersPop) filtersPop.hidden = !filtersOpen;
+  if (filtersBtn) {
+    filtersBtn.setAttribute("aria-expanded", filtersOpen ? "true" : "false");
+    const activeCount = countActiveSecondaryFilters(getChatsState().filters);
+    filtersBtn.classList.toggle("is-active", activeCount > 0 || filtersOpen);
+  }
+}
+
+function syncCardMenusDom() {
+  const root = document.getElementById("contentRoot");
+  if (!root) return;
+  root.querySelectorAll(".chat-card-menu[data-card-menu-panel]").forEach((panel) => {
+    const isOpen = Boolean(openCardMenuId && panel.dataset.cardMenuPanel === openCardMenuId);
+    panel.hidden = !isOpen;
+    const owner = panel.closest(".chat-card, .chat-list-row");
+    if (owner) owner.classList.toggle("is-menu-open", isOpen);
+  });
+  root.querySelectorAll("[data-card-menu]").forEach((btn) => {
+    const isOpen = Boolean(openCardMenuId && btn.dataset.cardMenu === openCardMenuId);
+    btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  });
+}
+
+function closeLocalOverlays() {
+  if (!openPopoverName && !openCardMenuId) return;
+  openPopoverName = null;
+  openCardMenuId = null;
+  syncPopoversDom();
+  syncCardMenusDom();
+}
+
+function armInlineConfirm(btn, confirmLabel) {
+  if (!btn) return false;
+  if (btn.dataset.armed === "1") {
+    if (btn._armTimer) {
+      clearTimeout(btn._armTimer);
+      btn._armTimer = null;
+    }
+    delete btn.dataset.armed;
+    btn.classList.remove("chat-btn-armed");
+    if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    return true;
+  }
+  btn.dataset.origLabel = btn.textContent;
+  btn.dataset.armed = "1";
+  btn.classList.add("chat-btn-armed");
+  btn.textContent = confirmLabel;
+  btn._armTimer = setTimeout(() => {
+    if (btn.dataset.armed === "1") {
+      delete btn.dataset.armed;
+      btn.classList.remove("chat-btn-armed");
+      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    }
+    btn._armTimer = null;
+  }, 4000);
+  return false;
+}
 
 function isInspectorSessionAlive(sessionId) {
   if (sessionId !== inspectorSessionId) return false;
@@ -124,8 +233,7 @@ function isInspectorSessionAlive(sessionId) {
 
 function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
   inspectorSessionId += 1;
-  openPopoverName = null;
-  openCardMenuId = null;
+  closeLocalOverlays();
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
   const titleEl = document.getElementById("editorModalTitle");
@@ -155,6 +263,37 @@ function closeEditorSurface() {
   hideModalBackdrop(document.getElementById("editorModal"), 160);
 }
 
+function openChatConfirmModal({ title, subtitle = "", message, confirmLabel = "Confirmar", danger = true, onConfirm }) {
+  const body = openEditorSurface(
+    title,
+    subtitle,
+    `
+      <div class="chat-confirm-body">
+        <p class="chat-confirm-msg">${escapeHtml(message)}</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="ccCancelBtn">Cancelar</button>
+          <button type="button" class="btn ${danger ? "btn-danger" : "btn-primary"} btn-sm chat-btn-pill" id="ccConfirmBtn">${escapeHtml(confirmLabel)}</button>
+        </div>
+      </div>
+    `,
+    { wide: false }
+  );
+  if (!body) return;
+
+  body.querySelector("#ccCancelBtn")?.addEventListener("click", closeEditorSurface);
+  body.querySelector("#ccConfirmBtn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    try {
+      await onConfirm?.();
+      closeEditorSurface();
+    } catch {
+      btn.disabled = false;
+    }
+  });
+  body.querySelector("#ccConfirmBtn")?.focus();
+}
+
 function openNewFolderModal(onToast) {
   const body = openEditorSurface(
     "Nova Pasta de Chats",
@@ -167,14 +306,14 @@ function openNewFolderModal(onToast) {
         </div>
         <div class="field">
           <label for="cfColor">Cor identificadora</label>
-          <div style="display:flex;align-items:center;gap:0.65rem;">
-            <input id="cfColor" type="color" value="#38bdf8" style="width:44px;height:36px;padding:2px;cursor:pointer;" />
+          <div class="chat-color-row">
+            <input id="cfColor" class="chat-color-input" type="color" value="#38bdf8" />
             <span class="field-hint">Usada no ponto identificador da pasta e nos filtros.</span>
           </div>
         </div>
         <div class="form-actions">
-          <button type="button" class="btn btn-outline btn-sm" id="cfCancelBtn">Cancelar</button>
-          <button type="submit" class="btn btn-primary btn-sm">Criar Pasta</button>
+          <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cfCancelBtn">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm chat-btn-pill">Criar Pasta</button>
         </div>
       </form>
     `,
@@ -213,7 +352,7 @@ function openMergeChatsModal({ onOpenUrl, onToast, preselectedIds = [] }) {
       (t) => `
         <label class="chat-merge-item">
           <input type="checkbox" name="mergeChatId" value="${escapeHtml(t.id)}" ${preSet.has(t.id) ? "checked" : ""} />
-          <div style="min-width:0;flex:1;">
+          <div class="chat-merge-info">
             <div class="chat-merge-title">${escapeHtml(t.title)}</div>
             <div class="chat-merge-meta">v${t.generation} · ${t.turns_count}t${t.checkpoints_count ? ` · ${t.checkpoints_count} cp` : ""}</div>
           </div>
@@ -242,9 +381,9 @@ function openMergeChatsModal({ onOpenUrl, onToast, preselectedIds = [] }) {
           </div>
         </div>
         <div class="form-actions">
-          <button type="button" class="btn btn-outline btn-sm" id="cmCancelBtn">Cancelar</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="cmCopyOnlyBtn">Gerar &amp; Copiar Prompt</button>
-          <button type="submit" class="btn btn-primary btn-sm">Fundir &amp; Abrir Novo Chat ↗</button>
+          <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cmCancelBtn">Cancelar</button>
+          <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cmCopyOnlyBtn">Gerar &amp; Copiar Prompt</button>
+          <button type="submit" class="btn btn-primary btn-sm chat-btn-pill">Fundir &amp; Abrir Novo Chat ↗</button>
         </div>
       </form>
     `,
@@ -305,11 +444,14 @@ async function triggerRenewFlow(chatId, chatTitle, { onOpenUrl, onToast }) {
   }
 }
 
-export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, bannerNote = null }) {
+export async function openChatInspector(
+  chatId,
+  { folders, onOpenUrl, onToast, bannerNote = null, initialTab = "ficha" }
+) {
   const loadingBody = openEditorSurface(
     "A carregar chat…",
     chatId,
-    '<div class="empty-state" style="padding:1.5rem;">A ler SQLite local…</div>'
+    '<div class="empty-state chat-empty-inline">A ler SQLite local…</div>'
   );
   if (!loadingBody) return;
   const loadingSessionId = inspectorSessionId;
@@ -331,6 +473,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
   let hasMoreTurns = Boolean(detail.pagination?.hasMore);
   const allFolders = folders && folders.length ? folders : getChatsState().folders;
   let newestFirst = true;
+  let activeTab = initialTab === "history" ? "history" : "ficha";
 
   const folderOptions = allFolders
     .map((f) => `<option value="${escapeHtml(f.id)}" ${f.id === th.folder_id ? "selected" : ""}>${escapeHtml(f.name)}</option>`)
@@ -350,11 +493,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       ? `
         <div class="field">
           <label>Linhagem (${lineage.length} gerações)</label>
-          <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">
+          <div class="chat-lineage-pills">
             ${lineage
               .map(
                 (g) => `
-                  <button type="button" class="btn btn-xs ${g.id === th.id ? "btn-primary" : "btn-outline"}" style="border-radius:999px;" data-inspect-gen="${escapeHtml(g.id)}">
+                  <button type="button" class="btn btn-xs ${g.id === th.id ? "btn-primary" : "btn-outline"} chat-btn-pill" data-inspect-gen="${escapeHtml(g.id)}">
                     v${g.generation} · ${escapeHtml(g.title.slice(0, 26))} (${g.turns_count}t)
                   </button>
                 `
@@ -369,7 +512,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     ? `
         <div class="field">
           <label>Checkpoints Guardados (${checkpoints.length})</label>
-          <div class="chat-turns-box" style="max-height:185px;">
+          <div class="chat-turns-box is-checkpoints">
             ${checkpoints
               .map(
                 (cp) => `
@@ -377,11 +520,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
                     <div class="chat-turn-role">
                       <span>${escapeHtml(cp.source.toUpperCase())} · ${escapeHtml((cp.created_at || "").slice(0, 10))}</span>
                       ${cp.boot_prompt ? `
-                        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                          <button type="button" class="btn btn-xs btn-outline" style="border-radius:999px;" data-copy-boot="${cp.id}">Copiar Prompt</button>
-                          <button type="button" class="btn btn-xs btn-primary" style="border-radius:999px;" data-boot-cp="${cp.id}">Arrancar Novo Chat ↗</button>
-                          <button type="button" class="btn btn-xs btn-danger-ghost" style="border-radius:999px;" data-del-cp="${cp.id}" title="Apagar checkpoint">Apagar</button>
-                        </div>` : `<button type="button" class="btn btn-xs btn-danger-ghost" style="border-radius:999px;" data-del-cp="${cp.id}">Apagar</button>`}
+                        <div class="chat-cp-actions">
+                          <button type="button" class="btn btn-xs btn-outline chat-btn-pill" data-copy-boot="${cp.id}">Copiar Prompt</button>
+                          <button type="button" class="btn btn-xs btn-primary chat-btn-pill" data-boot-cp="${cp.id}">Arrancar Novo Chat ↗</button>
+                          <button type="button" class="btn btn-xs btn-danger-ghost chat-btn-pill" data-del-cp="${cp.id}" title="Apagar checkpoint">Apagar</button>
+                        </div>` : `<button type="button" class="btn btn-xs btn-danger-ghost chat-btn-pill" data-del-cp="${cp.id}">Apagar</button>`}
                     </div>
                     <div class="chat-turn-body">${escapeHtml(cp.checkpoint_md || cp.boot_prompt)}</div>
                   </div>
@@ -391,11 +534,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
           </div>
         </div>
       `
-    : "";
+    : '<div class="empty-state chat-empty-inline">Ainda sem checkpoints guardados para este chat.</div>';
 
   const renderTurnsList = (desc) => {
     if (!turnsDesc.length) {
-      return '<div class="empty-state" style="padding:1rem;">Ainda sem turnos capturados neste chat. Abre-o no Gemini e clica em "Importar histórico completo" na pílula do Radar.</div>';
+      return '<div class="empty-state chat-empty-inline">Ainda sem turnos capturados neste chat. Abre-o no Gemini e clica em "Importar histórico completo" na pílula do Radar.</div>';
     }
     const ordered = desc ? turnsDesc : [...turnsDesc].reverse();
     return ordered
@@ -418,6 +561,8 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       ? `${th.platform.toUpperCase()} · v${th.generation} · ${th.turns_count} turnos (${fmtTokens(th.est_tokens)}) · ${th.is_complete_history ? "Histórico completo" : "Captura parcial"}`
       : `${th.platform.toUpperCase()} · v${th.generation} · Sem turnos indexados`;
 
+  const historyBadgeCount = Number(th.turns_count || 0) + checkpoints.length;
+
   const body = openEditorSurface(
     th.title,
     subtitleText,
@@ -426,107 +571,142 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
         <div class="chat-inspector-toolbar">
           <div class="chat-inspector-group">
             <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
-            <button type="button" class="chats-action-btn" id="cdRenewBtn" style="height:32px;padding:0 0.8rem;">
+            <button type="button" class="chats-action-btn" id="cdRenewBtn">
               <span class="chats-btn-dot"></span>Renovar (v${th.generation} → v${th.generation + 1})
             </button>
-            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaSummarizeBtn" style="height:32px;padding:0 0.8rem;" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
+            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
               <span class="chats-btn-dot"></span>Ficha Viva (Ollama)
             </button>
-            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaHandoffBtn" style="height:32px;padding:0 0.8rem;" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
+            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaHandoffBtn" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
               Handoff Offline
             </button>
           </div>
           <div class="chat-inspector-group">
-            <button type="button" class="chats-action-btn" id="cdCopyUrlBtn" style="height:30px;">Copiar URL</button>
-            <button type="button" class="btn btn-danger-ghost btn-xs" id="cdDeleteBtn" style="border-radius:999px;height:30px;">Remover</button>
+            <button type="button" class="chats-action-btn is-sm" id="cdCopyUrlBtn">Copiar URL</button>
+            <button type="button" class="btn btn-danger-ghost btn-xs chat-inspector-danger-btn" id="cdDeleteBtn">Remover</button>
           </div>
         </div>
 
         <div id="cdOllamaStatus" class="chat-ollama-banner${bannerNote ? ` is-${escapeHtml(bannerNote.kind || "ok")}` : " hidden"}">${bannerNote ? escapeHtml(bannerNote.text || "") : ""}</div>
 
-        ${lineageHtml}
-        ${!th.parent_chat_id ? (() => {
-          const otherChats = (getChatsState().threads || []).filter((x) => x.id !== th.id);
-          if (!otherChats.length) return "";
-          const opts = otherChats.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.title)} (v${x.generation})</option>`).join("");
-          return `
-            <div class="chat-lineage-link-box">
-              <span class="field-hint" style="font-weight:600;">Continuação de outro chat?</span>
-              <select id="cdParentSelect" class="chats-select-pill" style="max-width:250px;height:30px;">
-                <option value="">Selecionar chat pai (v1)…</option>
-                ${opts}
-              </select>
-              <button type="button" class="chats-action-btn" id="cdLinkParentBtn" style="height:30px;">Ligar Linhagem</button>
-            </div>
-          `;
-        })() : ""}
+        <div class="chat-inspector-tabs" role="tablist" aria-label="Secções do inspetor">
+          <button type="button" class="chat-inspector-tab${activeTab === "ficha" ? " active" : ""}" role="tab" aria-selected="${activeTab === "ficha" ? "true" : "false"}" data-inspector-tab="ficha">
+            <svg class="icon"><use href="#i-sparkles"></use></svg>
+            <span>Ficha Viva</span>
+          </button>
+          <button type="button" class="chat-inspector-tab${activeTab === "history" ? " active" : ""}" role="tab" aria-selected="${activeTab === "history" ? "true" : "false"}" data-inspector-tab="history">
+            <svg class="icon"><use href="#i-message-square"></use></svg>
+            <span>Turnos &amp; Checkpoints</span>
+            <span class="chat-inspector-tab-count">${historyBadgeCount}</span>
+          </button>
+        </div>
 
-        <form id="chatDetailForm" class="form-grid">
-          <div class="chat-detail-grid">
-            <div class="field">
-              <label for="cdTitle">Título</label>
-              <input id="cdTitle" type="text" value="${escapeHtml(th.title)}" required />
-            </div>
-            <div class="field">
-              <label for="cdFolder">Pasta</label>
-              <select id="cdFolder">${folderOptions}</select>
-            </div>
-            <div class="field">
-              <label for="cdStatus">Estado</label>
-              <select id="cdStatus">${statusOptions}</select>
-            </div>
-          </div>
+        <div class="chat-inspector-panel" data-inspector-panel="ficha" ${activeTab === "ficha" ? "" : "hidden"}>
+          ${lineageHtml}
+          ${!th.parent_chat_id ? (() => {
+            const otherChats = (getChatsState().threads || []).filter((x) => x.id !== th.id);
+            if (!otherChats.length) return "";
+            const opts = otherChats.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.title)} (v${x.generation})</option>`).join("");
+            return `
+              <div class="chat-lineage-link-box">
+                <span class="field-hint chat-lineage-label">Continuação de outro chat?</span>
+                <select id="cdParentSelect" class="chats-select-pill is-sm chat-parent-select">
+                  <option value="">Selecionar chat pai (v1)…</option>
+                  ${opts}
+                </select>
+                <button type="button" class="chats-action-btn is-sm" id="cdLinkParentBtn">Ligar Linhagem</button>
+              </div>
+            `;
+          })() : ""}
 
-          <div class="form-row-2">
-            <div class="field">
-              <label for="cdSummary">Objetivo / Resumo</label>
-              <textarea id="cdSummary" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
+          <form id="chatDetailForm" class="form-grid">
+            <div class="chat-detail-grid">
+              <div class="field">
+                <label for="cdTitle">Título</label>
+                <input id="cdTitle" type="text" value="${escapeHtml(th.title)}" required />
+              </div>
+              <div class="field">
+                <label for="cdFolder">Pasta</label>
+                <select id="cdFolder">${folderOptions}</select>
+              </div>
+              <div class="field">
+                <label for="cdStatus">Estado</label>
+                <select id="cdStatus">${statusOptions}</select>
+              </div>
             </div>
-            <div class="field">
-              <label for="cdCurrentState">Estado Atual</label>
-              <textarea id="cdCurrentState" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="cdSummary">Objetivo / Resumo</label>
+                <textarea id="cdSummary" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
+              </div>
+              <div class="field">
+                <label for="cdCurrentState">Estado Atual</label>
+                <textarea id="cdCurrentState" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
+              </div>
             </div>
-          </div>
+
+            <div class="field">
+              <label for="cdDecisions">Decisões Fechadas (1 por linha)</label>
+              <textarea id="cdDecisions" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml((th.decisions || []).join("\n"))}</textarea>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="cdTags">Tags (separadas por vírgula)</label>
+                <input id="cdTags" type="text" value="${escapeHtml((th.tags || []).join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
+              </div>
+              <div class="field">
+                <label for="cdNotes">Notas / Pendências</label>
+                <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou caminho local..." />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdCancelBtn">Fechar</button>
+              <button type="submit" class="btn btn-primary btn-sm chat-btn-pill">Guardar Alterações</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="chat-inspector-panel" data-inspector-panel="history" ${activeTab === "history" ? "" : "hidden"}>
+          ${cpHtml}
 
           <div class="field">
-            <label for="cdDecisions">Decisões Fechadas (1 por linha)</label>
-            <textarea id="cdDecisions" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml((th.decisions || []).join("\n"))}</textarea>
-          </div>
-
-          <div class="form-row-2">
-            <div class="field">
-              <label for="cdTags">Tags (separadas por vírgula)</label>
-              <input id="cdTags" type="text" value="${escapeHtml((th.tags || []).join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
+            <div class="chat-turns-head">
+              <label id="cdTurnsCountLabel">Turnos Indexados (${turnsDesc.length} de ${th.turns_count})</label>
+              <div class="chat-turns-controls">
+                ${hasMoreTurns ? '<button type="button" class="chats-action-btn is-xs" id="cdLoadMoreTurnsBtn">Carregar mais antigos</button>' : ""}
+                ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn is-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
+              </div>
             </div>
-            <div class="field">
-              <label for="cdNotes">Notas / Pendências</label>
-              <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou caminho local..." />
-            </div>
+            <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
           </div>
 
           <div class="form-actions">
-            <button type="button" class="btn btn-outline btn-sm" style="border-radius:999px;" id="cdCancelBtn">Fechar</button>
-            <button type="submit" class="btn btn-primary btn-sm" style="border-radius:999px;">Guardar Alterações</button>
+            <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdHistoryCloseBtn">Fechar</button>
           </div>
-        </form>
-
-        ${cpHtml}
-
-        <div class="field">
-          <div class="chat-turns-head">
-            <label id="cdTurnsCountLabel">Turnos Indexados (${turnsDesc.length} de ${th.turns_count})</label>
-            <div style="display:flex;gap:0.35rem;align-items:center;">
-              ${hasMoreTurns ? '<button type="button" class="chats-action-btn" id="cdLoadMoreTurnsBtn" style="height:26px;font-size:0.72rem;">Carregar mais antigos</button>' : ""}
-              ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn" id="cdToggleOrderBtn" style="height:26px;font-size:0.72rem;">Ordem: Mais recentes</button>' : ""}
-            </div>
-          </div>
-          <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
         </div>
       </div>
     `
   );
 
   if (!body) return;
+
+  // Separadores do Inspetor (alternância local sem refazer pedido)
+  body.querySelectorAll("[data-inspector-tab]").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      activeTab = tabBtn.dataset.inspectorTab === "history" ? "history" : "ficha";
+      body.querySelectorAll("[data-inspector-tab]").forEach((b) => {
+        const isAct = b.dataset.inspectorTab === activeTab;
+        b.classList.toggle("active", isAct);
+        b.setAttribute("aria-selected", isAct ? "true" : "false");
+      });
+      body.querySelectorAll("[data-inspector-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.inspectorPanel !== activeTab;
+      });
+    });
+  });
 
   body.querySelector("#cdOpenGeminiBtn")?.addEventListener("click", (e) => {
     if (!safeExternalHref(th.url)) {
@@ -585,6 +765,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
           onOpenUrl,
           onToast,
           bannerNote: { kind: "ok", text: msg },
+          initialTab: "ficha",
         });
       }
     } catch (err) {
@@ -654,7 +835,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     try {
       await linkChatLineage({ parentChatId: parentId, childChatId: th.id });
       onToast?.("Linhagem ligada com sucesso!");
-      openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast });
+      openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast, initialTab: "ficha" });
     } catch (err) {
       onToast?.(err.message || "Falha ao ligar linhagem.", "error");
     }
@@ -683,11 +864,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 
   body.querySelectorAll("[data-del-cp]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!confirm("Apagar este checkpoint do histórico local?")) return;
+      if (!armInlineConfirm(btn, "Confirmar?")) return;
       try {
         await deleteChatCheckpoint(Number(btn.dataset.delCp));
         onToast?.("Checkpoint removido.");
-        openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast });
+        openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast, initialTab: "history" });
       } catch (err) {
         onToast?.(err.message || "Falha ao apagar checkpoint.", "error");
       }
@@ -704,6 +885,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
   });
 
   body.querySelector("#cdCancelBtn")?.addEventListener("click", closeEditorSurface);
+  body.querySelector("#cdHistoryCloseBtn")?.addEventListener("click", closeEditorSurface);
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
   const loadMoreBtn = body.querySelector("#cdLoadMoreTurnsBtn");
@@ -743,7 +925,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 
   body.querySelectorAll("[data-inspect-gen]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      openChatInspector(btn.dataset.inspectGen, { folders: allFolders, onOpenUrl, onToast });
+      openChatInspector(btn.dataset.inspectGen, { folders: allFolders, onOpenUrl, onToast, initialTab: activeTab });
     });
   });
 
@@ -760,8 +942,9 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     });
   });
 
-  body.querySelector("#cdDeleteBtn")?.addEventListener("click", async () => {
-    if (!confirm(`Remover "${th.title}" do índice local? (Não apaga o chat no Gemini Web.)`)) return;
+  body.querySelector("#cdDeleteBtn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    if (!armInlineConfirm(btn, "Confirmar remoção?")) return;
     try {
       await updateChatThread({ chat_id: th.id, delete: true });
       closeEditorSurface();
@@ -800,11 +983,6 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 let debouncedFtsRunner = null;
 let globalListenersBound = false;
 let lastRenderedCardSig = "";
-let lastRenderCtx = null;
-
-function rerenderChatsLocal() {
-  if (lastRenderCtx) renderChatsView(lastRenderCtx);
-}
 
 function bindGlobalListenersOnce() {
   if (globalListenersBound) return;
@@ -815,11 +993,15 @@ function bindGlobalListenersOnce() {
     const chatsActive = Boolean(input && input.offsetParent !== null);
     if (!chatsActive) return;
 
+    const modalOpen = Boolean(
+      document.getElementById("editorModal") &&
+        !document.getElementById("editorModal").classList.contains("hidden")
+    );
+
     if (e.key === "Escape") {
+      if (modalOpen) return;
       if (openPopoverName || openCardMenuId) {
-        openPopoverName = null;
-        openCardMenuId = null;
-        rerenderChatsLocal();
+        closeLocalOverlays();
         return;
       }
       if (getChatsState().selectedIds.size > 0) {
@@ -829,7 +1011,7 @@ function bindGlobalListenersOnce() {
       return;
     }
 
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (modalOpen || e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (document.activeElement?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) {
       return;
@@ -850,9 +1032,7 @@ function bindGlobalListenersOnce() {
     ) {
       return;
     }
-    openPopoverName = null;
-    openCardMenuId = null;
-    rerenderChatsLocal();
+    closeLocalOverlays();
   });
 }
 
@@ -868,12 +1048,32 @@ function countActiveSecondaryFilters(f) {
   return n;
 }
 
+function renderCardMenuHtml(th, { hasTurns, isSummarizing, ollamaReachable, isMenuOpen }) {
+  return `
+    <div class="chat-card-menu" role="menu" data-card-menu-panel="${escapeHtml(th.id)}" ${isMenuOpen ? "" : "hidden"}>
+      <button type="button" class="chat-card-menu-item" data-menu-action="inspect" data-chat-target="${escapeHtml(th.id)}">Inspecionar detalhes</button>
+      ${
+        hasTurns && ollamaReachable
+          ? `<button type="button" class="chat-card-menu-item" data-menu-action="summarize" data-chat-target="${escapeHtml(th.id)}">${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva (Ollama)"}</button>`
+          : ""
+      }
+      <button type="button" class="chat-card-menu-item" data-menu-action="copy-url" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Copiar URL</button>
+      ${
+        th.status !== "archived"
+          ? `<button type="button" class="chat-card-menu-item" data-menu-action="archive" data-chat-target="${escapeHtml(th.id)}">Arquivar</button>`
+          : `<button type="button" class="chat-card-menu-item" data-menu-action="unarchive" data-chat-target="${escapeHtml(th.id)}">Reativar</button>`
+      }
+      <button type="button" class="chat-card-menu-item is-danger" data-menu-action="delete" data-chat-target="${escapeHtml(th.id)}" data-chat-title="${escapeHtml(th.title)}">Remover do índice</button>
+    </div>
+  `;
+}
+
 export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   bindGlobalListenersOnce();
-  lastRenderCtx = { root, titleEl, subtitleEl, handlers };
 
   const st = getChatsState();
   const { onOpenUrl, onToast } = handlers || {};
+  const topbarSlot = ensureTopbarChatsSlot();
 
   const prevActive = document.activeElement;
   const keepSearchFocus = Boolean(prevActive && prevActive.id === "chatsSearchInput");
@@ -892,22 +1092,26 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       : "Gestão local e privada dos teus chats do Gemini Web";
 
   if (st.bridgeOnline === false) {
+    if (topbarSlot) {
+      topbarSlot.classList.add("hidden");
+      topbarSlot.innerHTML = "";
+    }
     root.innerHTML = `
       <div class="chats-offline-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
-          <h2 style="font-size:1.1rem;font-weight:750;">Ponte Local Privada Indisponível</h2>
+        <div class="chats-offline-head">
+          <h2 class="chats-offline-title">Ponte Local Privada Indisponível</h2>
           <span class="chats-bridge-pill"><span class="chats-live-dot is-offline"></span>Offline</span>
         </div>
-        <p style="font-size:0.88rem;color:var(--text-secondary);line-height:1.55;">
+        <p class="chats-offline-desc">
           Por privacidade, os teus chats nunca são enviados para o GitHub Pages — residem apenas em
           <code>~/.local/share/ai-center/chat_os.db</code> e são servidos localmente em <code>127.0.0.1:8090</code>.
         </p>
-        <p style="font-size:0.83rem;color:var(--text-muted);line-height:1.5;">
+        <p class="chats-offline-hint">
           No teu CachyOS, confirma que o serviço está ativo com:
           <code>systemctl --user restart ai-center-bridge.service</code>
         </p>
-        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.25rem;">
-          <button type="button" class="btn btn-primary btn-sm" style="border-radius:999px;" id="chatsRetryBridgeBtn">Tentar ligar novamente</button>
+        <div class="chats-offline-actions">
+          <button type="button" class="btn btn-primary btn-sm chat-btn-pill" id="chatsRetryBridgeBtn">Tentar ligar novamente</button>
         </div>
       </div>
     `;
@@ -921,6 +1125,77 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const foldersMap = new Map(st.folders.map((fld) => [fld.id, fld]));
   const totalInFolders = st.folders.reduce((acc, fld) => acc + Number(fld.count || 0), 0);
   const activeFiltersCount = countActiveSecondaryFilters(f);
+  const criticalCount = Number(st.counts?.critical || 0);
+
+  // ---- Topbar Direita: Status Pill (+ micro-badge críticos) + Ações Rápidas ----
+  const statusPillLabel = st.ollama?.reachable
+    ? "<strong>Local</strong> · Ollama OK"
+    : "<strong>Local</strong> · Ollama offline";
+
+  const statusPopoverHtml = `
+    <div class="chats-popover is-right" id="chatsStatusPopover" role="dialog" aria-label="Estado do sistema local" ${openPopoverName === "status" ? "" : "hidden"}>
+      <div class="chats-pop-title">
+        <span>Sistema Local · v${escapeHtml(st.version || "5.4")}</span>
+        <span>127.0.0.1:8090</span>
+      </div>
+      <div class="chats-pop-stats">
+        <div class="chats-pop-stat">
+          <strong>${st.counts.pinnedInGemini}</strong>
+          <span>Chats ativos</span>
+        </div>
+        <div class="chats-pop-stat${criticalCount > 0 ? " is-crit" : ""}">
+          <strong>${criticalCount}</strong>
+          <span>Críticos (&ge;400k)</span>
+        </div>
+        <div class="chats-pop-stat${st.counts.missingSummary > 0 ? " is-warn" : ""}">
+          <strong>${st.counts.missingSummary || 0}</strong>
+          <span>Sem Ficha Viva</span>
+        </div>
+        <div class="chats-pop-stat">
+          <strong>${st.embeddingsCount || 0}</strong>
+          <span>Vetores Ollama</span>
+        </div>
+      </div>
+      <div class="chats-pop-meta">
+        ${
+          st.ollama?.reachable
+            ? `<strong>Ollama ativo:</strong> ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}`
+            : "<strong>Ollama offline:</strong> inicia o Ollama para pesquisa semântica e Fichas Vivas."
+        }
+      </div>
+      <div class="chats-pop-actions">
+        ${
+          st.ollama?.reachable
+            ? `<button type="button" class="chats-action-btn is-ollama is-flex" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""}>
+                 <span class="chats-btn-dot"></span>${st.indexingEmbeddings ? "A indexar…" : "Indexar Vetores"}
+               </button>`
+            : ""
+        }
+        <button type="button" class="chats-action-btn is-flex" id="chatsBackupBtn">Backup JSON</button>
+      </div>
+    </div>
+  `;
+
+  if (topbarSlot) {
+    topbarSlot.classList.remove("hidden");
+    topbarSlot.innerHTML = `
+      <div class="chats-popover-anchor">
+        <button type="button" class="chats-status-pill" id="chatsStatusPillBtn" aria-expanded="${openPopoverName === "status" ? "true" : "false"}">
+          <span class="chats-live-dot ${st.ollama?.reachable ? "is-online" : "is-warn"}"></span>
+          <span>${statusPillLabel}</span>
+          ${criticalCount > 0 ? `<span class="chats-crit-micro" title="${criticalCount} ${criticalCount === 1 ? "chat crítico (≥400k tok)" : "chats críticos (≥400k tok)"}">${criticalCount}</span>` : ""}
+          <svg class="icon chats-pill-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </button>
+        ${statusPopoverHtml}
+      </div>
+      <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
+      <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
+      <button type="button" class="chats-action-btn${st.loading ? " is-loading" : ""}" id="chatsRefreshBtn" title="Atualizar lista de chats" ${st.loading ? "disabled" : ""}>
+        <svg class="icon icon-spin"><use href="#i-refresh"></use></svg>
+        <span>Atualizar</span>
+      </button>
+    `;
+  }
 
   const folderPillsHtml = [
     `<button type="button" class="chats-folder-pill${f.folder === "all" ? " active" : ""}" data-folder="all" style="--folder-color:var(--accent)">
@@ -939,141 +1214,90 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     ),
   ].join("");
 
-  // Popover de Telemetria & Manutenção (mantém Atualizar fora do popover!)
-  const statusPopoverHtml =
-    openPopoverName === "status"
-      ? `
-        <div class="chats-popover" id="chatsStatusPopover" role="dialog" aria-label="Estado do sistema local">
-          <div class="chats-pop-title">
-            <span>Sistema Local · v${escapeHtml(st.version || "5.4")}</span>
-            <span>127.0.0.1:8090</span>
-          </div>
-          <div class="chats-pop-stats">
-            <div class="chats-pop-stat">
-              <strong>${st.counts.pinnedInGemini}</strong>
-              <span>Chats ativos</span>
-            </div>
-            <div class="chats-pop-stat${st.counts.critical > 0 ? " is-crit" : ""}">
-              <strong>${st.counts.critical || 0}</strong>
-              <span>Críticos (&ge;400k)</span>
-            </div>
-            <div class="chats-pop-stat${st.counts.missingSummary > 0 ? " is-warn" : ""}">
-              <strong>${st.counts.missingSummary || 0}</strong>
-              <span>Sem Ficha Viva</span>
-            </div>
-            <div class="chats-pop-stat">
-              <strong>${st.embeddingsCount || 0}</strong>
-              <span>Vetores Ollama</span>
-            </div>
-          </div>
-          <div class="chats-pop-meta">
-            ${
-              st.ollama?.reachable
-                ? `<strong>Ollama ativo:</strong> ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}`
-                : "<strong>Ollama offline:</strong> inicia o Ollama para pesquisa semântica e Fichas Vivas."
-            }
-          </div>
-          <div class="chats-pop-actions">
-            ${
-              st.ollama?.reachable
-                ? `<button type="button" class="chats-action-btn is-ollama" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""} style="flex:1;">
-                     <span class="chats-btn-dot"></span>${st.indexingEmbeddings ? "A indexar…" : "Indexar Vetores"}
-                   </button>`
-                : ""
-            }
-            <button type="button" class="chats-action-btn" id="chatsBackupBtn" style="flex:1;">Backup JSON</button>
-          </div>
+  // Popover de Filtros Avançados (sempre no DOM; visibilidade alternada localmente)
+  const filtersPopoverHtml = `
+    <div class="chats-popover is-right is-filters" id="chatsFiltersPopover" role="dialog" aria-label="Filtros avançados" ${openPopoverName === "filters" ? "" : "hidden"}>
+      <div class="chats-pop-title">
+        <span>Filtros</span>
+        ${activeFiltersCount > 0 ? '<button type="button" class="chats-clear-all-btn" id="chatsPopClearBtn">Limpar tudo</button>' : ""}
+      </div>
+
+      <div class="chats-pop-section">
+        <span class="chats-pop-title">Saúde de Contexto</span>
+        <div class="chats-pop-chips">
+          ${[
+            ["all", "Todos"],
+            ["red", "Críticos (>400k)"],
+            ["amber", "Médios (150k–400k)"],
+            ["green", "Leves"],
+            ["unknown", "Sem histórico"],
+          ]
+            .map(
+              ([val, lbl]) =>
+                `<button type="button" class="chats-chip-btn${f.health === val ? " active" : ""}" data-health-filter="${val}">${lbl}</button>`
+            )
+            .join("")}
         </div>
-      `
-      : "";
+      </div>
 
-  // Popover de Filtros Avançados
-  const filtersPopoverHtml =
-    openPopoverName === "filters"
-      ? `
-        <div class="chats-popover is-right is-filters" id="chatsFiltersPopover" role="dialog" aria-label="Filtros avançados">
-          <div class="chats-pop-title">
-            <span>Filtros</span>
-            ${activeFiltersCount > 0 ? '<button type="button" class="chats-clear-all-btn" id="chatsPopClearBtn">Limpar tudo</button>' : ""}
-          </div>
-
-          <div class="chats-pop-section">
-            <span class="chats-pop-title">Saúde de Contexto</span>
-            <div class="chats-pop-chips">
-              ${[
-                ["all", "Todos"],
-                ["red", "Críticos (>400k)"],
-                ["amber", "Médios (150k–400k)"],
-                ["green", "Leves"],
-                ["unknown", "Sem histórico"],
-              ]
-                .map(
-                  ([val, lbl]) =>
-                    `<button type="button" class="chats-chip-btn${f.health === val ? " active" : ""}" data-health-filter="${val}">${lbl}</button>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="chats-pop-section">
-            <span class="chats-pop-title">Memória &amp; Qualidade</span>
-            <div class="chats-pop-chips">
-              ${[
-                ["all", "Todos"],
-                ["no_summary", `Sem Ficha Viva${st.counts.missingSummary ? ` (${st.counts.missingSummary})` : ""}`],
-                ["partial", `Captura Parcial${st.counts.partialHistory ? ` (${st.counts.partialHistory})` : ""}`],
-                ["has_checkpoints", `Com Checkpoints${st.counts.withCheckpoints ? ` (${st.counts.withCheckpoints})` : ""}`],
-                ["has_lineage", "Renovados (v2+)"],
-                ["starred", `Com Estrela${st.counts.starred ? ` (${st.counts.starred})` : ""}`],
-              ]
-                .map(
-                  ([val, lbl]) =>
-                    `<button type="button" class="chats-chip-btn${f.memory === val ? " active" : ""}" data-mem-filter="${val}">${lbl}</button>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="chats-pop-section">
-            <span class="chats-pop-title">Atividade</span>
-            <div class="chats-pop-chips">
-              ${[
-                ["all", "Todas"],
-                ["active", "<7d"],
-                ["paused", "7–30d"],
-                ["dormant", "+30d"],
-              ]
-                .map(
-                  ([val, lbl]) =>
-                    `<button type="button" class="chats-chip-btn${f.activity === val ? " active" : ""}" data-act-filter="${val}">${lbl}</button>`
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="chats-pop-section">
-            <span class="chats-pop-title">Estado</span>
-            <select id="chatsStatusSelect" class="chats-select-pill" style="width:100%;">
-              <option value="active" ${f.status === "active" ? "selected" : ""}>Apenas Ativos</option>
-              <option value="all" ${f.status === "all" ? "selected" : ""}>Todos os Estados</option>
-              <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Renovados (v1 antigos)</option>
-              <option value="archived" ${f.status === "archived" ? "selected" : ""}>Arquivados</option>
-            </select>
-          </div>
-
-          <div class="chats-pop-toggles">
-            <label class="chats-pop-check">
-              <input type="checkbox" id="chatsPinnedOnlyChk" ${f.pinnedOnly ? "checked" : ""} />
-              <span>Mostrar apenas chats afixados no Gemini</span>
-            </label>
-            <label class="chats-pop-check">
-              <input type="checkbox" id="chatsGroupedChk" ${f.grouped ? "checked" : ""} />
-              <span>Agrupar linhagens (v1 → v2) num só cartão</span>
-            </label>
-          </div>
+      <div class="chats-pop-section">
+        <span class="chats-pop-title">Memória &amp; Qualidade</span>
+        <div class="chats-pop-chips">
+          ${[
+            ["all", "Todos"],
+            ["no_summary", `Sem Ficha Viva${st.counts.missingSummary ? ` (${st.counts.missingSummary})` : ""}`],
+            ["partial", `Captura Parcial${st.counts.partialHistory ? ` (${st.counts.partialHistory})` : ""}`],
+            ["has_checkpoints", `Com Checkpoints${st.counts.withCheckpoints ? ` (${st.counts.withCheckpoints})` : ""}`],
+            ["has_lineage", "Renovados (v2+)"],
+            ["starred", `Com Estrela${st.counts.starred ? ` (${st.counts.starred})` : ""}`],
+          ]
+            .map(
+              ([val, lbl]) =>
+                `<button type="button" class="chats-chip-btn${f.memory === val ? " active" : ""}" data-mem-filter="${val}">${lbl}</button>`
+            )
+            .join("")}
         </div>
-      `
-      : "";
+      </div>
+
+      <div class="chats-pop-section">
+        <span class="chats-pop-title">Atividade</span>
+        <div class="chats-pop-chips">
+          ${[
+            ["all", "Todas"],
+            ["active", "<7d"],
+            ["paused", "7–30d"],
+            ["dormant", "+30d"],
+          ]
+            .map(
+              ([val, lbl]) =>
+                `<button type="button" class="chats-chip-btn${f.activity === val ? " active" : ""}" data-act-filter="${val}">${lbl}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div class="chats-pop-section">
+        <span class="chats-pop-title">Estado</span>
+        <select id="chatsStatusSelect" class="chats-select-pill is-full">
+          <option value="active" ${f.status === "active" ? "selected" : ""}>Apenas Ativos</option>
+          <option value="all" ${f.status === "all" ? "selected" : ""}>Todos os Estados</option>
+          <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Renovados (v1 antigos)</option>
+          <option value="archived" ${f.status === "archived" ? "selected" : ""}>Arquivados</option>
+        </select>
+      </div>
+
+      <div class="chats-pop-toggles">
+        <label class="chats-pop-check">
+          <input type="checkbox" id="chatsPinnedOnlyChk" ${f.pinnedOnly ? "checked" : ""} />
+          <span>Mostrar apenas chats afixados no Gemini</span>
+        </label>
+        <label class="chats-pop-check">
+          <input type="checkbox" id="chatsGroupedChk" ${f.grouped ? "checked" : ""} />
+          <span>Agrupar linhagens (v1 → v2) num só cartão</span>
+        </label>
+      </div>
+    </div>
+  `;
 
   // Chips de filtros ativos
   const activeChips = [];
@@ -1113,7 +1337,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     `
     : "";
 
-  // Banner Contextual: Progresso em lote OU "Criar as N Fichas Vivas" quando filtro "Sem Ficha Viva" ativo!
+  // Banner Contextual: Progresso em lote OU "Criar as N Fichas Vivas" quando filtro "Sem Ficha Viva" ativo
   let contextBannerHtml = "";
   const bs = st.batchSummarize;
   const missingEligible = st.threads.filter((t) => !(t.summary || "").trim() && Number(t.turns_count || 0) > 0);
@@ -1127,7 +1351,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <span>A processar: ${escapeHtml(bs.currentTitle || "…")}</span>
           <div class="chats-batch-track"><div class="chats-batch-fill" style="width:${pct}%;"></div></div>
         </div>
-        <button type="button" class="btn btn-danger-ghost btn-xs" style="border-radius:999px;height:32px;padding:0 0.85rem;" id="chatsCancelBatchBtn" ${bs.cancelled ? "disabled" : ""}>Parar</button>
+        <button type="button" class="btn btn-danger-ghost btn-xs chats-pill-cta" id="chatsCancelBatchBtn" ${bs.cancelled ? "disabled" : ""}>Parar</button>
       </section>
     `;
   } else if (f.memory === "no_summary" && missingEligible.length > 0) {
@@ -1143,8 +1367,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
               : "Inicia o Ollama local para ativar a criação em lote."
           }</span>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" style="border-radius:999px;" id="chatsCreateAllMissingBtn" ${st.ollama?.reachable ? "" : "disabled"}>
-          <svg class="icon" style="width:14px;height:14px;"><use href="#i-sparkles"></use></svg>
+        <button type="button" class="btn btn-primary btn-sm chats-pill-cta" id="chatsCreateAllMissingBtn" ${st.ollama?.reachable ? "" : "disabled"}>
+          <svg class="icon"><use href="#i-sparkles"></use></svg>
           <span>${btnLabel}</span>
         </button>
       </section>
@@ -1184,8 +1408,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                       <div class="chats-fts-snippet">${renderChatSnippetHtml(hit.snippet)}</div>
                     </div>
                     <div class="chats-fts-actions">
-                      <button type="button" class="chats-action-btn" data-fts-inspect="${escapeHtml(hit.chat_id)}">Inspecionar</button>
-                      <a class="btn btn-primary btn-xs chat-open-link" style="border-radius:999px;height:30px;padding:0 0.78rem;" href="${escapeHtml(safeExternalHref(hit.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</a>
+                      <button type="button" class="chats-action-btn is-sm" data-fts-inspect="${escapeHtml(hit.chat_id)}">Inspecionar</button>
+                      <a class="btn btn-primary btn-xs chat-open-link chats-fts-open-btn" href="${escapeHtml(safeExternalHref(hit.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</a>
                     </div>
                   </div>
                 `;
@@ -1221,30 +1445,44 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       )
       .join("");
 
+    const folderInlineHtml = `
+      <span class="chat-folder-inline" title="Mudar pasta">
+        <span class="chat-folder-inline-dot"></span>
+        <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
+          ${folderSelectOpts}
+        </select>
+        <svg class="icon chat-folder-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </span>
+    `;
+
+    const statusBadgeHtml =
+      th.status === "renewed"
+        ? '<span class="chat-status-tag is-renewed">Renovado</span>'
+        : th.status === "archived"
+          ? '<span class="chat-status-tag">Arquivado</span>'
+          : "";
+
     const cleanTags = filterRedundantTags(th.tags, folderName);
     const isTagsExpanded = expandedTagCardIds.has(th.id);
     const maxInlineTags = viewMode === "compact" ? 2 : 3;
-    const shownTags = isTagsExpanded ? cleanTags : cleanTags.slice(0, maxInlineTags);
     const hiddenTagsCount = Math.max(0, cleanTags.length - maxInlineTags);
     const activeTagNorm = foldForCompare(f.tag);
 
     const tagsHtml =
-      shownTags.length && viewMode !== "list"
+      cleanTags.length && viewMode !== "list"
         ? `<div class="chat-card-tags${isTagsExpanded ? " is-expanded" : ""}">
-            ${shownTags
-              .map((tag) => {
-                const isAct = activeTagNorm && foldForCompare(tag) === activeTagNorm;
-                return `<button type="button" class="chat-tag is-btn${isAct ? " is-active" : ""}" data-filter-tag="${escapeHtml(tag)}" title="Filtrar por #${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`;
-              })
-              .join("")}
+            <div class="chat-card-tags-track">
+              ${cleanTags
+                .map((tag, tagIdx) => {
+                  const isAct = activeTagNorm && foldForCompare(tag) === activeTagNorm;
+                  const isExtra = tagIdx >= maxInlineTags;
+                  return `<button type="button" class="chat-tag is-btn${isAct ? " is-active" : ""}${isExtra ? " chat-tag-extra" : ""}" data-filter-tag="${escapeHtml(tag)}" title="Filtrar por #${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`;
+                })
+                .join("")}
+            </div>
             ${
-              !isTagsExpanded && hiddenTagsCount > 0
-                ? `<button type="button" class="chat-tag is-btn is-more" data-expand-tags="${escapeHtml(th.id)}" title="Ver todas as ${cleanTags.length} tags">+${hiddenTagsCount}</button>`
-                : ""
-            }
-            ${
-              isTagsExpanded && hiddenTagsCount > 0
-                ? `<button type="button" class="chat-tag is-btn is-more" data-expand-tags="${escapeHtml(th.id)}" title="Recolher tags">−</button>`
+              hiddenTagsCount > 0
+                ? `<button type="button" class="chat-tag is-btn is-more" data-expand-tags="${escapeHtml(th.id)}" data-hidden-count="${hiddenTagsCount}" data-total-tags="${cleanTags.length}" title="${isTagsExpanded ? "Recolher tags" : `Ver todas as ${cleanTags.length} tags`}">${isTagsExpanded ? "−" : `+${hiddenTagsCount}`}</button>`
                 : ""
             }
            </div>`
@@ -1276,7 +1514,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
            ${
              hasTurns && st.ollama?.reachable
                ? `<button type="button" class="chat-inline-gen-btn" data-inline-summarize="${escapeHtml(th.id)}" ${isSummarizing ? "disabled" : ""}>
-                    ${isSummarizing ? "A gerar Ficha Viva…" : "✨ Gerar Ficha Viva"}
+                    <svg class="icon"><use href="#i-sparkles"></use></svg>
+                    <span>${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva"}</span>
                   </button>`
                : ""
            }
@@ -1289,13 +1528,20 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         : "";
 
     const meterTitle = hasTurns
-      ? `Contexto ${healthLabel(th.context_health)}: ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} (${th.is_complete_history ? "completo" : "parcial"})`
+      ? `Contexto ${healthLabel(th.context_health)} (${ctxPct}%): ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} (${th.is_complete_history ? "completo" : "parcial"}) · Limiares: <150k leve · 150k–400k médio · ≥400k crítico`
       : "Abre no Gemini para sincronizar o histórico";
 
-    // Vista Lista (horizontal compacta)
+    const cardMenuHtml = renderCardMenuHtml(th, {
+      hasTurns,
+      isSummarizing,
+      ollamaReachable: Boolean(st.ollama?.reachable),
+      isMenuOpen,
+    });
+
+    // Vista Lista (horizontal compacta com paridade de menu, pasta e badges)
     if (viewMode === "list") {
       return `
-        <div class="chat-list-row${isSelected ? " is-selected" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
+        <div class="chat-list-row is-${escapeHtml(th.status)}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
           <div class="chat-list-left">
             <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" aria-label="Selecionar chat">
               <svg class="icon"><use href="#i-check"></use></svg>
@@ -1307,15 +1553,15 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
           <div class="chat-list-title-col">
             <div class="chat-list-title">
-              <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(th.title)}</span>
+              <span class="chat-list-title-text">${escapeHtml(th.title)}</span>
               <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
             </div>
             <div class="chat-card-subline">
-              <span class="chat-folder-inline-dot"></span>
-              <span>${escapeHtml(folderName)}</span>
+              ${folderInlineHtml}
               <span class="chat-sub-dot">·</span>
               <span>${fmtRelativeDays(th.days_since_activity)}</span>
               ${th.checkpoints_count > 0 ? `<span class="chat-sub-dot">·</span><span>${th.checkpoints_count} cp</span>` : ""}
+              ${statusBadgeHtml}
             </div>
           </div>
 
@@ -1332,33 +1578,17 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                 ? `<button type="button" class="chat-card-secondary-btn${isCritical ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}">Renovar</button>`
                 : ""
             }
-            <a class="btn btn-primary btn-xs chat-open-link" style="border-radius:999px;" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
+            <a class="btn btn-primary btn-xs chat-open-link" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
+            <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" aria-expanded="${isMenuOpen ? "true" : "false"}" title="Mais opções" aria-label="Mais opções">
+              <svg class="icon"><use href="#i-menu"></use></svg>
+            </button>
+            ${cardMenuHtml}
           </div>
         </div>
       `;
     }
 
     // Vista Grelha / Compacta
-    const cardMenuHtml = isMenuOpen
-      ? `
-        <div class="chat-card-menu" role="menu">
-          <button type="button" class="chat-card-menu-item" data-menu-action="inspect" data-chat-target="${escapeHtml(th.id)}">Inspecionar detalhes</button>
-          ${
-            hasTurns && st.ollama?.reachable
-              ? `<button type="button" class="chat-card-menu-item" data-menu-action="summarize" data-chat-target="${escapeHtml(th.id)}">${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva (Ollama)"}</button>`
-              : ""
-          }
-          <button type="button" class="chat-card-menu-item" data-menu-action="copy-url" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Copiar URL</button>
-          ${
-            th.status !== "archived"
-              ? `<button type="button" class="chat-card-menu-item" data-menu-action="archive" data-chat-target="${escapeHtml(th.id)}">Arquivar</button>`
-              : `<button type="button" class="chat-card-menu-item" data-menu-action="unarchive" data-chat-target="${escapeHtml(th.id)}">Reativar</button>`
-          }
-          <button type="button" class="chat-card-menu-item is-danger" data-menu-action="delete" data-chat-target="${escapeHtml(th.id)}" data-chat-title="${escapeHtml(th.title)}">Remover do índice</button>
-        </div>
-      `
-      : "";
-
     return `
       <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
         <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" title="${isSelected ? "Desmarcar" : "Selecionar para ações em lote"}" aria-label="Selecionar chat">
@@ -1369,17 +1599,11 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <div class="chat-card-title-block">
             <div class="chat-card-title">${escapeHtml(th.title)}</div>
             <div class="chat-card-subline">
-              <span class="chat-folder-inline" title="Mudar pasta">
-                <span class="chat-folder-inline-dot"></span>
-                <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
-                  ${folderSelectOpts}
-                </select>
-              </span>
+              ${folderInlineHtml}
               <span class="chat-sub-dot">·</span>
               <span>${fmtRelativeDays(th.days_since_activity)}</span>
               ${th.checkpoints_count > 0 ? `<span class="chat-sub-dot">·</span><span title="Checkpoints guardados">${th.checkpoints_count} cp</span>` : ""}
-              ${th.status === "renewed" ? '<span class="chat-status-tag is-renewed">Renovado</span>' : ""}
-              ${th.status === "archived" ? '<span class="chat-status-tag">Arquivado</span>' : ""}
+              ${statusBadgeHtml}
             </div>
           </div>
 
@@ -1388,7 +1612,9 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
               <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
             </button>
-            <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" title="Mais opções" aria-label="Mais opções">⋮</button>
+            <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" aria-expanded="${isMenuOpen ? "true" : "false"}" title="Mais opções" aria-label="Mais opções">
+              <svg class="icon"><use href="#i-menu"></use></svg>
+            </button>
             ${cardMenuHtml}
           </div>
         </div>
@@ -1421,10 +1647,10 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     `;
   };
 
-  // Renderização dos cartões (normal ou agrupado por pasta)
+  // Renderização dos cartões (normal ou agrupado por pasta com colapso local suave)
   let contentBodyHtml = "";
   if (!st.threads.length) {
-    contentBodyHtml = `<div class="empty-state" style="padding:2.5rem;">
+    contentBodyHtml = `<div class="empty-state chat-empty-main">
       ${st.loading ? "A carregar chats locais…" : "Nenhum chat encontrado com estes filtros."}
     </div>`;
   } else if (groupByFolder) {
@@ -1446,14 +1672,18 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         const containerClass = viewMode === "list" ? "chats-list" : `chats-grid${viewMode === "compact" ? " is-compact" : ""}`;
         return `
           <section class="chats-folder-group${collapsed ? " is-collapsed" : ""}">
-            <button type="button" class="chats-folder-group-head" data-toggle-folder-group="${escapeHtml(fid)}">
+            <button type="button" class="chats-folder-group-head" data-toggle-folder-group="${escapeHtml(fid)}" aria-expanded="${collapsed ? "false" : "true"}">
               <svg class="icon"><use href="#i-chevron-down"></use></svg>
               <span class="chats-folder-dot" style="--folder-color:${escapeHtml(fld?.color || "#38bdf8")}"></span>
               <span>${escapeHtml(fld?.name || fid)}</span>
               <span class="chats-folder-count">${items.length}</span>
               <span class="chats-folder-group-line"></span>
             </button>
-            ${collapsed ? "" : `<div class="${containerClass}">${items.map((th, i) => renderCardHtml(th, i)).join("")}</div>`}
+            <div class="chats-folder-group-body">
+              <div class="chats-folder-group-inner">
+                <div class="${containerClass}">${items.map((th, i) => renderCardHtml(th, i)).join("")}</div>
+              </div>
+            </div>
           </section>
         `;
       })
@@ -1465,58 +1695,34 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       .join("")}</section>`;
   }
 
-  // Barra Flutuante de Seleção Múltipla
+  // Barra Flutuante de Seleção Múltipla (centrada na área útil de conteúdo, sem seta duplicada)
   const selCount = st.selectedIds.size;
   const bulkBarHtml =
     selCount > 0
       ? `
         <section class="chats-bulk-bar" aria-live="polite">
           <span class="chats-bulk-count">${selCount} ${selCount === 1 ? "selecionado" : "selecionados"}</span>
-          <span class="chats-bulk-sep"></span>
+          <span class="chats-bulk-sep" aria-hidden="true"></span>
           <div class="chats-bulk-actions">
-            <button type="button" class="btn btn-primary btn-xs" style="border-radius:999px;height:30px;padding:0 0.78rem;" id="chatsBulkMergeBtn" ${selCount >= 2 && selCount <= 5 ? "" : "disabled"} title="Seleciona 2 a 5 chats para fundir">Fundir (${selCount})</button>
-            <select id="chatsBulkMoveSelect" class="chats-select-pill" style="height:30px;" aria-label="Mover selecionados para pasta">
-              <option value="">Mover pasta ▾</option>
+            <button type="button" class="btn btn-primary btn-xs chats-bulk-primary-btn" id="chatsBulkMergeBtn" ${selCount >= 2 && selCount <= 5 ? "" : "disabled"} title="Seleciona 2 a 5 chats para fundir">Fundir (${selCount})</button>
+            <select id="chatsBulkMoveSelect" class="chats-select-pill is-sm" aria-label="Mover selecionados para pasta">
+              <option value="">Mover pasta</option>
               ${st.folders.map((fld) => `<option value="${escapeHtml(fld.id)}">${escapeHtml(fld.name)}</option>`).join("")}
             </select>
             ${
               st.ollama?.reachable
-                ? `<button type="button" class="chats-action-btn is-ollama" style="height:30px;" id="chatsBulkSummarizeBtn" ${bs?.running ? "disabled" : ""}><span class="chats-btn-dot"></span>Fichas Vivas</button>`
+                ? `<button type="button" class="chats-action-btn is-ollama is-sm" id="chatsBulkSummarizeBtn" ${bs?.running ? "disabled" : ""}><span class="chats-btn-dot"></span>Fichas Vivas</button>`
                 : ""
             }
-            <button type="button" class="chats-action-btn" style="height:30px;" id="chatsBulkArchiveBtn">Arquivar</button>
+            <button type="button" class="chats-action-btn is-sm" id="chatsBulkArchiveBtn">Arquivar</button>
             <button type="button" class="chats-clear-all-btn" id="chatsBulkClearBtn">Limpar</button>
           </div>
         </section>
       `
       : "";
 
-  const statusPillLabel = st.ollama?.reachable
-    ? "<strong>Local</strong> · Ollama OK"
-    : "<strong>Local</strong> · Ollama offline";
-
   root.innerHTML = `
     <div class="chats-view${selCount > 0 ? " has-selection" : ""}">
-      <section class="chats-command-strip">
-        <div class="chats-popover-anchor">
-          <button type="button" class="chats-status-pill" id="chatsStatusPillBtn" aria-expanded="${openPopoverName === "status" ? "true" : "false"}">
-            <span class="chats-live-dot ${st.ollama?.reachable ? "is-online" : "is-ollama"}"></span>
-            <span>${statusPillLabel}</span>
-            <span class="chats-pill-caret" aria-hidden="true">▾</span>
-          </button>
-          ${statusPopoverHtml}
-        </div>
-
-        <div class="chats-command-actions">
-          <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
-          <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
-          <button type="button" class="chats-action-btn" id="chatsRefreshBtn" title="Atualizar lista de chats">
-            <svg class="icon"><use href="#i-refresh"></use></svg>
-            <span>Atualizar</span>
-          </button>
-        </div>
-      </section>
-
       <section class="chats-search-bar">
         <svg class="icon"><use href="#i-search"></use></svg>
         <input
@@ -1591,28 +1797,25 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
-  // ---- Wire Top Strip & Popovers ----
-  root.querySelector("#chatsStatusPillBtn")?.addEventListener("click", (e) => {
+  // ---- Wire Topbar Actions & Status Popover ----
+  topbarSlot?.querySelector("#chatsStatusPillBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     openCardMenuId = null;
     openPopoverName = openPopoverName === "status" ? null : "status";
-    rerenderChatsLocal();
+    syncCardMenusDom();
+    syncPopoversDom();
   });
 
-  root.querySelector("#chatsFiltersBtn")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    openCardMenuId = null;
-    openPopoverName = openPopoverName === "filters" ? null : "filters";
-    rerenderChatsLocal();
-  });
-
-  root.querySelector("#chatsRefreshBtn")?.addEventListener("click", async () => {
+  topbarSlot?.querySelector("#chatsRefreshBtn")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    btn.classList.add("is-loading");
+    btn.disabled = true;
     const ok = await refreshChats({ includeOllama: true });
     if (ok) onToast?.("Lista de chats atualizada.");
   });
 
-  root.querySelector("#chatsBackupBtn")?.addEventListener("click", async () => {
-    openPopoverName = null;
+  topbarSlot?.querySelector("#chatsBackupBtn")?.addEventListener("click", async () => {
+    closeLocalOverlays();
     try {
       const res = await triggerPrivateChatBackup();
       onToast?.(`Backup privado guardado (${res.threads} chats, ${res.turns} turnos).`);
@@ -1621,8 +1824,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   });
 
-  root.querySelector("#chatsIndexEmbedBtn")?.addEventListener("click", async () => {
-    openPopoverName = null;
+  topbarSlot?.querySelector("#chatsIndexEmbedBtn")?.addEventListener("click", async () => {
+    closeLocalOverlays();
     try {
       const res = await indexChatEmbeddingsOllama({ force: false });
       onToast?.(`Vetores atualizados (${res.model}): +${res.indexed} indexados, ${res.skipped} já em cache.`);
@@ -1631,12 +1834,21 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   });
 
-  root.querySelector("#chatsMergeBtn")?.addEventListener("click", () => {
+  topbarSlot?.querySelector("#chatsMergeBtn")?.addEventListener("click", () => {
     openMergeChatsModal({ onOpenUrl, onToast });
   });
 
-  root.querySelector("#chatsAddFolderBtn")?.addEventListener("click", () => {
+  topbarSlot?.querySelector("#chatsAddFolderBtn")?.addEventListener("click", () => {
     openNewFolderModal(onToast);
+  });
+
+  // ---- Wire Filters Popover ----
+  root.querySelector("#chatsFiltersBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openCardMenuId = null;
+    openPopoverName = openPopoverName === "filters" ? null : "filters";
+    syncCardMenusDom();
+    syncPopoversDom();
   });
 
   // ---- Wire Folders, Sort, View Mode & Filters Popover ----
@@ -1667,9 +1879,12 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   root.querySelectorAll("[data-toggle-folder-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const fid = btn.dataset.toggleFolderGroup;
-      if (collapsedFolderIds.has(fid)) collapsedFolderIds.delete(fid);
-      else collapsedFolderIds.add(fid);
-      rerenderChatsLocal();
+      const isNowCollapsed = !collapsedFolderIds.has(fid);
+      if (isNowCollapsed) collapsedFolderIds.add(fid);
+      else collapsedFolderIds.delete(fid);
+      const groupEl = btn.closest(".chats-folder-group");
+      if (groupEl) groupEl.classList.toggle("is-collapsed", isNowCollapsed);
+      btn.setAttribute("aria-expanded", isNowCollapsed ? "false" : "true");
     });
   });
 
@@ -1801,7 +2016,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       openPopoverName = null;
       const target = btn.dataset.cardMenu;
       openCardMenuId = openCardMenuId === target ? null : target;
-      rerenderChatsLocal();
+      syncPopoversDom();
+      syncCardMenusDom();
     });
   });
 
@@ -1810,11 +2026,10 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       e.stopPropagation();
       const action = btn.dataset.menuAction;
       const cid = btn.dataset.chatTarget;
-      openCardMenuId = null;
+      closeLocalOverlays();
       if (action === "inspect") {
         openChatInspector(cid, { folders: st.folders, onOpenUrl, onToast });
       } else if (action === "summarize") {
-        rerenderChatsLocal();
         try {
           const res = await summarizeChatOllama({ chatId: cid, alsoCheckpoint: false, queueBoot: false });
           onToast?.(`Ficha Viva gerada em ${res.elapsedSec ?? "?"}s.`);
@@ -1828,7 +2043,6 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         } catch {
           onToast?.("Falha ao copiar URL.", "error");
         }
-        rerenderChatsLocal();
       } else if (action === "archive" || action === "unarchive") {
         try {
           await updateChatThread({ chat_id: cid, status: action === "archive" ? "archived" : "active" });
@@ -1837,16 +2051,23 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           onToast?.(err.message || "Falha ao atualizar estado.", "error");
         }
       } else if (action === "delete") {
-        if (!confirm(`Remover "${btn.dataset.chatTitle || cid}" do índice local? (Não apaga no Gemini Web.)`)) {
-          rerenderChatsLocal();
-          return;
-        }
-        try {
-          await updateChatThread({ chat_id: cid, delete: true });
-          onToast?.("Chat removido do índice local.");
-        } catch (err) {
-          onToast?.(err.message || "Falha ao remover.", "error");
-        }
+        const title = btn.dataset.chatTitle || cid;
+        openChatConfirmModal({
+          title: "Remover do índice local",
+          subtitle: title,
+          message: `Remover "${title}" do índice local? O chat original no Gemini Web não é apagado.`,
+          confirmLabel: "Remover",
+          danger: true,
+          onConfirm: async () => {
+            try {
+              await updateChatThread({ chat_id: cid, delete: true });
+              onToast?.("Chat removido do índice local.");
+            } catch (err) {
+              onToast?.(err.message || "Falha ao remover.", "error");
+              throw err;
+            }
+          },
+        });
       }
     });
   });
@@ -1868,9 +2089,15 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const cid = btn.dataset.expandTags;
-      if (expandedTagCardIds.has(cid)) expandedTagCardIds.delete(cid);
-      else expandedTagCardIds.add(cid);
-      rerenderChatsLocal();
+      const isNowExpanded = !expandedTagCardIds.has(cid);
+      if (isNowExpanded) expandedTagCardIds.add(cid);
+      else expandedTagCardIds.delete(cid);
+      const wrap = btn.closest(".chat-card-tags");
+      if (wrap) wrap.classList.toggle("is-expanded", isNowExpanded);
+      const hiddenCount = btn.dataset.hiddenCount || "";
+      const totalTags = btn.dataset.totalTags || "";
+      btn.textContent = isNowExpanded ? "−" : `+${hiddenCount}`;
+      btn.title = isNowExpanded ? "Recolher tags" : `Ver todas as ${totalTags} tags`;
     });
   });
 
@@ -1973,18 +2200,28 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     runBatchSummarizeChats(chosen, { onToast });
   });
 
-  root.querySelector("#chatsBulkArchiveBtn")?.addEventListener("click", async () => {
+  root.querySelector("#chatsBulkArchiveBtn")?.addEventListener("click", () => {
     const ids = Array.from(st.selectedIds);
-    if (!confirm(`Arquivar ${ids.length} chat(s) selecionados no índice local?`)) return;
-    try {
-      await bulkUpdateChats({ chat_ids: ids, status: "archived" });
-      onToast?.(`${ids.length} chat(s) arquivados.`);
-    } catch (err) {
-      onToast?.(err.message || "Falha ao arquivar em lote.", "error");
-    }
+    if (!ids.length) return;
+    openChatConfirmModal({
+      title: "Arquivar chats selecionados",
+      subtitle: `${ids.length} ${ids.length === 1 ? "chat selecionado" : "chats selecionados"}`,
+      message: `Arquivar ${ids.length} ${ids.length === 1 ? "chat" : "chats"} no índice local? Podes reativá-los depois pelo filtro de estado.`,
+      confirmLabel: "Arquivar",
+      danger: false,
+      onConfirm: async () => {
+        try {
+          await bulkUpdateChats({ chat_ids: ids, status: "archived" });
+          onToast?.(`${ids.length} chat(s) arquivados.`);
+        } catch (err) {
+          onToast?.(err.message || "Falha ao arquivar em lote.", "error");
+          throw err;
+        }
+      },
+    });
   });
 
-  // ---- Wire Drag-and-Drop Reorder ----
+  // ---- Wire Drag-and-Drop Reorder (silencioso, sem pega visual) ----
   if (canDragReorder) {
     const gridEl = root.querySelector(".chats-grid");
     if (gridEl) {
@@ -2003,10 +2240,11 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         },
       });
     }
+  } else if (activeChatDragCleanup) {
+    activeChatDragCleanup();
+    activeChatDragCleanup = null;
   }
 }
-
-let activeChatDragCleanup = null;
 
 function wireChatsGridDragReorder(gridEl, { onCommit }) {
   if (activeChatDragCleanup) {
@@ -2017,7 +2255,6 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
   const INTERACTIVE_SEL =
     "a, button, select, option, input, textarea, .chat-card-menu, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id], [data-toggle-select], [data-card-menu], [data-filter-tag], [data-expand-tags]";
   const DRAG_THRESHOLD = 6;
-  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
   let dragging = null;
   let scrollRaf = 0;
@@ -2030,7 +2267,7 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
   };
 
   const animateFlipSwap = (doMove) => {
-    if (reduceMotion) {
+    if (isReducedMotionPreferred()) {
       doMove();
       return;
     }
