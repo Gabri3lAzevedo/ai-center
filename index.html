@@ -44,7 +44,7 @@
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
         if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
         if (p.reduceMotion) root.setAttribute("data-motion", "reduced");
-        if (p.bannerStyle) root.setAttribute("data-banner-style", p.bannerStyle);
+        root.setAttribute("data-banner-style", p.bannerStyle || "medallion");
         if (p.medallionGlow !== false) root.setAttribute("data-medallion-glow", "true");
         if (p.medallionBorder !== false) root.setAttribute("data-medallion-border", "true");
         if (p.showShortcuts === false) root.setAttribute("data-show-shortcuts", "false");
@@ -91,6 +91,7 @@
     <symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-duplicate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/><path d="M14.5 11.5v6M11.5 14.5h6"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7.5"/></symbol>
     <symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
     <symbol id="i-alert-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></symbol>
@@ -145,7 +146,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v5.7</span>
+              <span class="version-chip">v5.8</span>
             </div>
           </div>
         </div>
@@ -191,7 +192,7 @@
 
         <nav class="nav-section nav-section-divider nav-section-lab" aria-label="Laboratório">
           <div class="nav-label">Laboratório</div>
-          <button class="nav-item" data-view="blueprint" type="button" data-tooltip="Base de Projetos (Novo / Atualizar)" aria-label="Base de Projetos">
+          <button class="nav-item" data-view="blueprint" type="button" data-tooltip="Blueprint (Novo / Atualizar)" aria-label="Blueprint">
             <svg class="icon nav-icon"><use href="#i-blueprint"></use></svg>
             <span class="nav-item-text">Blueprint</span>
             <span class="nav-count" id="countBlueprint">8</span>
@@ -236,19 +237,8 @@
             </button>
           </div>
 
-          <div class="sidebar-data-actions" role="group" aria-label="Utilitários">
-            <button class="sidebar-util-btn" id="exportDataBtn" type="button" data-tooltip="Exportar catalog.json" title="Exportar catalog.json" aria-label="Exportar catalog.json">
-              <svg class="icon"><use href="#i-download"></use></svg>
-            </button>
-            <button class="sidebar-util-btn" id="importDataBtn" type="button" data-tooltip="Importar catalog.json" title="Importar catalog.json" aria-label="Importar catalog.json">
-              <svg class="icon"><use href="#i-upload"></use></svg>
-            </button>
-            <a class="sidebar-util-btn" href="https://github.com/Gabri3lAzevedo/ai-center" target="_blank" rel="noopener noreferrer" data-tooltip="Repositório GitHub" title="Repositório GitHub" aria-label="Repositório GitHub">
-              <svg class="icon"><use href="#i-github"></use></svg>
-            </a>
-            <input type="file" id="importFileInput" accept="application/json,.json" hidden />
-            <input type="file" id="importLabFileInput" accept="application/json,.json" hidden />
-          </div>
+          <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+          <input type="file" id="importLabFileInput" accept="application/json,.json" hidden />
         </div>
       </div>
     </aside>

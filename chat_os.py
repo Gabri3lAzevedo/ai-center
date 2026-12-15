@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "5.7"
+CHAT_OS_VERSION = "5.8"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}

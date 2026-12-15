@@ -15,6 +15,9 @@ html[data-theme="amoled"] {
 
   --ease: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
   --sidebar-width: 264px;
   --sidebar-rail: 64px;
 
@@ -30,7 +33,7 @@ html[data-theme="amoled"] {
   --ui-pill-radius: 999px;
   --ui-control-h: 34px;
   --ui-control-h-sm: 30px;
-  --ui-search-h: 42px;
+  --ui-search-h: 38px;
   --ui-card-pad: 1rem;
   --ui-grid-gap: 0.9rem;
 
@@ -135,7 +138,7 @@ html[data-theme="nord"] {
   --border-strong: rgba(216, 222, 233, 0.24);
   --text-primary: #eceff4;
   --text-secondary: #b9c3d4;
-  --text-muted: #8492aa;
+  --text-muted: #95a3bb;
   --glow-1: rgba(136, 192, 208, 0.10);
   --glow-2: rgba(129, 161, 193, 0.08);
 }
@@ -150,7 +153,7 @@ html[data-theme="dracula"] {
   --border-strong: rgba(189, 147, 249, 0.30);
   --text-primary: #f8f8f2;
   --text-secondary: #c4c9df;
-  --text-muted: #8b94bd;
+  --text-muted: #9ea7cc;
   --glow-1: rgba(189, 147, 249, 0.12);
   --glow-2: rgba(255, 121, 198, 0.08);
 }
@@ -180,7 +183,7 @@ html[data-theme="espresso"] {
   --border-strong: rgba(253, 230, 138, 0.24);
   --text-primary: #faf3ea;
   --text-secondary: #cbb9a7;
-  --text-muted: #98826e;
+  --text-muted: #ab9580;
   --glow-1: rgba(245, 158, 11, 0.10);
   --glow-2: rgba(217, 119, 6, 0.07);
 }
@@ -314,7 +317,7 @@ html[data-card-radius="soft"]     { --ui-card-radius: 20px; }
 html[data-ui-density="compact"] {
   --ui-control-h: 30px;
   --ui-control-h-sm: 26px;
-  --ui-search-h: 38px;
+  --ui-search-h: 34px;
   --ui-card-pad: 0.8rem;
   --ui-grid-gap: 0.65rem;
 }
@@ -322,7 +325,7 @@ html[data-ui-density="compact"] {
 html[data-ui-density="comfortable"] {
   --ui-control-h: 34px;
   --ui-control-h-sm: 30px;
-  --ui-search-h: 42px;
+  --ui-search-h: 38px;
   --ui-card-pad: 1rem;
   --ui-grid-gap: 0.9rem;
 }
@@ -330,7 +333,7 @@ html[data-ui-density="comfortable"] {
 html[data-ui-density="spacious"] {
   --ui-control-h: 38px;
   --ui-control-h-sm: 34px;
-  --ui-search-h: 46px;
+  --ui-search-h: 42px;
   --ui-card-pad: 1.2rem;
   --ui-grid-gap: 1.15rem;
 }

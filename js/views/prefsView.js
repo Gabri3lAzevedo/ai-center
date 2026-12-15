@@ -49,7 +49,7 @@ const NAV_GROUPS = [
   {
     label: "Sistema",
     items: [
-      { id: "data", label: "Dados & Backup", icon: "#i-shield", search: "exportar importar backup completo catalog json repor fabrica cache" },
+      { id: "data", label: "Dados & Backup", icon: "#i-shield", search: "exportar importar backup completo catalog json repor fabrica cache github repositorio" },
     ],
   },
 ];
@@ -653,6 +653,10 @@ function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImpo
           <svg class="icon"><use href="#i-undo"></use></svg>
           <span>Repor Definições de Fábrica</span>
         </button>
+        <a class="btn btn-secondary btn-xs" href="https://github.com/Gabri3lAzevedo/ai-center" target="_blank" rel="noopener noreferrer">
+          <svg class="icon"><use href="#i-github"></use></svg>
+          <span>Repositório GitHub ↗</span>
+        </a>
       </div>
     </div>
   `;
@@ -977,6 +981,23 @@ export function renderPrefsContent(
       syncPreviewContent();
     });
   });
+
+  const onViewportResize = debounce(() => {
+    if (!container.isConnected || !previewPane.isConnected) {
+      window.removeEventListener("resize", onViewportResize);
+      return;
+    }
+    syncPreviewVisibility();
+  }, 100);
+  window.addEventListener("resize", onViewportResize, { passive: true });
+  window.addEventListener(
+    "aicenter:settings-closed",
+    () => {
+      onViewportResize.cancel();
+      window.removeEventListener("resize", onViewportResize);
+    },
+    { once: true }
+  );
 
   container.querySelector("#settingsCloseBtn")?.addEventListener("click", () => {
     debouncedPersist.cancel();

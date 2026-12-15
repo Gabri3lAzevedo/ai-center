@@ -11,6 +11,7 @@ import {
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
 const expandedPrompts = new Set();
+let lastPinnedPromptId = null;
 const copyResetTimers = new WeakMap();
 
 const COPY_BTN_IDLE_HTML = '<svg class="icon"><use href="#i-copy"></use></svg><span>Copiar</span>';
@@ -60,11 +61,11 @@ function createPromptCard(
       </div>
 
       <div class="tool-top-actions">
-        <button type="button" class="card-icon-btn${prompt.pinned ? " pinned" : ""}" data-action="pin" title="Fixar prompt" aria-label="Fixar prompt">
+        <button type="button" class="card-icon-btn${prompt.pinned ? ` pinned${lastPinnedPromptId === prompt.id ? " is-star-pop" : ""}` : ""}" data-action="pin" title="Fixar prompt" aria-label="Fixar prompt">
           <svg class="icon"><use href="${prompt.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
         </button>
         <button type="button" class="card-icon-btn" data-action="duplicate" title="Duplicar prompt" aria-label="Duplicar prompt">
-          <svg class="icon"><use href="#i-copy"></use></svg>
+          <svg class="icon"><use href="#i-duplicate"></use></svg>
         </button>
         <button type="button" class="card-icon-btn" data-action="edit" title="Editar prompt" aria-label="Editar prompt">
           <svg class="icon"><use href="#i-edit"></use></svg>
@@ -161,7 +162,11 @@ function createPromptCard(
     });
   }
 
-  card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(prompt.id));
+  if (prompt.pinned && lastPinnedPromptId === prompt.id) lastPinnedPromptId = null;
+  card.querySelector("[data-action='pin']").addEventListener("click", () => {
+    if (!prompt.pinned) lastPinnedPromptId = prompt.id;
+    onPin(prompt.id);
+  });
   card.querySelector("[data-action='duplicate']").addEventListener("click", () => onDuplicate(prompt.id));
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(prompt));
   card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(prompt));

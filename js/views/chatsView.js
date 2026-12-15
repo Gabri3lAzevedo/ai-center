@@ -1,5 +1,5 @@
 /**
- * AI Center v5.7 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.8 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -27,7 +27,7 @@ import {
   cancelBatchSummarize,
   indexChatEmbeddingsOllama,
 } from "../chats.js";
-import { escapeHtml, debounce } from "../utils.js";
+import { APP_VERSION, escapeHtml, debounce } from "../utils.js";
 import { getPrefs } from "../prefs.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
 
@@ -138,6 +138,7 @@ function isReducedMotionPreferred() {
 let inspectorSessionId = 0;
 let openPopoverName = null; // "status" | "filters" | null
 let openCardMenuId = null;
+let lastPinnedChatId = null;
 let prevBulkCount = 0;
 const expandedTagCardIds = new Set();
 const collapsedFolderIds = new Set();
@@ -1384,7 +1385,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const statusPopoverHtml = `
     <div class="chats-popover is-right" id="chatsStatusPopover" role="dialog" aria-label="Estado do sistema local" ${openPopoverName === "status" ? "" : "hidden"}>
       <div class="chats-pop-title">
-        <span>Sistema Local · v${escapeHtml(st.version || "5.4")}</span>
+        <span>Sistema Local · v${escapeHtml(st.version || APP_VERSION)}</span>
         <span>127.0.0.1:8090</span>
       </div>
       <div class="chats-pop-stats">
@@ -1693,6 +1694,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     const isSummarizing = st.summarizingIds.has(th.id);
     const isMenuOpen = openCardMenuId === th.id;
     const isPinned = Boolean(th.pinned_in_hub);
+    const isJustPinned = Boolean(isPinned && lastPinnedChatId === th.id);
+    if (isJustPinned) lastPinnedChatId = null;
     const staggerMs = Math.min(idx, 10) * 24;
 
     const folderSelectOpts = st.folders
@@ -1804,7 +1807,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" aria-label="Selecionar chat">
               <svg class="icon"><use href="#i-check"></use></svg>
             </button>
-            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="Destacar no topo">
+            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? ` is-pinned${isJustPinned ? " is-star-pop" : ""}` : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="Destacar no topo">
               <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
             </button>
           </div>
@@ -1867,7 +1870,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
           <div class="chat-card-head-right">
             <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
-            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
+            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? ` is-pinned${isJustPinned ? " is-star-pop" : ""}` : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
               <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
             </button>
             <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" aria-expanded="${isMenuOpen ? "true" : "false"}" title="Mais opções" aria-label="Mais opções">
@@ -2279,6 +2282,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const next = btn.dataset.pinVal !== "1";
+      if (next) lastPinnedChatId = btn.dataset.pinHub;
       try {
         await updateChatThread({ chat_id: btn.dataset.pinHub, pinned_in_hub: next });
       } catch (err) {

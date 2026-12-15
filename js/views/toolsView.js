@@ -17,6 +17,8 @@ import { renderToolBannerVisual, bindLogoFallbacks } from "../brandIcons.js";
 import { attachGridDragReorder, wasRecentlyDragged } from "../dragReorder.js";
 
 let activeDragCleanup = null;
+let lastPinnedToolId = null;
+let lastPinnedIdeaId = null;
 
 export function cleanupToolsView() {
   if (typeof activeDragCleanup === "function") {
@@ -98,7 +100,9 @@ function createIdeaCard(
   card.style.setProperty("--idea-color", ideaColor);
   card.style.setProperty("--tool-color", glowColor);
 
-  const pinClass = idea.pinned ? "card-icon-btn pinned" : "card-icon-btn";
+  const isJustPinnedIdea = Boolean(idea.pinned && lastPinnedIdeaId === idea.id);
+  if (isJustPinnedIdea) lastPinnedIdeaId = null;
+  const pinClass = idea.pinned ? `card-icon-btn pinned${isJustPinnedIdea ? " is-star-pop" : ""}` : "card-icon-btn";
   const dateLabel = idea.updatedAt || idea.createdAt
     ? new Date(idea.updatedAt || idea.createdAt).toLocaleDateString("pt-PT", {
         day: "2-digit",
@@ -160,6 +164,7 @@ function createIdeaCard(
   card.querySelector("[data-idea-action='open-btn']").addEventListener("click", openHandler);
   card.querySelector("[data-idea-action='pin']").addEventListener("click", (e) => {
     e.stopPropagation();
+    if (!idea.pinned) lastPinnedIdeaId = idea.id;
     if (onPinIdea) onPinIdea(idea.id);
   });
   card.querySelector("[data-idea-action='edit']").addEventListener("click", (e) => {
@@ -192,12 +197,14 @@ function createToolCard(
   const bannerBg = sanitizeCssColor(tool.bannerBg, "#f4f6fb");
   const toolGlowColor = resolveMedallionGlowColor(tool.color);
 
+  const allTags = Array.isArray(tool.tags) ? tool.tags : [];
+  const extraTags = allTags.slice(2);
   const tagsHtml =
-    prefs.showTags && (tool.tags || []).length
-      ? `<div class="tool-tags">${(tool.tags || [])
-          .slice(0, 4)
+    prefs.showTags && allTags.length
+      ? `<div class="tool-tags">${allTags
+          .slice(0, 2)
           .map((tag) => `<span class="tag-pill">${escapeHtml(tag)}</span>`)
-          .join("")}</div>`
+          .join("")}${extraTags.length ? `<span class="tag-pill is-more" title="${escapeHtml(extraTags.join(", "))}">+${extraTags.length}</span>` : ""}</div>`
       : "";
 
   const descHtml = prefs.showDescriptions
@@ -220,7 +227,9 @@ function createToolCard(
        </a>`
     : "";
 
-  const pinClass = tool.pinned ? "card-icon-btn pinned" : "card-icon-btn";
+  const isJustPinnedTool = Boolean(tool.pinned && lastPinnedToolId === tool.id);
+  if (isJustPinnedTool) lastPinnedToolId = null;
+  const pinClass = tool.pinned ? `card-icon-btn pinned${isJustPinnedTool ? " is-star-pop" : ""}` : "card-icon-btn";
 
   card.innerHTML = `
     <div class="tool-card-top">
@@ -327,7 +336,10 @@ function createToolCard(
       window.open(safeHref, "_blank", "noopener,noreferrer");
     });
   }
-  card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(tool.id));
+  card.querySelector("[data-action='pin']").addEventListener("click", () => {
+    if (!tool.pinned) lastPinnedToolId = tool.id;
+    onPin(tool.id);
+  });
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(tool));
   card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(tool));
   card.querySelector("input[type='checkbox']").addEventListener("change", () => onToggleSelect(tool.id));

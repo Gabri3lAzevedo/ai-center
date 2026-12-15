@@ -281,8 +281,9 @@ html:not(.dark-mode) .brand-logo-wrap {
 }
 
 .nav-item.active .nav-count {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
 }
 
 .sidebar-footer {

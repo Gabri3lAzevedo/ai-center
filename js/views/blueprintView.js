@@ -81,7 +81,7 @@ export function renderBlueprintView({
   const sel = bp.selection;
   const isUpdate = sel.mode === "update";
 
-  titleEl.textContent = "Base de Projetos";
+  titleEl.textContent = "Blueprint";
   subtitleEl.textContent = isUpdate
     ? "Escolhe apenas as peças que queres levar para um projeto antigo (ex.: Deadliner)."
     : "Escolhe o tipo de projeto e as peças que queres para começar rápido sem gastar muitos tokens.";
@@ -91,7 +91,7 @@ export function renderBlueprintView({
     root.innerHTML = `
       <div class="empty-state">
         <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#i-blueprint"></use></svg></span>
-        <strong class="empty-state-title">Base de Projetos indisponível</strong>
+        <strong class="empty-state-title">Blueprint indisponível</strong>
         <p class="empty-state-desc">Verifica se o ficheiro <code>data/blueprint.json</code> existe no projeto e recarrega.</p>
       </div>
     `;
@@ -310,7 +310,7 @@ export function renderBlueprintView({
   const wrap = document.createElement("div");
   wrap.className = "bp-shell";
   wrap.innerHTML = `
-    <div class="bp-mode-bar" role="tablist" aria-label="Modo da Base de Projetos">
+    <div class="bp-mode-bar" role="tablist" aria-label="Modo do Blueprint">
       <button type="button" role="tab" class="bp-mode-btn${!isUpdate ? " active" : ""}" data-bp-mode="new" aria-selected="${!isUpdate}">
         <span class="bp-mode-icon" aria-hidden="true"><svg class="icon"><use href="#i-rocket"></use></svg></span>
         <span class="bp-mode-copy">
@@ -614,7 +614,7 @@ export function renderBlueprintView({
       if (resetBtn.dataset.confirming === "1") {
         clearTimeout(resetConfirmTimer);
         resetBlueprintToDefaults();
-        handlers.onToast("Base de Projetos reposta para os valores padrão.");
+        handlers.onToast("Blueprint reposto para os valores padrão.");
         return;
       }
       resetBtn.dataset.confirming = "1";

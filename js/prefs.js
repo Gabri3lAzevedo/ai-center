@@ -147,7 +147,7 @@ export const DEFAULT_PREFS = {
   accent: "blue",
   customAccent: "#2563eb",
   accentContrast: "#ffffff",
-  bannerStyle: "soft",
+  bannerStyle: "medallion",
   medallionGlow: true,
   medallionBorder: true,
   density: "comfortable",
@@ -325,7 +325,7 @@ export function applyPrefs(prefs = currentPrefs) {
   root.setAttribute("data-font-family", prefs.fontFamily);
   root.setAttribute("data-font-scale", prefs.fontScale);
   root.removeAttribute("data-radius");
-  root.setAttribute("data-banner-style", prefs.bannerStyle || "soft");
+  root.setAttribute("data-banner-style", prefs.bannerStyle || "medallion");
   if (prefs.medallionGlow) root.setAttribute("data-medallion-glow", "true");
   else root.removeAttribute("data-medallion-glow");
 

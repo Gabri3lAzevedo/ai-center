@@ -227,6 +227,7 @@ export function cleanupFloatingSettingsPreview() {
   if (modal) modal.classList.remove("has-settings-preview");
   const fl = document.getElementById("settingsPreviewFloat");
   if (fl) fl.remove();
+  window.dispatchEvent(new CustomEvent("aicenter:settings-closed"));
 }
 
 export function hideModalBackdrop(modalEl, durationMs = 170) {
@@ -402,7 +403,7 @@ export function openFullBackupImportModal({
       <label class="backup-check-row${hasBlueprint ? "" : " is-disabled"}">
         <input type="checkbox" name="includeBlueprint" ${hasBlueprint ? "checked" : "disabled"} />
         <span class="backup-check-copy">
-          <strong>Base de Projetos (Blueprint)</strong>
+          <strong>Blueprint</strong>
           <small>${hasBlueprint ? `Seleção atual + ${bpCustomCount} bloco(s) personalizado(s)` : "Não incluído neste backup"}</small>
         </span>
       </label>
@@ -982,7 +983,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
   });
 
   openEditorModal(`Editar: ${block.name}`, form, {
-    subtitle: "As alterações ficam guardadas localmente na tua Base de Projetos.",
+    subtitle: "As alterações ficam guardadas localmente no teu Blueprint.",
     wide: true,
   });
 }

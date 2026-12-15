@@ -524,7 +524,13 @@ function renderContentOnly({ animate = false } = {}) {
 
   root.innerHTML = "";
   root.classList.remove("view-enter");
-  if (animate) {
+  const hasOwnStagger =
+    currentView === "all" ||
+    currentView === "pinned" ||
+    currentView.startsWith("cat:") ||
+    currentView === "workspaces" ||
+    currentView === "prompts";
+  if (animate && !hasOwnStagger) {
     void root.offsetWidth;
     root.classList.add("view-enter");
   }
@@ -995,7 +1001,7 @@ function buildPaletteItems(query) {
   const bpItems = [];
   const bpActions = [
     {
-      title: "Novo Projeto (Base de Projetos)",
+      title: "Novo Projeto (Blueprint)",
       subtitle: "Escolher tipo de projeto e gerar prompt inicial ou pasta .py",
       search: "blueprint default novo projeto base criar pasta",
       run: () => {
@@ -1109,7 +1115,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v5.7)",
+      title: "Abrir All The Chats (v5.8)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1363,8 +1369,8 @@ function wireEvents() {
     renderSelectionBar(selectedIds);
   });
 
-  document.getElementById("exportDataBtn").addEventListener("click", triggerExport);
-  document.getElementById("importDataBtn").addEventListener("click", triggerImport);
+  document.getElementById("exportDataBtn")?.addEventListener("click", triggerExport);
+  document.getElementById("importDataBtn")?.addEventListener("click", triggerImport);
 
   const fileInput = document.getElementById("importFileInput");
   fileInput.addEventListener("change", async () => {
