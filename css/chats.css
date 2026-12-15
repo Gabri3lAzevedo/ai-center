@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v5.4.1 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v5.4.2 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -270,6 +270,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.chats-popover.is-opening {
   animation: chatPopoverIn 0.14s var(--ease-spring) both;
 }
 
@@ -280,6 +283,11 @@
 .chats-popover.is-right {
   left: auto;
   right: 0;
+}
+
+.chats-popover.is-flip-left {
+  left: 0 !important;
+  right: auto !important;
 }
 
 .chats-popover.is-filters {
@@ -311,6 +319,22 @@
   display: flex;
   flex-direction: column;
   gap: 0.12rem;
+  text-align: left;
+  font: inherit;
+}
+
+.chats-pop-stat.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+}
+
+.chats-pop-stat.is-clickable:hover {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface-alt));
+}
+
+.chats-pop-stat.is-clickable:active {
+  transform: scale(0.985);
 }
 
 .chats-pop-stat strong {
@@ -926,6 +950,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: 0.9rem;
+  padding: 6px 2px 0 6px;
 }
 
 .chats-grid.is-compact {
@@ -1381,7 +1406,7 @@
   cursor: wait;
 }
 
-/* Tags Opção A: 1 linha com fade suave no corte + botão +N expansível sem re-render */
+/* Tags Opção A: 1 linha limpa sem corte invisível + botão +N expansível sem re-render */
 .chat-card-tags {
   display: flex;
   align-items: center;
@@ -1397,8 +1422,6 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
 }
 
 .chat-card-tags:not(.is-expanded) .chat-tag-extra {
@@ -1412,8 +1435,6 @@
 .chat-card-tags.is-expanded .chat-card-tags-track {
   flex-wrap: wrap;
   overflow: visible;
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 .chat-tag {
@@ -1424,11 +1445,12 @@
   background: var(--bg-surface-alt);
   color: var(--text-muted);
   border: 1px solid var(--border-color);
+  min-width: 56px;
   max-width: 132px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex-shrink: 0;
+  flex-shrink: 1;
 }
 
 .chat-tag.is-btn {
@@ -1729,8 +1751,11 @@
   border: 1px solid var(--accent-border);
   box-shadow: var(--shadow-md);
   max-width: calc(100vw - var(--sidebar-width) - 2rem);
-  animation: chatBulkBarIn 0.2s var(--ease-spring) both;
   transition: left 0.26s var(--ease), max-width 0.26s var(--ease);
+}
+
+.chats-bulk-bar.is-entering {
+  animation: chatBulkBarIn 0.2s var(--ease-spring) both;
 }
 
 @media (min-width: 900px) {
@@ -1832,6 +1857,18 @@
 
 .chat-btn-pill {
   border-radius: 999px !important;
+}
+
+.chat-btn-danger {
+  background: var(--danger-fill) !important;
+  border: 1px solid var(--danger-fill) !important;
+  color: #ffffff !important;
+  font-weight: 650;
+}
+
+.chat-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger-fill) 86%, #000000) !important;
+  border-color: color-mix(in srgb, var(--danger-fill) 86%, #000000) !important;
 }
 
 .chat-btn-armed {
@@ -2311,9 +2348,9 @@ body.is-dragging-chat-card * {
 @media (prefers-reduced-motion: reduce) {
   .chat-card.is-entering,
   .chats-live-dot.is-online,
-  .chats-popover,
+  .chats-popover.is-opening,
   .chat-card-menu,
-  .chats-bulk-bar,
+  .chats-bulk-bar.is-entering,
   .chats-action-btn.is-loading .icon-spin {
     animation: none !important;
   }
@@ -2328,9 +2365,9 @@ body.is-dragging-chat-card * {
 
 html[data-motion="reduced"] .chat-card.is-entering,
 html[data-motion="reduced"] .chats-live-dot.is-online,
-html[data-motion="reduced"] .chats-popover,
+html[data-motion="reduced"] .chats-popover.is-opening,
 html[data-motion="reduced"] .chat-card-menu,
-html[data-motion="reduced"] .chats-bulk-bar,
+html[data-motion="reduced"] .chats-bulk-bar.is-entering,
 html[data-motion="reduced"] .chats-action-btn.is-loading .icon-spin {
   animation: none !important;
 }

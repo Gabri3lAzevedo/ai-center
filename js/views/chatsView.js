@@ -1,5 +1,5 @@
 /**
- * AI Center v5.4.1 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.4.2 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -119,6 +119,7 @@ function isReducedMotionPreferred() {
 let inspectorSessionId = 0;
 let openPopoverName = null; // "status" | "filters" | null
 let openCardMenuId = null;
+let prevBulkCount = 0;
 const expandedTagCardIds = new Set();
 const collapsedFolderIds = new Set();
 let justDraggedUntil = 0;
@@ -144,6 +145,7 @@ function ensureTopbarChatsSlot() {
 export function cleanupChatsView() {
   openPopoverName = null;
   openCardMenuId = null;
+  prevBulkCount = 0;
   if (activeChatDragCleanup) {
     activeChatDragCleanup();
     activeChatDragCleanup = null;
@@ -155,7 +157,16 @@ export function cleanupChatsView() {
   }
 }
 
-function syncPopoversDom() {
+function clampPopoverHorizontal(pop) {
+  if (!pop || pop.hidden) return;
+  pop.classList.remove("is-flip-left");
+  const rect = pop.getBoundingClientRect();
+  if (rect.left < 12) {
+    pop.classList.add("is-flip-left");
+  }
+}
+
+function syncPopoversDom({ animate = false } = {}) {
   const statusPop = document.getElementById("chatsStatusPopover");
   const statusBtn = document.getElementById("chatsStatusPillBtn");
   const filtersPop = document.getElementById("chatsFiltersPopover");
@@ -164,10 +175,36 @@ function syncPopoversDom() {
   const statusOpen = openPopoverName === "status";
   const filtersOpen = openPopoverName === "filters";
 
-  if (statusPop) statusPop.hidden = !statusOpen;
+  if (statusPop) {
+    const wasHidden = statusPop.hidden;
+    statusPop.hidden = !statusOpen;
+    if (statusOpen) {
+      clampPopoverHorizontal(statusPop);
+      if (animate && wasHidden) {
+        statusPop.classList.remove("is-opening");
+        void statusPop.offsetWidth;
+        statusPop.classList.add("is-opening");
+      }
+    } else {
+      statusPop.classList.remove("is-opening", "is-flip-left");
+    }
+  }
   if (statusBtn) statusBtn.setAttribute("aria-expanded", statusOpen ? "true" : "false");
 
-  if (filtersPop) filtersPop.hidden = !filtersOpen;
+  if (filtersPop) {
+    const wasHidden = filtersPop.hidden;
+    filtersPop.hidden = !filtersOpen;
+    if (filtersOpen) {
+      clampPopoverHorizontal(filtersPop);
+      if (animate && wasHidden) {
+        filtersPop.classList.remove("is-opening");
+        void filtersPop.offsetWidth;
+        filtersPop.classList.add("is-opening");
+      }
+    } else {
+      filtersPop.classList.remove("is-opening", "is-flip-left");
+    }
+  }
   if (filtersBtn) {
     filtersBtn.setAttribute("aria-expanded", filtersOpen ? "true" : "false");
     const activeCount = countActiveSecondaryFilters(getChatsState().filters);
@@ -272,7 +309,7 @@ function openChatConfirmModal({ title, subtitle = "", message, confirmLabel = "C
         <p class="chat-confirm-msg">${escapeHtml(message)}</p>
         <div class="form-actions">
           <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="ccCancelBtn">Cancelar</button>
-          <button type="button" class="btn ${danger ? "btn-danger" : "btn-primary"} btn-sm chat-btn-pill" id="ccConfirmBtn">${escapeHtml(confirmLabel)}</button>
+          <button type="button" class="btn ${danger ? "chat-btn-danger" : "btn-primary"} btn-sm chat-btn-pill" id="ccConfirmBtn">${escapeHtml(confirmLabel)}</button>
         </div>
       </div>
     `,
@@ -1143,14 +1180,14 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <strong>${st.counts.pinnedInGemini}</strong>
           <span>Chats ativos</span>
         </div>
-        <div class="chats-pop-stat${criticalCount > 0 ? " is-crit" : ""}">
+        <button type="button" class="chats-pop-stat is-clickable${criticalCount > 0 ? " is-crit" : ""}" data-status-quick="critical" title="Filtrar chats críticos (≥400k tok)">
           <strong>${criticalCount}</strong>
           <span>Críticos (&ge;400k)</span>
-        </div>
-        <div class="chats-pop-stat${st.counts.missingSummary > 0 ? " is-warn" : ""}">
+        </button>
+        <button type="button" class="chats-pop-stat is-clickable${st.counts.missingSummary > 0 ? " is-warn" : ""}" data-status-quick="missing" title="Filtrar chats sem Ficha Viva">
           <strong>${st.counts.missingSummary || 0}</strong>
           <span>Sem Ficha Viva</span>
-        </div>
+        </button>
         <div class="chats-pop-stat">
           <strong>${st.embeddingsCount || 0}</strong>
           <span>Vetores Ollama</span>
@@ -1179,6 +1216,12 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   if (topbarSlot) {
     topbarSlot.classList.remove("hidden");
     topbarSlot.innerHTML = `
+      <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
+      <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
+      <button type="button" class="chats-action-btn${st.loading ? " is-loading" : ""}" id="chatsRefreshBtn" title="Atualizar lista de chats" ${st.loading ? "disabled" : ""}>
+        <svg class="icon icon-spin"><use href="#i-refresh"></use></svg>
+        <span>Atualizar</span>
+      </button>
       <div class="chats-popover-anchor">
         <button type="button" class="chats-status-pill" id="chatsStatusPillBtn" aria-expanded="${openPopoverName === "status" ? "true" : "false"}">
           <span class="chats-live-dot ${st.ollama?.reachable ? "is-online" : "is-warn"}"></span>
@@ -1188,12 +1231,6 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         </button>
         ${statusPopoverHtml}
       </div>
-      <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
-      <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
-      <button type="button" class="chats-action-btn${st.loading ? " is-loading" : ""}" id="chatsRefreshBtn" title="Atualizar lista de chats" ${st.loading ? "disabled" : ""}>
-        <svg class="icon icon-spin"><use href="#i-refresh"></use></svg>
-        <span>Atualizar</span>
-      </button>
     `;
   }
 
@@ -1580,7 +1617,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             }
             <a class="btn btn-primary btn-xs chat-open-link" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
             <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" aria-expanded="${isMenuOpen ? "true" : "false"}" title="Mais opções" aria-label="Mais opções">
-              <svg class="icon"><use href="#i-menu"></use></svg>
+              <svg class="icon"><use href="#i-more-vertical"></use></svg>
             </button>
             ${cardMenuHtml}
           </div>
@@ -1613,7 +1650,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
               <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
             </button>
             <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" aria-expanded="${isMenuOpen ? "true" : "false"}" title="Mais opções" aria-label="Mais opções">
-              <svg class="icon"><use href="#i-menu"></use></svg>
+              <svg class="icon"><use href="#i-more-vertical"></use></svg>
             </button>
             ${cardMenuHtml}
           </div>
@@ -1695,12 +1732,14 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       .join("")}</section>`;
   }
 
-  // Barra Flutuante de Seleção Múltipla (centrada na área útil de conteúdo, sem seta duplicada)
+  // Barra Flutuante de Seleção Múltipla (anima apenas na transição 0 -> >= 1)
   const selCount = st.selectedIds.size;
+  const bulkJustAppeared = selCount > 0 && prevBulkCount === 0;
+  prevBulkCount = selCount;
   const bulkBarHtml =
     selCount > 0
       ? `
-        <section class="chats-bulk-bar" aria-live="polite">
+        <section class="chats-bulk-bar${bulkJustAppeared ? " is-entering" : ""}" aria-live="polite">
           <span class="chats-bulk-count">${selCount} ${selCount === 1 ? "selecionado" : "selecionados"}</span>
           <span class="chats-bulk-sep" aria-hidden="true"></span>
           <div class="chats-bulk-actions">
@@ -1797,13 +1836,30 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
+  if (openPopoverName) {
+    syncPopoversDom({ animate: false });
+  }
+
   // ---- Wire Topbar Actions & Status Popover ----
   topbarSlot?.querySelector("#chatsStatusPillBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     openCardMenuId = null;
     openPopoverName = openPopoverName === "status" ? null : "status";
     syncCardMenusDom();
-    syncPopoversDom();
+    syncPopoversDom({ animate: true });
+  });
+
+  topbarSlot?.querySelectorAll("[data-status-quick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.statusQuick;
+      closeLocalOverlays();
+      if (target === "critical") {
+        updateChatsFilters({ health: "red" }, { silent: true });
+      } else if (target === "missing") {
+        updateChatsFilters({ memory: "no_summary" }, { silent: true });
+      }
+      refreshChats({ includeOllama: false });
+    });
   });
 
   topbarSlot?.querySelector("#chatsRefreshBtn")?.addEventListener("click", async (ev) => {
@@ -1848,7 +1904,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     openCardMenuId = null;
     openPopoverName = openPopoverName === "filters" ? null : "filters";
     syncCardMenusDom();
-    syncPopoversDom();
+    syncPopoversDom({ animate: true });
   });
 
   // ---- Wire Folders, Sort, View Mode & Filters Popover ----
