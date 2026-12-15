@@ -1,5 +1,5 @@
 /**
- * AI Center v5.0 "All The Chats" — Vista Principal + Inspetor de Chat/Linhagem (js/views/chatsView.js)
+ * AI Center v5.0.1 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
  */
 
 import {
@@ -44,14 +44,26 @@ export function renderChatSnippetHtml(raw) {
 }
 
 function healthLabel(h) {
-  return { green: "Leve", amber: "Médio", red: "Pesado", unknown: "Sem turnos" }[h] || "—";
+  return { green: "Leve", amber: "Médio", red: "Pesado", unknown: "Sem histórico" }[h] || "—";
+}
+
+function computeContextPercent(estTokens, turnsCount) {
+  if (!turnsCount || turnsCount <= 0) return 0;
+  const tok = Math.max(0, Number(estTokens || 0));
+  if (tok <= 0) return 6;
+  // Escala visual calibrada: 120k tokens = 100% da barra (45k = ~38% âmbar, 100k = ~83% vermelho)
+  return Math.max(6, Math.min(100, Math.round((tok / 120000) * 100)));
 }
 
 function renderMatchBadge(hit) {
   const src = hit.match_source || "";
   const pct = typeof hit.semantic_score === "number" ? ` ${Math.round(hit.semantic_score * 100)}%` : "";
-  if (src === "hybrid") return `<span class="chat-match-badge is-hybrid" title="Correspondência exata FTS5 + similaridade semântica Ollama">Híbrido${pct}</span>`;
-  if (src === "semantic") return `<span class="chat-match-badge is-semantic" title="Encontrado por significado via embeddings locais Ollama">Semântico${pct}</span>`;
+  if (src === "hybrid") {
+    return `<span class="chat-match-badge is-hybrid" title="Correspondência exata FTS5 + similaridade semântica Ollama">Híbrido${pct}</span>`;
+  }
+  if (src === "semantic") {
+    return `<span class="chat-match-badge is-semantic" title="Encontrado por significado via embeddings locais Ollama">Semântico${pct}</span>`;
+  }
   if (src.startsWith("turn:")) return '<span class="chat-match-badge">FTS5</span>';
   return '<span class="chat-match-badge">Título/Meta</span>';
 }
@@ -99,7 +111,7 @@ function openNewFolderModal(onToast) {
           <label for="cfColor">Cor identificadora</label>
           <div style="display:flex;align-items:center;gap:0.65rem;">
             <input id="cfColor" type="color" value="#38bdf8" style="width:44px;height:36px;padding:2px;cursor:pointer;" />
-            <span class="field-hint">Usada na faixa lateral dos cartões desta pasta.</span>
+            <span class="field-hint">Usada no ponto identificador da pasta e nos filtros.</span>
           </div>
         </div>
         <div class="form-actions">
@@ -128,7 +140,6 @@ function openNewFolderModal(onToast) {
   });
   body.querySelector("#cfName")?.focus();
 }
-
 
 function openMergeChatsModal({ onOpenUrl, onToast }) {
   const st = getChatsState();
@@ -280,7 +291,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
             ${lineage
               .map(
                 (g) => `
-                  <button type="button" class="btn btn-xs ${g.id === th.id ? "btn-primary" : "btn-outline"}" data-inspect-gen="${escapeHtml(g.id)}">
+                  <button type="button" class="btn btn-xs ${g.id === th.id ? "btn-primary" : "btn-outline"}" style="border-radius:999px;" data-inspect-gen="${escapeHtml(g.id)}">
                     v${g.generation} · ${escapeHtml(g.title.slice(0, 26))} (${g.turns_count}t)
                   </button>
                 `
@@ -295,7 +306,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     ? `
         <div class="field">
           <label>Checkpoints Guardados (${checkpoints.length})</label>
-          <div class="chat-turns-box" style="max-height:180px;">
+          <div class="chat-turns-box" style="max-height:185px;">
             ${checkpoints
               .map(
                 (cp) => `
@@ -304,10 +315,10 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
                       <span>${escapeHtml(cp.source.toUpperCase())} · ${escapeHtml((cp.created_at || "").slice(0, 10))}</span>
                       ${cp.boot_prompt ? `
                         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                          <button type="button" class="btn btn-xs btn-outline" data-copy-boot="${cp.id}">Copiar Prompt</button>
-                          <button type="button" class="btn btn-xs btn-primary" data-boot-cp="${cp.id}">Arrancar Novo Chat ↗</button>
-                          <button type="button" class="btn btn-xs btn-danger-ghost" data-del-cp="${cp.id}" title="Apagar checkpoint">Apagar</button>
-                        </div>` : `<button type="button" class="btn btn-xs btn-danger-ghost" data-del-cp="${cp.id}">Apagar</button>`}
+                          <button type="button" class="btn btn-xs btn-outline" style="border-radius:999px;" data-copy-boot="${cp.id}">Copiar Prompt</button>
+                          <button type="button" class="btn btn-xs btn-primary" style="border-radius:999px;" data-boot-cp="${cp.id}">Arrancar Novo Chat ↗</button>
+                          <button type="button" class="btn btn-xs btn-danger-ghost" style="border-radius:999px;" data-del-cp="${cp.id}" title="Apagar checkpoint">Apagar</button>
+                        </div>` : `<button type="button" class="btn btn-xs btn-danger-ghost" style="border-radius:999px;" data-del-cp="${cp.id}">Apagar</button>`}
                     </div>
                     <div class="chat-turn-body">${escapeHtml(cp.checkpoint_md || cp.boot_prompt)}</div>
                   </div>
@@ -349,15 +360,23 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     subtitleText,
     `
       <div class="chat-detail-stack">
-        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;justify-content:space-between;align-items:center;">
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="cdOpenGeminiBtn">Abrir no Gemini ↗</button>
-            <button type="button" class="btn btn-sm btn-renew-chat" id="cdRenewBtn">Renovar (v${th.generation} → v${th.generation + 1})</button>
-            <button type="button" class="btn btn-sm btn-ollama-local" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags com Ollama local (0 tokens cloud)">Ficha Viva (Ollama)</button>
-            <button type="button" class="btn btn-sm btn-ollama-local" id="cdOllamaHandoffBtn" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama e abrir novo chat">Handoff Offline</button>
-            <button type="button" class="btn btn-outline btn-sm" id="cdCopyUrlBtn">Copiar URL</button>
+        <div class="chat-inspector-toolbar">
+          <div class="chat-inspector-group">
+            <button type="button" class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn">Abrir no Gemini ↗</button>
+            <button type="button" class="chats-action-btn" id="cdRenewBtn" style="height:32px;padding:0 0.8rem;">
+              <span class="chats-btn-dot"></span>Renovar (v${th.generation} → v${th.generation + 1})
+            </button>
+            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaSummarizeBtn" style="height:32px;padding:0 0.8rem;" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
+              <span class="chats-btn-dot"></span>Ficha Viva (Ollama)
+            </button>
+            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaHandoffBtn" style="height:32px;padding:0 0.8rem;" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
+              Handoff Offline
+            </button>
           </div>
-          <button type="button" class="btn btn-danger-ghost btn-xs" id="cdDeleteBtn">Remover do índice local</button>
+          <div class="chat-inspector-group">
+            <button type="button" class="chats-action-btn" id="cdCopyUrlBtn" style="height:30px;">Copiar URL</button>
+            <button type="button" class="btn btn-danger-ghost btn-xs" id="cdDeleteBtn" style="border-radius:999px;height:30px;">Remover</button>
+          </div>
         </div>
 
         <div id="cdOllamaStatus" class="chat-ollama-banner${bannerNote ? ` is-${escapeHtml(bannerNote.kind || "ok")}` : " hidden"}">${bannerNote ? escapeHtml(bannerNote.text || "") : ""}</div>
@@ -370,11 +389,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
           return `
             <div class="chat-lineage-link-box">
               <span class="field-hint" style="font-weight:600;">Continuação de outro chat?</span>
-              <select id="cdParentSelect" class="chat-folder-select" style="max-width:240px;">
+              <select id="cdParentSelect" class="chats-select-pill" style="max-width:250px;">
                 <option value="">Selecionar chat pai (v1)…</option>
                 ${opts}
               </select>
-              <button type="button" class="btn btn-outline btn-xs" id="cdLinkParentBtn">Ligar Linhagem</button>
+              <button type="button" class="chats-action-btn" id="cdLinkParentBtn">Ligar Linhagem</button>
             </div>
           `;
         })() : ""}
@@ -423,8 +442,8 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
           </div>
 
           <div class="form-actions">
-            <button type="button" class="btn btn-outline btn-sm" id="cdCancelBtn">Fechar</button>
-            <button type="submit" class="btn btn-primary btn-sm">Guardar Alterações</button>
+            <button type="button" class="btn btn-outline btn-sm" style="border-radius:999px;" id="cdCancelBtn">Fechar</button>
+            <button type="submit" class="btn btn-primary btn-sm" style="border-radius:999px;">Guardar Alterações</button>
           </div>
         </form>
 
@@ -433,7 +452,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
         <div class="field">
           <div class="chat-turns-head">
             <label>Turnos Indexados (${turns.length} de ${th.turns_count})</label>
-            ${turns.length > 1 ? '<button type="button" class="btn btn-outline btn-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
+            ${turns.length > 1 ? '<button type="button" class="chats-action-btn" id="cdToggleOrderBtn" style="height:26px;font-size:0.72rem;">Ordem: Mais recentes</button>' : ""}
           </div>
           <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
         </div>
@@ -450,6 +469,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     closeEditorSurface();
     triggerRenewFlow(th.id, th.title, { onOpenUrl, onToast });
   });
+
   const setOllamaBanner = (kind, text) => {
     const box = body.querySelector("#cdOllamaStatus");
     if (!box) return;
@@ -462,14 +482,14 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     const otherBtn = body.querySelector("#cdOllamaHandoffBtn");
     btn.disabled = true;
     if (otherBtn) otherBtn.disabled = true;
-    const prevTxt = btn.textContent;
+    const prevHtml = btn.innerHTML;
     const started = Date.now();
     const updateTick = () => {
       const sec = Math.floor((Date.now() - started) / 1000);
       btn.textContent = `A resumir (${sec}s)…`;
       setOllamaBanner(
         "running",
-        `Ollama local a gerar Ficha Viva (${sec}s)… Na 1.ª execução o modelo é carregado em RAM; as seguintes são bem mais rápidas.`
+        `Ollama local a gerar Ficha Viva (${sec}s)… Na 1.ª execução o modelo é carregado em RAM; as seguintes são mais rápidas.`
       );
     };
     updateTick();
@@ -490,10 +510,10 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       clearInterval(timer);
       btn.disabled = false;
       if (otherBtn) otherBtn.disabled = false;
-      btn.textContent = prevTxt;
+      btn.innerHTML = prevHtml;
       const errMsg =
         err?.name === "AbortError"
-          ? "Timeout ao aguardar resposta do Ollama local (modelo demasiado lento em CPU)."
+          ? "Timeout ao aguardar resposta do Ollama local."
           : err?.message || "Falha ao resumir com Ollama.";
       setOllamaBanner("err", `Erro Ollama: ${errMsg}`);
       onToast?.(errMsg, "error");
@@ -510,10 +530,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     const updateTick = () => {
       const sec = Math.floor((Date.now() - started) / 1000);
       btn.textContent = `Handoff (${sec}s)…`;
-      setOllamaBanner(
-        "running",
-        `Ollama local a gerar Checkpoint + Prompt de Arranque offline (${sec}s)…`
-      );
+      setOllamaBanner("running", `Ollama local a gerar Checkpoint + Prompt de Arranque offline (${sec}s)…`);
     };
     updateTick();
     const timer = setInterval(updateTick, 1000);
@@ -537,6 +554,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       onToast?.(errMsg, "error");
     }
   });
+
   body.querySelector("#cdLinkParentBtn")?.addEventListener("click", async () => {
     const parentId = body.querySelector("#cdParentSelect")?.value;
     if (!parentId) {
@@ -551,6 +569,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       onToast?.(err.message || "Falha ao ligar linhagem.", "error");
     }
   });
+
   body.querySelectorAll("[data-boot-cp]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const cp = checkpoints.find((c) => String(c.id) === btn.dataset.bootCp);
@@ -571,6 +590,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       }
     });
   });
+
   body.querySelectorAll("[data-del-cp]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!confirm("Apagar este checkpoint do histórico local?")) return;
@@ -583,6 +603,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       }
     });
   });
+
   body.querySelector("#cdCopyUrlBtn")?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(th.url);
@@ -591,6 +612,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       onToast?.("Falha ao copiar URL.", "error");
     }
   });
+
   body.querySelector("#cdCancelBtn")?.addEventListener("click", closeEditorSurface);
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
@@ -658,8 +680,29 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 }
 
 let debouncedFtsRunner = null;
+let slashShortcutBound = false;
+let lastRenderedCardSig = "";
+
+function bindSlashShortcutOnce() {
+  if (slashShortcutBound) return;
+  slashShortcutBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) {
+      return;
+    }
+    const input = document.getElementById("chatsSearchInput");
+    if (input && input.offsetParent !== null) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+}
 
 export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
+  bindSlashShortcutOnce();
   const st = getChatsState();
   const { onOpenUrl, onToast } = handlers || {};
 
@@ -673,7 +716,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   titleEl.textContent = "All The Chats";
   subtitleEl.textContent =
     st.bridgeOnline === true
-      ? `Memória local privada (SQLite FTS5) · ${st.counts.pinnedInGemini} chats afixados no Gemini${f.pinnedOnly ? "" : ` · ${st.counts.total} no total`}`
+      ? `${st.counts.pinnedInGemini} chats afixados · memória local privada (SQLite FTS5${st.ollama?.reachable ? " + Ollama" : ""})`
       : "Gestão local e privada dos teus chats do Gemini Web";
 
   if (st.bridgeOnline === false) {
@@ -681,7 +724,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       <div class="chats-offline-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
           <h2 style="font-size:1.1rem;font-weight:750;">Ponte Local Privada Indisponível</h2>
-          <span class="chats-bridge-pill is-offline"><span class="chats-bridge-dot"></span>Offline</span>
+          <span class="chats-bridge-pill"><span class="chats-live-dot is-offline"></span>Offline</span>
         </div>
         <p style="font-size:0.88rem;color:var(--text-secondary);line-height:1.55;">
           Por privacidade, os teus chats nunca são enviados para o GitHub Pages — residem apenas em
@@ -692,7 +735,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <code>systemctl --user restart ai-center-bridge.service</code>
         </p>
         <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.25rem;">
-          <button type="button" class="btn btn-primary btn-sm" id="chatsRetryBridgeBtn">Tentar ligar novamente</button>
+          <button type="button" class="btn btn-primary btn-sm" style="border-radius:999px;" id="chatsRetryBridgeBtn">Tentar ligar novamente</button>
         </div>
       </div>
     `;
@@ -729,14 +772,14 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     if (st.ftsLoading) {
       ftsBlockHtml = `
         <section class="chats-fts-section">
-          <div class="chats-fts-head"><span>Pesquisa Full-Text (SQLite FTS5)</span><span>A pesquisar…</span></div>
+          <div class="chats-fts-head"><span>Pesquisa Híbrida (FTS5 + Ollama)</span><span>A pesquisar…</span></div>
         </section>
       `;
     } else if (st.ftsResults.length) {
       ftsBlockHtml = `
         <section class="chats-fts-section">
           <div class="chats-fts-head">
-            <span>${st.ftsSemanticUsed ? "Pesquisa Híbrida (FTS5 + Semântica Ollama)" : "Resultados dentro dos chats (FTS5)"}</span>
+            <span>${st.ftsSemanticUsed ? "Pesquisa Híbrida · FTS5 + Semântica" : "Resultados dentro dos chats · FTS5"}</span>
             <span>${st.ftsResults.length} correspondência(s)</span>
           </div>
           <div class="chats-fts-list">
@@ -755,8 +798,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                       <div class="chats-fts-snippet">${renderChatSnippetHtml(hit.snippet)}</div>
                     </div>
                     <div class="chats-fts-actions">
-                      <button type="button" class="btn btn-outline btn-xs" data-fts-inspect="${escapeHtml(hit.chat_id)}">Inspecionar</button>
-                      <button type="button" class="btn btn-primary btn-xs" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</button>
+                      <button type="button" class="chats-action-btn" data-fts-inspect="${escapeHtml(hit.chat_id)}">Inspecionar</button>
+                      <button type="button" class="btn btn-primary btn-xs" style="border-radius:999px;height:30px;padding:0 0.78rem;" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</button>
                     </div>
                   </div>
                 `;
@@ -768,13 +811,21 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
+  const nextCardSig = st.threads.map((t) => `${t.id}:${t.generation}`).join("|");
+  const shouldAnimateCards = !keepSearchFocus && nextCardSig !== lastRenderedCardSig;
+  lastRenderedCardSig = nextCardSig;
+
   const cardsHtml = st.threads.length
     ? st.threads
-        .map((th) => {
+        .map((th, idx) => {
           const fld = foldersMap.get(th.folder_id);
           const folderColor = fld?.color || "#38bdf8";
           const hasTurns = th.turns_count > 0;
           const completenessTxt = th.is_complete_history ? "Completo" : "Parcial";
+          const ctxPct = computeContextPercent(th.est_tokens, th.turns_count);
+          const isHeavy = th.context_health === "amber" || th.context_health === "red";
+          const staggerMs = Math.min(idx, 10) * 26;
+
           const folderSelectOpts = st.folders
             .map(
               (opt) =>
@@ -787,7 +838,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             gens.length > 1
               ? `
                 <div class="chat-card-lineage-strip">
-                  <span>Linhagem:</span>
+                  <span>Linhagem</span>
                   ${gens
                     .map(
                       (g) =>
@@ -798,117 +849,176 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
               `
               : "";
 
-          const tagsHtml =
-            th.tags && th.tags.length
-              ? `<div class="chat-card-tags">${th.tags
-                  .slice(0, 5)
-                  .map((tag) => `<span class="chat-tag">#${escapeHtml(tag)}</span>`)
-                  .join("")}</div>`
-              : "";
+          const allTags = Array.isArray(th.tags) ? th.tags : [];
+          const shownTags = allTags.slice(0, 3);
+          const extraTagsCount = Math.max(0, allTags.length - shownTags.length);
+          const tagsHtml = shownTags.length
+            ? `<div class="chat-card-tags">
+                ${shownTags.map((tag) => `<span class="chat-tag">#${escapeHtml(tag)}</span>`).join("")}
+                ${extraTagsCount > 0 ? `<span class="chat-tag is-more">+${extraTagsCount}</span>` : ""}
+               </div>`
+            : "";
 
-          const metricsHtml = hasTurns
-            ? `
-                <span class="chat-pill health-${escapeHtml(th.context_health)}" title="Estimativa baseada nos turnos capturados (${completenessTxt})">
-                  ${healthLabel(th.context_health)} · ${th.turns_count}t · ${fmtTokens(th.est_tokens)}
+          const summaryText = th.summary || th.current_state || th.notes || "";
+          const bodySnippetHtml = summaryText
+            ? `<p class="chat-card-summary">${escapeHtml(summaryText)}</p>`
+            : `<p class="chat-card-placeholder">${
+                hasTurns
+                  ? "Sem Ficha Viva — abre Inspecionar para gerar resumo local."
+                  : "Sem histórico indexado — abre no Gemini para sincronizar."
+              }</p>`;
+
+          const healthBlockHtml = `
+            <div class="chat-health-block is-${escapeHtml(th.context_health)}" title="${
+              hasTurns
+                ? `Saúde de contexto: ${healthLabel(th.context_health)} (${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} · ${completenessTxt})`
+                : "Abre o chat no Gemini para capturar o histórico"
+            }">
+              <div class="chat-health-row">
+                <span class="chat-health-label">
+                  <span class="chat-health-dot"></span>
+                  <span>${healthLabel(th.context_health)}</span>
                 </span>
-                <span class="chat-pill act-${escapeHtml(th.activity_bucket)}">${fmtRelativeDays(th.days_since_activity)}</span>
-                <span class="chat-pill">${completenessTxt}</span>
-              `
-            : `
-                <span class="chat-pill health-unknown" title="Abre o chat no Gemini para capturar o histórico">Sem turnos</span>
-                <span class="chat-pill act-${escapeHtml(th.activity_bucket)}">${fmtRelativeDays(th.days_since_activity)}</span>
-              `;
+                <span class="chat-health-metrics">${
+                  hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)} · ${completenessTxt}` : "Aguardando sync"
+                }</span>
+              </div>
+              <div class="chat-health-track">
+                <div class="chat-health-fill" style="width:${ctxPct}%;"></div>
+              </div>
+            </div>
+          `;
 
           return `
-            <article class="chat-card is-${escapeHtml(th.status)}" style="--chat-folder-color:${escapeHtml(folderColor)}">
+            <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
               <div class="chat-card-head">
-                <div class="chat-card-title-wrap">
+                <div class="chat-card-title-block">
                   <div class="chat-card-title">${escapeHtml(th.title)}</div>
-                  <div class="chat-card-meta-badges">
-                    <span class="chat-gen-badge">v${th.generation}</span>
-                    ${!f.pinnedOnly && th.pinned_in_gemini ? '<span class="chat-status-badge is-pin-gem">Pin Gemini</span>' : ""}
-                    ${th.status === "renewed" ? '<span class="chat-status-badge is-renewed">Renovado</span>' : ""}
-                    ${th.status === "archived" ? '<span class="chat-status-badge">Arquivado</span>' : ""}
+                  <div class="chat-card-subline">
+                    <span class="chat-folder-inline" title="Mudar pasta">
+                      <span class="chat-folder-inline-dot"></span>
+                      <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
+                        ${folderSelectOpts}
+                      </select>
+                    </span>
+                    <span class="chat-sub-dot">·</span>
+                    <span>${fmtRelativeDays(th.days_since_activity)}</span>
+                    ${th.status === "renewed" ? '<span class="chat-status-tag is-renewed">Renovado</span>' : ""}
+                    ${th.status === "archived" ? '<span class="chat-status-tag">Arquivado</span>' : ""}
                   </div>
                 </div>
-                <button type="button" class="chat-card-star${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
-                  <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
-                </button>
+                <div class="chat-card-head-right">
+                  <span class="chat-gen-badge">v${th.generation}</span>
+                  <button type="button" class="chat-card-star${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
+                    <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
+                  </button>
+                </div>
               </div>
 
-              <div class="chat-metrics-row">${metricsHtml}</div>
+              ${healthBlockHtml}
 
-              ${th.summary || th.current_state || th.notes ? `<p class="chat-card-summary">${escapeHtml(th.summary || th.current_state || th.notes)}</p>` : ""}
-              ${tagsHtml}
-              ${lineageStrip}
+              <div class="chat-card-body">
+                ${bodySnippetHtml}
+                ${tagsHtml}
+                ${lineageStrip}
+              </div>
 
               <div class="chat-card-footer">
-                <select class="chat-folder-select" data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
-                  ${folderSelectOpts}
-                </select>
-                <div class="chat-card-btns">
-                  ${th.status === "active" ? `<button type="button" class="btn btn-xs btn-renew-chat${th.context_health === "amber" || th.context_health === "red" ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat (Checkpoint -> v${th.generation + 1})">Renovar</button>` : ""}
-                  <button type="button" class="btn btn-outline btn-xs" data-inspect-id="${escapeHtml(th.id)}">Inspecionar</button>
-                  <button type="button" class="btn btn-primary btn-xs" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</button>
-                </div>
+                <button type="button" class="chat-card-secondary-btn" data-inspect-id="${escapeHtml(th.id)}">Inspecionar</button>
+                ${
+                  th.status === "active"
+                    ? `<button type="button" class="chat-card-secondary-btn${isHeavy ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat (Checkpoint -> v${th.generation + 1})">Renovar</button>`
+                    : ""
+                }
+                <button type="button" class="btn btn-primary btn-xs chat-card-open-btn" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</button>
               </div>
             </article>
           `;
         })
         .join("")
-    : `<div class="empty-state" style="padding:2rem;">
+    : `<div class="empty-state" style="padding:2.5rem;">
         ${st.loading ? "A carregar chats locais…" : "Nenhum chat encontrado com estes filtros. Abre o Gemini Web com o Radar ativo para sincronizar os chats afixados."}
        </div>`;
 
   root.innerHTML = `
     <div class="chats-view">
-      <section class="chats-hero-bar">
-        <div class="chats-hero-left">
-          <span class="chats-bridge-pill is-online"><span class="chats-bridge-dot"></span>Ponte Local · FTS5</span>
-          <span class="chats-stat-chip"><strong>${st.counts.pinnedInGemini}</strong> afixados</span>
-          <span class="chats-stat-chip${st.counts.heavy > 0 ? " is-warn" : ""}"><strong>${st.counts.heavy}</strong> pesados</span>
-          ${st.ollama?.reachable
-            ? `<span class="chats-stat-chip" title="Modelos: ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}">Ollama OK · <strong>${st.embeddingsCount || 0}</strong> vetores</span>`
-            : '<span class="chats-stat-chip" title="Inicia o Ollama para ativar pesquisa semântica e Ficha Viva">Ollama Offline</span>'}
+      <section class="chats-topbar">
+        <div class="chats-telemetry">
+          <span class="chats-tel-item" title="Ponte privada em 127.0.0.1:8090">
+            <span class="chats-live-dot is-online"></span>
+            <strong>Ponte Local</strong> · FTS5
+          </span>
+          <span class="chats-tel-sep"></span>
+          <span class="chats-tel-item"><strong>${st.counts.pinnedInGemini}</strong> afixados</span>
+          ${
+            st.counts.heavy > 0
+              ? `<span class="chats-tel-sep"></span>
+                 <button type="button" class="chats-tel-item is-clickable is-warn" id="chatsHeavyShortcutBtn" title="Filtrar chats médios/pesados para renovar">
+                   <strong>${st.counts.heavy}</strong> pesados
+                 </button>`
+              : ""
+          }
+          <span class="chats-tel-sep"></span>
+          ${
+            st.ollama?.reachable
+              ? `<span class="chats-tel-item" title="Modelos ativos: ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}">
+                   <span class="chats-live-dot is-ollama"></span>
+                   Ollama · <strong>${st.embeddingsCount || 0}</strong> vetores
+                 </span>`
+              : `<span class="chats-tel-item" title="Inicia o Ollama para ativar pesquisa semântica e Ficha Viva">
+                   <span class="chats-live-dot"></span>Ollama offline
+                 </span>`
+          }
         </div>
-        <div class="chats-hero-actions">
-          ${st.ollama?.reachable ? `<button type="button" class="btn btn-xs btn-ollama-local" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""}>${st.indexingEmbeddings ? "A indexar vetores…" : "Indexar Vetores"}</button>` : ""}
-          <button type="button" class="btn btn-xs btn-renew-chat" id="chatsMergeBtn">Fundir Chats</button>
-          <button type="button" class="btn btn-outline btn-xs" id="chatsAddFolderBtn">+ Pasta</button>
-          <button type="button" class="btn btn-outline btn-xs" id="chatsBackupBtn">Backup JSON</button>
-          <button type="button" class="btn btn-secondary btn-xs" id="chatsRefreshBtn">Atualizar</button>
+
+        <div class="chats-topbar-actions">
+          ${
+            st.ollama?.reachable
+              ? `<button type="button" class="chats-action-btn is-ollama" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""}>
+                   <span class="chats-btn-dot"></span>${st.indexingEmbeddings ? "A indexar…" : "Indexar Vetores"}
+                 </button>`
+              : ""
+          }
+          <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
+          <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
+          <button type="button" class="chats-action-btn" id="chatsBackupBtn">Backup</button>
+          <button type="button" class="chats-action-btn" id="chatsRefreshBtn" title="Atualizar lista">Atualizar</button>
         </div>
       </section>
 
-      <section class="chats-folders-bar" aria-label="Pastas de chats">${folderPillsHtml}</section>
+      <section class="chats-search-bar">
+        <svg class="icon"><use href="#i-search"></use></svg>
+        <input
+          type="search"
+          id="chatsSearchInput"
+          class="chats-search-input"
+          value="${escapeHtml(f.q || "")}"
+          placeholder="Pesquisar chats por título, conceito, tag ou texto completo (FTS5 + Semântico)…"
+          autocomplete="off"
+        />
+        ${
+          f.q
+            ? '<button type="button" class="chats-search-clear" id="chatsSearchClearBtn" title="Limpar">×</button>'
+            : '<span class="chats-search-kbd" aria-hidden="true">/</span>'
+        }
+      </section>
 
-      <section class="chats-controls-bar">
-        <div class="chats-search-wrap">
-          <svg class="icon"><use href="#i-search"></use></svg>
-          <input
-            type="search"
-            id="chatsSearchInput"
-            class="chats-search-input"
-            value="${escapeHtml(f.q || "")}"
-            placeholder="Pesquisar em títulos, tags, notas e todo o texto dos chats (FTS5)…"
-            autocomplete="off"
-          />
-          ${f.q ? '<button type="button" class="chats-search-clear" id="chatsSearchClearBtn" title="Limpar">×</button>' : ""}
-        </div>
+      <section class="chats-filter-shelf">
+        <div class="chats-folders-bar" aria-label="Pastas de chats">${folderPillsHtml}</div>
 
         <div class="chats-filter-group">
           <button type="button" class="chats-chip-btn${f.pinnedOnly ? " active" : ""}" id="chatsPinnedOnlyBtn" title="Mostrar apenas chats afixados no Gemini">Só afixados</button>
-          <button type="button" class="chats-chip-btn${f.activity === "active" ? " active" : ""}" data-act-filter="active">Ativos &lt;7d</button>
-          <button type="button" class="chats-chip-btn${f.activity === "paused" ? " active" : ""}" data-act-filter="paused">Pausa 7–30d</button>
-          <button type="button" class="chats-chip-btn${f.activity === "dormant" ? " active" : ""}" data-act-filter="dormant">Adormecidos</button>
+          <button type="button" class="chats-chip-btn${f.activity === "active" ? " active" : ""}" data-act-filter="active">&lt;7d</button>
+          <button type="button" class="chats-chip-btn${f.activity === "paused" ? " active" : ""}" data-act-filter="paused">7–30d</button>
+          <button type="button" class="chats-chip-btn${f.activity === "dormant" ? " active" : ""}" data-act-filter="dormant">+30d</button>
           <button type="button" class="chats-chip-btn${f.health === "heavy" ? " active" : ""}" id="chatsHeavyBtn">Pesados</button>
-          <select id="chatsStatusSelect" class="control-select" style="height:34px;font-size:0.78rem;" aria-label="Filtrar estado">
-            <option value="active" ${f.status === "active" ? "selected" : ""}>Estado: Ativos</option>
-            <option value="all" ${f.status === "all" ? "selected" : ""}>Estado: Todos</option>
-            <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Estado: Renovados</option>
-            <option value="archived" ${f.status === "archived" ? "selected" : ""}>Estado: Arquivados</option>
-          </select>
           <button type="button" class="chats-chip-btn${f.grouped ? " active" : ""}" id="chatsGroupedBtn" title="Agrupar gerações v1 → v2 num só cartão">Linhagens</button>
+          <select id="chatsStatusSelect" class="chats-select-pill" aria-label="Filtrar estado">
+            <option value="active" ${f.status === "active" ? "selected" : ""}>Ativos</option>
+            <option value="all" ${f.status === "all" ? "selected" : ""}>Todos</option>
+            <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Renovados</option>
+            <option value="archived" ${f.status === "archived" ? "selected" : ""}>Arquivados</option>
+          </select>
         </div>
       </section>
 
@@ -983,10 +1093,12 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     });
   });
 
-  root.querySelector("#chatsHeavyBtn")?.addEventListener("click", () => {
+  const toggleHeavyFilter = () => {
     updateChatsFilters({ health: f.health === "heavy" ? "all" : "heavy" }, { silent: true });
     refreshChats({ includeOllama: false });
-  });
+  };
+  root.querySelector("#chatsHeavyBtn")?.addEventListener("click", toggleHeavyFilter);
+  root.querySelector("#chatsHeavyShortcutBtn")?.addEventListener("click", toggleHeavyFilter);
 
   root.querySelector("#chatsStatusSelect")?.addEventListener("change", (e) => {
     updateChatsFilters({ status: e.target.value }, { silent: true });

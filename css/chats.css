@@ -1,174 +1,187 @@
 /* ==========================================================================
-   AI Center v5.0 "All The Chats" — Vista Local de Chats, Linhagens & FTS5
-   100% aderente aos tokens de css/tokens.css (9 temas + AMOLED + custom accent)
+   AI Center v5.0.1 "All The Chats" — Design System Nativo (AMOLED + 9 Temas)
+   Alinhado com a gramática visual de Workspaces Rápidos & Ferramentas:
+   - Superfícies obsidiana limpas, raios generosos (18px), bordas subtis (1px)
+   - Hierarquia monocromática liderada por var(--accent)
+   - Cores semânticas restritas a micro-indicadores (pontos 6px + barra 3px)
+   - Animações GPU-aceleradas (transform/opacity) com suporte reduced-motion
    ========================================================================== */
+
+@keyframes chatCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chatDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.88); }
+}
 
 .chats-view {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding-bottom: 2rem;
+  gap: 0.95rem;
+  padding-bottom: 2.5rem;
 }
 
-.chats-hero-bar {
+/* ---------- 1. Barra de Telemetria & Ações (slim, sem ruído visual) ---------- */
+.chats-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-lg);
+  gap: 0.7rem 1rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
 }
 
-.chats-hero-left {
+.chats-telemetry {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
-}
-
-.chats-bridge-pill {
-  display: inline-flex;
-  align-items: center;
   gap: 0.45rem;
-  padding: 0.28rem 0.7rem;
-  border-radius: 999px;
   font-size: 0.76rem;
-  font-weight: 700;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-}
-
-.chats-bridge-pill.is-online {
-  border-color: rgba(34, 197, 94, 0.35);
-  background: rgba(34, 197, 94, 0.1);
-  color: #4ade80;
-}
-
-html:not(.dark-mode) .chats-bridge-pill.is-online {
-  color: #15803d;
-}
-
-.chats-bridge-pill.is-offline {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.1);
-  color: #f87171;
-}
-
-.chats-bridge-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: currentColor;
-  box-shadow: 0 0 8px currentColor;
-}
-
-.chats-stat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-.chats-stat-chip strong {
+.chats-tel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.chats-tel-item strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.chats-tel-item.is-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.chats-tel-item.is-clickable:hover {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-color);
   color: var(--text-primary);
 }
 
-.chats-stat-chip.is-warn strong {
+.chats-tel-item.is-warn strong {
   color: #f59e0b;
 }
 
-.chats-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.chats-folders-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.chats-folder-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  height: 34px;
-  padding: 0 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.chats-folder-pill:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.chats-folder-pill.active {
-  border-color: var(--folder-color, var(--accent));
-  background: color-mix(in srgb, var(--folder-color, var(--accent)) 16%, var(--bg-surface));
-  color: var(--text-primary);
-}
-
-.chats-folder-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--folder-color, var(--accent));
+.chats-tel-sep {
+  width: 1px;
+  height: 13px;
+  background: var(--border-color);
   flex-shrink: 0;
 }
 
-.chats-folder-count {
-  font-size: 0.72rem;
-  padding: 0.05rem 0.42rem;
+.chats-live-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
-  background: var(--bg-surface-alt);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  background: #64748b;
 }
 
-.chats-folder-pill.active .chats-folder-count {
-  background: color-mix(in srgb, var(--folder-color, var(--accent)) 28%, transparent);
-  color: var(--text-primary);
+.chats-live-dot.is-online {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+  animation: chatDotPulse 2.8s ease-in-out infinite;
 }
 
-.chats-controls-bar {
+.chats-live-dot.is-ollama {
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+.chats-live-dot.is-offline {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+.chats-topbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.38rem;
 }
 
-.chats-search-wrap {
+.chats-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  height: 30px;
+  padding: 0 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.chats-action-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface-alt));
+}
+
+.chats-action-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.chats-action-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.chats-action-btn .chats-btn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.chats-action-btn.is-ollama .chats-btn-dot {
+  background: #10b981;
+}
+
+/* ---------- 2. Barra de Pesquisa Full-Width (igual a Workspaces Rápidos) ---------- */
+.chats-search-bar {
   position: relative;
-  flex: 1 1 280px;
+  width: 100%;
   display: flex;
   align-items: center;
 }
 
-.chats-search-wrap .icon {
+.chats-search-bar .icon {
   position: absolute;
-  left: 0.8rem;
+  left: 0.95rem;
   width: 16px;
   height: 16px;
   color: var(--text-muted);
@@ -177,86 +190,198 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 
 .chats-search-input {
   width: 100%;
-  height: 38px;
-  padding: 0 2.2rem 0 2.3rem;
-  border-radius: var(--radius-md);
+  height: 42px;
+  padding: 0 2.8rem 0 2.55rem;
+  border-radius: 12px;
   border: 1px solid var(--border-color);
   background: var(--bg-surface);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.chats-search-input::placeholder {
+  color: var(--text-muted);
 }
 
 .chats-search-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.chats-search-kbd {
+  position: absolute;
+  right: 0.75rem;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 0.35rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  display: inline-grid;
+  place-items: center;
+  pointer-events: none;
 }
 
 .chats-search-clear {
   position: absolute;
-  right: 0.5rem;
+  right: 0.6rem;
   width: 24px;
   height: 24px;
   border-radius: 999px;
   border: 0;
-  background: transparent;
+  background: var(--bg-surface-alt);
   color: var(--text-muted);
-  font-size: 1rem;
+  font-size: 0.95rem;
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: color 0.14s ease, background-color 0.14s ease;
 }
 
 .chats-search-clear:hover {
-  background: var(--bg-surface-alt);
   color: var(--text-primary);
+  background: var(--border-color);
 }
 
-.chats-filter-group {
+/* ---------- 3. Prateleira Unificada de Pastas + Filtros ---------- */
+.chats-filter-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+}
+
+.chats-folders-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
 }
 
-.chats-chip-btn {
-  height: 34px;
-  padding: 0 0.7rem;
-  border-radius: var(--radius-sm);
+.chats-folder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 32px;
+  padding: 0 0.72rem;
+  border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--bg-surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
+}
+
+.chats-folder-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.chats-folder-pill.active {
+  border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.chats-folder-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--folder-color, var(--accent));
+  flex-shrink: 0;
+}
+
+.chats-folder-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.04rem 0.38rem;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chats-folder-pill.active .chats-folder-count {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--accent);
+}
+
+.chats-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chats-chip-btn {
+  height: 30px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.32rem;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
 .chats-chip-btn:hover {
   border-color: var(--border-strong);
   color: var(--text-primary);
+  background: var(--bg-surface);
 }
 
 .chats-chip-btn.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg-surface));
   color: var(--text-primary);
 }
 
+.chats-select-pill {
+  height: 30px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.chats-select-pill:hover,
+.chats-select-pill:focus {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* ---------- 4. Painel de Pesquisa Híbrida (FTS5 + Semântica Ollama) ---------- */
 .chats-fts-section {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-lg);
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
   background: var(--bg-surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border-color));
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-color));
 }
 
 .chats-fts-head {
@@ -264,11 +389,11 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--accent);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .chats-fts-list {
@@ -279,18 +404,18 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 
 .chats-fts-hit {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius-md);
+  gap: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-color);
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .chats-fts-hit:hover {
-  border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
 }
 
 .chats-fts-hit-main {
@@ -302,7 +427,7 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 }
 
 .chats-fts-hit-title {
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 700;
   color: var(--text-primary);
   display: flex;
@@ -312,7 +437,7 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 }
 
 .chats-fts-snippet {
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   color: var(--text-secondary);
   line-height: 1.45;
   word-break: break-word;
@@ -320,7 +445,7 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 
 .chats-fts-snippet mark,
 .cmd-item-sub mark {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
   color: var(--text-primary);
   padding: 0 3px;
   border-radius: 4px;
@@ -330,116 +455,148 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
 .chats-fts-actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.38rem;
   flex-shrink: 0;
 }
 
+.chat-match-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.08rem 0.46rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-match-badge.is-hybrid {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.chat-match-badge.is-semantic {
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+}
+
+html:not(.dark-mode) .chat-match-badge.is-semantic { color: #047857; }
+
+/* ---------- 5. Grelha & Cartões Nativos AI Center ---------- */
 .chats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 0.9rem;
 }
 
 .chat-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.95rem 1rem 0.85rem 1.1rem;
-  border-radius: var(--radius-lg);
+  gap: 0.75rem;
+  padding: 1.05rem 1.05rem 0.95rem;
+  border-radius: 18px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   overflow: hidden;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.2s ease,
+              box-shadow 0.2s ease;
 }
 
-.chat-card::before {
+.chat-card.is-entering {
+  animation: chatCardReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--stagger, 0ms);
+}
+
+/* Halo subtil de hover na cor de destaque (alinhado com os restantes cartões do AI Center) */
+.chat-card::after {
   content: "";
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3.5px;
-  background: var(--chat-folder-color, var(--accent));
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at 92% 6%,
+    color-mix(in srgb, var(--accent) 11%, transparent),
+    transparent 62%
+  );
+  transition: opacity 0.24s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .chat-card:hover {
     transform: translateY(-2px);
-    border-color: var(--border-strong);
-    box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.55);
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border-strong));
+    box-shadow: 0 14px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+  .chat-card:hover::after {
+    opacity: 1;
   }
 }
 
 .chat-card.is-renewed,
 .chat-card.is-archived {
-  opacity: 0.72;
+  opacity: 0.68;
 }
 
+/* Cabeçalho do Cartão: Título + Pill vN (estilo badge Workspaces) + Estrela */
 .chat-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  position: relative;
+  z-index: 1;
 }
 
-.chat-card-title-wrap {
+.chat-card-title-block {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-}
-
-.chat-card-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.42rem;
-  flex-wrap: wrap;
+  gap: 0.32rem;
 }
 
 .chat-card-title {
-  font-size: 0.96rem;
+  font-size: 0.97rem;
   font-weight: 720;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
   line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   word-break: break-word;
+}
+
+.chat-card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
 }
 
 .chat-gen-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 0.08rem 0.42rem;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-size: 0.69rem;
+  font-weight: 750;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-.chat-status-badge {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 0.08rem 0.45rem;
-  border-radius: 999px;
-  background: var(--bg-surface-alt);
-  color: var(--text-muted);
-}
-
-.chat-status-badge.is-renewed {
-  background: rgba(168, 85, 247, 0.16);
-  color: #c084fc;
-}
-
-.chat-status-badge.is-pin-gem {
-  background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
+  line-height: 1.2;
 }
 
 .chat-card-star {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -447,155 +604,400 @@ html:not(.dark-mode) .chats-bridge-pill.is-online {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
 .chat-card-star:hover {
   background: var(--bg-surface-alt);
-  color: #facc15;
+  color: var(--accent);
+  transform: scale(1.06);
 }
 
 .chat-card-star.is-pinned {
-  color: #facc15;
+  color: var(--accent);
 }
 
-.chat-metrics-row {
+/* Sublinha limpa: Pasta (com seletor camuflado) · Atividade · Estado */
+.chat-card-subline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.42rem;
+  gap: 0.38rem;
   font-size: 0.74rem;
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
-.chat-pill {
+.chat-folder-inline {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.14rem 0.5rem;
+  gap: 0.34rem;
+  padding: 0.1rem 0.48rem 0.1rem 0.42rem;
   border-radius: 999px;
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-color);
+  color: var(--text-secondary);
   font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.chat-pill.health-green { color: #4ade80; border-color: rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.1); }
-.chat-pill.health-amber { color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); }
-.chat-pill.health-red   { color: #f87171; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.14); }
-.chat-pill.health-unknown { color: var(--text-muted); }
+.chat-folder-inline:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
 
-html:not(.dark-mode) .chat-pill.health-green { color: #15803d; }
-html:not(.dark-mode) .chat-pill.health-amber { color: #b45309; }
-html:not(.dark-mode) .chat-pill.health-red   { color: #b91c1c; }
+.chat-folder-inline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--chat-folder-color, var(--accent));
+  flex-shrink: 0;
+}
 
-.chat-pill.act-active  { color: #38bdf8; }
-.chat-pill.act-paused  { color: #fbbf24; }
-.chat-pill.act-dormant { color: var(--text-muted); }
+.chat-folder-inline select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  padding-right: 0.15rem;
+  max-width: 118px;
+  text-overflow: ellipsis;
+}
+
+.chat-folder-inline select option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.chat-sub-dot {
+  opacity: 0.45;
+}
+
+.chat-status-tag {
+  font-size: 0.68rem;
+  font-weight: 650;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+}
+
+.chat-status-tag.is-renewed {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Medidor Visual de Saúde de Contexto (barra 3px + leitura direta) */
+.chat-health-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  position: relative;
+  z-index: 1;
+}
+
+.chat-health-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-health-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.chat-health-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.chat-health-block.is-green .chat-health-dot { background: #22c55e; }
+.chat-health-block.is-green .chat-health-label { color: var(--text-primary); }
+
+.chat-health-block.is-amber .chat-health-dot { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.5); }
+.chat-health-block.is-amber .chat-health-label { color: #fbbf24; }
+html:not(.dark-mode) .chat-health-block.is-amber .chat-health-label { color: #b45309; }
+
+.chat-health-block.is-red .chat-health-dot { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.55); }
+.chat-health-block.is-red .chat-health-label { color: #f87171; }
+html:not(.dark-mode) .chat-health-block.is-red .chat-health-label { color: #b91c1c; }
+
+.chat-health-metrics {
+  color: var(--text-muted);
+  font-weight: 550;
+}
+
+.chat-health-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  overflow: hidden;
+}
+
+.chat-health-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-muted);
+  transform-origin: left center;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-health-block.is-green .chat-health-fill { background: #22c55e; }
+.chat-health-block.is-amber .chat-health-fill { background: #f59e0b; }
+.chat-health-block.is-red .chat-health-fill { background: #ef4444; }
+
+/* Corpo do Cartão: Ficha Viva (Resumo) + Micro-Tags + Linhagem */
+.chat-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+  position: relative;
+  z-index: 1;
+}
 
 .chat-card-summary {
-  font-size: 0.81rem;
+  margin: 0;
+  font-size: 0.8rem;
   color: var(--text-secondary);
-  line-height: 1.45;
+  line-height: 1.48;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+.chat-card-placeholder {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  opacity: 0.72;
+  line-height: 1.45;
+}
+
 .chat-card-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.3rem;
 }
 
 .chat-tag {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.1rem 0.45rem;
-  border-radius: 6px;
+  font-size: 0.69rem;
+  font-weight: 550;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
   background: var(--bg-surface-alt);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   border: 1px solid var(--border-color);
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-tag.is-more {
+  background: transparent;
+  border-style: dashed;
 }
 
 .chat-card-lineage-strip {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   flex-wrap: wrap;
-  padding-top: 0.25rem;
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   color: var(--text-muted);
 }
 
 .chat-gen-link {
-  padding: 0.08rem 0.42rem;
-  border-radius: 6px;
+  padding: 0.08rem 0.44rem;
+  border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--bg-surface-alt);
   color: var(--text-secondary);
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.69rem;
+  font-size: 0.68rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
 }
 
 .chat-gen-link:hover {
   border-color: var(--accent);
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
+/* Rodapé do Cartão: Hierarquia clara com Pill CTA na cor de destaque */
 .chat-card-footer {
   margin-top: auto;
-  padding-top: 0.55rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--border-color);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.45rem;
+  position: relative;
+  z-index: 1;
 }
 
-.chat-folder-select {
-  height: 29px;
-  max-width: 145px;
-  padding: 0 0.45rem;
-  border-radius: 7px;
+.chat-card-secondary-btn {
+  height: 34px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--bg-surface-alt);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-}
-
-.chat-card-btns {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
+.chat-card-secondary-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 6%, var(--bg-surface-alt));
+}
+
+.chat-card-secondary-btn.is-urgent {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+}
+
+html:not(.dark-mode) .chat-card-secondary-btn.is-urgent {
+  color: #b45309;
+}
+
+.chat-card-secondary-btn.is-urgent:hover {
+  border-color: rgba(245, 158, 11, 0.8);
+  background: rgba(245, 158, 11, 0.18);
+}
+
+.chat-card-open-btn {
+  flex: 1;
+  height: 34px;
+  padding: 0 0.9rem;
+  border-radius: 999px !important;
+  font-size: 0.79rem !important;
+  font-weight: 700 !important;
+  justify-content: center;
+}
+
+/* ---------- 6. Modal Inspetor (Hierarquia Executiva & Limpa) ---------- */
 .chat-detail-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 1rem;
+}
+
+.chat-inspector-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 14px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.chat-inspector-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.chat-inspector-pill-btn {
+  height: 32px;
+  padding: 0 0.82rem;
+  border-radius: 999px !important;
+  font-size: 0.78rem !important;
+  font-weight: 650 !important;
 }
 
 .chat-detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.chat-detail-grid .field,
+.chat-detail-stack .field {
+  min-width: 0;
+}
+
+.chat-detail-stack .field label {
+  font-size: 0.73rem;
+  font-weight: 650;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.chat-detail-stack .field input,
+.chat-detail-stack .field textarea,
+.chat-detail-stack .field select {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.84rem;
+  border-radius: 10px;
+}
+
+.chat-lineage-link-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: var(--bg-page);
+  border: 1px dashed var(--border-color);
+}
+
+.chat-turns-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .chat-turns-box {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-height: 280px;
+  max-height: 270px;
   overflow-y: auto;
   padding: 0.65rem;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   background: var(--bg-page);
   border: 1px solid var(--border-color);
 }
@@ -603,46 +1005,132 @@ html:not(.dark-mode) .chat-pill.health-red   { color: #b91c1c; }
 .chat-turn-item {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 9px;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   font-size: 0.8rem;
 }
 
 .chat-turn-item.role-user {
-  border-left: 3px solid var(--accent);
+  border-left: 2.5px solid var(--accent);
 }
 
 .chat-turn-item.role-model {
-  border-left: 3px solid #10b981;
+  border-left: 2.5px solid #10b981;
 }
 
 .chat-turn-role {
   font-size: 0.68rem;
-  font-weight: 750;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .chat-turn-body {
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-secondary);
-  line-height: 1.45;
-  max-height: 140px;
+  line-height: 1.48;
+  max-height: 145px;
   overflow-y: auto;
 }
 
+/* Modal Fundir Chats */
+.chat-merge-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.45rem;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.55rem;
+  border-radius: 12px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.chat-merge-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-size: 0.8rem;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.chat-merge-item:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-surface));
+}
+
+.chat-merge-item input {
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.chat-merge-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.chat-merge-meta {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+}
+
+/* Banner de Estado Ollama no Inspetor */
+.chat-ollama-banner {
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+}
+
+.chat-ollama-banner.is-running {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface-alt));
+  color: var(--text-primary);
+}
+
+.chat-ollama-banner.is-ok {
+  border-color: rgba(34, 197, 94, 0.38);
+  background: rgba(34, 197, 94, 0.1);
+  color: #4ade80;
+}
+
+html:not(.dark-mode) .chat-ollama-banner.is-ok { color: #15803d; }
+
+.chat-ollama-banner.is-err {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+
+html:not(.dark-mode) .chat-ollama-banner.is-err { color: #b91c1c; }
+
+/* Offline Card */
 .chats-offline-card {
-  max-width: 620px;
-  margin: 1.5rem auto;
+  max-width: 600px;
+  margin: 2rem auto;
   padding: 1.5rem;
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   display: flex;
@@ -659,224 +1147,39 @@ html:not(.dark-mode) .chat-pill.health-red   { color: #b91c1c; }
   border: 1px solid var(--border-color);
 }
 
-@media (max-width: 680px) {
+.chats-bridge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.25rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+}
+
+@media (max-width: 720px) {
   .chats-grid {
     grid-template-columns: 1fr;
   }
-}
-
-/* Modal form refinements (using real .form-grid / .field / .form-actions) */
-.chat-detail-grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.chat-detail-grid .field,
-.chat-detail-stack .field {
-  min-width: 0;
-}
-
-.chat-detail-stack .field input,
-.chat-detail-stack .field textarea,
-.chat-detail-stack .field select {
-  width: 100%;
-  min-width: 0;
-  font-size: 0.85rem;
-}
-
-.chat-card-meta-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.chat-turns-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-@media (max-width: 640px) {
   .chat-detail-grid {
     grid-template-columns: 1fr;
   }
+  .chats-fts-hit {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
-/* Fase 4: Renovar Chat, Linhagem & Fusão de Checkpoints */
-.btn-renew-chat {
-  border-color: rgba(168, 85, 247, 0.42);
-  background: rgba(168, 85, 247, 0.12);
-  color: #d8b4fe;
+@media (prefers-reduced-motion: reduce) {
+  .chat-card.is-entering,
+  .chats-live-dot.is-online {
+    animation: none !important;
+  }
+  .chat-card,
+  .chat-health-fill {
+    transition: none !important;
+  }
 }
-
-html:not(.dark-mode) .btn-renew-chat {
-  color: #7e22ce;
-  background: rgba(168, 85, 247, 0.1);
-}
-
-.btn-renew-chat:hover {
-  border-color: rgba(168, 85, 247, 0.72);
-  background: rgba(168, 85, 247, 0.22);
-}
-
-.btn-renew-chat.is-urgent {
-  border-color: rgba(245, 158, 11, 0.55);
-  background: rgba(245, 158, 11, 0.16);
-  color: #fcd34d;
-}
-
-html:not(.dark-mode) .btn-renew-chat.is-urgent {
-  color: #b45309;
-}
-
-.chat-merge-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.45rem;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 0.5rem;
-  border-radius: var(--radius-md);
-  background: var(--bg-page);
-  border: 1px solid var(--border-color);
-}
-
-.chat-merge-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  cursor: pointer;
-  font-size: 0.8rem;
-  min-width: 0;
-}
-
-.chat-merge-item:has(input:checked) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
-}
-
-.chat-merge-item input {
-  accent-color: var(--accent);
-  flex-shrink: 0;
-}
-
-.chat-merge-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.chat-merge-meta {
-  font-size: 0.69rem;
-  color: var(--text-muted);
-}
-
-.chat-lineage-link-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-page);
-  border: 1px dashed var(--border-color);
-}
-
-/* Fase 5: Cérebro Local Ollama (Ficha Viva, Handoff Offline & Pesquisa Híbrida) */
-.btn-ollama-local {
-  border-color: rgba(16, 185, 129, 0.42);
-  background: rgba(16, 185, 129, 0.12);
-  color: #6ee7b7;
-}
-
-html:not(.dark-mode) .btn-ollama-local {
-  color: #047857;
-  background: rgba(16, 185, 129, 0.1);
-}
-
-.btn-ollama-local:hover:not(:disabled) {
-  border-color: rgba(16, 185, 129, 0.72);
-  background: rgba(16, 185, 129, 0.22);
-}
-
-.btn-ollama-local:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.chat-match-badge {
-  font-size: 0.67rem;
-  font-weight: 700;
-  padding: 0.08rem 0.44rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.chat-match-badge.is-hybrid {
-  border-color: rgba(16, 185, 129, 0.42);
-  background: rgba(16, 185, 129, 0.14);
-  color: #34d399;
-}
-
-.chat-match-badge.is-semantic {
-  border-color: rgba(168, 85, 247, 0.42);
-  background: rgba(168, 85, 247, 0.14);
-  color: #d8b4fe;
-}
-
-html:not(.dark-mode) .chat-match-badge.is-hybrid { color: #047857; }
-html:not(.dark-mode) .chat-match-badge.is-semantic { color: #7e22ce; }
-
-.chat-card-decisions {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.chat-ollama-banner {
-  padding: 0.55rem 0.75rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-  line-height: 1.4;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-}
-
-.chat-ollama-banner.is-running {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.1);
-  color: var(--text-primary);
-}
-
-.chat-ollama-banner.is-ok {
-  border-color: rgba(34, 197, 94, 0.45);
-  background: rgba(34, 197, 94, 0.12);
-  color: #4ade80;
-}
-
-html:not(.dark-mode) .chat-ollama-banner.is-ok { color: #15803d; }
-
-.chat-ollama-banner.is-err {
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(239, 68, 68, 0.14);
-  color: #fca5a5;
-}
-
-html:not(.dark-mode) .chat-ollama-banner.is-err { color: #b91c1c; }
