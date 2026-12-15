@@ -1,14 +1,19 @@
 /**
- * AI Center v5.3.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
+ * AI Center v5.4.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
   getChatsState,
   updateChatsFilters,
+  resetChatsFilters,
+  updateChatsUiPrefs,
+  toggleChatSelection,
+  clearChatSelection,
   refreshChats,
   searchChatsFts,
   getChatDetail,
   updateChatThread,
+  bulkUpdateChats,
   reorderChats,
   manageChatFolder,
   triggerPrivateChatBackup,
@@ -18,6 +23,8 @@ import {
   mergeChatsHandoff,
   deleteChatCheckpoint,
   summarizeChatOllama,
+  runBatchSummarizeChats,
+  cancelBatchSummarize,
   indexChatEmbeddingsOllama,
 } from "../chats.js";
 import { escapeHtml, debounce } from "../utils.js";
@@ -28,10 +35,20 @@ function safeExternalHref(rawUrl) {
   return /^https?:\/\//i.test(s) ? s : "";
 }
 
+function foldForCompare(raw) {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 function fmtTokens(n) {
   const v = Number(n || 0);
   if (v <= 0) return "0 tok";
   if (v < 1000) return `~${v} tok`;
+  if (v >= 1_000_000) return `~${(v / 1_000_000).toFixed(1)}M tok`;
   return `~${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k tok`;
 }
 
@@ -50,15 +67,33 @@ export function renderChatSnippetHtml(raw) {
 }
 
 function healthLabel(h) {
-  return { green: "Leve", amber: "Médio", red: "Pesado", unknown: "Sem histórico" }[h] || "—";
+  return { green: "Leve", amber: "Médio", red: "Crítico", unknown: "Sem histórico" }[h] || "—";
 }
 
 function computeContextPercent(estTokens, turnsCount) {
   if (!turnsCount || turnsCount <= 0) return 0;
   const tok = Math.max(0, Number(estTokens || 0));
   if (tok <= 0) return 6;
-  // Escala visual calibrada: 120k tokens = 100% da barra (45k = ~38% âmbar, 100k = ~83% vermelho)
-  return Math.max(6, Math.min(100, Math.round((tok / 120000) * 100)));
+  // Escala recalibrada para janelas grandes Gemini: 500k tok = 100% (150k=30% âmbar, 400k=80% vermelho)
+  return Math.max(6, Math.min(100, Math.round((tok / 500000) * 100)));
+}
+
+function filterRedundantTags(rawTags, folderName) {
+  const arr = Array.isArray(rawTags) ? rawTags : [];
+  const fNorm = foldForCompare(folderName);
+  const fParts = fNorm.split(" ").filter((w) => w.length >= 2);
+  const seen = new Set();
+  const clean = [];
+  for (const raw of arr) {
+    const t = String(raw || "").replace(/^#/, "").trim();
+    if (!t) continue;
+    const tNorm = foldForCompare(t);
+    if (!tNorm || seen.has(tNorm)) continue;
+    if (fNorm && (tNorm === fNorm || (fParts.length === 1 && tNorm === fParts[0]))) continue;
+    seen.add(tNorm);
+    clean.push(t);
+  }
+  return clean;
 }
 
 function renderMatchBadge(hit) {
@@ -75,6 +110,11 @@ function renderMatchBadge(hit) {
 }
 
 let inspectorSessionId = 0;
+let openPopoverName = null; // "status" | "filters" | null
+let openCardMenuId = null;
+const expandedTagCardIds = new Set();
+const collapsedFolderIds = new Set();
+let justDraggedUntil = 0;
 
 function isInspectorSessionAlive(sessionId) {
   if (sessionId !== inspectorSessionId) return false;
@@ -84,6 +124,8 @@ function isInspectorSessionAlive(sessionId) {
 
 function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
   inspectorSessionId += 1;
+  openPopoverName = null;
+  openCardMenuId = null;
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
   const titleEl = document.getElementById("editorModalTitle");
@@ -157,19 +199,20 @@ function openNewFolderModal(onToast) {
   body.querySelector("#cfName")?.focus();
 }
 
-function openMergeChatsModal({ onOpenUrl, onToast }) {
+function openMergeChatsModal({ onOpenUrl, onToast, preselectedIds = [] }) {
   const st = getChatsState();
   const candidates = (st.threads || []).filter((t) => t.status !== "archived");
   if (candidates.length < 2) {
     onToast?.("Precisas de pelo menos 2 chats ativos para fundir.", "warn");
     return;
   }
+  const preSet = new Set(Array.isArray(preselectedIds) ? preselectedIds : []);
 
   const listHtml = candidates
     .map(
       (t) => `
         <label class="chat-merge-item">
-          <input type="checkbox" name="mergeChatId" value="${escapeHtml(t.id)}" />
+          <input type="checkbox" name="mergeChatId" value="${escapeHtml(t.id)}" ${preSet.has(t.id) ? "checked" : ""} />
           <div style="min-width:0;flex:1;">
             <div class="chat-merge-title">${escapeHtml(t.title)}</div>
             <div class="chat-merge-meta">v${t.generation} · ${t.turns_count}t${t.checkpoints_count ? ` · ${t.checkpoints_count} cp` : ""}</div>
@@ -284,7 +327,6 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
   const th = detail.thread;
   const lineage = detail.lineage || [];
   const checkpoints = detail.checkpoints || [];
-  // detail.turns vem por ordem mais recente primeiro (desc)
   let turnsDesc = Array.isArray(detail.turns) ? [...detail.turns] : [];
   let hasMoreTurns = Boolean(detail.pagination?.hasMore);
   const allFolders = folders && folders.length ? folders : getChatsState().folders;
@@ -410,11 +452,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
           return `
             <div class="chat-lineage-link-box">
               <span class="field-hint" style="font-weight:600;">Continuação de outro chat?</span>
-              <select id="cdParentSelect" class="chats-select-pill" style="max-width:250px;">
+              <select id="cdParentSelect" class="chats-select-pill" style="max-width:250px;height:30px;">
                 <option value="">Selecionar chat pai (v1)…</option>
                 ${opts}
               </select>
-              <button type="button" class="chats-action-btn" id="cdLinkParentBtn">Ligar Linhagem</button>
+              <button type="button" class="chats-action-btn" id="cdLinkParentBtn" style="height:30px;">Ligar Linhagem</button>
             </div>
           `;
         })() : ""}
@@ -756,29 +798,80 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 }
 
 let debouncedFtsRunner = null;
-let slashShortcutBound = false;
+let globalListenersBound = false;
 let lastRenderedCardSig = "";
+let lastRenderCtx = null;
 
-function bindSlashShortcutOnce() {
-  if (slashShortcutBound) return;
-  slashShortcutBound = true;
+function rerenderChatsLocal() {
+  if (lastRenderCtx) renderChatsView(lastRenderCtx);
+}
+
+function bindGlobalListenersOnce() {
+  if (globalListenersBound) return;
+  globalListenersBound = true;
+
   document.addEventListener("keydown", (e) => {
+    const input = document.getElementById("chatsSearchInput");
+    const chatsActive = Boolean(input && input.offsetParent !== null);
+    if (!chatsActive) return;
+
+    if (e.key === "Escape") {
+      if (openPopoverName || openCardMenuId) {
+        openPopoverName = null;
+        openCardMenuId = null;
+        rerenderChatsLocal();
+        return;
+      }
+      if (getChatsState().selectedIds.size > 0) {
+        clearChatSelection();
+        return;
+      }
+      return;
+    }
+
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (document.activeElement?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) {
       return;
     }
-    const input = document.getElementById("chatsSearchInput");
-    if (input && input.offsetParent !== null) {
-      e.preventDefault();
-      input.focus();
-      input.select();
+    e.preventDefault();
+    input.focus();
+    input.select();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!openPopoverName && !openCardMenuId) return;
+    if (
+      e.target.closest(".chats-popover") ||
+      e.target.closest("#chatsStatusPillBtn") ||
+      e.target.closest("#chatsFiltersBtn") ||
+      e.target.closest(".chat-card-menu") ||
+      e.target.closest("[data-card-menu]")
+    ) {
+      return;
     }
+    openPopoverName = null;
+    openCardMenuId = null;
+    rerenderChatsLocal();
   });
 }
 
+function countActiveSecondaryFilters(f) {
+  let n = 0;
+  if (f.health && f.health !== "all") n += 1;
+  if (f.memory && f.memory !== "all") n += 1;
+  if (f.activity && f.activity !== "all") n += 1;
+  if (f.status && f.status !== "active") n += 1;
+  if (f.tag && f.tag.trim()) n += 1;
+  if (!f.pinnedOnly) n += 1;
+  if (!f.grouped) n += 1;
+  return n;
+}
+
 export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
-  bindSlashShortcutOnce();
+  bindGlobalListenersOnce();
+  lastRenderCtx = { root, titleEl, subtitleEl, handlers };
+
   const st = getChatsState();
   const { onOpenUrl, onToast } = handlers || {};
 
@@ -788,11 +881,14 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const selEnd = keepSearchFocus ? prevActive.selectionEnd : null;
 
   const f = st.filters;
+  const ui = st.ui || { viewMode: "grid", groupByFolder: false };
+  const viewMode = ui.viewMode || "grid";
+  const groupByFolder = Boolean(ui.groupByFolder) && f.folder === "all";
 
   titleEl.textContent = "All The Chats";
   subtitleEl.textContent =
     st.bridgeOnline === true
-      ? `${st.counts.pinnedInGemini} chats afixados · memória local privada (SQLite FTS5${st.ollama?.reachable ? " + Ollama" : ""})`
+      ? `${st.counts.pinnedInGemini} ativos · memória local privada`
       : "Gestão local e privada dos teus chats do Gemini Web";
 
   if (st.bridgeOnline === false) {
@@ -824,6 +920,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
   const foldersMap = new Map(st.folders.map((fld) => [fld.id, fld]));
   const totalInFolders = st.folders.reduce((acc, fld) => acc + Number(fld.count || 0), 0);
+  const activeFiltersCount = countActiveSecondaryFilters(f);
 
   const folderPillsHtml = [
     `<button type="button" class="chats-folder-pill${f.folder === "all" ? " active" : ""}" data-folder="all" style="--folder-color:var(--accent)">
@@ -842,6 +939,219 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     ),
   ].join("");
 
+  // Popover de Telemetria & Manutenção (mantém Atualizar fora do popover!)
+  const statusPopoverHtml =
+    openPopoverName === "status"
+      ? `
+        <div class="chats-popover" id="chatsStatusPopover" role="dialog" aria-label="Estado do sistema local">
+          <div class="chats-pop-title">
+            <span>Sistema Local · v${escapeHtml(st.version || "5.4")}</span>
+            <span>127.0.0.1:8090</span>
+          </div>
+          <div class="chats-pop-stats">
+            <div class="chats-pop-stat">
+              <strong>${st.counts.pinnedInGemini}</strong>
+              <span>Chats ativos</span>
+            </div>
+            <div class="chats-pop-stat${st.counts.critical > 0 ? " is-crit" : ""}">
+              <strong>${st.counts.critical || 0}</strong>
+              <span>Críticos (&ge;400k)</span>
+            </div>
+            <div class="chats-pop-stat${st.counts.missingSummary > 0 ? " is-warn" : ""}">
+              <strong>${st.counts.missingSummary || 0}</strong>
+              <span>Sem Ficha Viva</span>
+            </div>
+            <div class="chats-pop-stat">
+              <strong>${st.embeddingsCount || 0}</strong>
+              <span>Vetores Ollama</span>
+            </div>
+          </div>
+          <div class="chats-pop-meta">
+            ${
+              st.ollama?.reachable
+                ? `<strong>Ollama ativo:</strong> ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}`
+                : "<strong>Ollama offline:</strong> inicia o Ollama para pesquisa semântica e Fichas Vivas."
+            }
+          </div>
+          <div class="chats-pop-actions">
+            ${
+              st.ollama?.reachable
+                ? `<button type="button" class="chats-action-btn is-ollama" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""} style="flex:1;">
+                     <span class="chats-btn-dot"></span>${st.indexingEmbeddings ? "A indexar…" : "Indexar Vetores"}
+                   </button>`
+                : ""
+            }
+            <button type="button" class="chats-action-btn" id="chatsBackupBtn" style="flex:1;">Backup JSON</button>
+          </div>
+        </div>
+      `
+      : "";
+
+  // Popover de Filtros Avançados
+  const filtersPopoverHtml =
+    openPopoverName === "filters"
+      ? `
+        <div class="chats-popover is-right is-filters" id="chatsFiltersPopover" role="dialog" aria-label="Filtros avançados">
+          <div class="chats-pop-title">
+            <span>Filtros</span>
+            ${activeFiltersCount > 0 ? '<button type="button" class="chats-clear-all-btn" id="chatsPopClearBtn">Limpar tudo</button>' : ""}
+          </div>
+
+          <div class="chats-pop-section">
+            <span class="chats-pop-title">Saúde de Contexto</span>
+            <div class="chats-pop-chips">
+              ${[
+                ["all", "Todos"],
+                ["red", "Críticos (>400k)"],
+                ["amber", "Médios (150k–400k)"],
+                ["green", "Leves"],
+                ["unknown", "Sem histórico"],
+              ]
+                .map(
+                  ([val, lbl]) =>
+                    `<button type="button" class="chats-chip-btn${f.health === val ? " active" : ""}" data-health-filter="${val}">${lbl}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="chats-pop-section">
+            <span class="chats-pop-title">Memória &amp; Qualidade</span>
+            <div class="chats-pop-chips">
+              ${[
+                ["all", "Todos"],
+                ["no_summary", `Sem Ficha Viva${st.counts.missingSummary ? ` (${st.counts.missingSummary})` : ""}`],
+                ["partial", `Captura Parcial${st.counts.partialHistory ? ` (${st.counts.partialHistory})` : ""}`],
+                ["has_checkpoints", `Com Checkpoints${st.counts.withCheckpoints ? ` (${st.counts.withCheckpoints})` : ""}`],
+                ["has_lineage", "Renovados (v2+)"],
+                ["starred", `Com Estrela${st.counts.starred ? ` (${st.counts.starred})` : ""}`],
+              ]
+                .map(
+                  ([val, lbl]) =>
+                    `<button type="button" class="chats-chip-btn${f.memory === val ? " active" : ""}" data-mem-filter="${val}">${lbl}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="chats-pop-section">
+            <span class="chats-pop-title">Atividade</span>
+            <div class="chats-pop-chips">
+              ${[
+                ["all", "Todas"],
+                ["active", "<7d"],
+                ["paused", "7–30d"],
+                ["dormant", "+30d"],
+              ]
+                .map(
+                  ([val, lbl]) =>
+                    `<button type="button" class="chats-chip-btn${f.activity === val ? " active" : ""}" data-act-filter="${val}">${lbl}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="chats-pop-section">
+            <span class="chats-pop-title">Estado</span>
+            <select id="chatsStatusSelect" class="chats-select-pill" style="width:100%;">
+              <option value="active" ${f.status === "active" ? "selected" : ""}>Apenas Ativos</option>
+              <option value="all" ${f.status === "all" ? "selected" : ""}>Todos os Estados</option>
+              <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Renovados (v1 antigos)</option>
+              <option value="archived" ${f.status === "archived" ? "selected" : ""}>Arquivados</option>
+            </select>
+          </div>
+
+          <div class="chats-pop-toggles">
+            <label class="chats-pop-check">
+              <input type="checkbox" id="chatsPinnedOnlyChk" ${f.pinnedOnly ? "checked" : ""} />
+              <span>Mostrar apenas chats afixados no Gemini</span>
+            </label>
+            <label class="chats-pop-check">
+              <input type="checkbox" id="chatsGroupedChk" ${f.grouped ? "checked" : ""} />
+              <span>Agrupar linhagens (v1 → v2) num só cartão</span>
+            </label>
+          </div>
+        </div>
+      `
+      : "";
+
+  // Chips de filtros ativos
+  const activeChips = [];
+  if (f.health !== "all") {
+    const mapH = { red: "Críticos (>400k)", amber: "Médios (150k–400k)", green: "Leves", heavy: "Médios/Críticos", unknown: "Sem histórico" };
+    activeChips.push({ key: "health", label: mapH[f.health] || f.health });
+  }
+  if (f.memory !== "all") {
+    const mapM = { no_summary: "Sem Ficha Viva", partial: "Captura Parcial", has_checkpoints: "Com Checkpoints", has_lineage: "Renovados (v2+)", starred: "Com Estrela" };
+    activeChips.push({ key: "memory", label: mapM[f.memory] || f.memory });
+  }
+  if (f.activity !== "all") {
+    const mapA = { active: "Atividade <7d", paused: "Atividade 7–30d", dormant: "Atividade +30d" };
+    activeChips.push({ key: "activity", label: mapA[f.activity] || f.activity });
+  }
+  if (f.status !== "active") {
+    const mapS = { all: "Todos os estados", renewed: "Estado: Renovados", archived: "Estado: Arquivados" };
+    activeChips.push({ key: "status", label: mapS[f.status] || f.status });
+  }
+  if (f.tag) {
+    activeChips.push({ key: "tag", label: `#${f.tag}` });
+  }
+  if (!f.pinnedOnly) activeChips.push({ key: "pinnedOnly", label: "Incluir não afixados" });
+  if (!f.grouped) activeChips.push({ key: "grouped", label: "Sem agrupar linhagens" });
+
+  const activeFiltersStripHtml = activeChips.length
+    ? `
+      <section class="chats-active-filters" aria-label="Filtros ativos">
+        ${activeChips
+          .map(
+            (c) =>
+              `<button type="button" class="chats-active-chip" data-remove-filter="${escapeHtml(c.key)}">${escapeHtml(c.label)} <span aria-hidden="true">×</span></button>`
+          )
+          .join("")}
+        <button type="button" class="chats-clear-all-btn" id="chatsClearAllFiltersBtn">Limpar filtros</button>
+      </section>
+    `
+    : "";
+
+  // Banner Contextual: Progresso em lote OU "Criar as N Fichas Vivas" quando filtro "Sem Ficha Viva" ativo!
+  let contextBannerHtml = "";
+  const bs = st.batchSummarize;
+  const missingEligible = st.threads.filter((t) => !(t.summary || "").trim() && Number(t.turns_count || 0) > 0);
+
+  if (bs && bs.running) {
+    const pct = bs.total > 0 ? Math.min(100, Math.round((bs.done / bs.total) * 100)) : 0;
+    contextBannerHtml = `
+      <section class="chats-context-banner" aria-live="polite">
+        <div class="chats-context-banner-info">
+          <strong>Ollama a criar Fichas Vivas (${bs.done}/${bs.total})${bs.cancelled ? " — a parar…" : ""}</strong>
+          <span>A processar: ${escapeHtml(bs.currentTitle || "…")}</span>
+          <div class="chats-batch-track"><div class="chats-batch-fill" style="width:${pct}%;"></div></div>
+        </div>
+        <button type="button" class="btn btn-danger-ghost btn-xs" style="border-radius:999px;height:32px;padding:0 0.85rem;" id="chatsCancelBatchBtn" ${bs.cancelled ? "disabled" : ""}>Parar</button>
+      </section>
+    `;
+  } else if (f.memory === "no_summary" && missingEligible.length > 0) {
+    const nMiss = missingEligible.length;
+    const btnLabel = nMiss === 1 ? "Criar a Ficha Viva" : `Criar as ${nMiss} Fichas Vivas`;
+    contextBannerHtml = `
+      <section class="chats-context-banner">
+        <div class="chats-context-banner-info">
+          <strong>${nMiss} ${nMiss === 1 ? "chat pronto" : "chats prontos"} para resumir no Ollama</strong>
+          <span>${
+            st.ollama?.reachable
+              ? `Vai gerar Fichas Vivas sequencialmente com ${escapeHtml(st.ollama.chatModel || "Ollama")} e atualizar vetores no fim.`
+              : "Inicia o Ollama local para ativar a criação em lote."
+          }</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" style="border-radius:999px;" id="chatsCreateAllMissingBtn" ${st.ollama?.reachable ? "" : "disabled"}>
+          <svg class="icon" style="width:14px;height:14px;"><use href="#i-sparkles"></use></svg>
+          <span>${btnLabel}</span>
+        </button>
+      </section>
+    `;
+  }
+
+  // Pesquisa Híbrida FTS5 + Semântica
   const ftsActive = Boolean(f.q && f.q.trim().length >= 2);
   let ftsBlockHtml = "";
   if (ftsActive) {
@@ -867,7 +1177,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                     <div class="chats-fts-hit-main">
                       <div class="chats-fts-hit-title">
                         <span>${escapeHtml(hit.title)}</span>
-                        <span class="chat-gen-badge">v${hit.generation}</span>
+                        <span class="chat-gen-badge${hit.generation <= 1 ? " is-v1" : ""}">v${hit.generation}</span>
                         ${renderMatchBadge(hit)}
                         ${fld ? `<span class="chat-tag">${escapeHtml(fld.name)}</span>` : ""}
                       </div>
@@ -887,179 +1197,323 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
-  const canDragReorder = Boolean(!ftsActive && st.threads.length > 1);
-  const nextCardSig = st.threads.map((t) => t.id).join("|");
+  const canDragReorder = Boolean(!ftsActive && !groupByFolder && viewMode !== "list" && st.threads.length > 1);
+  const nextCardSig = `${viewMode}:${groupByFolder ? 1 : 0}:${st.threads.map((t) => t.id).join("|")}`;
   const shouldAnimateCards = !keepSearchFocus && nextCardSig !== lastRenderedCardSig;
   lastRenderedCardSig = nextCardSig;
 
-  const cardsHtml = st.threads.length
-    ? st.threads
-        .map((th, idx) => {
-          const fld = foldersMap.get(th.folder_id);
-          const folderColor = fld?.color || "#38bdf8";
-          const hasTurns = th.turns_count > 0;
-          const completenessTxt = th.is_complete_history ? "Completo" : "Parcial";
-          const ctxPct = computeContextPercent(th.est_tokens, th.turns_count);
-          const isHeavy = th.context_health === "amber" || th.context_health === "red";
-          const staggerMs = Math.min(idx, 10) * 26;
+  const renderCardHtml = (th, idx) => {
+    const fld = foldersMap.get(th.folder_id);
+    const folderColor = fld?.color || "#38bdf8";
+    const folderName = fld?.name || "Utilitários";
+    const hasTurns = th.turns_count > 0;
+    const ctxPct = computeContextPercent(th.est_tokens, th.turns_count);
+    const isCritical = th.context_health === "red";
+    const isSelected = st.selectedIds.has(th.id);
+    const isSummarizing = st.summarizingIds.has(th.id);
+    const isMenuOpen = openCardMenuId === th.id;
+    const staggerMs = Math.min(idx, 10) * 24;
 
-          const folderSelectOpts = st.folders
-            .map(
-              (opt) =>
-                `<option value="${escapeHtml(opt.id)}" ${opt.id === th.folder_id ? "selected" : ""}>${escapeHtml(opt.name)}</option>`
-            )
-            .join("");
+    const folderSelectOpts = st.folders
+      .map(
+        (opt) =>
+          `<option value="${escapeHtml(opt.id)}" ${opt.id === th.folder_id ? "selected" : ""}>${escapeHtml(opt.name)}</option>`
+      )
+      .join("");
 
-          const gens = Array.isArray(th.generations) ? th.generations : [];
-          const lineageStrip =
-            gens.length > 1
-              ? `
-                <div class="chat-card-lineage-strip">
-                  <span>Linhagem</span>
-                  ${gens
-                    .map(
-                      (g) =>
-                        `<button type="button" class="chat-gen-link" data-inspect-id="${escapeHtml(g.id)}" title="${escapeHtml(g.title)}">v${g.generation}${g.status === "renewed" ? " ✓" : ""}</button>`
-                    )
-                    .join(" → ")}
-                </div>
-              `
-              : "";
+    const cleanTags = filterRedundantTags(th.tags, folderName);
+    const isTagsExpanded = expandedTagCardIds.has(th.id);
+    const maxInlineTags = viewMode === "compact" ? 2 : 3;
+    const shownTags = isTagsExpanded ? cleanTags : cleanTags.slice(0, maxInlineTags);
+    const hiddenTagsCount = Math.max(0, cleanTags.length - maxInlineTags);
+    const activeTagNorm = foldForCompare(f.tag);
 
-          const allTags = Array.isArray(th.tags) ? th.tags : [];
-          const shownTags = allTags.slice(0, 3);
-          const extraTagsCount = Math.max(0, allTags.length - shownTags.length);
-          const tagsHtml = shownTags.length
-            ? `<div class="chat-card-tags">
-                ${shownTags.map((tag) => `<span class="chat-tag">#${escapeHtml(tag)}</span>`).join("")}
-                ${extraTagsCount > 0 ? `<span class="chat-tag is-more">+${extraTagsCount}</span>` : ""}
-               </div>`
-            : "";
+    const tagsHtml =
+      shownTags.length && viewMode !== "list"
+        ? `<div class="chat-card-tags${isTagsExpanded ? " is-expanded" : ""}">
+            ${shownTags
+              .map((tag) => {
+                const isAct = activeTagNorm && foldForCompare(tag) === activeTagNorm;
+                return `<button type="button" class="chat-tag is-btn${isAct ? " is-active" : ""}" data-filter-tag="${escapeHtml(tag)}" title="Filtrar por #${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`;
+              })
+              .join("")}
+            ${
+              !isTagsExpanded && hiddenTagsCount > 0
+                ? `<button type="button" class="chat-tag is-btn is-more" data-expand-tags="${escapeHtml(th.id)}" title="Ver todas as ${cleanTags.length} tags">+${hiddenTagsCount}</button>`
+                : ""
+            }
+            ${
+              isTagsExpanded && hiddenTagsCount > 0
+                ? `<button type="button" class="chat-tag is-btn is-more" data-expand-tags="${escapeHtml(th.id)}" title="Recolher tags">−</button>`
+                : ""
+            }
+           </div>`
+        : "";
 
-          const summaryText = th.summary || th.current_state || th.notes || "";
-          const bodySnippetHtml = summaryText
-            ? `<p class="chat-card-summary">${escapeHtml(summaryText)}</p>`
-            : `<p class="chat-card-placeholder">${
-                hasTurns
-                  ? "Sem Ficha Viva — abre Inspecionar para gerar resumo local."
-                  : "Sem histórico indexado — abre no Gemini para sincronizar."
-              }</p>`;
+    const gens = Array.isArray(th.generations) ? th.generations : [];
+    const lineageStrip =
+      gens.length > 1 && viewMode === "grid"
+        ? `
+          <div class="chat-card-lineage-strip">
+            <span>Linhagem</span>
+            ${gens
+              .map(
+                (g) =>
+                  `<button type="button" class="chat-gen-link" data-inspect-id="${escapeHtml(g.id)}" title="${escapeHtml(g.title)}">v${g.generation}${g.status === "renewed" ? " ✓" : ""}</button>`
+              )
+              .join(" → ")}
+          </div>
+        `
+        : "";
 
-          const healthBlockHtml = `
-            <div class="chat-health-block is-${escapeHtml(th.context_health)}" title="${
-              hasTurns
-                ? `Saúde de contexto: ${healthLabel(th.context_health)} (${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} · ${completenessTxt})`
-                : "Abre o chat no Gemini para capturar o histórico"
-            }">
-              <div class="chat-health-row">
-                <span class="chat-health-label">
-                  <span class="chat-health-dot"></span>
-                  <span>${healthLabel(th.context_health)}</span>
-                </span>
-                <span class="chat-health-metrics">${
-                  hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)} · ${completenessTxt}` : "Aguardando sync"
-                }</span>
-              </div>
-              <div class="chat-health-track">
-                <div class="chat-health-fill" style="width:${ctxPct}%;"></div>
-              </div>
+    const summaryText = (th.summary || "").trim() || (th.current_state || "").trim() || (th.notes || "").trim();
+    const bodySnippetHtml = summaryText
+      ? `<p class="chat-card-summary" title="${escapeHtml(th.current_state || summaryText)}">${escapeHtml(summaryText)}</p>`
+      : `<div class="chat-card-missing-wrap">
+           <p class="chat-card-placeholder">${
+             hasTurns ? "Sem Ficha Viva." : "Sem histórico sincronizado."
+           }</p>
+           ${
+             hasTurns && st.ollama?.reachable
+               ? `<button type="button" class="chat-inline-gen-btn" data-inline-summarize="${escapeHtml(th.id)}" ${isSummarizing ? "disabled" : ""}>
+                    ${isSummarizing ? "A gerar Ficha Viva…" : "✨ Gerar Ficha Viva"}
+                  </button>`
+               : ""
+           }
+         </div>`;
+
+    const exceptionFlag = !hasTurns
+      ? '<span class="chat-meter-flag">Sem sync</span>'
+      : !th.is_complete_history
+        ? '<span class="chat-meter-flag">Parcial</span>'
+        : "";
+
+    const meterTitle = hasTurns
+      ? `Contexto ${healthLabel(th.context_health)}: ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} (${th.is_complete_history ? "completo" : "parcial"})`
+      : "Abre no Gemini para sincronizar o histórico";
+
+    // Vista Lista (horizontal compacta)
+    if (viewMode === "list") {
+      return `
+        <div class="chat-list-row${isSelected ? " is-selected" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
+          <div class="chat-list-left">
+            <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" aria-label="Selecionar chat">
+              <svg class="icon"><use href="#i-check"></use></svg>
+            </button>
+            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="Destacar no topo">
+              <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
+            </button>
+          </div>
+
+          <div class="chat-list-title-col">
+            <div class="chat-list-title">
+              <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(th.title)}</span>
+              <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
             </div>
-          `;
+            <div class="chat-card-subline">
+              <span class="chat-folder-inline-dot"></span>
+              <span>${escapeHtml(folderName)}</span>
+              <span class="chat-sub-dot">·</span>
+              <span>${fmtRelativeDays(th.days_since_activity)}</span>
+              ${th.checkpoints_count > 0 ? `<span class="chat-sub-dot">·</span><span>${th.checkpoints_count} cp</span>` : ""}
+            </div>
+          </div>
 
-          return `
-            <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}${canDragReorder ? " is-draggable" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
-              <div class="chat-card-head">
-                <div class="chat-card-title-block">
-                  <div class="chat-card-title">${escapeHtml(th.title)}</div>
-                  <div class="chat-card-subline">
-                    <span class="chat-folder-inline" title="Mudar pasta">
-                      <span class="chat-folder-inline-dot"></span>
-                      <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
-                        ${folderSelectOpts}
-                      </select>
-                    </span>
-                    <span class="chat-sub-dot">·</span>
-                    <span>${fmtRelativeDays(th.days_since_activity)}</span>
-                    ${th.status === "renewed" ? '<span class="chat-status-tag is-renewed">Renovado</span>' : ""}
-                    ${th.status === "archived" ? '<span class="chat-status-tag">Arquivado</span>' : ""}
-                  </div>
-                </div>
-                <div class="chat-card-head-right">
-                  <span class="chat-gen-badge">v${th.generation}</span>
-                  <button type="button" class="chat-card-star${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
-                    <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
-                  </button>
-                </div>
-              </div>
+          <div class="chat-list-summary" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText || "Sem Ficha Viva")}</div>
 
-              ${healthBlockHtml}
+          <div class="chat-list-meter chat-meter-minimal is-${escapeHtml(th.context_health)}" title="${escapeHtml(meterTitle)}">
+            <span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem sync"}</span>
+            <div class="chat-meter-track"><div class="chat-meter-fill" style="width:${ctxPct}%;"></div></div>
+          </div>
 
-              <div class="chat-card-body">
-                ${bodySnippetHtml}
-                ${tagsHtml}
-                ${lineageStrip}
-              </div>
+          <div class="chat-list-actions">
+            ${
+              th.status === "active"
+                ? `<button type="button" class="chat-card-secondary-btn${isCritical ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}">Renovar</button>`
+                : ""
+            }
+            <a class="btn btn-primary btn-xs chat-open-link" style="border-radius:999px;" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
+          </div>
+        </div>
+      `;
+    }
 
-              <div class="chat-card-footer">
-                <button type="button" class="chat-card-secondary-btn" data-inspect-id="${escapeHtml(th.id)}">Inspecionar</button>
-                ${
-                  th.status === "active"
-                    ? `<button type="button" class="chat-card-secondary-btn${isHeavy ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat (Checkpoint -> v${th.generation + 1})">Renovar</button>`
-                    : ""
-                }
-                <a class="btn btn-primary btn-xs chat-card-open-btn chat-open-link" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
-              </div>
-            </article>
-          `;
-        })
-        .join("")
-    : `<div class="empty-state" style="padding:2.5rem;">
-        ${st.loading ? "A carregar chats locais…" : "Nenhum chat encontrado com estes filtros. Abre o Gemini Web com o Radar ativo para sincronizar os chats afixados."}
-       </div>`;
-
-  root.innerHTML = `
-    <div class="chats-view">
-      <section class="chats-topbar">
-        <div class="chats-telemetry">
-          <span class="chats-tel-item" title="Ponte privada em 127.0.0.1:8090">
-            <span class="chats-live-dot is-online"></span>
-            <strong>Ponte Local</strong> · FTS5
-          </span>
-          <span class="chats-tel-sep"></span>
-          <span class="chats-tel-item"><strong>${st.counts.pinnedInGemini}</strong> afixados</span>
+    // Vista Grelha / Compacta
+    const cardMenuHtml = isMenuOpen
+      ? `
+        <div class="chat-card-menu" role="menu">
+          <button type="button" class="chat-card-menu-item" data-menu-action="inspect" data-chat-target="${escapeHtml(th.id)}">Inspecionar detalhes</button>
           ${
-            st.counts.heavy > 0
-              ? `<span class="chats-tel-sep"></span>
-                 <button type="button" class="chats-tel-item is-clickable is-warn" id="chatsHeavyShortcutBtn" title="Filtrar chats médios/pesados para renovar">
-                   <strong>${st.counts.heavy}</strong> pesados
-                 </button>`
+            hasTurns && st.ollama?.reachable
+              ? `<button type="button" class="chat-card-menu-item" data-menu-action="summarize" data-chat-target="${escapeHtml(th.id)}">${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva (Ollama)"}</button>`
               : ""
           }
-          <span class="chats-tel-sep"></span>
+          <button type="button" class="chat-card-menu-item" data-menu-action="copy-url" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Copiar URL</button>
           ${
-            st.ollama?.reachable
-              ? `<span class="chats-tel-item" title="Modelos ativos: ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}">
-                   <span class="chats-live-dot is-ollama"></span>
-                   Ollama · <strong>${st.embeddingsCount || 0}</strong> vetores
-                 </span>`
-              : `<span class="chats-tel-item" title="Inicia o Ollama para ativar pesquisa semântica e Ficha Viva">
-                   <span class="chats-live-dot"></span>Ollama offline
-                 </span>`
+            th.status !== "archived"
+              ? `<button type="button" class="chat-card-menu-item" data-menu-action="archive" data-chat-target="${escapeHtml(th.id)}">Arquivar</button>`
+              : `<button type="button" class="chat-card-menu-item" data-menu-action="unarchive" data-chat-target="${escapeHtml(th.id)}">Reativar</button>`
           }
+          <button type="button" class="chat-card-menu-item is-danger" data-menu-action="delete" data-chat-target="${escapeHtml(th.id)}" data-chat-title="${escapeHtml(th.title)}">Remover do índice</button>
+        </div>
+      `
+      : "";
+
+    return `
+      <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
+        <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" title="${isSelected ? "Desmarcar" : "Selecionar para ações em lote"}" aria-label="Selecionar chat">
+          <svg class="icon"><use href="#i-check"></use></svg>
+        </button>
+
+        <div class="chat-card-head">
+          <div class="chat-card-title-block">
+            <div class="chat-card-title">${escapeHtml(th.title)}</div>
+            <div class="chat-card-subline">
+              <span class="chat-folder-inline" title="Mudar pasta">
+                <span class="chat-folder-inline-dot"></span>
+                <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
+                  ${folderSelectOpts}
+                </select>
+              </span>
+              <span class="chat-sub-dot">·</span>
+              <span>${fmtRelativeDays(th.days_since_activity)}</span>
+              ${th.checkpoints_count > 0 ? `<span class="chat-sub-dot">·</span><span title="Checkpoints guardados">${th.checkpoints_count} cp</span>` : ""}
+              ${th.status === "renewed" ? '<span class="chat-status-tag is-renewed">Renovado</span>' : ""}
+              ${th.status === "archived" ? '<span class="chat-status-tag">Arquivado</span>' : ""}
+            </div>
+          </div>
+
+          <div class="chat-card-head-right">
+            <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
+            <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? " is-pinned" : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
+              <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
+            </button>
+            <button type="button" class="chat-card-icon-btn" data-card-menu="${escapeHtml(th.id)}" title="Mais opções" aria-label="Mais opções">⋮</button>
+            ${cardMenuHtml}
+          </div>
         </div>
 
-        <div class="chats-topbar-actions">
+        <div class="chat-card-body">
+          ${bodySnippetHtml}
+          ${tagsHtml}
+          ${lineageStrip}
+        </div>
+
+        <div class="chat-meter-minimal is-${escapeHtml(th.context_health)}" title="${escapeHtml(meterTitle)}">
+          <div class="chat-meter-row">
+            <span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem histórico"}</span>
+            ${exceptionFlag}
+          </div>
+          <div class="chat-meter-track">
+            <div class="chat-meter-fill" style="width:${ctxPct}%;"></div>
+          </div>
+        </div>
+
+        <div class="chat-card-footer">
           ${
-            st.ollama?.reachable
-              ? `<button type="button" class="chats-action-btn is-ollama" id="chatsIndexEmbedBtn" ${st.indexingEmbeddings ? "disabled" : ""}>
-                   <span class="chats-btn-dot"></span>${st.indexingEmbeddings ? "A indexar…" : "Indexar Vetores"}
-                 </button>`
+            th.status === "active"
+              ? `<button type="button" class="chat-card-secondary-btn${isCritical ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat em Neon Alto (Checkpoint -> v${th.generation + 1})">Renovar</button>`
               : ""
           }
+          <a class="btn btn-primary btn-xs chat-card-open-btn chat-open-link" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
+        </div>
+      </article>
+    `;
+  };
+
+  // Renderização dos cartões (normal ou agrupado por pasta)
+  let contentBodyHtml = "";
+  if (!st.threads.length) {
+    contentBodyHtml = `<div class="empty-state" style="padding:2.5rem;">
+      ${st.loading ? "A carregar chats locais…" : "Nenhum chat encontrado com estes filtros."}
+    </div>`;
+  } else if (groupByFolder) {
+    const byFolder = new Map();
+    for (const th of st.threads) {
+      const fid = th.folder_id || "utilitarios";
+      if (!byFolder.has(fid)) byFolder.set(fid, []);
+      byFolder.get(fid).push(th);
+    }
+    const orderedFolderIds = [
+      ...st.folders.map((fld) => fld.id).filter((id) => byFolder.has(id)),
+      ...Array.from(byFolder.keys()).filter((id) => !foldersMap.has(id)),
+    ];
+    contentBodyHtml = orderedFolderIds
+      .map((fid) => {
+        const fld = foldersMap.get(fid);
+        const items = byFolder.get(fid) || [];
+        const collapsed = collapsedFolderIds.has(fid);
+        const containerClass = viewMode === "list" ? "chats-list" : `chats-grid${viewMode === "compact" ? " is-compact" : ""}`;
+        return `
+          <section class="chats-folder-group${collapsed ? " is-collapsed" : ""}">
+            <button type="button" class="chats-folder-group-head" data-toggle-folder-group="${escapeHtml(fid)}">
+              <svg class="icon"><use href="#i-chevron-down"></use></svg>
+              <span class="chats-folder-dot" style="--folder-color:${escapeHtml(fld?.color || "#38bdf8")}"></span>
+              <span>${escapeHtml(fld?.name || fid)}</span>
+              <span class="chats-folder-count">${items.length}</span>
+              <span class="chats-folder-group-line"></span>
+            </button>
+            ${collapsed ? "" : `<div class="${containerClass}">${items.map((th, i) => renderCardHtml(th, i)).join("")}</div>`}
+          </section>
+        `;
+      })
+      .join("");
+  } else {
+    const containerClass = viewMode === "list" ? "chats-list" : `chats-grid${viewMode === "compact" ? " is-compact" : ""}`;
+    contentBodyHtml = `<section class="${containerClass}" aria-label="Lista de chats">${st.threads
+      .map((th, idx) => renderCardHtml(th, idx))
+      .join("")}</section>`;
+  }
+
+  // Barra Flutuante de Seleção Múltipla
+  const selCount = st.selectedIds.size;
+  const bulkBarHtml =
+    selCount > 0
+      ? `
+        <section class="chats-bulk-bar" aria-live="polite">
+          <span class="chats-bulk-count">${selCount} ${selCount === 1 ? "selecionado" : "selecionados"}</span>
+          <span class="chats-bulk-sep"></span>
+          <div class="chats-bulk-actions">
+            <button type="button" class="btn btn-primary btn-xs" style="border-radius:999px;height:30px;padding:0 0.78rem;" id="chatsBulkMergeBtn" ${selCount >= 2 && selCount <= 5 ? "" : "disabled"} title="Seleciona 2 a 5 chats para fundir">Fundir (${selCount})</button>
+            <select id="chatsBulkMoveSelect" class="chats-select-pill" style="height:30px;" aria-label="Mover selecionados para pasta">
+              <option value="">Mover pasta ▾</option>
+              ${st.folders.map((fld) => `<option value="${escapeHtml(fld.id)}">${escapeHtml(fld.name)}</option>`).join("")}
+            </select>
+            ${
+              st.ollama?.reachable
+                ? `<button type="button" class="chats-action-btn is-ollama" style="height:30px;" id="chatsBulkSummarizeBtn" ${bs?.running ? "disabled" : ""}><span class="chats-btn-dot"></span>Fichas Vivas</button>`
+                : ""
+            }
+            <button type="button" class="chats-action-btn" style="height:30px;" id="chatsBulkArchiveBtn">Arquivar</button>
+            <button type="button" class="chats-clear-all-btn" id="chatsBulkClearBtn">Limpar</button>
+          </div>
+        </section>
+      `
+      : "";
+
+  const statusPillLabel = st.ollama?.reachable
+    ? "<strong>Local</strong> · Ollama OK"
+    : "<strong>Local</strong> · Ollama offline";
+
+  root.innerHTML = `
+    <div class="chats-view${selCount > 0 ? " has-selection" : ""}">
+      <section class="chats-command-strip">
+        <div class="chats-popover-anchor">
+          <button type="button" class="chats-status-pill" id="chatsStatusPillBtn" aria-expanded="${openPopoverName === "status" ? "true" : "false"}">
+            <span class="chats-live-dot ${st.ollama?.reachable ? "is-online" : "is-ollama"}"></span>
+            <span>${statusPillLabel}</span>
+            <span class="chats-pill-caret" aria-hidden="true">▾</span>
+          </button>
+          ${statusPopoverHtml}
+        </div>
+
+        <div class="chats-command-actions">
           <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
           <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
-          <button type="button" class="chats-action-btn" id="chatsBackupBtn">Backup</button>
-          <button type="button" class="chats-action-btn" id="chatsRefreshBtn" title="Atualizar lista">Atualizar</button>
+          <button type="button" class="chats-action-btn" id="chatsRefreshBtn" title="Atualizar lista de chats">
+            <svg class="icon"><use href="#i-refresh"></use></svg>
+            <span>Atualizar</span>
+          </button>
         </div>
       </section>
 
@@ -1083,25 +1537,43 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       <section class="chats-filter-shelf">
         <div class="chats-folders-bar" aria-label="Pastas de chats">${folderPillsHtml}</div>
 
-        <div class="chats-filter-group">
-          <button type="button" class="chats-chip-btn${f.pinnedOnly ? " active" : ""}" id="chatsPinnedOnlyBtn" title="Mostrar apenas chats afixados no Gemini">Só afixados</button>
-          <button type="button" class="chats-chip-btn${f.activity === "active" ? " active" : ""}" data-act-filter="active">&lt;7d</button>
-          <button type="button" class="chats-chip-btn${f.activity === "paused" ? " active" : ""}" data-act-filter="paused">7–30d</button>
-          <button type="button" class="chats-chip-btn${f.activity === "dormant" ? " active" : ""}" data-act-filter="dormant">+30d</button>
-          <button type="button" class="chats-chip-btn${f.health === "heavy" ? " active" : ""}" id="chatsHeavyBtn">Pesados</button>
-          <button type="button" class="chats-chip-btn${f.grouped ? " active" : ""}" id="chatsGroupedBtn" title="Agrupar gerações v1 → v2 num só cartão">Linhagens</button>
-          <select id="chatsStatusSelect" class="chats-select-pill" aria-label="Filtrar estado">
-            <option value="active" ${f.status === "active" ? "selected" : ""}>Ativos</option>
-            <option value="all" ${f.status === "all" ? "selected" : ""}>Todos</option>
-            <option value="renewed" ${f.status === "renewed" ? "selected" : ""}>Renovados</option>
-            <option value="archived" ${f.status === "archived" ? "selected" : ""}>Arquivados</option>
+        <div class="chats-controls-right">
+          <select id="chatsSortSelect" class="chats-select-pill" aria-label="Ordenar chats">
+            <option value="manual" ${f.sort === "manual" ? "selected" : ""}>Ordem: Manual</option>
+            <option value="tokens_desc" ${f.sort === "tokens_desc" ? "selected" : ""}>Mais Pesados</option>
+            <option value="turns_desc" ${f.sort === "turns_desc" ? "selected" : ""}>Mais Turnos</option>
+            <option value="recent" ${f.sort === "recent" ? "selected" : ""}>Mais Recentes</option>
+            <option value="az" ${f.sort === "az" ? "selected" : ""}>Nome (A–Z)</option>
           </select>
+
+          <div class="chats-popover-anchor">
+            <button type="button" class="chats-action-btn${activeFiltersCount > 0 || openPopoverName === "filters" ? " is-active" : ""}" id="chatsFiltersBtn" aria-expanded="${openPopoverName === "filters" ? "true" : "false"}">
+              <svg class="icon"><use href="#i-sliders"></use></svg>
+              <span>Filtros</span>
+              ${activeFiltersCount > 0 ? `<span class="chats-badge-mini">${activeFiltersCount}</span>` : ""}
+            </button>
+            ${filtersPopoverHtml}
+          </div>
+
+          ${
+            f.folder === "all"
+              ? `<button type="button" class="chats-action-btn${groupByFolder ? " is-active" : ""}" id="chatsGroupFolderBtn" title="Agrupar cartões por pasta">Por pasta</button>`
+              : ""
+          }
+
+          <div class="chats-view-seg" role="group" aria-label="Modo de visualização">
+            <button type="button" class="chats-view-seg-btn${viewMode === "grid" ? " active" : ""}" data-view-mode="grid" title="Vista Grelha"><svg class="icon"><use href="#i-grid"></use></svg></button>
+            <button type="button" class="chats-view-seg-btn${viewMode === "compact" ? " active" : ""}" data-view-mode="compact" title="Vista Compacta"><svg class="icon"><use href="#i-layout"></use></svg></button>
+            <button type="button" class="chats-view-seg-btn${viewMode === "list" ? " active" : ""}" data-view-mode="list" title="Vista Lista"><svg class="icon"><use href="#i-menu"></use></svg></button>
+          </div>
         </div>
       </section>
 
+      ${activeFiltersStripHtml}
+      ${contextBannerHtml}
       ${ftsBlockHtml}
-
-      <section class="chats-grid" aria-label="Lista de chats">${cardsHtml}</section>
+      ${contentBodyHtml}
+      ${bulkBarHtml}
     </div>
   `;
 
@@ -1119,12 +1591,28 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
+  // ---- Wire Top Strip & Popovers ----
+  root.querySelector("#chatsStatusPillBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openCardMenuId = null;
+    openPopoverName = openPopoverName === "status" ? null : "status";
+    rerenderChatsLocal();
+  });
+
+  root.querySelector("#chatsFiltersBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openCardMenuId = null;
+    openPopoverName = openPopoverName === "filters" ? null : "filters";
+    rerenderChatsLocal();
+  });
+
   root.querySelector("#chatsRefreshBtn")?.addEventListener("click", async () => {
     const ok = await refreshChats({ includeOllama: true });
     if (ok) onToast?.("Lista de chats atualizada.");
   });
 
   root.querySelector("#chatsBackupBtn")?.addEventListener("click", async () => {
+    openPopoverName = null;
     try {
       const res = await triggerPrivateChatBackup();
       onToast?.(`Backup privado guardado (${res.threads} chats, ${res.turns} turnos).`);
@@ -1134,6 +1622,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   });
 
   root.querySelector("#chatsIndexEmbedBtn")?.addEventListener("click", async () => {
+    openPopoverName = null;
     try {
       const res = await indexChatEmbeddingsOllama({ force: false });
       onToast?.(`Vetores atualizados (${res.model}): +${res.indexed} indexados, ${res.skipped} já em cache.`);
@@ -1150,43 +1639,112 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     openNewFolderModal(onToast);
   });
 
-  root.querySelector("#chatsPinnedOnlyBtn")?.addEventListener("click", () => {
-    updateChatsFilters({ pinnedOnly: !f.pinnedOnly }, { silent: true });
+  // ---- Wire Folders, Sort, View Mode & Filters Popover ----
+  root.querySelectorAll(".chats-folder-pill[data-folder]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openPopoverName = null;
+      openCardMenuId = null;
+      updateChatsFilters({ folder: btn.dataset.folder }, { silent: true });
+      refreshChats({ includeOllama: false });
+    });
+  });
+
+  root.querySelector("#chatsSortSelect")?.addEventListener("change", (e) => {
+    updateChatsFilters({ sort: e.target.value }, { silent: true });
     refreshChats({ includeOllama: false });
   });
 
-  root.querySelectorAll(".chats-folder-pill[data-folder]").forEach((btn) => {
+  root.querySelector("#chatsGroupFolderBtn")?.addEventListener("click", () => {
+    updateChatsUiPrefs({ groupByFolder: !ui.groupByFolder });
+  });
+
+  root.querySelectorAll("[data-view-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      updateChatsFilters({ folder: btn.dataset.folder }, { silent: true });
+      updateChatsUiPrefs({ viewMode: btn.dataset.viewMode });
+    });
+  });
+
+  root.querySelectorAll("[data-toggle-folder-group]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const fid = btn.dataset.toggleFolderGroup;
+      if (collapsedFolderIds.has(fid)) collapsedFolderIds.delete(fid);
+      else collapsedFolderIds.add(fid);
+      rerenderChatsLocal();
+    });
+  });
+
+  root.querySelectorAll("[data-health-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      updateChatsFilters({ health: btn.dataset.healthFilter }, { silent: true });
+      refreshChats({ includeOllama: false });
+    });
+  });
+
+  root.querySelectorAll("[data-mem-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      updateChatsFilters({ memory: btn.dataset.memFilter }, { silent: true });
       refreshChats({ includeOllama: false });
     });
   });
 
   root.querySelectorAll("[data-act-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const target = btn.dataset.actFilter;
-      updateChatsFilters({ activity: f.activity === target ? "all" : target }, { silent: true });
+      updateChatsFilters({ activity: btn.dataset.actFilter }, { silent: true });
       refreshChats({ includeOllama: false });
     });
   });
-
-  const toggleHeavyFilter = () => {
-    updateChatsFilters({ health: f.health === "heavy" ? "all" : "heavy" }, { silent: true });
-    refreshChats({ includeOllama: false });
-  };
-  root.querySelector("#chatsHeavyBtn")?.addEventListener("click", toggleHeavyFilter);
-  root.querySelector("#chatsHeavyShortcutBtn")?.addEventListener("click", toggleHeavyFilter);
 
   root.querySelector("#chatsStatusSelect")?.addEventListener("change", (e) => {
     updateChatsFilters({ status: e.target.value }, { silent: true });
     refreshChats({ includeOllama: false });
   });
 
-  root.querySelector("#chatsGroupedBtn")?.addEventListener("click", () => {
-    updateChatsFilters({ grouped: !f.grouped }, { silent: true });
+  root.querySelector("#chatsPinnedOnlyChk")?.addEventListener("change", (e) => {
+    updateChatsFilters({ pinnedOnly: e.target.checked }, { silent: true });
     refreshChats({ includeOllama: false });
   });
 
+  root.querySelector("#chatsGroupedChk")?.addEventListener("change", (e) => {
+    updateChatsFilters({ grouped: e.target.checked }, { silent: true });
+    refreshChats({ includeOllama: false });
+  });
+
+  const handleClearAll = () => {
+    openPopoverName = null;
+    resetChatsFilters({ keepFolder: true });
+    refreshChats({ includeOllama: false });
+  };
+  root.querySelector("#chatsClearAllFiltersBtn")?.addEventListener("click", handleClearAll);
+  root.querySelector("#chatsPopClearBtn")?.addEventListener("click", handleClearAll);
+
+  root.querySelectorAll("[data-remove-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.removeFilter;
+      const defaults = {
+        health: "all",
+        memory: "all",
+        activity: "all",
+        status: "active",
+        tag: "",
+        pinnedOnly: true,
+        grouped: true,
+      };
+      if (k in defaults) {
+        updateChatsFilters({ [k]: defaults[k] }, { silent: true });
+        refreshChats({ includeOllama: false });
+      }
+    });
+  });
+
+  // ---- Wire Contextual Banner ("Criar as N Fichas Vivas" & Stop) ----
+  root.querySelector("#chatsCreateAllMissingBtn")?.addEventListener("click", () => {
+    runBatchSummarizeChats(missingEligible, { onToast });
+  });
+  root.querySelector("#chatsCancelBatchBtn")?.addEventListener("click", () => {
+    cancelBatchSummarize();
+  });
+
+  // ---- Wire Search Input ----
   if (!debouncedFtsRunner) {
     debouncedFtsRunner = debounce((val) => {
       refreshChats({ includeOllama: false });
@@ -1207,8 +1765,27 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     refreshChats({ includeOllama: false });
   });
 
+  // ---- Wire Cards & List Rows Interactions ----
+  const INTERACTIVE_CLICK_SEL = "a, button, select, option, input, textarea, .chat-card-menu";
+
+  root.querySelectorAll(".chat-card[data-chat-id], .chat-list-row[data-chat-id]").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (Date.now() < justDraggedUntil) return;
+      if (e.target.closest(INTERACTIVE_CLICK_SEL)) return;
+      openChatInspector(card.dataset.chatId, { folders: st.folders, onOpenUrl, onToast });
+    });
+  });
+
+  root.querySelectorAll("[data-toggle-select]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleChatSelection(btn.dataset.toggleSelect);
+    });
+  });
+
   root.querySelectorAll("[data-pin-hub]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
       const next = btn.dataset.pinVal !== "1";
       try {
         await updateChatThread({ chat_id: btn.dataset.pinHub, pinned_in_hub: next });
@@ -1218,8 +1795,99 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     });
   });
 
+  root.querySelectorAll("[data-card-menu]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPopoverName = null;
+      const target = btn.dataset.cardMenu;
+      openCardMenuId = openCardMenuId === target ? null : target;
+      rerenderChatsLocal();
+    });
+  });
+
+  root.querySelectorAll("[data-menu-action]").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const action = btn.dataset.menuAction;
+      const cid = btn.dataset.chatTarget;
+      openCardMenuId = null;
+      if (action === "inspect") {
+        openChatInspector(cid, { folders: st.folders, onOpenUrl, onToast });
+      } else if (action === "summarize") {
+        rerenderChatsLocal();
+        try {
+          const res = await summarizeChatOllama({ chatId: cid, alsoCheckpoint: false, queueBoot: false });
+          onToast?.(`Ficha Viva gerada em ${res.elapsedSec ?? "?"}s.`);
+        } catch (err) {
+          onToast?.(err.message || "Falha ao gerar Ficha Viva.", "error");
+        }
+      } else if (action === "copy-url") {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.chatUrl || "");
+          onToast?.("URL copiado.");
+        } catch {
+          onToast?.("Falha ao copiar URL.", "error");
+        }
+        rerenderChatsLocal();
+      } else if (action === "archive" || action === "unarchive") {
+        try {
+          await updateChatThread({ chat_id: cid, status: action === "archive" ? "archived" : "active" });
+          onToast?.(action === "archive" ? "Chat arquivado." : "Chat reativado.");
+        } catch (err) {
+          onToast?.(err.message || "Falha ao atualizar estado.", "error");
+        }
+      } else if (action === "delete") {
+        if (!confirm(`Remover "${btn.dataset.chatTitle || cid}" do índice local? (Não apaga no Gemini Web.)`)) {
+          rerenderChatsLocal();
+          return;
+        }
+        try {
+          await updateChatThread({ chat_id: cid, delete: true });
+          onToast?.("Chat removido do índice local.");
+        } catch (err) {
+          onToast?.(err.message || "Falha ao remover.", "error");
+        }
+      }
+    });
+  });
+
+  root.querySelectorAll("[data-inline-summarize]").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const cid = btn.dataset.inlineSummarize;
+      try {
+        const res = await summarizeChatOllama({ chatId: cid, alsoCheckpoint: false, queueBoot: false });
+        onToast?.(`Ficha Viva gerada em ${res.elapsedSec ?? "?"}s (${res.model}).`);
+      } catch (err) {
+        onToast?.(err.message || "Falha ao gerar Ficha Viva.", "error");
+      }
+    });
+  });
+
+  root.querySelectorAll("[data-expand-tags]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const cid = btn.dataset.expandTags;
+      if (expandedTagCardIds.has(cid)) expandedTagCardIds.delete(cid);
+      else expandedTagCardIds.add(cid);
+      rerenderChatsLocal();
+    });
+  });
+
+  root.querySelectorAll("[data-filter-tag]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tag = btn.dataset.filterTag;
+      const next = foldForCompare(f.tag) === foldForCompare(tag) ? "" : tag;
+      updateChatsFilters({ tag: next }, { silent: true });
+      refreshChats({ includeOllama: false });
+    });
+  });
+
   root.querySelectorAll("[data-move-folder]").forEach((sel) => {
-    sel.addEventListener("change", async () => {
+    sel.addEventListener("click", (e) => e.stopPropagation());
+    sel.addEventListener("change", async (e) => {
+      e.stopPropagation();
       try {
         await updateChatThread({ chat_id: sel.dataset.moveFolder, folder_id: sel.value });
         onToast?.("Pasta atualizada.");
@@ -1230,13 +1898,15 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   });
 
   root.querySelectorAll("[data-renew-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
       triggerRenewFlow(btn.dataset.renewId, btn.dataset.renewTitle, { onOpenUrl, onToast });
     });
   });
 
   root.querySelectorAll("[data-inspect-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
       openChatInspector(btn.dataset.inspectId, { folders: st.folders, onOpenUrl, onToast });
     });
   });
@@ -1249,6 +1919,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
   root.querySelectorAll("[data-open-url]").forEach((link) => {
     link.addEventListener("click", (e) => {
+      e.stopPropagation();
       if (!safeExternalHref(link.dataset.openUrl)) {
         e.preventDefault();
         return;
@@ -1271,13 +1942,60 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     });
   });
 
+  // ---- Wire Floating Bulk Action Bar ----
+  root.querySelector("#chatsBulkClearBtn")?.addEventListener("click", () => clearChatSelection());
+
+  root.querySelector("#chatsBulkMergeBtn")?.addEventListener("click", () => {
+    const ids = Array.from(st.selectedIds);
+    if (ids.length < 2 || ids.length > 5) {
+      onToast?.("Seleciona entre 2 e 5 chats para fundir.", "warn");
+      return;
+    }
+    openMergeChatsModal({ onOpenUrl, onToast, preselectedIds: ids });
+  });
+
+  root.querySelector("#chatsBulkMoveSelect")?.addEventListener("change", async (e) => {
+    const fid = e.target.value;
+    if (!fid) return;
+    const ids = Array.from(st.selectedIds);
+    try {
+      await bulkUpdateChats({ chat_ids: ids, folder_id: fid });
+      const fldName = foldersMap.get(fid)?.name || fid;
+      onToast?.(`${ids.length} chat(s) movidos para "${fldName}".`);
+    } catch (err) {
+      onToast?.(err.message || "Falha ao mover em lote.", "error");
+    }
+  });
+
+  root.querySelector("#chatsBulkSummarizeBtn")?.addEventListener("click", () => {
+    const chosen = st.threads.filter((t) => st.selectedIds.has(t.id));
+    clearChatSelection({ silent: true });
+    runBatchSummarizeChats(chosen, { onToast });
+  });
+
+  root.querySelector("#chatsBulkArchiveBtn")?.addEventListener("click", async () => {
+    const ids = Array.from(st.selectedIds);
+    if (!confirm(`Arquivar ${ids.length} chat(s) selecionados no índice local?`)) return;
+    try {
+      await bulkUpdateChats({ chat_ids: ids, status: "archived" });
+      onToast?.(`${ids.length} chat(s) arquivados.`);
+    } catch (err) {
+      onToast?.(err.message || "Falha ao arquivar em lote.", "error");
+    }
+  });
+
+  // ---- Wire Drag-and-Drop Reorder ----
   if (canDragReorder) {
     const gridEl = root.querySelector(".chats-grid");
     if (gridEl) {
       wireChatsGridDragReorder(gridEl, {
         onCommit: async (orderedIds) => {
+          const wasNotManual = f.sort !== "manual";
           try {
             await reorderChats(orderedIds);
+            if (wasNotManual) {
+              onToast?.('Ordem personalizada guardada (modo alterado para "Manual").');
+            }
           } catch (err) {
             onToast?.(err.message || "Falha ao guardar ordem dos chats.", "error");
             refreshChats({ includeOllama: false });
@@ -1296,7 +2014,8 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     activeChatDragCleanup = null;
   }
 
-  const INTERACTIVE_SEL = "a, button, select, option, input, textarea, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id]";
+  const INTERACTIVE_SEL =
+    "a, button, select, option, input, textarea, .chat-card-menu, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id], [data-toggle-select], [data-card-menu], [data-filter-tag], [data-expand-tags]";
   const DRAG_THRESHOLD = 6;
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
@@ -1346,7 +2065,6 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
 
     for (const card of cards) {
       const r = card.getBoundingClientRect();
-      // Hit direto dentro do cartão alvo
       if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
         return { target: card, after: clientX > r.left + r.width * 0.5 };
       }
@@ -1380,6 +2098,7 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     }
 
     if (!started) return;
+    justDraggedUntil = Date.now() + 260;
 
     if (!commitOrder) {
       if (initialNextSibling && initialNextSibling.parentNode === gridEl) {
@@ -1398,9 +2117,9 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
       finalIds.length === initialIds.length &&
       finalIds.some((id, idx) => id !== initialIds[idx]);
     if (changed) {
-      lastRenderedCardSig = Array.from(gridEl.querySelectorAll(".chat-card"))
-        .map((el) => el.dataset.chatId)
-        .join("|");
+      const stNow = getChatsState();
+      const uiNow = stNow.ui || { viewMode: "grid", groupByFolder: false };
+      lastRenderedCardSig = `${uiNow.viewMode || "grid"}:0:${finalIds.join("|")}`;
       onCommit?.(finalIds);
     }
   };
@@ -1524,4 +2243,3 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     gridEl.removeEventListener("pointerdown", onPointerDown);
   };
 }
-

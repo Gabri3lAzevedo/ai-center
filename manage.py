@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v5.3)
+AI Center — Utilitário CLI Local (manage.py v5.4)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -447,7 +447,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "5.3.1",
+        "serverVersion": "5.4.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -934,6 +934,9 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return
                 if raw_path == "/api/chats/reorder":
                     self._send_json(200, chat_os.reorder_chats(body))
+                    return
+                if raw_path == "/api/chats/bulk":
+                    self._send_json(200, chat_os.bulk_update_chats(body))
                     return
                 if raw_path == "/api/chats/folder":
                     self._send_json(200, chat_os.manage_folder(body))

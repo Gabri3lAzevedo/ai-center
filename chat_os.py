@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v5.3 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v5.4 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "5.3.1"
+CHAT_OS_VERSION = "5.4.0"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -517,9 +517,9 @@ def _compute_thread_metrics(row: sqlite3.Row, now_dt: datetime) -> dict[str, Any
         history_completeness = "metadata_only"
     else:
         history_completeness = "complete" if is_complete else "partial"
-        if est_tokens >= 100_000:
+        if est_tokens >= 400_000:
             context_health = "red"
-        elif est_tokens >= 45_000:
+        elif est_tokens >= 150_000:
             context_health = "amber"
         else:
             context_health = "green"
@@ -1190,7 +1190,10 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
     status_filter = (params.get("status") or "").strip()
     activity_filter = (params.get("activity") or "").strip()
     health_filter = (params.get("health") or "").strip()
-    q_filter = (params.get("q") or "").strip().lower()
+    memory_filter = (params.get("memory") or "").strip()
+    tag_filter = _fold_text((params.get("tag") or "").strip().lstrip("#"))
+    sort_mode = (params.get("sort") or "manual").strip().lower()
+    q_filter = _fold_text((params.get("q") or "").strip())
     grouped = (params.get("grouped") or "1").strip().lower() not in ("0", "false", "no")
     pinned_only = (params.get("pinned_only") or "1").strip().lower() not in ("0", "false", "no")
 
@@ -1219,18 +1222,26 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
         else raw_threads
     )
 
+    active_threads = [t for t in all_threads if t["status"] == "active"]
     counts = {
         "total": len(all_threads),
-        "active": sum(1 for t in all_threads if t["status"] == "active" and t["activity_bucket"] == "active"),
-        "paused": sum(1 for t in all_threads if t["status"] == "active" and t["activity_bucket"] == "paused"),
-        "dormant": sum(1 for t in all_threads if t["status"] == "active" and t["activity_bucket"] == "dormant"),
+        "active": sum(1 for t in active_threads if t["activity_bucket"] == "active"),
+        "paused": sum(1 for t in active_threads if t["activity_bucket"] == "paused"),
+        "dormant": sum(1 for t in active_threads if t["activity_bucket"] == "dormant"),
         "renewed": sum(1 for t in all_threads if t["status"] == "renewed"),
         "archived": sum(1 for t in all_threads if t["status"] == "archived"),
-        "heavy": sum(1 for t in all_threads if t["context_health"] in ("amber", "red") and t["status"] == "active"),
-        "pinnedInGemini": sum(1 for t in all_threads if t["status"] == "active" and (t["pinned_in_gemini"] or t["pinned_in_hub"] or t["parent_chat_id"])),
+        "critical": sum(1 for t in active_threads if t["context_health"] == "red"),
+        "heavy": sum(1 for t in active_threads if t["context_health"] in ("amber", "red")),
+        "missingSummary": sum(1 for t in active_threads if t["turns_count"] > 0 and not (t["summary"] or "").strip()),
+        "partialHistory": sum(1 for t in active_threads if t["turns_count"] > 0 and not t["is_complete_history"]),
+        "withCheckpoints": sum(1 for t in active_threads if t["checkpoints_count"] > 0),
+        "starred": sum(1 for t in active_threads if t["pinned_in_hub"]),
+        "pinnedInGemini": sum(
+            1 for t in active_threads if (t["pinned_in_gemini"] or t["pinned_in_hub"] or t["parent_chat_id"])
+        ),
     }
 
-    def matches(t: dict[str, Any]) -> bool:
+    def matches(t: dict[str, Any], lineage_size: int = 1) -> bool:
         if folder_filter and folder_filter != "all" and t["folder_id"] != folder_filter:
             return False
         if status_filter and status_filter != "all" and t["status"] != status_filter:
@@ -1243,25 +1254,68 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
                     return False
             elif t["context_health"] != health_filter:
                 return False
+        if memory_filter and memory_filter != "all":
+            if memory_filter == "no_summary":
+                if (t["summary"] or "").strip():
+                    return False
+            elif memory_filter == "partial":
+                if t["turns_count"] == 0 or t["is_complete_history"]:
+                    return False
+            elif memory_filter == "has_checkpoints":
+                if int(t.get("checkpoints_count") or 0) <= 0:
+                    return False
+            elif memory_filter == "has_lineage":
+                if lineage_size <= 1 and int(t.get("generation") or 1) <= 1:
+                    return False
+            elif memory_filter == "starred":
+                if not t.get("pinned_in_hub"):
+                    return False
+        if tag_filter:
+            folded_tags = [_fold_text(str(x).lstrip("#")) for x in (t.get("tags") or [])]
+            if not any(tag_filter == ft or tag_filter in ft for ft in folded_tags):
+                return False
         if q_filter:
-            hay = " ".join(
-                [
-                    t["title"],
-                    t["summary"],
-                    t["current_state"],
-                    t["notes"],
-                    " ".join(str(x) for x in t["tags"]),
-                ]
-            ).lower()
+            hay = _fold_text(
+                " ".join(
+                    [
+                        t["title"],
+                        t["summary"],
+                        t["current_state"],
+                        t["notes"],
+                        " ".join(str(x) for x in t["tags"]),
+                    ]
+                )
+            )
             if q_filter not in hay:
                 return False
         return True
 
+    def sort_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if sort_mode == "tokens_desc":
+            return sorted(items, key=lambda x: (int(x.get("est_tokens") or 0), int(x.get("turns_count") or 0)), reverse=True)
+        if sort_mode == "turns_desc":
+            return sorted(items, key=lambda x: (int(x.get("turns_count") or 0), int(x.get("est_tokens") or 0)), reverse=True)
+        if sort_mode == "recent":
+            return sorted(
+                items,
+                key=lambda x: (parse_iso_utc(x.get("last_activity_at")).timestamp() if parse_iso_utc(x.get("last_activity_at")) else 0.0),
+                reverse=True,
+            )
+        if sort_mode == "az":
+            return sorted(items, key=lambda x: _fold_text(re.sub(r"^[^\wÀ-ÿ]+", "", x.get("title") or "")))
+
+        def _manual_key(item: dict[str, Any]) -> tuple[int, int, int, float]:
+            so = int(item.get("sort_order") or 0)
+            dt = parse_iso_utc(item.get("last_activity_at"))
+            ts = dt.timestamp() if dt else 0.0
+            return (0 if so > 0 else 1, so if so > 0 else 0, 0 if item.get("pinned_in_hub") else 1, -ts)
+
+        return sorted(items, key=_manual_key)
+
     if not grouped:
-        filtered = [t for t in all_threads if matches(t)]
+        filtered = sort_items([t for t in all_threads if matches(t, lineage_size=1)])
         return {"ok": True, "grouped": False, "threads": filtered, "folders": folders, "counts": counts}
 
-    # Group by lineage_root_id: pick highest generation (prefer active over renewed) as head
     groups: dict[str, list[dict[str, Any]]] = {}
     for t in all_threads:
         root = t["lineage_root_id"] or t["id"]
@@ -1272,10 +1326,10 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
         members_sorted = sorted(members, key=lambda x: (x["generation"], x["last_activity_at"]))
         active_members = [m for m in members_sorted if m["status"] == "active"]
         head = active_members[-1] if active_members else members_sorted[-1]
-        if not matches(head):
-            # If searching or filtering status='renewed', allow match on any member
+        lin_size = len(members_sorted)
+        if not matches(head, lineage_size=lin_size):
             if status_filter == "renewed" or q_filter:
-                if not any(matches(m) for m in members_sorted):
+                if not any(matches(m, lineage_size=lin_size) for m in members_sorted):
                     continue
             else:
                 continue
@@ -1294,18 +1348,11 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
             }
             for m in members_sorted
         ]
-        item["lineage_size"] = len(members_sorted)
+        item["lineage_size"] = lin_size
         lineages.append(item)
 
-    def _lin_sort_key(item: dict[str, Any]) -> tuple[int, int, int, float]:
-        so = int(item.get("sort_order") or 0)
-        dt = parse_iso_utc(item.get("last_activity_at"))
-        ts = dt.timestamp() if dt else 0.0
-        return (0 if so > 0 else 1, so if so > 0 else 0, 0 if item.get("pinned_in_hub") else 1, -ts)
-
-    lineages.sort(key=_lin_sort_key)
+    lineages = sort_items(lineages)
     return {"ok": True, "grouped": True, "threads": lineages, "folders": folders, "counts": counts}
-
 
 def get_chat_detail(raw_chat_id: str, limit: int = 80, offset: int = 0, order: str = "desc") -> dict[str, Any]:
     init_db()
@@ -1491,7 +1538,7 @@ def search_chats(query: str, limit: int = 20, mode: str = "hybrid") -> dict[str,
                 if cid not in results_by_chat or rel_score > results_by_chat[cid]["score"]:
                     turns_c = int(r["turns_count"] or 0)
                     est_tok = int(r["est_tokens"] or 0)
-                    health = "unknown" if turns_c == 0 else ("red" if est_tok >= 100_000 else ("amber" if est_tok >= 45_000 else "green"))
+                    health = "unknown" if turns_c == 0 else ("red" if est_tok >= 400_000 else ("amber" if est_tok >= 150_000 else "green"))
                     results_by_chat[cid] = {
                         "chat_id": cid,
                         "title": r["title"],
@@ -1549,7 +1596,7 @@ def search_chats(query: str, limit: int = 20, mode: str = "hybrid") -> dict[str,
                         else:
                             turns_c = int(r["turns_count"] or 0)
                             est_tok = int(r["est_tokens"] or 0)
-                            health = "unknown" if turns_c == 0 else ("red" if est_tok >= 100_000 else ("amber" if est_tok >= 45_000 else "green"))
+                            health = "unknown" if turns_c == 0 else ("red" if est_tok >= 400_000 else ("amber" if est_tok >= 150_000 else "green"))
                             snip = (r["summary"] or r["current_state"] or r["notes"] or "").strip()
                             if not snip:
                                 first_t = conn.execute(
@@ -1748,6 +1795,67 @@ def reorder_chats(payload: dict[str, Any]) -> dict[str, Any]:
             conn.close()
 
     return {"ok": True, "updated": updated, "count": len(vis_roots)}
+
+
+def bulk_update_chats(payload: dict[str, Any]) -> dict[str, Any]:
+    """Atualiza pasta, estado ou destaque em lote numa única transação SQLite."""
+    init_db()
+    raw_ids = payload.get("chat_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise ValueError("Campo 'chat_ids' deve ser uma lista não vazia.")
+
+    norm_ids: list[str] = []
+    for rid in raw_ids[:100]:
+        try:
+            cid, _, _ = normalize_chat_id(str(rid), "gemini")
+            if cid not in norm_ids:
+                norm_ids.append(cid)
+        except ValueError:
+            continue
+    if not norm_ids:
+        raise ValueError("Nenhum chat_id válido fornecido.")
+
+    updates: list[str] = []
+    values: list[Any] = []
+    now = utc_now_iso()
+
+    with _WRITE_LOCK:
+        conn = _connect()
+        try:
+            if "folder_id" in payload and payload["folder_id"]:
+                fid = str(payload["folder_id"]).strip()
+                if not conn.execute("SELECT id FROM folders WHERE id = ?", (fid,)).fetchone():
+                    raise ValueError(f"Pasta inexistente: {fid}")
+                updates.append("folder_id = ?")
+                values.append(fid)
+                updates.append("folder_locked = 1")
+
+            if "status" in payload and payload["status"]:
+                st = str(payload["status"]).strip().lower()
+                if st not in VALID_STATUSES:
+                    raise ValueError(f"Estado inválido: {st}")
+                updates.append("status = ?")
+                values.append(st)
+
+            if "pinned_in_hub" in payload:
+                updates.append("pinned_in_hub = ?")
+                values.append(1 if payload["pinned_in_hub"] else 0)
+
+            if not updates:
+                return {"ok": True, "updated": 0}
+
+            updates.append("last_synced_at = ?")
+            values.append(now)
+
+            placeholders = ",".join("?" for _ in norm_ids)
+            cur = conn.execute(
+                f"UPDATE chat_threads SET {', '.join(updates)} WHERE id IN ({placeholders})",
+                [*values, *norm_ids],
+            )
+            conn.commit()
+            return {"ok": True, "updated": cur.rowcount, "chat_ids": norm_ids}
+        finally:
+            conn.close()
 
 def manage_folder(payload: dict[str, Any]) -> dict[str, Any]:
     init_db()
@@ -2933,7 +3041,7 @@ def _clean_robotic_prefix(text: str) -> str:
     """Remove fórmulas robóticas iniciais caso um modelo pequeno insista nelas."""
     s = (text or "").strip()
     patterns = (
-        r"^(?:(?:este|o)\s+chat|esta\s+conversa|a\s+conversa)\s+(?:resolveu?|prepara|trata\s+de|foca-se\s+em|concentra-se\s+em|dedica-se\s+a|serve\s+para|aborda|abrange|cobre|discute|inclui|detalha|descreve|explora|apresenta|est[aá]\s+focad[ao]\s+em)\s+",
+        r"^(?:(?:este|o)\s+chat|esta\s+conversa|a\s+conversa)\s+(?:resolveu?|prepara|trata\s+de|foca-se\s+em|concentra-se\s+em|dedica-se\s+a|serve\s+para|aborda|abrange|cobre|discute|inclui|detalha|descreve|explora|apresenta|resum[ei]u?|est[aá]\s+focad[ao]\s+em)\s+",
         r"^responde\s+a\s+uma\s+pergunta\s+sobre\s+",
         r"^(?:prepara[cç][aã]o|cria[cç][aã]o|gest[aã]o)\s+de\s+um\s+chat\s+(?:para|sobre)\s+",
         r"^a\s+prepara[cç][aã]o\s+de\s+um\s+chat\s+(?:para|sobre)\s+",

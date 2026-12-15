@@ -1,14 +1,39 @@
 /**
- * AI Center v5.3 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v5.4 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
 
 const BRIDGE_CANDIDATES = ["http://127.0.0.1:8090"];
+const CHATS_UI_PREFS_KEY = "ai_center_chats_ui_v54";
 
 function isLocalOrigin() {
   const h = window.location.hostname;
   return h === "127.0.0.1" || h === "localhost" || h === "::1";
+}
+
+function loadChatsUiPrefs() {
+  try {
+    const raw = localStorage.getItem(CHATS_UI_PREFS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        viewMode: ["grid", "compact", "list"].includes(p?.viewMode) ? p.viewMode : "grid",
+        groupByFolder: Boolean(p?.groupByFolder),
+      };
+    }
+  } catch {
+    // ignora
+  }
+  return { viewMode: "grid", groupByFolder: false };
+}
+
+function saveChatsUiPrefs(prefs) {
+  try {
+    localStorage.setItem(CHATS_UI_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignora
+  }
 }
 
 const listeners = new Set();
@@ -33,17 +58,36 @@ const chatsState = {
     dormant: 0,
     renewed: 0,
     archived: 0,
+    critical: 0,
     heavy: 0,
+    missingSummary: 0,
+    partialHistory: 0,
+    withCheckpoints: 0,
+    starred: 0,
     pinnedInGemini: 0,
   },
   filters: {
     folder: "all",
     activity: "all",
     health: "all",
+    memory: "all",
+    tag: "",
     status: "active",
     grouped: true,
     pinnedOnly: true,
+    sort: "manual",
     q: "",
+  },
+  ui: loadChatsUiPrefs(),
+  selectedIds: new Set(),
+  summarizingIds: new Set(),
+  batchSummarize: {
+    running: false,
+    cancelled: false,
+    total: 0,
+    done: 0,
+    failed: 0,
+    currentTitle: "",
   },
   ftsQuery: "",
   ftsResults: [],
@@ -73,6 +117,55 @@ export function getChatsState() {
 export function updateChatsFilters(patch, { silent = false } = {}) {
   chatsState.filters = { ...chatsState.filters, ...patch };
   if (!silent) notify();
+}
+
+export function resetChatsFilters({ keepFolder = false } = {}) {
+  chatsState.filters = {
+    folder: keepFolder ? chatsState.filters.folder : "all",
+    activity: "all",
+    health: "all",
+    memory: "all",
+    tag: "",
+    status: "active",
+    grouped: true,
+    pinnedOnly: true,
+    sort: chatsState.filters.sort || "manual",
+    q: "",
+  };
+  chatsState.ftsQuery = "";
+  chatsState.ftsResults = [];
+  chatsState.ftsSemanticUsed = false;
+  chatsState.ftsLoading = false;
+  notify();
+}
+
+export function updateChatsUiPrefs(patch) {
+  chatsState.ui = { ...chatsState.ui, ...patch };
+  saveChatsUiPrefs(chatsState.ui);
+  notify();
+}
+
+export function toggleChatSelection(chatId) {
+  if (!chatId) return;
+  if (chatsState.selectedIds.has(chatId)) {
+    chatsState.selectedIds.delete(chatId);
+  } else {
+    chatsState.selectedIds.add(chatId);
+  }
+  notify();
+}
+
+export function clearChatSelection({ silent = false } = {}) {
+  if (chatsState.selectedIds.size === 0) return;
+  chatsState.selectedIds.clear();
+  if (!silent) notify();
+}
+
+export function selectAllVisibleChats() {
+  for (const t of chatsState.threads) {
+    if (t?.id) chatsState.selectedIds.add(t.id);
+  }
+  notify();
 }
 
 let refreshSeq = 0;
@@ -197,6 +290,9 @@ export async function refreshChats({ includeOllama = true } = {}) {
     if (f.status && f.status !== "all") params.set("status", f.status);
     if (f.activity && f.activity !== "all") params.set("activity", f.activity);
     if (f.health && f.health !== "all") params.set("health", f.health);
+    if (f.memory && f.memory !== "all") params.set("memory", f.memory);
+    if (f.tag && f.tag.trim()) params.set("tag", f.tag.trim());
+    if (f.sort && f.sort !== "manual") params.set("sort", f.sort);
     if (f.q && f.q.trim()) params.set("q", f.q.trim());
     params.set("grouped", f.grouped ? "1" : "0");
     params.set("pinned_only", f.pinnedOnly ? "1" : "0");
@@ -213,12 +309,19 @@ export async function refreshChats({ includeOllama = true } = {}) {
     chatsState.initialized = true;
     chatsState.threads = Array.isArray(listData.threads) ? listData.threads : [];
     chatsState.folders = Array.isArray(listData.folders) ? listData.folders : [];
-    if (listData.counts) chatsState.counts = listData.counts;
+    if (listData.counts) chatsState.counts = { ...chatsState.counts, ...listData.counts };
     if (healthData && healthData.ok) {
       chatsState.version = healthData.version || chatsState.version;
       chatsState.fts5Ready = Boolean(healthData.fts5Ready);
       if (healthData.ollama) chatsState.ollama = healthData.ollama;
       if (healthData.stats) chatsState.embeddingsCount = Number(healthData.stats.embeddings || 0);
+    }
+    // Limpar IDs selecionados que já não existam nos threads visíveis
+    if (chatsState.selectedIds.size > 0) {
+      const validIds = new Set(chatsState.threads.map((t) => t.id));
+      for (const sid of Array.from(chatsState.selectedIds)) {
+        if (!validIds.has(sid)) chatsState.selectedIds.delete(sid);
+      }
     }
     chatsState.lastError = "";
     return true;
@@ -321,6 +424,19 @@ export async function updateChatThread(payload) {
   return res;
 }
 
+export async function bulkUpdateChats(payload) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  const res = await fetchBridgeJson(base, "/api/chats/bulk", {
+    method: "POST",
+    body: payload,
+    timeoutMs: 6000,
+  });
+  clearChatSelection({ silent: true });
+  await refreshChats({ includeOllama: false });
+  return res;
+}
+
 export async function manageChatFolder(payload) {
   const base = await resolveBridgeBase();
   if (base === null) throw new Error("Ponte local offline.");
@@ -402,6 +518,7 @@ export async function mergeChatsHandoff({ chatIds, targetTitle = "", customGoal 
     },
     timeoutMs: 8000,
   });
+  clearChatSelection({ silent: true });
   await refreshChats({ includeOllama: false });
   return res;
 }
@@ -418,20 +535,132 @@ export async function deleteChatCheckpoint(checkpointId) {
   return res;
 }
 
-export async function summarizeChatOllama({ chatId, alsoCheckpoint = false, queueBoot = false } = {}) {
+export async function summarizeChatOllama({
+  chatId,
+  alsoCheckpoint = false,
+  queueBoot = false,
+  skipEmbed = false,
+  silentRefresh = false,
+} = {}) {
   const base = await resolveBridgeBase();
   if (base === null) throw new Error("Ponte local offline.");
-  const res = await fetchBridgeJson(base, "/api/chats/ollama/summarize", {
-    method: "POST",
-    body: {
-      chat_id: chatId,
-      also_checkpoint: Boolean(alsoCheckpoint),
-      queue_boot: Boolean(queueBoot),
-    },
-    timeoutMs: 245000,
-  });
-  await refreshChats({ includeOllama: true });
-  return res;
+  chatsState.summarizingIds.add(chatId);
+  notify();
+  try {
+    const res = await fetchBridgeJson(base, "/api/chats/ollama/summarize", {
+      method: "POST",
+      body: {
+        chat_id: chatId,
+        also_checkpoint: Boolean(alsoCheckpoint),
+        queue_boot: Boolean(queueBoot),
+        skip_embed: Boolean(skipEmbed),
+      },
+      timeoutMs: 245000,
+    });
+    if (!silentRefresh) {
+      await refreshChats({ includeOllama: true });
+    }
+    return res;
+  } finally {
+    chatsState.summarizingIds.delete(chatId);
+    notify();
+  }
+}
+
+export function cancelBatchSummarize() {
+  if (chatsState.batchSummarize.running) {
+    chatsState.batchSummarize = { ...chatsState.batchSummarize, cancelled: true };
+    notify();
+  }
+}
+
+export async function runBatchSummarizeChats(targets, { onToast } = {}) {
+  if (chatsState.batchSummarize.running) {
+    onToast?.("Já existe uma geração de Fichas Vivas em lote em curso.", "warn");
+    return;
+  }
+  const eligible = (targets || []).filter((t) => t && t.id && Number(t.turns_count || 0) > 0);
+  if (!eligible.length) {
+    onToast?.("Nenhum chat selecionado tem turnos indexados para resumir.", "warn");
+    return;
+  }
+  if (!chatsState.ollama?.reachable) {
+    onToast?.("Ollama local está offline. Inicia o Ollama primeiro.", "error");
+    return;
+  }
+
+  chatsState.batchSummarize = {
+    running: true,
+    cancelled: false,
+    total: eligible.length,
+    done: 0,
+    failed: 0,
+    currentTitle: eligible[0].title || "",
+  };
+  notify();
+
+  let okCount = 0;
+  let failCount = 0;
+
+  try {
+    for (let i = 0; i < eligible.length; i += 1) {
+      if (chatsState.batchSummarize.cancelled) break;
+      const th = eligible[i];
+      chatsState.batchSummarize = {
+        ...chatsState.batchSummarize,
+        currentTitle: th.title || th.id,
+        done: i,
+        failed: failCount,
+      };
+      notify();
+
+      try {
+        await summarizeChatOllama({
+          chatId: th.id,
+          alsoCheckpoint: false,
+          queueBoot: false,
+          skipEmbed: true,
+          silentRefresh: true,
+        });
+        okCount += 1;
+      } catch {
+        failCount += 1;
+      }
+
+      chatsState.batchSummarize = {
+        ...chatsState.batchSummarize,
+        done: i + 1,
+        failed: failCount,
+      };
+      await refreshChats({ includeOllama: false });
+    }
+
+    if (okCount > 0) {
+      try {
+        await indexChatEmbeddingsOllama({ force: false });
+      } catch {
+        // ignora erro de embeddings no fim
+      }
+    }
+
+    const stopped = chatsState.batchSummarize.cancelled;
+    onToast?.(
+      stopped
+        ? `Lote parado: ${okCount}/${eligible.length} Ficha(s) Viva(s) criadas.`
+        : `Fichas Vivas concluídas: ${okCount}/${eligible.length}${failCount ? ` (${failCount} falhas)` : ""}.`,
+      failCount > 0 && okCount === 0 ? "error" : "info"
+    );
+  } finally {
+    chatsState.batchSummarize = {
+      running: false,
+      cancelled: false,
+      total: 0,
+      done: 0,
+      failed: 0,
+      currentTitle: "",
+    };
+    await refreshChats({ includeOllama: true });
+  }
 }
 
 export async function indexChatEmbeddingsOllama({ force = false } = {}) {
@@ -455,7 +684,9 @@ export async function indexChatEmbeddingsOllama({ force = false } = {}) {
 
 export async function reorderChats(orderedIds) {
   if (!Array.isArray(orderedIds) || orderedIds.length < 2) return null;
-  // Atualização otimista imediata em memória para zero flicker
+  if (chatsState.filters.sort !== "manual") {
+    chatsState.filters = { ...chatsState.filters, sort: "manual" };
+  }
   const byId = new Map(chatsState.threads.map((t) => [t.id, t]));
   const reordered = [];
   const used = new Set();
