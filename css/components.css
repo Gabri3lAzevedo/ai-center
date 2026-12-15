@@ -585,6 +585,11 @@ html[data-density="compact"] .tool-card {
   font-weight: 700;
 }
 
+a.tool-banner {
+  text-decoration: none;
+  color: inherit;
+}
+
 .tool-banner {
   position: relative;
   width: 100%;
@@ -3144,30 +3149,21 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
     var(--bg-surface-alt);
 }
 
-/* ==================== DEFINIÇÕES v4.5 (LAYOUT 2 COLUNAS DE TAMANHO FIXO) ==================== */
+/* ==================== DEFINIÇÕES (2 COLUNAS FIXAS 880px + LIVE PREVIEW FLUTUANTE) ==================== */
+.modal-backdrop.has-settings-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
 .modal-dialog.modal-settings {
   width: min(880px, 95vw);
   max-width: 880px;
   height: min(650px, 88dvh);
   max-height: 88dvh;
+  flex-shrink: 0;
   border-radius: var(--radius-xl);
-  transition: width 0.2s var(--ease);
-}
-
-@media (min-width: 1120px) {
-  .modal-dialog.modal-settings.has-preview {
-    width: min(1220px, 96vw);
-    max-width: 1220px;
-  }
-  .modal-dialog.modal-settings.has-preview .settings-nav {
-    width: 204px;
-  }
-}
-
-@media (max-width: 1260px) {
-  .modal-dialog.modal-settings.has-preview .prefs-grid-2 {
-    grid-template-columns: 1fr;
-  }
 }
 
 .settings-main-head-actions {
@@ -3186,34 +3182,52 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
   color: var(--accent-text);
 }
 
-.settings-preview {
-  width: 310px;
+/* Painel Live Preview flutuante separado à direita das Definições */
+.settings-preview-float {
+  width: 324px;
+  max-width: calc(100vw - 2rem);
+  height: min(650px, 88dvh);
+  max-height: 88dvh;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-strong);
   background: var(--bg-page);
-  min-height: 0;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  animation: modal-dialog-in 200ms var(--ease-spring) both;
 }
 
-.settings-preview[hidden] {
+.settings-preview-float[hidden] {
   display: none !important;
 }
 
 .settings-preview-head {
-  height: 60px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 0.32rem;
-  padding: 0.45rem 0.85rem;
+  gap: 0.42rem;
+  padding: 0.62rem 0.85rem 0.58rem;
   border-bottom: 1px solid var(--border-color);
   background: var(--sidebar-base);
 }
 
+.settings-preview-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.settings-preview-close {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 7px !important;
+}
+
 .settings-preview-title {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -3229,11 +3243,11 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
 .settings-prev-tab {
   border: 1px solid transparent;
   border-radius: 999px;
-  padding: 0.14rem 0.5rem;
+  padding: 0.16rem 0.52rem;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.69rem;
+  font-size: 0.7rem;
   font-weight: 650;
   cursor: pointer;
   white-space: nowrap;
@@ -3250,22 +3264,28 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
   color: var(--accent-text);
 }
 
+/* Scroll 100% funcional no stage; pointer-events: none apenas no conteúdo simulado! */
 .settings-preview-stage {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.8rem;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
-  pointer-events: none;
-  user-select: none;
+  gap: 0.85rem;
 }
 
 .settings-prev-block {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.42rem;
+}
+
+.settings-prev-content {
+  pointer-events: none;
+  user-select: none;
 }
 
 .settings-prev-label {
@@ -3332,19 +3352,22 @@ html.dark-mode[data-banner-style="medallion"] .ws-preview-pane {
   white-space: nowrap;
 }
 
-@media (max-width: 1119.98px) {
-  .settings-preview {
-    display: none;
+@media (max-width: 1239.98px) {
+  .modal-backdrop.has-settings-preview {
+    display: grid;
+    place-items: center;
   }
-  .settings-shell.is-preview-open {
-    flex-direction: column;
-  }
-  .settings-shell.is-preview-open .settings-preview {
-    display: flex;
-    width: 100%;
-    max-height: 44%;
-    border-left: 0;
-    border-top: 1px solid var(--border-color);
+
+  .settings-preview-float {
+    position: fixed;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: calc(var(--z-modal) + 2);
+    width: min(324px, calc(100vw - 2rem));
+    height: min(620px, 84dvh);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 0 1px var(--accent-border);
+    animation: view-fade-only 150ms ease both;
   }
 }
 

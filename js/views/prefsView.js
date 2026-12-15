@@ -676,7 +676,7 @@ function renderLivePreviewHtml(prefs, tabId) {
     ? `
       <div class="settings-prev-block">
         <span class="settings-prev-label">Controlos &amp; Topbar (${isGlobalTopbar ? "Global" : "Contextual"})</span>
-        <div class="settings-prev-controls">
+        <div class="settings-prev-content"><div class="settings-prev-controls">
           ${
             isGlobalTopbar
               ? `<button type="button" class="btn btn-secondary btn-xs" tabindex="-1">+ Workspace</button>
@@ -687,7 +687,7 @@ function renderLivePreviewHtml(prefs, tabId) {
           <select class="ac-select is-sm" tabindex="-1" aria-hidden="true"><option>Recentes</option></select>
           <span class="ac-filter-pill active"><span>Todas</span><span class="ac-filter-count">4</span></span>
           <span class="ac-bridge-pill is-online">Ponte Local</span>
-        </div>
+        </div></div>
       </div>
     `
     : "";
@@ -696,7 +696,7 @@ function renderLivePreviewHtml(prefs, tabId) {
     ? `
       <div class="settings-prev-block">
         <span class="settings-prev-label">Cartão de Ferramenta</span>
-        <article class="tool-card is-pinned settings-prev-tool-card">
+        <div class="settings-prev-content"><article class="tool-card is-pinned settings-prev-tool-card">
           <div class="tool-card-top">
             <div class="tool-title-wrap">
               <div class="tool-name-row">
@@ -724,7 +724,7 @@ function renderLivePreviewHtml(prefs, tabId) {
               <span class="btn btn-primary btn-xs" data-action="open"><span>Abrir</span><svg class="icon"><use href="#i-arrow-up-right"></use></svg></span>
             </div>
           </div>
-        </article>
+        </article></div>
       </div>
     `
     : "";
@@ -733,7 +733,7 @@ function renderLivePreviewHtml(prefs, tabId) {
     ? `
       <div class="settings-prev-block">
         <span class="settings-prev-label">All The Chats · ${escapeHtml(preset.label)} (${chatHealthText})</span>
-        <article class="chat-card is-active is-pinned" style="--chat-folder-color:#38bdf8;">
+        <div class="settings-prev-content"><article class="chat-card is-active is-pinned" style="--chat-folder-color:#38bdf8;">
           <div class="chat-card-head">
             <div class="chat-card-title-block">
               <div class="chat-card-title">Álgebra Linear · Valores Próprios</div>
@@ -776,7 +776,7 @@ function renderLivePreviewHtml(prefs, tabId) {
             <span class="chat-card-secondary-btn${chatHealth === "red" ? " is-urgent" : ""}">Renovar</span>
             <span class="btn btn-primary btn-xs chat-card-open-btn">Abrir ↗</span>
           </div>
-        </article>
+        </article></div>
       </div>
     `
     : "";
@@ -785,13 +785,13 @@ function renderLivePreviewHtml(prefs, tabId) {
     ? `
       <div class="settings-prev-block">
         <span class="settings-prev-label">Badges AI Lab (${prefs.badgePalette === "vivid" ? "Viva" : "Minimalista"})</span>
-        <div class="settings-prev-lab-strip">
+        <div class="settings-prev-content"><div class="settings-prev-lab-strip">
           <span class="lab-tag-chip">Gemini 4</span>
           <span class="lab-arena-stack-tag">HTML/CSS/JS</span>
           <span class="lab-tag-chip is-effort">High</span>
           <span class="lab-tag-chip is-ok">45/50</span>
           <span class="lab-effort-delta-pill is-pos">+15.5</span>
-        </div>
+        </div></div>
       </div>
     `
     : "";
@@ -883,55 +883,69 @@ export function renderPrefsContent(
         </header>
         <div class="settings-main-body" id="settingsPaneBody"></div>
       </section>
-
-      <aside class="settings-preview" id="settingsPreviewPane" aria-label="Pré-visualização em tempo real">
-        <header class="settings-preview-head">
-          <span class="settings-preview-title">Live Preview</span>
-          <div class="settings-preview-tabs" role="tablist" aria-label="Secção da pré-visualização">
-            <button type="button" class="settings-prev-tab active" role="tab" data-preview-tab="all">Tudo</button>
-            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="tools">Ferramentas</button>
-            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="chats">Chats</button>
-            <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="ailab">AI Lab</button>
-          </div>
-        </header>
-        <div class="settings-preview-stage" id="settingsPreviewStage"></div>
-        <footer class="settings-preview-foot" id="settingsPreviewFoot"></footer>
-      </aside>
     </div>
   `;
 
-  const shellEl = container.querySelector(".settings-shell");
+  // Painel Live Preview flutuante FORA do modal de Definições (irmão de #editorModalDialog dentro de #editorModal)
+  const modalBackdrop = document.getElementById("editorModal");
+  document.getElementById("settingsPreviewFloat")?.remove();
+  const previewPane = document.createElement("aside");
+  previewPane.id = "settingsPreviewFloat";
+  previewPane.className = "settings-preview-float";
+  previewPane.setAttribute("aria-label", "Pré-visualização em tempo real");
+  previewPane.hidden = true;
+  previewPane.innerHTML = `
+    <header class="settings-preview-head">
+      <div class="settings-preview-head-top">
+        <span class="settings-preview-title">Live Preview</span>
+        <button type="button" class="icon-btn icon-btn-subtle settings-preview-close" id="settingsPreviewCloseBtn" aria-label="Fechar preview" title="Ocultar preview">
+          <svg class="icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="settings-preview-tabs" role="tablist" aria-label="Secção da pré-visualização">
+        <button type="button" class="settings-prev-tab active" role="tab" data-preview-tab="all">Tudo</button>
+        <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="tools">Ferramentas</button>
+        <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="chats">Chats</button>
+        <button type="button" class="settings-prev-tab" role="tab" data-preview-tab="ailab">AI Lab</button>
+      </div>
+    </header>
+    <div class="settings-preview-stage" id="settingsPreviewStage"></div>
+    <footer class="settings-preview-foot" id="settingsPreviewFoot"></footer>
+  `;
+  if (modalBackdrop) {
+    modalBackdrop.appendChild(previewPane);
+  }
+
   const titleEl = container.querySelector("#settingsPaneTitle");
   const bodyEl = container.querySelector("#settingsPaneBody");
-  const previewPane = container.querySelector("#settingsPreviewPane");
-  const previewStage = container.querySelector("#settingsPreviewStage");
-  const previewFoot = container.querySelector("#settingsPreviewFoot");
+  const previewStage = previewPane.querySelector("#settingsPreviewStage");
+  const previewFoot = previewPane.querySelector("#settingsPreviewFoot");
   const previewToggleBtn = container.querySelector("#settingsPreviewToggleBtn");
   const navBtns = container.querySelectorAll("[data-settings-cat]");
-  const modalDialog = container.closest(".modal-dialog.modal-settings");
 
   const debouncedPersist = debounce(() => persistCurrentPrefs(), 180);
 
   const syncPreviewVisibility = () => {
     const supportsPreview = PREVIEW_CATEGORIES.has(activeCategoryId);
-    const isDesktop = window.innerWidth >= 1120;
-    const isVisibleNow = supportsPreview && (isDesktop ? previewDesktopVisible : previewMobileOpen);
+    const isWide = window.innerWidth >= 1240;
+    const isVisibleNow = supportsPreview && (isWide ? previewDesktopVisible : previewMobileOpen);
 
-    if (previewPane) previewPane.hidden = !supportsPreview || (isDesktop && !previewDesktopVisible);
-    if (modalDialog) modalDialog.classList.toggle("has-preview", supportsPreview && previewDesktopVisible);
-    if (shellEl) shellEl.classList.toggle("is-preview-open", supportsPreview && previewMobileOpen);
+    previewPane.hidden = !isVisibleNow;
+    if (modalBackdrop) {
+      modalBackdrop.classList.toggle("has-settings-preview", isVisibleNow);
+    }
     if (previewToggleBtn) {
       previewToggleBtn.classList.toggle("hidden", !supportsPreview);
       previewToggleBtn.classList.toggle("is-active", isVisibleNow);
       previewToggleBtn.setAttribute("aria-expanded", isVisibleNow ? "true" : "false");
-      previewToggleBtn.title = isVisibleNow ? "Ocultar Live Preview" : "Mostrar Live Preview";
+      previewToggleBtn.title = isVisibleNow ? "Ocultar Live Preview flutuante" : "Mostrar Live Preview flutuante";
     }
   };
 
   const syncPreviewContent = () => {
     if (!PREVIEW_CATEGORIES.has(activeCategoryId)) return;
     const prefs = getPrefs();
-    container.querySelectorAll("[data-preview-tab]").forEach((b) => {
+    previewPane.querySelectorAll("[data-preview-tab]").forEach((b) => {
       const isAct = b.dataset.previewTab === activePreviewTab;
       b.classList.toggle("active", isAct);
       b.setAttribute("aria-selected", isAct ? "true" : "false");
@@ -940,17 +954,24 @@ export function renderPrefsContent(
     if (previewFoot) previewFoot.innerHTML = formatPreviewSummaryHtml(prefs);
   };
 
-  previewToggleBtn?.addEventListener("click", () => {
-    if (window.innerWidth >= 1120) {
+  const togglePreview = () => {
+    if (window.innerWidth >= 1240) {
       previewDesktopVisible = !previewDesktopVisible;
     } else {
       previewMobileOpen = !previewMobileOpen;
     }
     syncPreviewVisibility();
     syncPreviewContent();
+  };
+
+  previewToggleBtn?.addEventListener("click", togglePreview);
+  previewPane.querySelector("#settingsPreviewCloseBtn")?.addEventListener("click", () => {
+    if (window.innerWidth >= 1240) previewDesktopVisible = false;
+    else previewMobileOpen = false;
+    syncPreviewVisibility();
   });
 
-  container.querySelectorAll("[data-preview-tab]").forEach((btn) => {
+  previewPane.querySelectorAll("[data-preview-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activePreviewTab = btn.dataset.previewTab || "all";
       syncPreviewContent();

@@ -222,6 +222,13 @@ export function showModalBackdrop(modalEl) {
   installFocusTrap(modalEl, { previousFocus: preservedPrev });
 }
 
+export function cleanupFloatingSettingsPreview() {
+  const modal = document.getElementById("editorModal");
+  if (modal) modal.classList.remove("has-settings-preview");
+  const fl = document.getElementById("settingsPreviewFloat");
+  if (fl) fl.remove();
+}
+
 export function hideModalBackdrop(modalEl, durationMs = 170) {
   if (!modalEl || modalEl.classList.contains("hidden") || modalEl.classList.contains("is-closing")) {
     return;
@@ -230,6 +237,10 @@ export function hideModalBackdrop(modalEl, durationMs = 170) {
   const timer = setTimeout(() => {
     modalEl.classList.add("hidden");
     modalEl.classList.remove("is-closing");
+    if (modalEl.id === "editorModal") {
+      cleanupFloatingSettingsPreview();
+      document.getElementById("editorModalDialog")?.classList.remove("modal-chat-inspector", "has-preview");
+    }
     modalCloseTimers.delete(modalEl);
     releaseFocusTrap(modalEl, { restore: true });
   }, durationMs);
@@ -254,6 +265,8 @@ export function openEditorModal(
   const dialog = document.getElementById("editorModalDialog");
   const subEl = document.getElementById("editorModalSub");
 
+  if (!settingsLayout) cleanupFloatingSettingsPreview();
+  dialog.classList.remove("modal-chat-inspector", "has-preview");
   dialog.classList.toggle("modal-wide", Boolean(wide && !settingsLayout));
   dialog.classList.toggle("modal-settings", Boolean(settingsLayout));
   document.getElementById("editorModalTitle").textContent = title;

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v5.6.0 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v5.7 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -1823,11 +1823,79 @@
   padding: 0 0.78rem;
 }
 
-/* ---------- 6. Modal Inspetor (com 2 Separadores) & Modais Auxiliares ---------- */
+/* ---------- 6. Modal Inspetor (Altura Fixa Estável + 2 Separadores + Toolbar Organizada) ---------- */
+.modal-dialog.modal-chat-inspector {
+  width: min(760px, 95vw);
+  max-width: 760px;
+  height: min(680px, 88dvh);
+  max-height: 88dvh;
+}
+
+.modal-dialog.modal-chat-inspector > .modal-body {
+  padding: 0;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-detail-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-inspector-sticky-top {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 1.2rem 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.chat-inspector-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 0.95rem 1.2rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.chat-inspector-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 1.2rem;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.chat-inspector-footer-left {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-inspector-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.chat-inspector-footer-actions[hidden] {
+  display: none !important;
 }
 
 .chat-inspector-toolbar {
@@ -1836,17 +1904,90 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 14px;
+  padding: 0.52rem 0.65rem;
+  border-radius: var(--ui-card-radius, 12px);
   background: var(--bg-page);
   border: 1px solid var(--border-color);
 }
 
-.chat-inspector-group {
+.chat-inspector-primary-zone {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.42rem;
+  gap: 0.48rem;
+}
+
+.chat-inspector-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-color);
+  flex-shrink: 0;
+}
+
+.chat-inspector-ai-group,
+.chat-inspector-util-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.36rem;
+}
+
+.chat-inspector-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: var(--ui-control-h-sm, 30px);
+  height: var(--ui-control-h-sm, 30px);
+  padding: 0 0.46rem;
+  border-radius: var(--ui-btn-radius, 10px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.chat-inspector-icon-btn .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.chat-inspector-icon-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+}
+
+.chat-inspector-icon-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.chat-inspector-icon-btn.is-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger-fill) 32%, var(--border-color));
+}
+
+.chat-inspector-icon-btn.is-danger:hover {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger-fill) 65%, transparent);
+}
+
+.chat-empty-cp-bar {
+  padding: 0.55rem 0.78rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  text-align: center;
 }
 
 .chat-inspector-pill-btn {
@@ -2211,7 +2352,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  max-height: 360px;
+  max-height: 410px;
   overflow-y: auto;
   padding: 0.65rem;
   border-radius: var(--radius-md);

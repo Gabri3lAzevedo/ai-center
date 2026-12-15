@@ -334,7 +334,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
   function onPointerDown(e) {
     if (isSettling || session) return;
     if (e.button !== 0) return;
-    if (e.target.closest("button, input, label, a, select, textarea")) return;
+    if (e.target.closest("button, input, label, a:not(.tool-banner), select, textarea")) return;
     const card = e.target.closest(".tool-card");
     if (!card || !grid.contains(card)) return;
 

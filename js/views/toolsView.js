@@ -213,10 +213,11 @@ function createToolCard(
     ? `<span class="desktop-pill" title="Lançado via protocolo local (${escapeHtml(tool.protocolUrl || "URI")})">${badgeLabel}</span>`
     : "";
 
-  const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && isSafeWebUrl(tool.url)
-    ? `<button type="button" class="card-icon-btn" data-action="open-web" title="Abrir diretamente no browser (${escapeHtml(domainStr)})" aria-label="Abrir no browser">
+  const safeHref = isSafeWebUrl(tool.url) ? tool.url : "";
+  const webFallbackBtn = tool.isDesktopApp && tool.protocolUrl && safeHref
+    ? `<a class="card-icon-btn" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" draggable="false" data-action="open-web" title="Abrir diretamente no browser (${escapeHtml(domainStr)})" aria-label="Abrir no browser">
          <svg class="icon"><use href="#i-globe"></use></svg>
-       </button>`
+       </a>`
     : "";
 
   const pinClass = tool.pinned ? "card-icon-btn pinned" : "card-icon-btn";
@@ -241,9 +242,15 @@ function createToolCard(
       </div>
     </div>
 
-    <div class="tool-banner" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
-      ${renderToolBannerVisual(tool)}
-    </div>
+    ${
+      safeHref
+        ? `<a class="tool-banner" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" draggable="false" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" title="Abrir ${escapeHtml(tool.name)} (clique do meio abre em novo separador · arrasta para reordenar)">
+             ${renderToolBannerVisual(tool)}
+           </a>`
+        : `<div class="tool-banner" style="--banner-bg:${bannerBg};--tool-color:${toolGlowColor}" data-action="banner-open" role="button" tabindex="0" title="Abrir ${escapeHtml(tool.name)} (arrasta para reordenar)">
+             ${renderToolBannerVisual(tool)}
+           </div>`
+    }
 
     ${descHtml}
     ${tagsHtml}
@@ -258,17 +265,29 @@ function createToolCard(
         <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
-        <button type="button" class="btn btn-primary btn-xs" data-action="open">
-          <span>Abrir</span>
-          <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
-        </button>
+        ${
+          safeHref
+            ? `<a class="btn btn-primary btn-xs" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" draggable="false" data-action="open">
+                 <span>Abrir</span>
+                 <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+               </a>`
+            : `<button type="button" class="btn btn-primary btn-xs" data-action="open">
+                 <span>Abrir</span>
+                 <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+               </button>`
+        }
       </div>
     </div>
   `;
 
   const banner = card.querySelector("[data-action='banner-open']");
-  banner.addEventListener("click", () => {
-    if (wasRecentlyDragged()) return;
+  banner.addEventListener("click", (e) => {
+    if (wasRecentlyDragged()) {
+      e.preventDefault();
+      return;
+    }
+    if (safeHref && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
     onOpen(tool);
   });
   banner.addEventListener("keydown", (e) => {
@@ -278,9 +297,36 @@ function createToolCard(
     }
   });
 
-  card.querySelector("[data-action='open']").addEventListener("click", () => onOpen(tool));
+  const openEl = card.querySelector("[data-action='open']");
+  openEl.addEventListener("click", (e) => {
+    if (safeHref && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    onOpen(tool);
+  });
+
   const webBtn = card.querySelector("[data-action='open-web']");
-  if (webBtn) webBtn.addEventListener("click", () => onOpenWeb(tool));
+  if (webBtn) {
+    webBtn.addEventListener("click", (e) => {
+      if (safeHref && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
+      e.preventDefault();
+      onOpenWeb(tool);
+    });
+  }
+
+  // Middle-click (scroll) em qualquer outra zona do cartão (título/margem) abre também em novo separador
+  if (safeHref) {
+    card.addEventListener("mousedown", (e) => {
+      if (e.button === 1 && !e.target.closest("a[href], button, input, label")) {
+        e.preventDefault();
+      }
+    });
+    card.addEventListener("auxclick", (e) => {
+      if (e.button !== 1) return;
+      if (e.target.closest("a[href], button, input, label")) return;
+      e.preventDefault();
+      window.open(safeHref, "_blank", "noopener,noreferrer");
+    });
+  }
   card.querySelector("[data-action='pin']").addEventListener("click", () => onPin(tool.id));
   card.querySelector("[data-action='edit']").addEventListener("click", () => onEdit(tool));
   card.querySelector("[data-action='delete']").addEventListener("click", () => onDelete(tool));

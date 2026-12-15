@@ -1,5 +1,5 @@
 /**
- * AI Center v5.6.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.7 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -263,10 +263,10 @@ function armInlineConfirm(btn, confirmLabel) {
     }
     delete btn.dataset.armed;
     btn.classList.remove("chat-btn-armed");
-    if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
     return true;
   }
-  btn.dataset.origLabel = btn.textContent;
+  btn.dataset.origHtml = btn.innerHTML;
   btn.dataset.armed = "1";
   btn.classList.add("chat-btn-armed");
   btn.textContent = confirmLabel;
@@ -274,7 +274,7 @@ function armInlineConfirm(btn, confirmLabel) {
     if (btn.dataset.armed === "1") {
       delete btn.dataset.armed;
       btn.classList.remove("chat-btn-armed");
-      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+      if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
     }
     btn._armTimer = null;
   }, 4000);
@@ -287,7 +287,7 @@ function isInspectorSessionAlive(sessionId) {
   return Boolean(modal && !modal.classList.contains("hidden"));
 }
 
-function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
+function openEditorSurface(title, sub, bodyHtml, { wide = true, inspectorLayout = false } = {}) {
   inspectorSessionId += 1;
   closeLocalOverlays();
   const modal = document.getElementById("editorModal");
@@ -297,9 +297,13 @@ function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
   const bodyEl = document.getElementById("editorModalBody");
   if (!modal || !bodyEl) return null;
 
+  if (modal) modal.classList.remove("has-settings-preview");
+  document.getElementById("settingsPreviewFloat")?.remove();
+
   if (dialog) {
-    dialog.classList.toggle("modal-wide", wide);
-    dialog.classList.remove("modal-prefs", "modal-settings");
+    dialog.classList.toggle("modal-wide", Boolean(wide && !inspectorLayout));
+    dialog.classList.toggle("modal-chat-inspector", Boolean(inspectorLayout));
+    dialog.classList.remove("modal-prefs", "modal-settings", "has-preview");
   }
   titleEl.textContent = title;
   if (sub) {
@@ -507,7 +511,8 @@ export async function openChatInspector(
   const loadingBody = openEditorSurface(
     "A carregar chat…",
     chatId,
-    '<div class="empty-state chat-empty-inline">A ler SQLite local…</div>'
+    '<div class="chat-inspector-scroll"><div class="empty-state chat-empty-inline">A ler SQLite local…</div></div>',
+    { inspectorLayout: true }
   );
   if (!loadingBody) return;
   const loadingSessionId = inspectorSessionId;
@@ -590,7 +595,7 @@ export async function openChatInspector(
           </div>
         </div>
       `
-    : '<div class="empty-state chat-empty-inline">Ainda sem checkpoints guardados para este chat.</div>';
+    : '<div class="chat-empty-cp-bar">Sem checkpoints guardados — usa "Renovar" ou "Handoff" para criar um ponto de retoma.</div>';
 
   const renderTurnsList = (desc) => {
     if (!turnsDesc.length) {
@@ -655,188 +660,199 @@ export async function openChatInspector(
     subtitleText,
     `
       <div class="chat-detail-stack">
-        <div class="chat-inspector-toolbar">
-          <div class="chat-inspector-group">
-            <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
-            <button type="button" class="chats-action-btn" id="cdRenewBtn">
-              <span class="chats-btn-dot"></span>Renovar
-            </button>
-            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
-              <span class="chats-btn-dot"></span>Ficha Viva (Ollama)
-            </button>
-            <button type="button" class="chats-action-btn is-ollama" id="cdOllamaHandoffBtn" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
-              Handoff
-            </button>
-          </div>
-          <div class="chat-inspector-group">
-            <button type="button" class="chats-action-btn is-sm" id="cdCopyUrlBtn">Copiar URL</button>
-            <button type="button" class="chats-action-btn is-sm" id="cdToggleEditBtn" aria-pressed="false">
-              <svg class="icon"><use href="#i-edit"></use></svg>
-              <span>Editar</span>
-            </button>
-            <button type="button" class="btn btn-danger-ghost btn-xs chat-inspector-danger-btn" id="cdDeleteBtn">Remover</button>
-          </div>
-        </div>
-
-        <div id="cdOllamaStatus" class="chat-ollama-banner${bannerNote ? ` is-${escapeHtml(bannerNote.kind || "ok")}` : " hidden"}">${bannerNote ? escapeHtml(bannerNote.text || "") : ""}</div>
-
-        <div class="chat-inspector-tabs" role="tablist" aria-label="Secções do inspetor">
-          <button type="button" class="chat-inspector-tab${activeTab === "ficha" ? " active" : ""}" role="tab" aria-selected="${activeTab === "ficha" ? "true" : "false"}" data-inspector-tab="ficha">
-            <svg class="icon"><use href="#i-sparkles"></use></svg>
-            <span>Ficha Viva</span>
-          </button>
-          <button type="button" class="chat-inspector-tab${activeTab === "history" ? " active" : ""}" role="tab" aria-selected="${activeTab === "history" ? "true" : "false"}" data-inspector-tab="history">
-            <svg class="icon"><use href="#i-message-square"></use></svg>
-            <span>Turnos &amp; Checkpoints</span>
-            <span class="chat-inspector-tab-count">${historyBadgeCount}</span>
-          </button>
-        </div>
-
-        <div class="chat-inspector-panel" data-inspector-panel="ficha" ${activeTab === "ficha" ? "" : "hidden"}>
-          ${lineageHtml}
-
-          <div class="chat-read-view" id="cdReadView">
-            <div class="chat-read-meta">
-              <span class="chat-read-meta-pill">
-                <span class="chat-folder-inline-dot" style="background:${escapeHtml(folderColor)};"></span>
-                <span>${escapeHtml(folderLabel)}</span>
-              </span>
-              <span class="chat-read-meta-pill">${escapeHtml(statusLabel)}</span>
-              <div class="chat-read-tags">
-                ${
-                  tagsArr.length
-                    ? tagsArr.map((t) => `<span class="chat-tag">#${escapeHtml(t)}</span>`).join("")
-                    : '<span class="field-hint">Sem tags</span>'
-                }
+        <div class="chat-inspector-sticky-top">
+          <div class="chat-inspector-toolbar">
+            <div class="chat-inspector-primary-zone">
+              <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
+              <span class="chat-inspector-divider" aria-hidden="true"></span>
+              <div class="chat-inspector-ai-group" role="group" aria-label="Ações de memória e IA">
+                <button type="button" class="chats-action-btn is-sm" id="cdRenewBtn" title="Renovar chat em Neon Alto (v${th.generation} → v${th.generation + 1})">
+                  <span class="chats-btn-dot"></span>Renovar
+                </button>
+                <button type="button" class="chats-action-btn is-sm is-ollama" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
+                  <span class="chats-btn-dot"></span>Ficha Viva
+                </button>
+                <button type="button" class="chats-action-btn is-sm is-ollama" id="cdOllamaHandoffBtn" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
+                  Handoff
+                </button>
               </div>
             </div>
 
-            <div class="chat-read-grid">
-              <div class="chat-read-block" data-read-block="summary">
-                <div class="chat-read-block-head">
-                  <span class="chat-read-block-label">Objetivo / Resumo</span>
-                  <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
-                </div>
-                <p class="chat-read-text${(th.summary || "").trim() ? "" : " is-empty"}">${escapeHtml((th.summary || "").trim() || "Ainda sem resumo definido.")}</p>
-              </div>
-
-              <div class="chat-read-block" data-read-block="state">
-                <div class="chat-read-block-head">
-                  <span class="chat-read-block-label">Estado Atual</span>
-                  <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
-                </div>
-                <p class="chat-read-text${(th.current_state || "").trim() ? "" : " is-empty"}">${escapeHtml((th.current_state || "").trim() || "Sem estado atual registado.")}</p>
-              </div>
+            <div class="chat-inspector-util-group" role="group" aria-label="Utilitários do chat">
+              <button type="button" class="chat-inspector-icon-btn" id="cdCopyUrlBtn" title="Copiar URL do chat" aria-label="Copiar URL">
+                <svg class="icon"><use href="#i-copy"></use></svg>
+              </button>
+              <button type="button" class="chat-inspector-icon-btn" id="cdToggleEditBtn" aria-pressed="false" title="Editar Ficha Viva" aria-label="Editar Ficha Viva">
+                <svg class="icon"><use href="#i-edit"></use></svg>
+              </button>
+              <button type="button" class="chat-inspector-icon-btn is-danger" id="cdDeleteBtn" title="Remover do índice local" aria-label="Remover do índice local">
+                <svg class="icon"><use href="#i-trash"></use></svg>
+              </button>
             </div>
+          </div>
 
-            <div class="chat-read-block" data-read-block="decisions">
-              <div class="chat-read-block-head">
-                <span class="chat-read-block-label">Decisões Fechadas${decisionsArr.length ? ` (${decisionsArr.length})` : ""}</span>
+          <div id="cdOllamaStatus" class="chat-ollama-banner${bannerNote ? ` is-${escapeHtml(bannerNote.kind || "ok")}` : " hidden"}">${bannerNote ? escapeHtml(bannerNote.text || "") : ""}</div>
+
+          <div class="chat-inspector-tabs" role="tablist" aria-label="Secções do inspetor">
+            <button type="button" class="chat-inspector-tab${activeTab === "ficha" ? " active" : ""}" role="tab" aria-selected="${activeTab === "ficha" ? "true" : "false"}" data-inspector-tab="ficha">
+              <svg class="icon"><use href="#i-sparkles"></use></svg>
+              <span>Ficha Viva</span>
+            </button>
+            <button type="button" class="chat-inspector-tab${activeTab === "history" ? " active" : ""}" role="tab" aria-selected="${activeTab === "history" ? "true" : "false"}" data-inspector-tab="history">
+              <svg class="icon"><use href="#i-message-square"></use></svg>
+              <span>Turnos &amp; Checkpoints</span>
+              <span class="chat-inspector-tab-count">${historyBadgeCount}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="chat-inspector-scroll" id="cdInspectorScroll">
+          <div class="chat-inspector-panel" data-inspector-panel="ficha" ${activeTab === "ficha" ? "" : "hidden"}>
+            ${lineageHtml}
+
+            <div class="chat-read-view" id="cdReadView">
+              <div class="chat-read-meta">
+                <span class="chat-read-meta-pill">
+                  <span class="chat-folder-inline-dot" style="background:${escapeHtml(folderColor)};"></span>
+                  <span>${escapeHtml(folderLabel)}</span>
+                </span>
+                <span class="chat-read-meta-pill">${escapeHtml(statusLabel)}</span>
+                <div class="chat-read-tags">
+                  ${
+                    tagsArr.length
+                      ? tagsArr.map((t) => `<span class="chat-tag">#${escapeHtml(t)}</span>`).join("")
+                      : '<span class="field-hint">Sem tags</span>'
+                  }
+                </div>
+              </div>
+
+              <div class="chat-read-grid">
+                <div class="chat-read-block" data-read-block="summary">
+                  <div class="chat-read-block-head">
+                    <span class="chat-read-block-label">Objetivo / Resumo</span>
+                    <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                  </div>
+                  <p class="chat-read-text${(th.summary || "").trim() ? "" : " is-empty"}">${escapeHtml((th.summary || "").trim() || "Ainda sem resumo definido.")}</p>
+                </div>
+
+                <div class="chat-read-block" data-read-block="state">
+                  <div class="chat-read-block-head">
+                    <span class="chat-read-block-label">Estado Atual</span>
+                    <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                  </div>
+                  <p class="chat-read-text${(th.current_state || "").trim() ? "" : " is-empty"}">${escapeHtml((th.current_state || "").trim() || "Sem estado atual registado.")}</p>
+                </div>
+              </div>
+
+              <div class="chat-read-block" data-read-block="decisions">
+                <div class="chat-read-block-head">
+                  <span class="chat-read-block-label">Decisões Fechadas${decisionsArr.length ? ` (${decisionsArr.length})` : ""}</span>
+                  ${
+                    decisionsArr.length > 3
+                      ? `<button type="button" class="chat-read-expand-btn" data-read-expand data-extra-count="${decisionsArr.length - 3}">Expandir (+${decisionsArr.length - 3}) ▾</button>`
+                      : ""
+                  }
+                </div>
                 ${
-                  decisionsArr.length > 3
-                    ? `<button type="button" class="chat-read-expand-btn" data-read-expand data-extra-count="${decisionsArr.length - 3}">Expandir (+${decisionsArr.length - 3}) ▾</button>`
-                    : ""
+                  decisionsArr.length
+                    ? `<ul class="chat-read-list">${decisionsArr
+                        .map((d, i) => `<li class="chat-read-decision${i >= 3 ? " is-extra" : ""}">${escapeHtml(d)}</li>`)
+                        .join("")}</ul>`
+                    : '<p class="chat-read-text is-empty">Nenhuma decisão fechada registada.</p>'
                 }
               </div>
+
               ${
-                decisionsArr.length
-                  ? `<ul class="chat-read-list">${decisionsArr
-                      .map((d, i) => `<li class="chat-read-decision${i >= 3 ? " is-extra" : ""}">${escapeHtml(d)}</li>`)
-                      .join("")}</ul>`
-                  : '<p class="chat-read-text is-empty">Nenhuma decisão fechada registada.</p>'
+                (th.notes || "").trim()
+                  ? `<div class="chat-read-block" data-read-block="notes">
+                       <div class="chat-read-block-head">
+                         <span class="chat-read-block-label">Notas / Pendências</span>
+                         <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                       </div>
+                       <p class="chat-read-text">${escapeHtml(th.notes.trim())}</p>
+                     </div>`
+                  : ""
               }
+
+              ${parentLinkDetailsHtml}
             </div>
 
-            ${
-              (th.notes || "").trim()
-                ? `<div class="chat-read-block" data-read-block="notes">
-                     <div class="chat-read-block-head">
-                       <span class="chat-read-block-label">Notas / Pendências</span>
-                       <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
-                     </div>
-                     <p class="chat-read-text">${escapeHtml(th.notes.trim())}</p>
-                   </div>`
-                : ""
-            }
+            <form id="chatDetailForm" class="form-grid" hidden>
+              <div class="chat-detail-grid">
+                <div class="field">
+                  <label for="cdTitle">Título</label>
+                  <input id="cdTitle" type="text" value="${escapeHtml(th.title)}" required />
+                </div>
+                <div class="field">
+                  <label for="cdFolder">Pasta</label>
+                  <select id="cdFolder">${folderOptions}</select>
+                </div>
+                <div class="field">
+                  <label for="cdStatus">Estado</label>
+                  <select id="cdStatus">${statusOptions}</select>
+                </div>
+              </div>
 
-            ${parentLinkDetailsHtml}
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="cdSummary">Objetivo / Resumo</label>
+                  <textarea id="cdSummary" class="chat-autosize-ta" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
+                </div>
+                <div class="field">
+                  <label for="cdCurrentState">Estado Atual</label>
+                  <textarea id="cdCurrentState" class="chat-autosize-ta" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
+                </div>
+              </div>
 
-            <div class="form-actions">
-              <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cdReadEditBtn">Editar Ficha</button>
-              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdReadCloseBtn">Fechar</button>
-            </div>
+              <div class="field">
+                <label for="cdDecisions">Decisões Fechadas (1 por linha)</label>
+                <textarea id="cdDecisions" class="chat-autosize-ta" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml(decisionsArr.join("\n"))}</textarea>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="cdTags">Tags (separadas por vírgula)</label>
+                  <input id="cdTags" type="text" value="${escapeHtml(tagsArr.join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
+                </div>
+                <div class="field">
+                  <label for="cdNotes">Notas / Pendências</label>
+                  <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou caminho local..." />
+                </div>
+              </div>
+            </form>
           </div>
 
-          <form id="chatDetailForm" class="form-grid" hidden>
-            <div class="chat-detail-grid">
-              <div class="field">
-                <label for="cdTitle">Título</label>
-                <input id="cdTitle" type="text" value="${escapeHtml(th.title)}" required />
-              </div>
-              <div class="field">
-                <label for="cdFolder">Pasta</label>
-                <select id="cdFolder">${folderOptions}</select>
-              </div>
-              <div class="field">
-                <label for="cdStatus">Estado</label>
-                <select id="cdStatus">${statusOptions}</select>
-              </div>
-            </div>
-
-            <div class="form-row-2">
-              <div class="field">
-                <label for="cdSummary">Objetivo / Resumo</label>
-                <textarea id="cdSummary" class="chat-autosize-ta" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
-              </div>
-              <div class="field">
-                <label for="cdCurrentState">Estado Atual</label>
-                <textarea id="cdCurrentState" class="chat-autosize-ta" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
-              </div>
-            </div>
+          <div class="chat-inspector-panel" data-inspector-panel="history" ${activeTab === "history" ? "" : "hidden"}>
+            ${cpHtml}
 
             <div class="field">
-              <label for="cdDecisions">Decisões Fechadas (1 por linha)</label>
-              <textarea id="cdDecisions" class="chat-autosize-ta" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml(decisionsArr.join("\n"))}</textarea>
-            </div>
-
-            <div class="form-row-2">
-              <div class="field">
-                <label for="cdTags">Tags (separadas por vírgula)</label>
-                <input id="cdTags" type="text" value="${escapeHtml(tagsArr.join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
+              <div class="chat-turns-head">
+                <label id="cdTurnsCountLabel">Turnos Indexados (${turnsDesc.length} de ${th.turns_count})</label>
+                <div class="chat-turns-controls">
+                  ${hasMoreTurns ? '<button type="button" class="chats-action-btn is-xs" id="cdLoadMoreTurnsBtn">Carregar mais antigos</button>' : ""}
+                  ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn is-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
+                </div>
               </div>
-              <div class="field">
-                <label for="cdNotes">Notas / Pendências</label>
-                <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou caminho local..." />
-              </div>
+              <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
             </div>
-
-            <div class="form-actions">
-              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdCancelBtn">Cancelar</button>
-              <button type="submit" class="btn btn-primary btn-sm chat-btn-pill">Guardar Alterações</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="chat-inspector-panel" data-inspector-panel="history" ${activeTab === "history" ? "" : "hidden"}>
-          ${cpHtml}
-
-          <div class="field">
-            <div class="chat-turns-head">
-              <label id="cdTurnsCountLabel">Turnos Indexados (${turnsDesc.length} de ${th.turns_count})</label>
-              <div class="chat-turns-controls">
-                ${hasMoreTurns ? '<button type="button" class="chats-action-btn is-xs" id="cdLoadMoreTurnsBtn">Carregar mais antigos</button>' : ""}
-                ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn is-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
-              </div>
-            </div>
-            <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
-          </div>
-
-          <div class="form-actions">
-            <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdHistoryCloseBtn">Fechar</button>
           </div>
         </div>
+
+        <footer class="chat-inspector-footer">
+          <div class="chat-inspector-footer-left" id="cdFooterHint">
+            <span class="field-hint">${escapeHtml(th.is_complete_history ? "Histórico completo no SQLite FTS5" : "Captura parcial · importa no Radar para histórico completo")}</span>
+          </div>
+          <div class="chat-inspector-footer-actions" id="cdFooterReadActions">
+            <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdFooterCloseBtn">Fechar</button>
+          </div>
+          <div class="chat-inspector-footer-actions" id="cdFooterEditActions" hidden>
+            <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdCancelBtn">Cancelar</button>
+            <button type="submit" form="chatDetailForm" class="btn btn-primary btn-sm chat-btn-pill">Guardar Alterações</button>
+          </div>
+        </footer>
       </div>
-    `
+    `,
+    { inspectorLayout: true }
   );
 
   if (!body) return;
@@ -883,7 +899,19 @@ export async function openChatInspector(
     body.querySelectorAll("[data-inspector-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.inspectorPanel !== activeTab;
     });
+    syncFooterVisibility();
+    const scrollEl = body.querySelector("#cdInspectorScroll");
+    if (scrollEl) scrollEl.scrollTop = 0;
     if (activeTab === "ficha" && !isEditMode) requestAnimationFrame(syncReadOverflowButtons);
+  };
+
+  const footerReadActions = body.querySelector("#cdFooterReadActions");
+  const footerEditActions = body.querySelector("#cdFooterEditActions");
+
+  const syncFooterVisibility = () => {
+    const showEditFooter = Boolean(isEditMode && activeTab === "ficha");
+    if (footerReadActions) footerReadActions.hidden = showEditFooter;
+    if (footerEditActions) footerEditActions.hidden = !showEditFooter;
   };
 
   const setEditMode = (editing) => {
@@ -896,9 +924,9 @@ export async function openChatInspector(
     if (toggleEditBtn) {
       toggleEditBtn.classList.toggle("is-active", isEditMode);
       toggleEditBtn.setAttribute("aria-pressed", isEditMode ? "true" : "false");
-      const lbl = toggleEditBtn.querySelector("span");
-      if (lbl) lbl.textContent = isEditMode ? "Leitura" : "Editar";
+      toggleEditBtn.title = isEditMode ? "Voltar a modo leitura" : "Editar Ficha Viva";
     }
+    syncFooterVisibility();
     if (isEditMode) {
       body.querySelectorAll("textarea.chat-autosize-ta").forEach(autoSizeTextarea);
       body.querySelector("#cdTitle")?.focus();
@@ -912,8 +940,7 @@ export async function openChatInspector(
   });
 
   toggleEditBtn?.addEventListener("click", () => setEditMode(!isEditMode));
-  body.querySelector("#cdReadEditBtn")?.addEventListener("click", () => setEditMode(true));
-  body.querySelector("#cdReadCloseBtn")?.addEventListener("click", closeEditorSurface);
+  body.querySelector("#cdFooterCloseBtn")?.addEventListener("click", closeEditorSurface);
 
   // Separadores do Inspetor (alternância local sem refazer pedido)
   body.querySelectorAll("[data-inspector-tab]").forEach((tabBtn) => {
@@ -1097,7 +1124,6 @@ export async function openChatInspector(
   });
 
   body.querySelector("#cdCancelBtn")?.addEventListener("click", () => setEditMode(false));
-  body.querySelector("#cdHistoryCloseBtn")?.addEventListener("click", closeEditorSurface);
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
   const loadMoreBtn = body.querySelector("#cdLoadMoreTurnsBtn");
@@ -1156,7 +1182,7 @@ export async function openChatInspector(
 
   body.querySelector("#cdDeleteBtn")?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
-    if (!armInlineConfirm(btn, "Confirmar remoção?")) return;
+    if (!armInlineConfirm(btn, "Confirmar?")) return;
     try {
       await updateChatThread({ chat_id: th.id, delete: true });
       closeEditorSurface();
