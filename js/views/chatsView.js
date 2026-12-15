@@ -1,5 +1,5 @@
 /**
- * AI Center v5.0.1 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
+ * AI Center v5.1.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
  */
 
 import {
@@ -263,19 +263,24 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     '<div class="empty-state" style="padding:1.5rem;">A ler SQLite local…</div>'
   );
   if (!loadingBody) return;
+  const loadingSessionId = inspectorSessionId;
 
   let detail;
   try {
-    detail = await getChatDetail(chatId, { limit: 120, offset: 0 });
+    detail = await getChatDetail(chatId, { limit: 80, offset: 0, order: "desc" });
   } catch (err) {
+    if (!isInspectorSessionAlive(loadingSessionId)) return;
     loadingBody.innerHTML = `<div class="empty-state">Erro ao abrir detalhe: ${escapeHtml(err.message)}</div>`;
     return;
   }
+  if (!isInspectorSessionAlive(loadingSessionId)) return;
 
   const th = detail.thread;
   const lineage = detail.lineage || [];
   const checkpoints = detail.checkpoints || [];
-  const turns = detail.turns || [];
+  // detail.turns vem por ordem mais recente primeiro (desc)
+  let turnsDesc = Array.isArray(detail.turns) ? [...detail.turns] : [];
+  let hasMoreTurns = Boolean(detail.pagination?.hasMore);
   const allFolders = folders && folders.length ? folders : getChatsState().folders;
   let newestFirst = true;
 
@@ -341,10 +346,10 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     : "";
 
   const renderTurnsList = (desc) => {
-    if (!turns.length) {
+    if (!turnsDesc.length) {
       return '<div class="empty-state" style="padding:1rem;">Ainda sem turnos capturados neste chat. Abre-o no Gemini e clica em "Importar histórico completo" na pílula do Radar.</div>';
     }
-    const ordered = desc ? [...turns].reverse() : turns;
+    const ordered = desc ? turnsDesc : [...turnsDesc].reverse();
     return ordered
       .map(
         (t) => `
@@ -461,8 +466,11 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 
         <div class="field">
           <div class="chat-turns-head">
-            <label>Turnos Indexados (${turns.length} de ${th.turns_count})</label>
-            ${turns.length > 1 ? '<button type="button" class="chats-action-btn" id="cdToggleOrderBtn" style="height:26px;font-size:0.72rem;">Ordem: Mais recentes</button>' : ""}
+            <label id="cdTurnsCountLabel">Turnos Indexados (${turnsDesc.length} de ${th.turns_count})</label>
+            <div style="display:flex;gap:0.35rem;align-items:center;">
+              ${hasMoreTurns ? '<button type="button" class="chats-action-btn" id="cdLoadMoreTurnsBtn" style="height:26px;font-size:0.72rem;">Carregar mais antigos</button>' : ""}
+              ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn" id="cdToggleOrderBtn" style="height:26px;font-size:0.72rem;">Ordem: Mais recentes</button>' : ""}
+            </div>
           </div>
           <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
         </div>
@@ -644,11 +652,39 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
   body.querySelector("#cdCancelBtn")?.addEventListener("click", closeEditorSurface);
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
+  const loadMoreBtn = body.querySelector("#cdLoadMoreTurnsBtn");
+  const turnsCountLabel = body.querySelector("#cdTurnsCountLabel");
   const turnsBox = body.querySelector("#cdTurnsBox");
   toggleOrderBtn?.addEventListener("click", () => {
     newestFirst = !newestFirst;
     toggleOrderBtn.textContent = newestFirst ? "Ordem: Mais recentes" : "Ordem: Cronológica (início)";
     if (turnsBox) turnsBox.innerHTML = renderTurnsList(newestFirst);
+  });
+  loadMoreBtn?.addEventListener("click", async () => {
+    loadMoreBtn.disabled = true;
+    loadMoreBtn.textContent = "A carregar…";
+    try {
+      const more = await getChatDetail(th.id, { limit: 80, offset: turnsDesc.length, order: "desc" });
+      if (!isInspectorSessionAlive(mySessionId)) return;
+      const incoming = Array.isArray(more.turns) ? more.turns : [];
+      const seenIds = new Set(turnsDesc.map((x) => x.id));
+      for (const item of incoming) {
+        if (!seenIds.has(item.id)) turnsDesc.push(item);
+      }
+      hasMoreTurns = Boolean(more.pagination?.hasMore);
+      if (turnsCountLabel) turnsCountLabel.textContent = `Turnos Indexados (${turnsDesc.length} de ${th.turns_count})`;
+      if (turnsBox) turnsBox.innerHTML = renderTurnsList(newestFirst);
+      if (!hasMoreTurns) {
+        loadMoreBtn.remove();
+      } else {
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.textContent = "Carregar mais antigos";
+      }
+    } catch (err) {
+      loadMoreBtn.disabled = false;
+      loadMoreBtn.textContent = "Carregar mais antigos";
+      onToast?.(err.message || "Falha ao carregar mais turnos.", "error");
+    }
   });
 
   body.querySelectorAll("[data-inspect-gen]").forEach((btn) => {

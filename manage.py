@@ -778,9 +778,10 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return
                 if raw_path == "/api/chats/detail":
                     cid = q1.get("id", "")
-                    lim = int(q1.get("limit", "40") or "40")
+                    lim = int(q1.get("limit", "80") or "80")
                     off = int(q1.get("offset", "0") or "0")
-                    self._send_json(200, chat_os.get_chat_detail(cid, limit=lim, offset=off))
+                    order = q1.get("order", "desc")
+                    self._send_json(200, chat_os.get_chat_detail(cid, limit=lim, offset=off, order=order))
                     return
                 if raw_path == "/api/chats/search":
                     lim = int(q1.get("limit", "20") or "20")

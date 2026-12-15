@@ -76,6 +76,7 @@ export function updateChatsFilters(patch, { silent = false } = {}) {
 }
 
 let refreshSeq = 0;
+let ftsSeq = 0;
 let activeFtsAbort = null;
 
 async function fetchBridgeJson(base, path, { method = "GET", body = null, timeoutMs = 4000, signal: extSignal = null } = {}) {
@@ -218,6 +219,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
     chatsState.lastError = "";
     return true;
   } catch (err) {
+    if (mySeq !== refreshSeq) return false;
     chatsState.lastError = err.message || "Falha ao carregar chats locais.";
     chatsState.bridgeOnline = false;
     return false;
@@ -230,6 +232,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
 }
 
 export async function searchChatsFts(query, limit = 12) {
+  const myFtsSeq = ++ftsSeq;
   const clean = String(query || "").trim();
   if (activeFtsAbort) {
     activeFtsAbort.abort();
@@ -245,7 +248,7 @@ export async function searchChatsFts(query, limit = 12) {
   }
 
   const base = await resolveBridgeBase();
-  if (base === null) return [];
+  if (base === null || myFtsSeq !== ftsSeq) return [];
 
   const ac = new AbortController();
   activeFtsAbort = ac;
@@ -259,16 +262,16 @@ export async function searchChatsFts(query, limit = 12) {
       `/api/chats/search?q=${encodeURIComponent(clean)}&limit=${encodeURIComponent(String(limit))}`,
       { timeoutMs: 3500, signal: ac.signal }
     );
+    if (myFtsSeq !== ftsSeq) return [];
     const list = Array.isArray(res.results) ? res.results : [];
-    if (chatsState.ftsQuery === clean) {
-      chatsState.ftsResults = list;
-      chatsState.ftsSemanticUsed = Boolean(res.semanticUsed);
-    }
+    chatsState.ftsResults = list;
+    chatsState.ftsSemanticUsed = Boolean(res.semanticUsed);
     return list;
   } catch {
     return [];
   } finally {
-    if (chatsState.ftsQuery === clean) {
+    if (myFtsSeq === ftsSeq) {
+      if (activeFtsAbort === ac) activeFtsAbort = null;
       chatsState.ftsLoading = false;
       notify();
     }
@@ -292,12 +295,12 @@ export async function queryChatsForPalette(query, limit = 6) {
   }
 }
 
-export async function getChatDetail(chatId, { limit = 50, offset = 0 } = {}) {
+export async function getChatDetail(chatId, { limit = 80, offset = 0, order = "desc" } = {}) {
   const base = await resolveBridgeBase();
   if (base === null) throw new Error("Ponte local offline.");
   return fetchBridgeJson(
     base,
-    `/api/chats/detail?id=${encodeURIComponent(chatId)}&limit=${limit}&offset=${offset}`,
+    `/api/chats/detail?id=${encodeURIComponent(chatId)}&limit=${limit}&offset=${offset}&order=${encodeURIComponent(order)}`,
     { timeoutMs: 5000 }
   );
 }
