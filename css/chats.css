@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v5.4.2 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v5.6.0 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -1387,7 +1387,7 @@
   gap: 0.34rem;
   height: 26px;
   padding: 0 0.64rem;
-  border-radius: 999px;
+  border-radius: var(--ui-btn-radius, 10px);
   border: 1px solid var(--accent-border);
   background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface-alt));
   color: var(--accent-text);
@@ -1981,7 +1981,189 @@
   width: 100%;
   min-width: 0;
   font-size: 0.84rem;
-  border-radius: 10px;
+  border-radius: var(--ui-control-radius, 10px);
+}
+
+.chat-detail-stack .field textarea.chat-autosize-ta {
+  resize: vertical;
+  min-height: 64px;
+  max-height: 340px;
+  line-height: 1.5;
+  overflow-y: auto;
+}
+
+/* Modo Leitura Expansível da Ficha Viva (Zero Scrollbars Minúsculas) */
+.chat-read-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.chat-read-view[hidden],
+#chatDetailForm[hidden] {
+  display: none !important;
+}
+
+.chat-read-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: var(--ui-card-radius, 12px);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.chat-read-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.14rem 0.56rem;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.chat-read-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+.chat-read-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.chat-read-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: var(--ui-card-radius, 12px);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.chat-read-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.chat-read-block-label {
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--text-muted);
+}
+
+.chat-read-expand-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.08rem 0.36rem;
+  border-radius: 6px;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.71rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.chat-read-expand-btn:hover {
+  background: var(--accent-soft);
+}
+
+.chat-read-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.54;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-read-text.is-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.chat-read-block:not(.is-expanded) .chat-read-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chat-read-block.is-expanded .chat-read-text,
+.chat-read-block.is-expanded .chat-read-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.chat-read-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.chat-read-block:not(.is-expanded) .chat-read-decision.is-extra {
+  display: none;
+}
+
+.chat-lineage-details {
+  border-radius: var(--ui-card-radius, 12px);
+  background: var(--bg-page);
+  border: 1px dashed var(--border-color);
+  padding: 0.48rem 0.75rem;
+}
+
+.chat-lineage-details summary {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chat-lineage-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-lineage-details summary:hover {
+  color: var(--text-primary);
+}
+
+.chat-lineage-details[open] .chat-lineage-link-box {
+  margin-top: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 720px) {
+  .chat-read-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .chat-lineage-pills {

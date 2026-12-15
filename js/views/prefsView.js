@@ -18,6 +18,7 @@ import { APP_VERSION, LAYOUT_LABELS, escapeHtml, debounce } from "../utils.js";
 
 let activeCategoryId = "themes";
 let activePreviewTab = "all";
+let previewDesktopVisible = true;
 let previewMobileOpen = false;
 
 const PREVIEW_CATEGORIES = new Set(["themes", "appearance", "features", "launcher", "chats"]);
@@ -705,11 +706,11 @@ function renderLivePreviewHtml(prefs, tabId) {
             </div>
             <div class="tool-top-actions">
               <kbd class="shortcut-kbd">1</kbd>
-              <span class="card-icon-btn pinned"><svg class="icon"><use href="#i-star-fill"></use></svg></span>
+              <span class="card-icon-btn pinned" data-action="pin"><svg class="icon"><use href="#i-star-fill"></use></svg></span>
             </div>
           </div>
           <div class="tool-banner" style="--banner-bg:#e8f0fe;--tool-color:#4285f4">
-            <img class="banner-logo-img" src="assets/logos/gemini.svg" alt="" />
+            <img class="banner-logo-img" src="assets/logos/gemini.png" alt="" />
           </div>
           ${prefs.showDescriptions !== false ? '<p class="tool-desc">Assistente multimodal Google para pesquisa, código e escrita.</p>' : ""}
           ${
@@ -719,7 +720,9 @@ function renderLivePreviewHtml(prefs, tabId) {
           }
           <div class="tool-card-footer">
             <span class="select-toggle"><input type="checkbox" tabindex="-1" /><span>Multi</span></span>
-            <span class="btn btn-primary btn-xs"><span>Abrir</span><svg class="icon"><use href="#i-arrow-up-right"></use></svg></span>
+            <div class="card-btn-group">
+              <span class="btn btn-primary btn-xs" data-action="open"><span>Abrir</span><svg class="icon"><use href="#i-arrow-up-right"></use></svg></span>
+            </div>
           </div>
         </article>
       </div>
@@ -796,13 +799,20 @@ function renderLivePreviewHtml(prefs, tabId) {
   return `${controlsBlock}${toolBlock}${chatBlock}${labBlock}`;
 }
 
-function formatPreviewSummary(prefs) {
+function formatPreviewSummaryHtml(prefs) {
   const themeName = THEME_OPTIONS.find((t) => t.id === prefs.theme)?.name || prefs.theme;
-  const shapeMap = { rounded: "Arred.", pill: "Pílula", sharp: "Reto" };
+  const shapeMap = { rounded: "Arredondado", pill: "Pílula", sharp: "Reto" };
   const surfMap = { flat: "Plano", elevated: "Elevado", glass: "Vidro" };
-  const densMap = { compact: "Compacta", comfortable: "Confort.", spacious: "Espaçosa" };
+  const densMap = { compact: "Compacta", comfortable: "Confortável", spacious: "Espaçosa" };
   const palMap = { minimal: "Minimal", vivid: "Viva" };
-  return `${themeName} · ${densMap[prefs.uiDensity] || "Confort."} · ${shapeMap[prefs.buttonShape] || "Arred."} · ${surfMap[prefs.surfaceStyle] || "Elevado"} · ${palMap[prefs.badgePalette] || "Minimal"}`;
+  const chips = [
+    themeName,
+    densMap[prefs.uiDensity] || "Confortável",
+    shapeMap[prefs.buttonShape] || "Arredondado",
+    surfMap[prefs.surfaceStyle] || "Elevado",
+    palMap[prefs.badgePalette] || "Minimal",
+  ];
+  return chips.map((c) => `<span class="settings-prev-chip">${escapeHtml(c)}</span>`).join("");
 }
 
 export function renderPrefsContent(
@@ -903,13 +913,18 @@ export function renderPrefsContent(
   const debouncedPersist = debounce(() => persistCurrentPrefs(), 180);
 
   const syncPreviewVisibility = () => {
-    const showPreview = PREVIEW_CATEGORIES.has(activeCategoryId);
-    if (previewPane) previewPane.hidden = !showPreview;
-    if (modalDialog) modalDialog.classList.toggle("has-preview", showPreview);
-    if (shellEl) shellEl.classList.toggle("is-preview-open", showPreview && previewMobileOpen);
+    const supportsPreview = PREVIEW_CATEGORIES.has(activeCategoryId);
+    const isDesktop = window.innerWidth >= 1120;
+    const isVisibleNow = supportsPreview && (isDesktop ? previewDesktopVisible : previewMobileOpen);
+
+    if (previewPane) previewPane.hidden = !supportsPreview || (isDesktop && !previewDesktopVisible);
+    if (modalDialog) modalDialog.classList.toggle("has-preview", supportsPreview && previewDesktopVisible);
+    if (shellEl) shellEl.classList.toggle("is-preview-open", supportsPreview && previewMobileOpen);
     if (previewToggleBtn) {
-      previewToggleBtn.classList.toggle("hidden", !showPreview);
-      previewToggleBtn.setAttribute("aria-expanded", showPreview && previewMobileOpen ? "true" : "false");
+      previewToggleBtn.classList.toggle("hidden", !supportsPreview);
+      previewToggleBtn.classList.toggle("is-active", isVisibleNow);
+      previewToggleBtn.setAttribute("aria-expanded", isVisibleNow ? "true" : "false");
+      previewToggleBtn.title = isVisibleNow ? "Ocultar Live Preview" : "Mostrar Live Preview";
     }
   };
 
@@ -922,12 +937,17 @@ export function renderPrefsContent(
       b.setAttribute("aria-selected", isAct ? "true" : "false");
     });
     if (previewStage) previewStage.innerHTML = renderLivePreviewHtml(prefs, activePreviewTab);
-    if (previewFoot) previewFoot.textContent = formatPreviewSummary(prefs);
+    if (previewFoot) previewFoot.innerHTML = formatPreviewSummaryHtml(prefs);
   };
 
   previewToggleBtn?.addEventListener("click", () => {
-    previewMobileOpen = !previewMobileOpen;
+    if (window.innerWidth >= 1120) {
+      previewDesktopVisible = !previewDesktopVisible;
+    } else {
+      previewMobileOpen = !previewMobileOpen;
+    }
     syncPreviewVisibility();
+    syncPreviewContent();
   });
 
   container.querySelectorAll("[data-preview-tab]").forEach((btn) => {

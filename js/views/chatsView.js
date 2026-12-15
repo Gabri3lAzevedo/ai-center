@@ -1,5 +1,5 @@
 /**
- * AI Center v5.4.2 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v5.6.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -619,6 +619,37 @@ export async function openChatInspector(
 
   const historyBadgeCount = Number(th.turns_count || 0) + checkpoints.length;
 
+  const folderMeta = allFolders.find((f) => f.id === th.folder_id);
+  const folderLabel = folderMeta?.name || "Utilitários";
+  const folderColor = folderMeta?.color || "#38bdf8";
+  const statusLabels = { active: "Ativo", paused: "Em Pausa", renewed: "Renovado", archived: "Arquivado" };
+  const statusLabel = statusLabels[th.status] || th.status || "Ativo";
+  const decisionsArr = Array.isArray(th.decisions) ? th.decisions.filter(Boolean) : [];
+  const tagsArr = Array.isArray(th.tags) ? th.tags.filter(Boolean) : [];
+  let isEditMode = false;
+
+  const parentLinkDetailsHtml = !th.parent_chat_id
+    ? (() => {
+        const otherChats = (getChatsState().threads || []).filter((x) => x.id !== th.id);
+        if (!otherChats.length) return "";
+        const opts = otherChats
+          .map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.title)} (v${x.generation})</option>`)
+          .join("");
+        return `
+          <details class="chat-lineage-details">
+            <summary>Ligar a um chat pai (v1)…</summary>
+            <div class="chat-lineage-link-box">
+              <select id="cdParentSelect" class="chats-select-pill is-sm chat-parent-select">
+                <option value="">Selecionar chat pai (v1)…</option>
+                ${opts}
+              </select>
+              <button type="button" class="chats-action-btn is-sm" id="cdLinkParentBtn">Ligar Linhagem</button>
+            </div>
+          </details>
+        `;
+      })()
+    : "";
+
   const body = openEditorSurface(
     th.title,
     subtitleText,
@@ -628,17 +659,21 @@ export async function openChatInspector(
           <div class="chat-inspector-group">
             <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
             <button type="button" class="chats-action-btn" id="cdRenewBtn">
-              <span class="chats-btn-dot"></span>Renovar (v${th.generation} → v${th.generation + 1})
+              <span class="chats-btn-dot"></span>Renovar
             </button>
             <button type="button" class="chats-action-btn is-ollama" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
               <span class="chats-btn-dot"></span>Ficha Viva (Ollama)
             </button>
             <button type="button" class="chats-action-btn is-ollama" id="cdOllamaHandoffBtn" title="Gerar Checkpoint + Prompt de Arranque offline via Ollama">
-              Handoff Offline
+              Handoff
             </button>
           </div>
           <div class="chat-inspector-group">
             <button type="button" class="chats-action-btn is-sm" id="cdCopyUrlBtn">Copiar URL</button>
+            <button type="button" class="chats-action-btn is-sm" id="cdToggleEditBtn" aria-pressed="false">
+              <svg class="icon"><use href="#i-edit"></use></svg>
+              <span>Editar</span>
+            </button>
             <button type="button" class="btn btn-danger-ghost btn-xs chat-inspector-danger-btn" id="cdDeleteBtn">Remover</button>
           </div>
         </div>
@@ -659,23 +694,80 @@ export async function openChatInspector(
 
         <div class="chat-inspector-panel" data-inspector-panel="ficha" ${activeTab === "ficha" ? "" : "hidden"}>
           ${lineageHtml}
-          ${!th.parent_chat_id ? (() => {
-            const otherChats = (getChatsState().threads || []).filter((x) => x.id !== th.id);
-            if (!otherChats.length) return "";
-            const opts = otherChats.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.title)} (v${x.generation})</option>`).join("");
-            return `
-              <div class="chat-lineage-link-box">
-                <span class="field-hint chat-lineage-label">Continuação de outro chat?</span>
-                <select id="cdParentSelect" class="chats-select-pill is-sm chat-parent-select">
-                  <option value="">Selecionar chat pai (v1)…</option>
-                  ${opts}
-                </select>
-                <button type="button" class="chats-action-btn is-sm" id="cdLinkParentBtn">Ligar Linhagem</button>
-              </div>
-            `;
-          })() : ""}
 
-          <form id="chatDetailForm" class="form-grid">
+          <div class="chat-read-view" id="cdReadView">
+            <div class="chat-read-meta">
+              <span class="chat-read-meta-pill">
+                <span class="chat-folder-inline-dot" style="background:${escapeHtml(folderColor)};"></span>
+                <span>${escapeHtml(folderLabel)}</span>
+              </span>
+              <span class="chat-read-meta-pill">${escapeHtml(statusLabel)}</span>
+              <div class="chat-read-tags">
+                ${
+                  tagsArr.length
+                    ? tagsArr.map((t) => `<span class="chat-tag">#${escapeHtml(t)}</span>`).join("")
+                    : '<span class="field-hint">Sem tags</span>'
+                }
+              </div>
+            </div>
+
+            <div class="chat-read-grid">
+              <div class="chat-read-block" data-read-block="summary">
+                <div class="chat-read-block-head">
+                  <span class="chat-read-block-label">Objetivo / Resumo</span>
+                  <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                </div>
+                <p class="chat-read-text${(th.summary || "").trim() ? "" : " is-empty"}">${escapeHtml((th.summary || "").trim() || "Ainda sem resumo definido.")}</p>
+              </div>
+
+              <div class="chat-read-block" data-read-block="state">
+                <div class="chat-read-block-head">
+                  <span class="chat-read-block-label">Estado Atual</span>
+                  <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                </div>
+                <p class="chat-read-text${(th.current_state || "").trim() ? "" : " is-empty"}">${escapeHtml((th.current_state || "").trim() || "Sem estado atual registado.")}</p>
+              </div>
+            </div>
+
+            <div class="chat-read-block" data-read-block="decisions">
+              <div class="chat-read-block-head">
+                <span class="chat-read-block-label">Decisões Fechadas${decisionsArr.length ? ` (${decisionsArr.length})` : ""}</span>
+                ${
+                  decisionsArr.length > 3
+                    ? `<button type="button" class="chat-read-expand-btn" data-read-expand data-extra-count="${decisionsArr.length - 3}">Expandir (+${decisionsArr.length - 3}) ▾</button>`
+                    : ""
+                }
+              </div>
+              ${
+                decisionsArr.length
+                  ? `<ul class="chat-read-list">${decisionsArr
+                      .map((d, i) => `<li class="chat-read-decision${i >= 3 ? " is-extra" : ""}">${escapeHtml(d)}</li>`)
+                      .join("")}</ul>`
+                  : '<p class="chat-read-text is-empty">Nenhuma decisão fechada registada.</p>'
+              }
+            </div>
+
+            ${
+              (th.notes || "").trim()
+                ? `<div class="chat-read-block" data-read-block="notes">
+                     <div class="chat-read-block-head">
+                       <span class="chat-read-block-label">Notas / Pendências</span>
+                       <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
+                     </div>
+                     <p class="chat-read-text">${escapeHtml(th.notes.trim())}</p>
+                   </div>`
+                : ""
+            }
+
+            ${parentLinkDetailsHtml}
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cdReadEditBtn">Editar Ficha</button>
+              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdReadCloseBtn">Fechar</button>
+            </div>
+          </div>
+
+          <form id="chatDetailForm" class="form-grid" hidden>
             <div class="chat-detail-grid">
               <div class="field">
                 <label for="cdTitle">Título</label>
@@ -694,23 +786,23 @@ export async function openChatInspector(
             <div class="form-row-2">
               <div class="field">
                 <label for="cdSummary">Objetivo / Resumo</label>
-                <textarea id="cdSummary" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
+                <textarea id="cdSummary" class="chat-autosize-ta" rows="2" placeholder="1–2 linhas sobre o que este chat resolve...">${escapeHtml(th.summary || "")}</textarea>
               </div>
               <div class="field">
                 <label for="cdCurrentState">Estado Atual</label>
-                <textarea id="cdCurrentState" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
+                <textarea id="cdCurrentState" class="chat-autosize-ta" rows="2" placeholder="Onde paraste exatamente neste tópico...">${escapeHtml(th.current_state || "")}</textarea>
               </div>
             </div>
 
             <div class="field">
               <label for="cdDecisions">Decisões Fechadas (1 por linha)</label>
-              <textarea id="cdDecisions" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml((th.decisions || []).join("\n"))}</textarea>
+              <textarea id="cdDecisions" class="chat-autosize-ta" rows="2" placeholder="Ex.: Usar SQLite WAL + FTS5&#10;Manter armazenamento fora do OneDrive">${escapeHtml(decisionsArr.join("\n"))}</textarea>
             </div>
 
             <div class="form-row-2">
               <div class="field">
                 <label for="cdTags">Tags (separadas por vírgula)</label>
-                <input id="cdTags" type="text" value="${escapeHtml((th.tags || []).join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
+                <input id="cdTags" type="text" value="${escapeHtml(tagsArr.join(", "))}" placeholder="cachyos, limine, mat, supabase..." />
               </div>
               <div class="field">
                 <label for="cdNotes">Notas / Pendências</label>
@@ -719,7 +811,7 @@ export async function openChatInspector(
             </div>
 
             <div class="form-actions">
-              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdCancelBtn">Fechar</button>
+              <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdCancelBtn">Cancelar</button>
               <button type="submit" class="btn btn-primary btn-sm chat-btn-pill">Guardar Alterações</button>
             </div>
           </form>
@@ -749,19 +841,83 @@ export async function openChatInspector(
 
   if (!body) return;
 
+  const autoSizeTextarea = (ta) => {
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(340, Math.max(64, ta.scrollHeight + 2))}px`;
+  };
+
+  const syncReadOverflowButtons = () => {
+    body.querySelectorAll(".chat-read-block").forEach((block) => {
+      const textEl = block.querySelector(".chat-read-text:not(.is-empty)");
+      const btn = block.querySelector("[data-read-expand]");
+      if (!textEl || !btn || btn.dataset.extraCount) return;
+      const isClipped = textEl.scrollHeight > textEl.clientHeight + 2;
+      btn.classList.toggle("hidden", !isClipped && !block.classList.contains("is-expanded"));
+    });
+  };
+  requestAnimationFrame(syncReadOverflowButtons);
+
+  body.querySelectorAll("[data-read-expand]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const block = btn.closest(".chat-read-block");
+      if (!block) return;
+      const nowExp = !block.classList.contains("is-expanded");
+      block.classList.toggle("is-expanded", nowExp);
+      const extra = btn.dataset.extraCount;
+      btn.textContent = nowExp ? "Recolher ▴" : extra ? `Expandir (+${extra}) ▾` : "Expandir ▾";
+    });
+  });
+
+  const readViewEl = body.querySelector("#cdReadView");
+  const editFormEl = body.querySelector("#chatDetailForm");
+  const toggleEditBtn = body.querySelector("#cdToggleEditBtn");
+
+  const setActiveInspectorTab = (nextTab) => {
+    activeTab = nextTab === "history" ? "history" : "ficha";
+    body.querySelectorAll("[data-inspector-tab]").forEach((b) => {
+      const isAct = b.dataset.inspectorTab === activeTab;
+      b.classList.toggle("active", isAct);
+      b.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+    body.querySelectorAll("[data-inspector-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.inspectorPanel !== activeTab;
+    });
+    if (activeTab === "ficha" && !isEditMode) requestAnimationFrame(syncReadOverflowButtons);
+  };
+
+  const setEditMode = (editing) => {
+    isEditMode = Boolean(editing);
+    if (isEditMode && activeTab !== "ficha") {
+      setActiveInspectorTab("ficha");
+    }
+    if (readViewEl) readViewEl.hidden = isEditMode;
+    if (editFormEl) editFormEl.hidden = !isEditMode;
+    if (toggleEditBtn) {
+      toggleEditBtn.classList.toggle("is-active", isEditMode);
+      toggleEditBtn.setAttribute("aria-pressed", isEditMode ? "true" : "false");
+      const lbl = toggleEditBtn.querySelector("span");
+      if (lbl) lbl.textContent = isEditMode ? "Leitura" : "Editar";
+    }
+    if (isEditMode) {
+      body.querySelectorAll("textarea.chat-autosize-ta").forEach(autoSizeTextarea);
+      body.querySelector("#cdTitle")?.focus();
+    } else {
+      requestAnimationFrame(syncReadOverflowButtons);
+    }
+  };
+
+  body.querySelectorAll("textarea.chat-autosize-ta").forEach((ta) => {
+    ta.addEventListener("input", () => autoSizeTextarea(ta));
+  });
+
+  toggleEditBtn?.addEventListener("click", () => setEditMode(!isEditMode));
+  body.querySelector("#cdReadEditBtn")?.addEventListener("click", () => setEditMode(true));
+  body.querySelector("#cdReadCloseBtn")?.addEventListener("click", closeEditorSurface);
+
   // Separadores do Inspetor (alternância local sem refazer pedido)
   body.querySelectorAll("[data-inspector-tab]").forEach((tabBtn) => {
-    tabBtn.addEventListener("click", () => {
-      activeTab = tabBtn.dataset.inspectorTab === "history" ? "history" : "ficha";
-      body.querySelectorAll("[data-inspector-tab]").forEach((b) => {
-        const isAct = b.dataset.inspectorTab === activeTab;
-        b.classList.toggle("active", isAct);
-        b.setAttribute("aria-selected", isAct ? "true" : "false");
-      });
-      body.querySelectorAll("[data-inspector-panel]").forEach((panel) => {
-        panel.hidden = panel.dataset.inspectorPanel !== activeTab;
-      });
-    });
+    tabBtn.addEventListener("click", () => setActiveInspectorTab(tabBtn.dataset.inspectorTab));
   });
 
   body.querySelector("#cdOpenGeminiBtn")?.addEventListener("click", (e) => {
@@ -940,7 +1096,7 @@ export async function openChatInspector(
     }
   });
 
-  body.querySelector("#cdCancelBtn")?.addEventListener("click", closeEditorSurface);
+  body.querySelector("#cdCancelBtn")?.addEventListener("click", () => setEditMode(false));
   body.querySelector("#cdHistoryCloseBtn")?.addEventListener("click", closeEditorSurface);
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
