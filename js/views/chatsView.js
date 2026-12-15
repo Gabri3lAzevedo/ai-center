@@ -1,5 +1,5 @@
 /**
- * AI Center v5.1.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
+ * AI Center v5.2.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
  */
 
 import {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v5.1)
+AI Center — Utilitário CLI Local (manage.py v5.2)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -447,7 +447,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "5.1.0",
+        "serverVersion": "5.2.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -2156,7 +2156,7 @@ def cmd_chat_status(_args: argparse.Namespace) -> None:
         sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
     health = chat_os.get_health(include_ollama=True)
     folders = chat_os.list_folders()
-    print(f"=== AI Center v5.1 'All The Chats' ({health['version']}) ===")
+    print(f"=== AI Center v5.2 'All The Chats' ({health['version']}) ===")
     print(f"  DB SQLite : {health['dbPath']}")
     print(f"  Schema    : v{health['schemaVersion']} | FTS5: {'OK' if health['fts5Ready'] else 'ERRO'}")
     print(f"  Token     : {chat_os.get_token_path()} ({'presente' if health['tokenConfigured'] else 'em falta'})")
@@ -2260,7 +2260,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v5.1)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v5.2)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -2322,7 +2322,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dep.set_defaults(func=cmd_deploy)
 
     # === CHAT_OS_V50_PARSER_START ===
-    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.1)")
+    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.2)")
     p_cs.set_defaults(func=cmd_chat_status)
 
     p_cb = sub.add_parser("chat-backup", help="Exporta backup privado atómico em JSON (fora do OneDrive/Git)")

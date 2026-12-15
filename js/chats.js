@@ -1,5 +1,5 @@
 /**
- * AI Center v5.1 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v5.2 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -428,7 +428,7 @@ export async function summarizeChatOllama({ chatId, alsoCheckpoint = false, queu
       also_checkpoint: Boolean(alsoCheckpoint),
       queue_boot: Boolean(queueBoot),
     },
-    timeoutMs: 185000,
+    timeoutMs: 245000,
   });
   await refreshChats({ includeOllama: true });
   return res;
