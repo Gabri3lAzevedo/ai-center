@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v5.2 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v5.3 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -30,8 +30,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "5.2.2"
-SCHEMA_VERSION = "3"
+CHAT_OS_VERSION = "5.3.1"
+SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
 VALID_ROLES = {"user", "model", "system"}
@@ -348,6 +348,7 @@ def init_db(force: bool = False) -> Path:
                     generation INTEGER NOT NULL DEFAULT 1,
                     pinned_in_gemini INTEGER NOT NULL DEFAULT 0,
                     pinned_in_hub INTEGER NOT NULL DEFAULT 0,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
                     summary TEXT NOT NULL DEFAULT '',
                     current_state TEXT NOT NULL DEFAULT '',
                     decisions_json TEXT NOT NULL DEFAULT '[]',
@@ -451,6 +452,8 @@ def init_db(force: bool = False) -> Path:
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(chat_threads)").fetchall()}
             if "title_locked" not in cols:
                 conn.execute("ALTER TABLE chat_threads ADD COLUMN title_locked INTEGER NOT NULL DEFAULT 0")
+            if "sort_order" not in cols:
+                conn.execute("ALTER TABLE chat_threads ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
             now = utc_now_iso()
             conn.execute(
                 "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
@@ -536,6 +539,7 @@ def _compute_thread_metrics(row: sqlite3.Row, now_dt: datetime) -> dict[str, Any
         "generation": int(d["generation"]),
         "pinned_in_gemini": bool(d["pinned_in_gemini"]),
         "pinned_in_hub": bool(d["pinned_in_hub"]),
+        "sort_order": int(d.get("sort_order") or 0),
         "summary": d["summary"],
         "current_state": d["current_state"],
         "decisions": _parse_json_list(d.get("decisions_json")),
@@ -1026,7 +1030,7 @@ def _link_lineage_in_tx(conn: sqlite3.Connection, parent_raw: str, child_chat_id
         """
         UPDATE chat_threads
         SET lineage_root_id = ?, parent_chat_id = ?, generation = ?,
-            folder_id = ?, folder_locked = ?, pinned_in_hub = ?,
+            folder_id = ?, folder_locked = ?, pinned_in_hub = ?, sort_order = ?,
             summary = CASE WHEN summary = '' THEN ? ELSE summary END,
             current_state = CASE WHEN current_state = '' THEN ? ELSE current_state END,
             decisions_json = CASE WHEN decisions_json = '[]' THEN ? ELSE decisions_json END,
@@ -1044,6 +1048,7 @@ def _link_lineage_in_tx(conn: sqlite3.Connection, parent_raw: str, child_chat_id
             parent["folder_id"],
             parent["folder_locked"],
             parent["pinned_in_hub"],
+            int(parent["sort_order"] or 0),
             parent["summary"],
             parent["current_state"],
             parent["decisions_json"],
@@ -1197,7 +1202,7 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
             SELECT t.*,
                    (SELECT COUNT(*) FROM chat_checkpoints c WHERE c.chat_id = t.id) AS checkpoints_count
             FROM chat_threads t
-            ORDER BY t.pinned_in_hub DESC, t.last_activity_at DESC
+            ORDER BY CASE WHEN t.sort_order > 0 THEN 0 ELSE 1 END ASC, t.sort_order ASC, t.pinned_in_hub DESC, t.last_activity_at DESC
             """
         ).fetchall()
         folders = list_folders(conn, pinned_only=pinned_only)
@@ -1292,7 +1297,13 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
         item["lineage_size"] = len(members_sorted)
         lineages.append(item)
 
-    lineages.sort(key=lambda x: (1 if x["pinned_in_hub"] else 0, x["last_activity_at"]), reverse=True)
+    def _lin_sort_key(item: dict[str, Any]) -> tuple[int, int, int, float]:
+        so = int(item.get("sort_order") or 0)
+        dt = parse_iso_utc(item.get("last_activity_at"))
+        ts = dt.timestamp() if dt else 0.0
+        return (0 if so > 0 else 1, so if so > 0 else 0, 0 if item.get("pinned_in_hub") else 1, -ts)
+
+    lineages.sort(key=_lin_sort_key)
     return {"ok": True, "grouped": True, "threads": lineages, "folders": folders, "counts": counts}
 
 
@@ -1612,8 +1623,18 @@ def update_chat(payload: dict[str, Any]) -> dict[str, Any]:
                 values.append(st)
 
             if "pinned_in_hub" in payload:
+                pin_val = 1 if payload["pinned_in_hub"] else 0
                 updates.append("pinned_in_hub = ?")
-                values.append(1 if payload["pinned_in_hub"] else 0)
+                values.append(pin_val)
+                if pin_val == 1:
+                    min_row = conn.execute("SELECT MIN(sort_order) AS mn FROM chat_threads WHERE sort_order > 0").fetchone()
+                    if min_row and min_row["mn"] is not None:
+                        new_top = int(min_row["mn"]) - 10
+                        if new_top <= 0:
+                            conn.execute("UPDATE chat_threads SET sort_order = sort_order + 1000 WHERE sort_order > 0")
+                            new_top = int(min_row["mn"]) + 990
+                        updates.append("sort_order = ?")
+                        values.append(new_top)
 
             if "pinned_in_gemini" in payload:
                 updates.append("pinned_in_gemini = ?")
@@ -1653,6 +1674,80 @@ def update_chat(payload: dict[str, Any]) -> dict[str, Any]:
 
     return {"ok": True, "thread": _compute_thread_metrics(row, datetime.now(timezone.utc))}
 
+
+
+def reorder_chats(payload: dict[str, Any]) -> dict[str, Any]:
+    """Persiste a ordem manual dos cartões arrastados na grelha All The Chats (com merge seguro em vistas filtradas)."""
+    init_db()
+    raw_ids = payload.get("ordered_ids")
+    if not isinstance(raw_ids, list) or len(raw_ids) < 2:
+        raise ValueError("Campo 'ordered_ids' deve conter pelo menos 2 chats.")
+
+    vis_ids: list[str] = []
+    for rid in raw_ids[:500]:
+        try:
+            cid, _, _ = normalize_chat_id(str(rid), "gemini")
+            if cid not in vis_ids:
+                vis_ids.append(cid)
+        except ValueError:
+            continue
+    if len(vis_ids) < 2:
+        raise ValueError("Lista de IDs válidos insuficiente para reordenar.")
+
+    now = utc_now_iso()
+    with _WRITE_LOCK:
+        conn = _connect()
+        try:
+            # Obter ordem atual global de todas as linhagens ativas
+            all_rows = conn.execute(
+                """
+                SELECT id, lineage_root_id, sort_order, pinned_in_hub, last_activity_at
+                FROM chat_threads
+                ORDER BY CASE WHEN sort_order > 0 THEN 0 ELSE 1 END ASC,
+                         sort_order ASC,
+                         pinned_in_hub DESC,
+                         last_activity_at DESC
+                """
+            ).fetchall()
+
+            id_to_root: dict[str, str] = {}
+            global_roots: list[str] = []
+            seen_roots: set[str] = set()
+            for r in all_rows:
+                root = r["lineage_root_id"] or r["id"]
+                id_to_root[r["id"]] = root
+                if root not in seen_roots:
+                    seen_roots.add(root)
+                    global_roots.append(root)
+
+            vis_roots: list[str] = []
+            for cid in vis_ids:
+                root = id_to_root.get(cid)
+                if root and root not in vis_roots:
+                    vis_roots.append(root)
+
+            if len(vis_roots) < 2:
+                return {"ok": True, "updated": 0}
+
+            # Merge inteligente: substitui apenas as posições ocupadas pelos roots visíveis
+            # (preserva a ordem dos chats noutras pastas quando arrastas dentro de uma pasta!)
+            vis_set = set(vis_roots)
+            vis_iter = iter(vis_roots)
+            merged_roots = [next(vis_iter) if r in vis_set else r for r in global_roots]
+
+            updated = 0
+            for idx, root in enumerate(merged_roots, start=1):
+                order_val = idx * 10
+                cur = conn.execute(
+                    "UPDATE chat_threads SET sort_order = ?, last_synced_at = ? WHERE lineage_root_id = ? OR id = ?",
+                    (order_val, now, root, root),
+                )
+                updated += cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+
+    return {"ok": True, "updated": updated, "count": len(vis_roots)}
 
 def manage_folder(payload: dict[str, Any]) -> dict[str, Any]:
     init_db()
@@ -2743,6 +2838,7 @@ def summarize_chat_ollama(payload: dict[str, Any]) -> dict[str, Any]:
     chat_id, _, _ = normalize_chat_id(raw_id, str(payload.get("platform") or "gemini"))
     also_checkpoint = bool(payload.get("also_checkpoint", False))
     queue_boot = bool(payload.get("queue_boot", False))
+    skip_embed = bool(payload.get("skip_embed", False))
 
     info = _check_ollama_quick()
     if not info.get("reachable"):
@@ -2763,11 +2859,95 @@ def summarize_chat_ollama(payload: dict[str, Any]) -> dict[str, Any]:
             chat_model=chat_model,
             also_checkpoint=also_checkpoint,
             queue_boot=queue_boot,
+            skip_embed=skip_embed,
             t0=t0,
         )
     finally:
         with _SUMMARIZE_LOCK:
             _SUMMARIZE_IN_FLIGHT.discard(chat_id)
+
+
+_TRIVIAL_USER_TURN_RE = re.compile(
+    r"^(?:sim|n[aã]o|ok|okay|certo|perfeito|obrigado|obg|fixes?|continua|avan[cç]a|faz isso|faz|bora|t[aá] bom|pronto|done|feito|boa|fixe|top|gostei)[.!?…\s]*$",
+    re.IGNORECASE,
+)
+
+
+def _extract_topic_line(content: str, max_len: int = 135) -> str:
+    """Extrai a primeira linha substantiva de um pedido do utilizador (ignora caminhos de terminal soltos)."""
+    lines = [ln.strip() for ln in (content or "").splitlines() if ln.strip()]
+    picked = ""
+    for ln in lines:
+        if ln.startswith(("❯", "$ ", "~/OneDrive", "[OK]", "[PASS]", "[WARN]", "[FAIL]", "===", "```")):
+            continue
+        cleaned = re.sub(r"\s+", " ", ln).strip()
+        if len(cleaned) >= 12:
+            picked = cleaned
+            break
+    if not picked:
+        picked = re.sub(r"\s+", " ", (content or "").strip())
+    if len(picked) > max_len:
+        picked = picked[: max_len - 1].rstrip() + "…"
+    return picked
+
+
+def _build_user_topic_arc(clean_turns: list[sqlite3.Row], max_points: int = 14) -> list[str]:
+    """Constrói a linha temporal dos pedidos substantivos do utilizador do 1.º ao último turno."""
+    substantive = [
+        t
+        for t in clean_turns
+        if t["role"] == "user"
+        and len((t["content"] or "").strip()) >= 18
+        and not _TRIVIAL_USER_TURN_RE.match((t["content"] or "").strip())
+    ]
+    if not substantive:
+        substantive = [t for t in clean_turns if t["role"] == "user" and (t["content"] or "").strip()]
+    if not substantive:
+        return []
+
+    if len(substantive) <= max_points:
+        chosen = substantive
+    else:
+        # Garante sempre o 1.º pedido e o último pedido, amostrando os restantes de forma uniforme
+        chosen = [substantive[0]]
+        inner_slots = max_points - 2
+        inner_pool = substantive[1:-1]
+        step = len(inner_pool) / inner_slots
+        for i in range(inner_slots):
+            lo = int(i * step)
+            hi = max(lo + 1, int((i + 1) * step))
+            seg = inner_pool[lo:hi]
+            best = max(seg, key=lambda r: _score_middle_turn(r["role"], r["content"]))
+            chosen.append(best)
+        chosen.append(substantive[-1])
+
+    out: list[str] = []
+    for t in chosen:
+        line = _extract_topic_line(t["content"], max_len=135)
+        if line:
+            out.append(f"- [T{t['seq_hint'] + 1}] {line}")
+    return out
+
+
+def _clean_robotic_prefix(text: str) -> str:
+    """Remove fórmulas robóticas iniciais caso um modelo pequeno insista nelas."""
+    s = (text or "").strip()
+    patterns = (
+        r"^(?:(?:este|o)\s+chat|esta\s+conversa|a\s+conversa)\s+(?:resolveu?|prepara|trata\s+de|foca-se\s+em|concentra-se\s+em|dedica-se\s+a|serve\s+para|aborda|abrange|cobre|discute|inclui|detalha|descreve|explora|apresenta|est[aá]\s+focad[ao]\s+em)\s+",
+        r"^responde\s+a\s+uma\s+pergunta\s+sobre\s+",
+        r"^(?:prepara[cç][aã]o|cria[cç][aã]o|gest[aã]o)\s+de\s+um\s+chat\s+(?:para|sobre)\s+",
+        r"^a\s+prepara[cç][aã]o\s+de\s+um\s+chat\s+(?:para|sobre)\s+",
+    )
+    for _ in range(2):
+        prev = s
+        for pat in patterns:
+            s = re.sub(pat, "", s, flags=re.IGNORECASE).strip()
+        if s == prev:
+            break
+    # Se sobrar artigo solto após remover "O chat abrange a ..." -> manter frase natural capitalizada
+    if s and s[0].islower():
+        s = s[0].upper() + s[1:]
+    return s
 
 
 def _summarize_chat_ollama_locked(
@@ -2776,6 +2956,7 @@ def _summarize_chat_ollama_locked(
     chat_model: str,
     also_checkpoint: bool,
     queue_boot: bool,
+    skip_embed: bool,
     t0: float,
 ) -> dict[str, Any]:
     conn = _connect()
@@ -2801,9 +2982,15 @@ def _summarize_chat_ollama_locked(
             "Este chat ainda não tem turnos capturados. Abre-o no Gemini e clica em 'Importar histórico completo' na pílula do Radar."
         )
 
+    # 1. Mapa Temático Global (pedidos substantivos do utilizador do 1.º ao último turno)
+    arc_lines = _build_user_topic_arc(clean_turns, max_points=16 if also_checkpoint else 10)
+    arc_cap = 2100 if also_checkpoint else 1150
+    arc_block = "\n".join(arc_lines)[:arc_cap]
+
+    # 2. Amostragem estratificada das 3 zonas (enxuta e equilibrada na Ficha Viva para prefill rápido em CPU)
     head_lim = 3 if also_checkpoint else 2
-    tail_lim = 14 if also_checkpoint else 8
-    mid_lim = 10 if also_checkpoint else 5
+    tail_lim = 12 if also_checkpoint else 3
+    mid_lim = 10 if also_checkpoint else 4
 
     n_clean = len(clean_turns)
     if n_clean <= head_lim + tail_lim:
@@ -2816,32 +3003,38 @@ def _summarize_chat_ollama_locked(
         mid_pool = clean_turns[head_lim : n_clean - tail_lim]
         mid_turns = _select_stratified_middle(mid_pool, mid_lim)
 
-    # Orçamento de caracteres (3 zonas + memória prévia):
-    # - Ficha Viva: 6.800 chars (~1.8k tokens em num_ctx=6144) — rápido e cobre início+meio+fim
-    # - Handoff Offline: 13.500 chars (~3.5k tokens em num_ctx=8192) — densidade máxima de contexto
-    total_budget = 13500 if also_checkpoint else 6800
+    # Orçamento calibrado para CPU:
+    # - Ficha Viva: 4.600 chars (~1.2k tokens em num_ctx=4096) -> ~2x mais rápido em CPU e sem diluição
+    # - Handoff Offline: 13.500 chars (~3.5k tokens em num_ctx=8192) -> máxima densidade para renovação
+    total_budget = 13500 if also_checkpoint else 4600
 
-    # Memória prévia existente (evita perder decisões antigas ao atualizar Ficha Viva / Handoff)
+    # Em Ficha Viva, NÃO reinjetamos summary/decisions antigos (evita perpetuar resumos fracos/contaminados).
     prior_parts: list[str] = []
-    if row["summary"]:
-        prior_parts.append(f"Resumo anterior: {row['summary'][:320]}")
-    prev_decs = _parse_json_list(row["decisions_json"])
-    if prev_decs:
-        prior_parts.append("Decisões anteriores: " + "; ".join(str(x) for x in prev_decs[:8]))
     if row["notes"]:
-        prior_parts.append(f"Notas do utilizador: {row['notes'][:320]}")
-    if also_checkpoint and latest_cp and latest_cp["checkpoint_md"]:
-        prior_parts.append("Último checkpoint:\n" + latest_cp["checkpoint_md"].strip()[:1100])
-    prior_block = "\n".join(prior_parts)[: (1400 if also_checkpoint else 750)]
+        prior_parts.append(f"Notas manuais do utilizador: {row['notes'][:300]}")
+    if also_checkpoint:
+        if row["summary"]:
+            prior_parts.append(f"Resumo prévio: {row['summary'][:300]}")
+        prev_decs = _parse_json_list(row["decisions_json"])
+        if prev_decs:
+            prior_parts.append("Decisões prévias: " + "; ".join(str(x) for x in prev_decs[:8]))
+        if latest_cp and latest_cp["checkpoint_md"]:
+            prior_parts.append("Último checkpoint:\n" + latest_cp["checkpoint_md"].strip()[:1000])
+    prior_block = "\n".join(prior_parts)[: (1300 if also_checkpoint else 320)]
 
-    avail_budget = max(2400, total_budget - len(prior_block))
-    tail_budget = int(avail_budget * 0.58)
-    mid_budget = int(avail_budget * 0.27) if mid_turns else 0
-    head_budget = avail_budget - tail_budget - mid_budget
+    avail_budget = max(1800, total_budget - len(prior_block) - len(arc_block))
+    if also_checkpoint:
+        tail_budget = int(avail_budget * 0.50)
+        mid_budget = int(avail_budget * 0.30) if mid_turns else 0
+        head_budget = avail_budget - tail_budget - mid_budget
+    else:
+        tail_budget = int(avail_budget * 0.30)
+        mid_budget = int(avail_budget * 0.35) if mid_turns else 0
+        head_budget = avail_budget - tail_budget - mid_budget
 
-    tail_cap = 950 if also_checkpoint else 650
-    mid_cap = 620 if also_checkpoint else 420
-    head_cap = 550 if also_checkpoint else 360
+    tail_cap = 880 if also_checkpoint else 360
+    mid_cap = 600 if also_checkpoint else 340
+    head_cap = 600 if also_checkpoint else 440
 
     def _fmt_turns(rows_in: list[sqlite3.Row], cap: int, bgt: int) -> list[str]:
         out_l: list[str] = []
@@ -2850,9 +3043,8 @@ def _summarize_chat_ollama_locked(
             who = "U" if t["role"] == "user" else "G"
             body = re.sub(r"\s+", " ", t["content"].strip())
             if len(body) > cap:
-                # Preservar início + fim do turno se for muito longo (não cortar conclusões finais)
                 keep_h = int(cap * 0.68)
-                keep_t = max(80, cap - keep_h - 5)
+                keep_t = max(70, cap - keep_h - 5)
                 body = body[:keep_h].rstrip() + " […] " + body[-keep_t:].lstrip()
             chunk = f"[T{t['seq_hint'] + 1}] {who}: {body}"
             if len(chunk) > rem:
@@ -2860,47 +3052,48 @@ def _summarize_chat_ollama_locked(
             if chunk:
                 out_l.append(chunk)
                 rem -= len(chunk)
-            if rem <= 120:
+            if rem <= 90:
                 break
         return out_l
 
     head_lines = _fmt_turns(head_turns, head_cap, head_budget)
     mid_lines = _fmt_turns(mid_turns, mid_cap, mid_budget)
-    # Preencher turnos recentes de trás para a frente (garante sempre os últimos turnos intactos)
     recent_rev = _fmt_turns(list(reversed(tail_turns)), tail_cap, tail_budget)
     recent_lines = list(reversed(recent_rev))
 
     sections_tr: list[str] = []
     if prior_block:
-        sections_tr.append("[MEMÓRIA PRÉVIA GUARDADA — preserva o que continua válido]\n" + prior_block)
+        sections_tr.append("[NOTAS / MEMÓRIA PRÉVIA]\n" + prior_block)
+    if arc_block:
+        sections_tr.append("[MAPA TEMÁTICO GLOBAL — pedidos do utilizador do início ao fim]\n" + arc_block)
     if head_lines:
-        sections_tr.append("[ZONA 1 · INÍCIO DO CHAT — objetivo e fundação]\n" + "\n".join(head_lines))
+        sections_tr.append("[ZONA 1 · INÍCIO]\n" + "\n".join(head_lines))
     if mid_lines:
-        sections_tr.append("[ZONA 2 · MARCOS INTERMÉDIOS — decisões, caminhos e evolução]\n" + "\n".join(mid_lines))
+        sections_tr.append("[ZONA 2 · MARCOS INTERMÉDIOS]\n" + "\n".join(mid_lines))
     if recent_lines:
-        sections_tr.append("[ZONA 3 · TURNOS MAIS RECENTES — usa isto para estado atual e próximos passos]\n" + "\n".join(recent_lines))
+        sections_tr.append("[ZONA 3 · TURNOS FINAIS (apenas para current_state)]\n" + "\n".join(recent_lines))
 
     sampled_count = len(head_lines) + len(mid_lines) + len(recent_lines)
     transcript = "\n\n".join(sections_tr) if sections_tr else f"Resumo: {row['summary']}\nNotas: {row['notes']}"
     next_gen = int(row["generation"] or 1) + 1
     target_title = compute_versioned_title(row["title"], next_gen)
 
+    # IMPORTANTE: ZERO exemplos concretos no system_msg (modelos 3B copiam exemplos literalmente para outros chats!)
     if also_checkpoint:
         system_msg = (
             "És um arquiteto de transferência de contexto. Responde APENAS com JSON válido em Português de Portugal (PT-PT) "
-            "factual, técnico e exaustivo usando estas chaves:\n"
-            '- "objective": 1 frase clara (<=180 chars) com o propósito real do chat;\n'
-            '- "current_state": 1 a 2 frases precisas (<=280 chars) sobre o estado exato no final do chat;\n'
-            '- "decisions": lista de 3 a 8 decisões técnicas ou escolhas fechadas (concretas, sem generalidades);\n'
-            '- "paths_and_configs": lista de 0 a 8 caminhos locais, ficheiros, versões, URLs, portas ou comandos mencionados;\n'
-            '- "discarded": lista de 0 a 5 abordagens rejeitadas ou bugs já resolvidos a não repetir;\n'
+            "factual, baseado ESTRITAMENTE na transcrição fornecida (nunca inventes temas ausentes):\n"
+            '- "objective": 1 a 2 frases (<=210 chars) em estilo nominal/direto sobre o propósito global do chat (MAPA TEMÁTICO + ZONAS 1 e 2; nunca começar por "O chat..." nem descrever só a última frase);\n'
+            '- "current_state": 1 a 2 frases (<=260 chars) baseadas na ZONA 3 sobre o estado exato atual;\n'
+            '- "decisions": lista de 3 a 8 decisões, regras ou entregas concretas ao longo do chat;\n'
+            '- "paths_and_configs": lista de 0 a 8 caminhos, ficheiros, versões, URLs, portas ou comandos reais da conversa;\n'
+            '- "discarded": lista de 0 a 5 abordagens rejeitadas ou erros resolvidos a não repetir;\n'
             '- "next_steps": lista de 1 a 4 próximos passos imediatos;\n'
-            '- "tags": lista de 3 a 7 tags técnicas curtas sem #;\n'
-            '- "boot_prompt": prompt completo, autocontido e detalhado em PT-PT pronto a colar num chat novo (que tem ZERO memória), '
-            "contendo todo o contexto essencial, arquitetura, caminhos/versões, decisões fechadas, o que evitar e o próximo passo imediato."
+            '- "tags": lista de 3 a 7 tags curtas sem #;\n'
+            '- "boot_prompt": dossiê autocontido em PT-PT pronto a colar num chat novo com zero memória.'
         )
         num_ctx = 8192
-        num_predict = 1600
+        num_predict = 1500
         req_timeout = 240.0
         json_schema: dict[str, Any] = {
             "type": "object",
@@ -2927,15 +3120,16 @@ def _summarize_chat_ollama_locked(
         }
     else:
         system_msg = (
-            "Responde APENAS com JSON válido em Português de Portugal (PT-PT) direto, factual e específico (evita frases vagas) "
-            "usando estas 4 chaves:\n"
-            '- "objective": 1 frase concreta (<=180 chars) sobre o que este chat constrói ou resolve;\n'
-            '- "current_state": 1 a 2 frases precisas (<=240 chars) baseadas na ZONA 3 sobre onde parou exatamente e o que falta;\n'
-            '- "decisions": lista de 2 a 6 decisões concretas, versões, caminhos ou regras fechadas ao longo de todas as zonas (<=120 chars cada);\n'
-            '- "tags": lista de 3 a 7 tags técnicas/temáticas curtas sem #.'
+            "Gera uma Ficha Viva em JSON válido e Português de Portugal (PT-PT), baseada ESTRITAMENTE no conteúdo fornecido.\n"
+            "Campos obrigatórios:\n"
+            '- "objective": resumo global do tópico inteiro em 1 frase nominal direta (<=190 chars), combinando o TÍTULO + MAPA TEMÁTICO + ZONAS 1 e 2. '
+            'Não descrevas apenas um micro-ajuste final e não comeces por "O chat...", "A conversa..." ou "Responde a...".\n'
+            '- "current_state": 1 frase (<=180 chars) sobre o ponto mais recente na ZONA 3 e o que falta fazer.\n'
+            '- "decisions": 2 a 5 escolhas, resultados ou factos concretos distribuídos pelo chat (<=100 chars cada).\n'
+            '- "tags": 3 a 6 tags curtas sem #, relevantes para este chat específico.'
         )
-        num_ctx = 6144
-        num_predict = 640
+        num_ctx = 4096
+        num_predict = 420
         req_timeout = 180.0
         json_schema = {
             "type": "object",
@@ -2949,9 +3143,10 @@ def _summarize_chat_ollama_locked(
         }
 
     user_msg = (
-        f"Chat: {row['title']} (pasta: {row['folder_id']}, v{row['generation']}, {len(clean_turns)} turnos válidos)\n"
-        f"Amostra estratificada ({sampled_count} turnos distribuídos por início, meio e fim):\n{transcript}\n\n"
-        "Devolve apenas o objeto JSON em Português de Portugal (sem PT-BR e sem comentários fora do JSON)."
+        f"TÍTULO DO CHAT: {row['title']}\n"
+        f"PASTA: {row['folder_id']} | GERAÇÃO: v{row['generation']} | TURNOS VÁLIDOS: {len(clean_turns)}\n\n"
+        f"{transcript}\n\n"
+        f'Resume ESTRITAMENTE o chat "{row["title"]}" acima em JSON PT-PT.'
     )
 
     req_body: dict[str, Any] = {
@@ -2960,7 +3155,7 @@ def _summarize_chat_ollama_locked(
         "format": json_schema,
         "keep_alive": "10m",
         "options": {
-            "temperature": 0.15,
+            "temperature": 0.12,
             "num_ctx": num_ctx,
             "num_predict": num_predict,
             "num_thread": _resolve_ollama_threads(),
@@ -2983,8 +3178,9 @@ def _summarize_chat_ollama_locked(
     done_reason = str(resp.get("done_reason") or "")
     parsed = _extract_json_object(raw_content, done_reason=done_reason)
 
-    # Aceitar tanto chaves EN como variantes PT-PT caso o modelo traduza as chaves JSON
-    objective = _pick_first_str(parsed, ("objective", "objetivo", "summary", "resumo", "proposito", "propósito"))[:1200]
+    objective = _clean_robotic_prefix(
+        _pick_first_str(parsed, ("objective", "objetivo", "summary", "resumo", "proposito", "propósito"))
+    )[:1200]
     current_state = _pick_first_str(parsed, ("current_state", "estado_atual", "estado atual", "estado", "status"))[:1500]
     decisions = [x[:280] for x in _pick_first_list(parsed, ("decisions", "decisoes", "decisões", "escolhas"))][:10]
     paths_and_configs = [x[:280] for x in _pick_first_list(parsed, ("paths_and_configs", "caminhos_e_configs", "configs", "caminhos"))][:10]
@@ -2997,7 +3193,6 @@ def _summarize_chat_ollama_locked(
         raise ValueError(f"Ollama ({chat_model}) devolveu JSON sem campos reconhecidos: {raw_content[:180]}")
 
     if also_checkpoint:
-        # Garantir que o Prompt de Arranque offline inclui SEMPRE os blocos estruturados completos
         extra_blocks: list[str] = []
         if decisions and len(boot_prompt) < 350:
             extra_blocks.append("**Decisões fechadas:**\n" + "\n".join(f"- {d}" for d in decisions))
@@ -3088,6 +3283,7 @@ def _summarize_chat_ollama_locked(
                                 "tags": tags,
                                 "model": chat_model,
                                 "sampledTurns": sampled_count,
+                                "arcPoints": len(arc_lines),
                                 "totalCleanTurns": len(clean_turns),
                             },
                             ensure_ascii=False,
@@ -3124,14 +3320,16 @@ def _summarize_chat_ollama_locked(
             }
         )
 
-    def _bg_embed() -> None:
-        try:
-            embed_chat_ollama(chat_id, force=True)
-        except Exception:
-            pass
+    embed_status = "skipped"
+    if not skip_embed:
+        def _bg_embed() -> None:
+            try:
+                embed_chat_ollama(chat_id, force=True)
+            except Exception:
+                pass
 
-    threading.Thread(target=_bg_embed, name=f"embed-{chat_id[:16]}", daemon=True).start()
-    embed_status = "queued"
+        threading.Thread(target=_bg_embed, name=f"embed-{chat_id[:16]}", daemon=True).start()
+        embed_status = "queued"
 
     elapsed_sec = round(time.monotonic() - t0, 1)
     return {
@@ -3140,6 +3338,7 @@ def _summarize_chat_ollama_locked(
         "model": chat_model,
         "elapsedSec": elapsed_sec,
         "sampledTurns": sampled_count,
+        "arcPoints": len(arc_lines),
         "totalCleanTurns": len(clean_turns),
         "embedStatus": embed_status,
         "checkpoint_id": cp_id,
@@ -3147,6 +3346,36 @@ def _summarize_chat_ollama_locked(
         "handoff": handoff_info,
         "thread": _compute_thread_metrics(updated_row, datetime.now(timezone.utc)),
     }
+
+
+def list_chats_for_resummarize(*, only_missing: bool = False, only_contaminated: bool = False) -> list[dict[str, Any]]:
+    init_db()
+    conn = _connect()
+    try:
+        extra = ""
+        if only_missing:
+            extra = "AND summary = ''"
+        elif only_contaminated:
+            extra = (
+                "AND (summary LIKE '%técnicas teatrais, guiões de ensaio%' "
+                "OR summary LIKE 'O chat abrange%' "
+                "OR summary LIKE 'O chat resolve%' "
+                "OR summary LIKE 'O chat prepara%' "
+                "OR summary LIKE 'A conversa%' "
+                "OR summary LIKE 'Preparação de um chat%' "
+                "OR summary = '')"
+            )
+        rows = conn.execute(
+            f"""
+            SELECT id, title, turns_count, summary
+            FROM chat_threads
+            WHERE status = 'active' AND turns_count > 0 {extra}
+            ORDER BY CASE WHEN sort_order > 0 THEN 0 ELSE 1 END ASC, sort_order ASC, last_activity_at DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
 
 
 def audit_privacy(project_dir: Path | str) -> dict[str, Any]:

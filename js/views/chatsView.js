@@ -1,5 +1,5 @@
 /**
- * AI Center v5.2.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
+ * AI Center v5.3.0 "All The Chats" — Vista Principal & Inspetor (Design System Nativo)
  */
 
 import {
@@ -9,6 +9,7 @@ import {
   searchChatsFts,
   getChatDetail,
   updateChatThread,
+  reorderChats,
   manageChatFolder,
   triggerPrivateChatBackup,
   requestChatRenewHandoff,
@@ -21,6 +22,11 @@ import {
 } from "../chats.js";
 import { escapeHtml, debounce } from "../utils.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
+
+function safeExternalHref(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  return /^https?:\/\//i.test(s) ? s : "";
+}
 
 function fmtTokens(n) {
   const v = Number(n || 0);
@@ -377,7 +383,7 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
       <div class="chat-detail-stack">
         <div class="chat-inspector-toolbar">
           <div class="chat-inspector-group">
-            <button type="button" class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn">Abrir no Gemini ↗</button>
+            <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
             <button type="button" class="chats-action-btn" id="cdRenewBtn" style="height:32px;padding:0 0.8rem;">
               <span class="chats-btn-dot"></span>Renovar (v${th.generation} → v${th.generation + 1})
             </button>
@@ -480,8 +486,14 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
 
   if (!body) return;
 
-  body.querySelector("#cdOpenGeminiBtn")?.addEventListener("click", () => {
-    onOpenUrl?.(th.url, th.title);
+  body.querySelector("#cdOpenGeminiBtn")?.addEventListener("click", (e) => {
+    if (!safeExternalHref(th.url)) {
+      e.preventDefault();
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+      onToast?.(`A abrir "${th.title}" no Gemini…`);
+    }
   });
   body.querySelector("#cdRenewBtn")?.addEventListener("click", () => {
     closeEditorSurface();
@@ -863,7 +875,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                     </div>
                     <div class="chats-fts-actions">
                       <button type="button" class="chats-action-btn" data-fts-inspect="${escapeHtml(hit.chat_id)}">Inspecionar</button>
-                      <button type="button" class="btn btn-primary btn-xs" style="border-radius:999px;height:30px;padding:0 0.78rem;" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</button>
+                      <a class="btn btn-primary btn-xs chat-open-link" style="border-radius:999px;height:30px;padding:0 0.78rem;" href="${escapeHtml(safeExternalHref(hit.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-fts-open="${escapeHtml(hit.url)}" data-fts-title="${escapeHtml(hit.title)}">Abrir ↗</a>
                     </div>
                   </div>
                 `;
@@ -875,7 +887,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     }
   }
 
-  const nextCardSig = st.threads.map((t) => `${t.id}:${t.generation}`).join("|");
+  const canDragReorder = Boolean(!ftsActive && st.threads.length > 1);
+  const nextCardSig = st.threads.map((t) => t.id).join("|");
   const shouldAnimateCards = !keepSearchFocus && nextCardSig !== lastRenderedCardSig;
   lastRenderedCardSig = nextCardSig;
 
@@ -954,7 +967,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           `;
 
           return `
-            <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
+            <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}${canDragReorder ? " is-draggable" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
               <div class="chat-card-head">
                 <div class="chat-card-title-block">
                   <div class="chat-card-title">${escapeHtml(th.title)}</div>
@@ -994,7 +1007,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                     ? `<button type="button" class="chat-card-secondary-btn${isHeavy ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat (Checkpoint -> v${th.generation + 1})">Renovar</button>`
                     : ""
                 }
-                <button type="button" class="btn btn-primary btn-xs chat-card-open-btn" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</button>
+                <a class="btn btn-primary btn-xs chat-card-open-btn chat-open-link" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false" data-open-url="${escapeHtml(th.url)}" data-open-title="${escapeHtml(th.title)}">Abrir ↗</a>
               </div>
             </article>
           `;
@@ -1234,15 +1247,281 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     });
   });
 
-  root.querySelectorAll("[data-open-url]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      onOpenUrl?.(btn.dataset.openUrl, btn.dataset.openTitle);
+  root.querySelectorAll("[data-open-url]").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      if (!safeExternalHref(link.dataset.openUrl)) {
+        e.preventDefault();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && link.dataset.openTitle) {
+        onToast?.(`A abrir "${link.dataset.openTitle}" no Gemini…`);
+      }
     });
   });
 
-  root.querySelectorAll("[data-fts-open]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      onOpenUrl?.(btn.dataset.ftsOpen, btn.dataset.ftsTitle);
+  root.querySelectorAll("[data-fts-open]").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      if (!safeExternalHref(link.dataset.ftsOpen)) {
+        e.preventDefault();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0 && link.dataset.ftsTitle) {
+        onToast?.(`A abrir "${link.dataset.ftsTitle}" no Gemini…`);
+      }
     });
   });
+
+  if (canDragReorder) {
+    const gridEl = root.querySelector(".chats-grid");
+    if (gridEl) {
+      wireChatsGridDragReorder(gridEl, {
+        onCommit: async (orderedIds) => {
+          try {
+            await reorderChats(orderedIds);
+          } catch (err) {
+            onToast?.(err.message || "Falha ao guardar ordem dos chats.", "error");
+            refreshChats({ includeOllama: false });
+          }
+        },
+      });
+    }
+  }
 }
+
+let activeChatDragCleanup = null;
+
+function wireChatsGridDragReorder(gridEl, { onCommit }) {
+  if (activeChatDragCleanup) {
+    activeChatDragCleanup();
+    activeChatDragCleanup = null;
+  }
+
+  const INTERACTIVE_SEL = "a, button, select, option, input, textarea, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id]";
+  const DRAG_THRESHOLD = 6;
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+  let dragging = null;
+  let scrollRaf = 0;
+
+  const stopAutoScroll = () => {
+    if (scrollRaf) {
+      cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+    }
+  };
+
+  const animateFlipSwap = (doMove) => {
+    if (reduceMotion) {
+      doMove();
+      return;
+    }
+    const siblings = Array.from(gridEl.querySelectorAll(".chat-card")).filter((el) => el !== dragging?.sourceCard);
+    const before = new Map(siblings.map((el) => [el, el.getBoundingClientRect()]));
+    doMove();
+    for (const el of siblings) {
+      const prev = before.get(el);
+      if (!prev) continue;
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      el.style.transition = "none";
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      void el.offsetWidth;
+      el.style.transition = "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)";
+      el.style.transform = "";
+      const clearT = () => {
+        el.style.transition = "";
+        el.removeEventListener("transitionend", clearT);
+      };
+      el.addEventListener("transitionend", clearT);
+    }
+  };
+
+  const findInsertPosition = (clientX, clientY) => {
+    const cards = Array.from(gridEl.querySelectorAll(".chat-card")).filter((el) => el !== dragging.sourceCard);
+    let bestEl = null;
+    let bestDist = Infinity;
+    let insertAfter = false;
+
+    for (const card of cards) {
+      const r = card.getBoundingClientRect();
+      // Hit direto dentro do cartão alvo
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        return { target: card, after: clientX > r.left + r.width * 0.5 };
+      }
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * 0.5;
+      const d = Math.hypot(clientX - cx, clientY - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestEl = card;
+        insertAfter = clientY > r.bottom || (clientY >= r.top && clientX > cx);
+      }
+    }
+    return bestEl ? { target: bestEl, after: insertAfter } : null;
+  };
+
+  const cleanupDrag = (commitOrder) => {
+    stopAutoScroll();
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
+    window.removeEventListener("keydown", onKeyDown);
+
+    if (!dragging) return;
+    const { sourceCard, ghost, started, initialIds, initialNextSibling } = dragging;
+    dragging = null;
+    document.body.classList.remove("is-dragging-chat-card");
+
+    if (ghost) ghost.remove();
+    if (sourceCard) {
+      sourceCard.classList.remove("chat-card-drag-slot");
+    }
+
+    if (!started) return;
+
+    if (!commitOrder) {
+      if (initialNextSibling && initialNextSibling.parentNode === gridEl) {
+        gridEl.insertBefore(sourceCard, initialNextSibling);
+      } else {
+        gridEl.appendChild(sourceCard);
+      }
+      return;
+    }
+
+    const finalIds = Array.from(gridEl.querySelectorAll(".chat-card"))
+      .map((el) => el.dataset.chatId)
+      .filter(Boolean);
+
+    const changed =
+      finalIds.length === initialIds.length &&
+      finalIds.some((id, idx) => id !== initialIds[idx]);
+    if (changed) {
+      lastRenderedCardSig = Array.from(gridEl.querySelectorAll(".chat-card"))
+        .map((el) => el.dataset.chatId)
+        .join("|");
+      onCommit?.(finalIds);
+    }
+  };
+
+  const runAutoScroll = () => {
+    if (!dragging || !dragging.started) return;
+    const edge = 72;
+    const vh = window.innerHeight;
+    let dy = 0;
+    if (dragging.lastY < edge) {
+      dy = -Math.ceil(((edge - dragging.lastY) / edge) * 14);
+    } else if (dragging.lastY > vh - edge) {
+      dy = Math.ceil(((dragging.lastY - (vh - edge)) / edge) * 14);
+    }
+    if (dy !== 0) {
+      window.scrollBy(0, dy);
+      scrollRaf = requestAnimationFrame(runAutoScroll);
+    } else {
+      scrollRaf = 0;
+    }
+  };
+
+  const startDragVisual = (ev) => {
+    const { sourceCard } = dragging;
+    const rect = sourceCard.getBoundingClientRect();
+    dragging.started = true;
+    dragging.offsetX = ev.clientX - rect.left;
+    dragging.offsetY = ev.clientY - rect.top;
+
+    const ghost = sourceCard.cloneNode(true);
+    ghost.classList.remove("is-entering");
+    ghost.classList.add("chat-card-drag-ghost");
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.left = "0px";
+    ghost.style.top = "0px";
+    ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.02)`;
+    document.body.appendChild(ghost);
+
+    dragging.ghost = ghost;
+    sourceCard.classList.add("chat-card-drag-slot");
+    document.body.classList.add("is-dragging-chat-card");
+  };
+
+  const onPointerMove = (ev) => {
+    if (!dragging) return;
+    dragging.lastX = ev.clientX;
+    dragging.lastY = ev.clientY;
+
+    if (!dragging.started) {
+      if (Math.hypot(ev.clientX - dragging.startX, ev.clientY - dragging.startY) < DRAG_THRESHOLD) {
+        return;
+      }
+      startDragVisual(ev);
+    }
+
+    ev.preventDefault();
+    const gx = ev.clientX - dragging.offsetX;
+    const gy = ev.clientY - dragging.offsetY;
+    dragging.ghost.style.transform = `translate3d(${gx}px, ${gy}px, 0) scale(1.02)`;
+
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(runAutoScroll);
+
+    const pos = findInsertPosition(ev.clientX, ev.clientY);
+    if (!pos || !pos.target) return;
+
+    const { sourceCard } = dragging;
+    const refNode = pos.after ? pos.target.nextSibling : pos.target;
+    if (refNode === sourceCard || (pos.after && pos.target.nextSibling === sourceCard)) return;
+    if (!pos.after && sourceCard.nextSibling === pos.target) return;
+
+    animateFlipSwap(() => {
+      if (pos.after) {
+        gridEl.insertBefore(sourceCard, pos.target.nextSibling);
+      } else {
+        gridEl.insertBefore(sourceCard, pos.target);
+      }
+    });
+  };
+
+  const onPointerUp = () => cleanupDrag(true);
+  const onPointerCancel = () => cleanupDrag(false);
+  const onKeyDown = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      cleanupDrag(false);
+    }
+  };
+
+  const onPointerDown = (ev) => {
+    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.target.closest(INTERACTIVE_SEL)) return;
+    const card = ev.target.closest(".chat-card[data-chat-id]");
+    if (!card || !gridEl.contains(card)) return;
+
+    dragging = {
+      sourceCard: card,
+      ghost: null,
+      started: false,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      lastX: ev.clientX,
+      lastY: ev.clientY,
+      offsetX: 0,
+      offsetY: 0,
+      initialNextSibling: card.nextSibling,
+      initialIds: Array.from(gridEl.querySelectorAll(".chat-card"))
+        .map((el) => el.dataset.chatId)
+        .filter(Boolean),
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: false });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+  };
+
+  gridEl.addEventListener("pointerdown", onPointerDown);
+  activeChatDragCleanup = () => {
+    cleanupDrag(false);
+    gridEl.removeEventListener("pointerdown", onPointerDown);
+  };
+}
+

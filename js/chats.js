@@ -1,5 +1,5 @@
 /**
- * AI Center v5.2 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v5.3 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -451,4 +451,32 @@ export async function indexChatEmbeddingsOllama({ force = false } = {}) {
     chatsState.indexingEmbeddings = false;
     notify();
   }
+}
+
+export async function reorderChats(orderedIds) {
+  if (!Array.isArray(orderedIds) || orderedIds.length < 2) return null;
+  // Atualização otimista imediata em memória para zero flicker
+  const byId = new Map(chatsState.threads.map((t) => [t.id, t]));
+  const reordered = [];
+  const used = new Set();
+  for (const id of orderedIds) {
+    const item = byId.get(id);
+    if (item && !used.has(id)) {
+      reordered.push(item);
+      used.add(id);
+    }
+  }
+  for (const t of chatsState.threads) {
+    if (!used.has(t.id)) reordered.push(t);
+  }
+  chatsState.threads = reordered;
+
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  const res = await fetchBridgeJson(base, "/api/chats/reorder", {
+    method: "POST",
+    body: { ordered_ids: orderedIds },
+    timeoutMs: 5000,
+  });
+  return res;
 }

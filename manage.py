@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v5.2)
+AI Center — Utilitário CLI Local (manage.py v5.3)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -447,7 +447,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "5.2.2",
+        "serverVersion": "5.3.1",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -931,6 +931,9 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return
                 if raw_path == "/api/chats/update":
                     self._send_json(200, chat_os.update_chat(body))
+                    return
+                if raw_path == "/api/chats/reorder":
+                    self._send_json(200, chat_os.reorder_chats(body))
                     return
                 if raw_path == "/api/chats/folder":
                     self._send_json(200, chat_os.manage_folder(body))
@@ -2241,6 +2244,52 @@ def cmd_chat_summarize(args: argparse.Namespace) -> None:
     if res.get("checkpoint_id"):
         print(f"  Checkpoint #{res['checkpoint_id']} guardado.")
 
+def _load_bridge_ollama_dropin_env() -> None:
+    if platform.system() != "Linux":
+        return
+    conf = Path.home() / ".config" / "systemd" / "user" / "ai-center-bridge.service.d" / "ollama.conf"
+    if not conf.is_file():
+        return
+    try:
+        for ln in conf.read_text(encoding="utf-8", errors="ignore").splitlines():
+            m = re.match(r"^\s*Environment\s*=\s*([A-Z0-9_]+)=(.+?)\s*$", ln)
+            if m and m.group(1) not in os.environ:
+                os.environ[m.group(1)] = m.group(2).strip().strip('"')
+    except Exception:
+        pass
+
+
+def cmd_chat_resummarize_all(args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    _load_bridge_ollama_dropin_env()
+    only_missing = bool(getattr(args, "only_missing", False))
+    only_contaminated = bool(getattr(args, "only_contaminated", False))
+    targets = chat_os.list_chats_for_resummarize(
+        only_missing=only_missing, only_contaminated=only_contaminated
+    )
+    if not targets:
+        print("[OK] Nenhum chat elegível para resumir.")
+        return
+    ol = chat_os._check_ollama_quick()
+    print(f"=== A regenerar Fichas Vivas (Ollama v5.3.1 · {ol.get('chatModel') or '?'} · {ol.get('numThread') or '?'} threads) para {len(targets)} chat(s) ===")
+    ok_cnt = 0
+    for idx, t in enumerate(targets, start=1):
+        print(f"  [{idx}/{len(targets)}] {t['title']} ({t['turns_count']}t)…", flush=True)
+        try:
+            res = chat_os.summarize_chat_ollama({"chat_id": t["id"], "also_checkpoint": False, "queue_boot": False, "skip_embed": True})
+            th = res["thread"]
+            print(f"      -> {res['elapsedSec']}s | {th['summary'][:110]}")
+            ok_cnt += 1
+        except Exception as exc:
+            print(f"      [ERRO] {exc}")
+    print(f"[OK] Resumos concluídos: {ok_cnt}/{len(targets)}. A atualizar embeddings no Ollama (1 passo)…", flush=True)
+    try:
+        emb = chat_os.index_all_embeddings_ollama({"force": False})
+        print(f"[OK] Vetores atualizados ({emb['model']}): +{emb['indexed']} indexados, {emb['skipped']} em cache.")
+    except Exception as exc:
+        print(f"[AVISO] Embeddings não atualizados: {exc}")
+
 def cmd_chat_audit(_args: argparse.Namespace) -> None:
     if chat_os is None:
         sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
@@ -2341,6 +2390,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_cm.add_argument("chat_id", help="ID do chat (ex.: gemini:e379d335120ec588 ou apenas o ID externo)")
     p_cm.add_argument("--checkpoint", action="store_true", help="Guardar também Checkpoint + Prompt de Arranque offline")
     p_cm.set_defaults(func=cmd_chat_summarize)
+
+    p_cra = sub.add_parser("chat-resummarize-all", help="Regenera Fichas Vivas globais (Ollama v5.3) de todos os chats com turnos")
+    p_cra.add_argument("--only-missing", action="store_true", help="Resumir apenas chats que ainda não têm Ficha Viva")
+    p_cra.add_argument("--only-contaminated", action="store_true", help="Re-resumir apenas chats com resumos vazios, robóticos ou contaminados")
+    p_cra.set_defaults(func=cmd_chat_resummarize_all)
 
     p_ca = sub.add_parser("chat-audit", help="Audita privacidade, .gitignore e isolamento antes do deploy no GitHub Pages")
     p_ca.set_defaults(func=cmd_chat_audit)

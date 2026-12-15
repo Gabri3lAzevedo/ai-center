@@ -1183,3 +1183,53 @@ html:not(.dark-mode) .chat-ollama-banner.is-err { color: #b91c1c; }
     transition: none !important;
   }
 }
+
+/* ---------- 7. Links Nativos (Middle-Click) & Drag-and-Drop de Cartões (v5.3.0) ---------- */
+a.chat-card-open-btn,
+a.chat-open-link,
+a.chat-inspector-pill-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-card.is-draggable {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+body.is-dragging-chat-card,
+body.is-dragging-chat-card * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
+.chat-card.chat-card-drag-slot {
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-page)) !important;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong)) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  pointer-events: none;
+}
+
+.chat-card.chat-card-drag-slot > * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.chat-card.chat-card-drag-slot::after {
+  display: none !important;
+}
+
+.chat-card-drag-ghost {
+  position: fixed !important;
+  z-index: 9990 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  border: 2px solid var(--accent) !important;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent) !important;
+  opacity: 0.97 !important;
+  transition: none !important;
+  will-change: transform;
+}
