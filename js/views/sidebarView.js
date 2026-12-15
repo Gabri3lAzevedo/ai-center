@@ -125,9 +125,8 @@ export function syncTopbarPrimaryAction(currentView) {
 export function syncVersionBadge(version) {
   const chip = document.querySelector(".version-chip");
   if (!chip || !version) return;
-  const parts = String(version).split(".");
-  const shortVer = parts.length >= 2 ? `v${parts[0]}.${parts[1]}` : `v${version}`;
-  if (chip.textContent !== shortVer) chip.textContent = shortVer;
+  const fullVer = `v${String(version).trim().replace(/^v/i, "")}`;
+  if (chip.textContent !== fullVer) chip.textContent = fullVer;
 }
 
 // === CHAT_OS_V50_SB_START ===
