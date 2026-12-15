@@ -1620,13 +1620,26 @@ async function bootstrap() {
         layoutSelect.value = prefs.defaultLayout || "auto";
       }
     }
+    if (changedKeys.has("topbarActionMode")) {
+      syncTopbarPrimaryAction(currentView);
+    }
     if (changedKeys.has("showDescriptions") || changedKeys.has("showTags")) {
+      renderContentOnly();
+    }
+    if (changedKeys.has("chatsHealthPreset") && currentView === "chats") {
       renderContentOnly();
     }
     if (
       changedKeys.has("showSidebarLab") &&
       prefs.showSidebarLab === false &&
       (currentView === "blueprint" || currentView === "ailab")
+    ) {
+      setCurrentView("all", { animate: false });
+    }
+    if (
+      changedKeys.has("showSidebarChats") &&
+      prefs.showSidebarChats === false &&
+      currentView === "chats"
     ) {
       setCurrentView("all", { animate: false });
     }

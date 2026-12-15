@@ -23,14 +23,15 @@ const NAV_GROUPS = [
     label: "Interface",
     items: [
       { id: "themes", label: "Temas & Cores", icon: "#i-palette", search: "tema escuro claro amoled accent cor cartoes medalhao" },
-      { id: "appearance", label: "Aparência & Grelha", icon: "#i-grid", search: "densidade colunas largura cantos tipografia fonte letra" },
+      { id: "appearance", label: "Aparência & Grelha", icon: "#i-grid", search: "densidade interface colunas largura cantos botoes pilula reto forma superficie plano elevado vidro destaque fixados borda badges paleta minimalista viva tipografia fonte letra" },
       { id: "features", label: "Funcionalidades", icon: "#i-zap", search: "descricoes tags hover botoes contadores laboratorio animacoes minimalista" },
     ],
   },
   {
     label: "Comportamento",
     items: [
-      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket", search: "pagina inicial janelas separadores layout toasts limpar pesquisa confirmar apagar" },
+      { id: "launcher", label: "Lançador & Navegação", icon: "#i-rocket", search: "pagina inicial janelas separadores layout barra superior topo contextual global toasts limpar pesquisa confirmar apagar" },
+      { id: "chats", label: "All The Chats", icon: "#i-message-square", search: "chats gemini barra lateral sidebar saude contexto limiares rigoroso padrao estendido tokens" },
       { id: "shortcuts", label: "Atalhos", icon: "#i-terminal", search: "teclado ctrl k virgula barra numeros 1 9 0 alt setas esc" },
     ],
   },
@@ -193,14 +194,64 @@ function renderAppearancePane(prefs) {
     .join("");
 
   return `
-    <section class="prefs-section">
-      <span class="prefs-title">Densidade dos Cartões</span>
-      <div class="seg-control seg-cols-3" role="group" aria-label="Densidade dos cartões">
-        <button type="button" class="seg-btn${prefs.density === "comfortable" ? " active" : ""}" data-pref-set="density" data-val="comfortable">Confortável</button>
-        <button type="button" class="seg-btn${prefs.density === "compact" ? " active" : ""}" data-pref-set="density" data-val="compact">Compacto</button>
-        <button type="button" class="seg-btn${prefs.density === "ultra" ? " active" : ""}" data-pref-set="density" data-val="ultra">Super Compacto</button>
-      </div>
-    </section>
+    <div class="prefs-grid-2">
+      <section class="prefs-section">
+        <span class="prefs-title">Densidade da Interface</span>
+        <div class="seg-control seg-cols-3" role="group" aria-label="Densidade global da interface">
+          <button type="button" class="seg-btn${prefs.uiDensity === "compact" ? " active" : ""}" data-pref-set="uiDensity" data-val="compact">Compacta</button>
+          <button type="button" class="seg-btn${prefs.uiDensity === "comfortable" ? " active" : ""}" data-pref-set="uiDensity" data-val="comfortable">Confortável</button>
+          <button type="button" class="seg-btn${prefs.uiDensity === "spacious" ? " active" : ""}" data-pref-set="uiDensity" data-val="spacious">Espaçosa</button>
+        </div>
+      </section>
+
+      <section class="prefs-section">
+        <span class="prefs-title">Densidade dos Cartões (Ferramentas)</span>
+        <div class="seg-control seg-cols-3" role="group" aria-label="Densidade dos cartões de ferramentas">
+          <button type="button" class="seg-btn${prefs.density === "comfortable" ? " active" : ""}" data-pref-set="density" data-val="comfortable">Confortável</button>
+          <button type="button" class="seg-btn${prefs.density === "compact" ? " active" : ""}" data-pref-set="density" data-val="compact">Compacto</button>
+          <button type="button" class="seg-btn${prefs.density === "ultra" ? " active" : ""}" data-pref-set="density" data-val="ultra">Super Compacto</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="prefs-grid-2">
+      <section class="prefs-section">
+        <span class="prefs-title">Forma dos Botões e Controlos</span>
+        <div class="seg-control seg-cols-3" role="group" aria-label="Forma dos botões e controlos">
+          <button type="button" class="seg-btn${prefs.buttonShape === "rounded" ? " active" : ""}" data-pref-set="buttonShape" data-val="rounded">Arredondado</button>
+          <button type="button" class="seg-btn${prefs.buttonShape === "pill" ? " active" : ""}" data-pref-set="buttonShape" data-val="pill">Pílula</button>
+          <button type="button" class="seg-btn${prefs.buttonShape === "sharp" ? " active" : ""}" data-pref-set="buttonShape" data-val="sharp">Reto</button>
+        </div>
+      </section>
+
+      <section class="prefs-section">
+        <span class="prefs-title">Cantos dos Cartões</span>
+        <div class="seg-control seg-cols-3" role="group" aria-label="Cantos dos cartões">
+          <button type="button" class="seg-btn${prefs.cardRadius === "compact" ? " active" : ""}" data-pref-set="cardRadius" data-val="compact">Compacto</button>
+          <button type="button" class="seg-btn${prefs.cardRadius === "balanced" ? " active" : ""}" data-pref-set="cardRadius" data-val="balanced">Equilibrado</button>
+          <button type="button" class="seg-btn${prefs.cardRadius === "soft" ? " active" : ""}" data-pref-set="cardRadius" data-val="soft">Suave</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="prefs-grid-2">
+      <section class="prefs-section">
+        <span class="prefs-title">Estilo de Superfície</span>
+        <div class="seg-control seg-cols-3" role="group" aria-label="Estilo de superfície dos cartões">
+          <button type="button" class="seg-btn${prefs.surfaceStyle === "flat" ? " active" : ""}" data-pref-set="surfaceStyle" data-val="flat">Plano</button>
+          <button type="button" class="seg-btn${prefs.surfaceStyle === "elevated" ? " active" : ""}" data-pref-set="surfaceStyle" data-val="elevated">Elevado</button>
+          <button type="button" class="seg-btn${prefs.surfaceStyle === "glass" ? " active" : ""}" data-pref-set="surfaceStyle" data-val="glass">Vidro</button>
+        </div>
+      </section>
+
+      <section class="prefs-section">
+        <span class="prefs-title">Paleta de Badges</span>
+        <div class="seg-control" role="group" aria-label="Paleta de badges">
+          <button type="button" class="seg-btn${prefs.badgePalette === "minimal" ? " active" : ""}" data-pref-set="badgePalette" data-val="minimal">Minimalista</button>
+          <button type="button" class="seg-btn${prefs.badgePalette === "vivid" ? " active" : ""}" data-pref-set="badgePalette" data-val="vivid">Viva</button>
+        </div>
+      </section>
+    </div>
 
     <section class="prefs-section">
       <div class="pref-range-header">
@@ -237,11 +288,10 @@ function renderAppearancePane(prefs) {
       </section>
 
       <section class="prefs-section">
-        <span class="prefs-title">Cantos dos Cartões</span>
-        <div class="seg-control seg-cols-3">
-          <button type="button" class="seg-btn${prefs.radius === "sharp" ? " active" : ""}" data-pref-set="radius" data-val="sharp">Reto</button>
-          <button type="button" class="seg-btn${prefs.radius === "normal" ? " active" : ""}" data-pref-set="radius" data-val="normal">Padrão</button>
-          <button type="button" class="seg-btn${prefs.radius === "round" ? " active" : ""}" data-pref-set="radius" data-val="round">Suave</button>
+        <span class="prefs-title">Destaque de Itens Fixados</span>
+        <div class="seg-control" role="group" aria-label="Destaque de itens fixados">
+          <button type="button" class="seg-btn${prefs.pinnedHighlight === "star-only" ? " active" : ""}" data-pref-set="pinnedHighlight" data-val="star-only">Só Estrela</button>
+          <button type="button" class="seg-btn${prefs.pinnedHighlight === "accent-border" ? " active" : ""}" data-pref-set="pinnedHighlight" data-val="accent-border">Borda Accent</button>
         </div>
       </section>
     </div>
@@ -336,6 +386,7 @@ function renderLauncherPane(prefs) {
     ["all", "Ferramentas"],
     ["pinned", "Fixadas"],
     ["workspaces", "Workspaces Rápidos"],
+    ["chats", "All The Chats"],
     ["prompts", "Biblioteca de Prompts"],
     ["blueprint", "Blueprint"],
     ["ailab", "AI Lab"],
@@ -358,6 +409,22 @@ function renderLauncherPane(prefs) {
         </div>
         <div class="settings-row-control">
           <select class="control-select select-sm" data-pref-select="startView" aria-label="Página inicial">${startViewOpts}</select>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-left">
+          <span class="settings-row-icon" aria-hidden="true"><svg class="icon"><use href="#i-sliders"></use></svg></span>
+          <div class="settings-row-copy">
+            <strong>Ações da barra superior</strong>
+            <small>Contextual mostra apenas o botão principal da vista atual no Catálogo; Global mantém sempre os 3 botões.</small>
+          </div>
+        </div>
+        <div class="settings-row-control">
+          <div class="seg-control settings-seg-md">
+            <button type="button" class="seg-btn${prefs.topbarActionMode === "contextual" ? " active" : ""}" data-pref-set="topbarActionMode" data-val="contextual">Contextual</button>
+            <button type="button" class="seg-btn${prefs.topbarActionMode === "global" ? " active" : ""}" data-pref-set="topbarActionMode" data-val="global">Global</button>
+          </div>
         </div>
       </div>
 
@@ -423,6 +490,30 @@ function renderLauncherPane(prefs) {
         checked: prefs.confirmDeletes,
       })}
     </div>
+  `;
+}
+
+function renderChatsPane(prefs) {
+  return `
+    <div class="settings-list">
+      ${renderSwitchRow({
+        icon: "#i-message-square",
+        title: 'Mostrar "All The Chats" na barra lateral',
+        desc: "Desligar esconde o item All The Chats da barra esquerda sem apagar nenhum dado local (continua acessível por Ctrl+K).",
+        prefKey: "showSidebarChats",
+        checked: prefs.showSidebarChats !== false,
+      })}
+    </div>
+
+    <section class="prefs-section">
+      <span class="prefs-title">Limiares de Saúde de Contexto</span>
+      <div class="seg-control seg-cols-3" role="group" aria-label="Preset de saúde de contexto de All The Chats">
+        <button type="button" class="seg-btn${prefs.chatsHealthPreset === "standard" ? " active" : ""}" data-pref-set="chatsHealthPreset" data-val="standard">Padrão</button>
+        <button type="button" class="seg-btn${prefs.chatsHealthPreset === "strict" ? " active" : ""}" data-pref-set="chatsHealthPreset" data-val="strict">Rigoroso</button>
+        <button type="button" class="seg-btn${prefs.chatsHealthPreset === "extended" ? " active" : ""}" data-pref-set="chatsHealthPreset" data-val="extended">Estendido</button>
+      </div>
+      <span class="field-hint">Define a sensibilidade visual dos avisos de contexto longo: <strong>Rigoroso</strong> (80k / 220k), <strong>Padrão</strong> (150k / 400k) ou <strong>Estendido</strong> (250k / 650k tokens).</span>
+    </section>
   `;
 }
 
@@ -718,6 +809,8 @@ export function renderPrefsContent(
       bodyEl.innerHTML = renderFeaturesPane(prefs);
     } else if (activeCategoryId === "launcher") {
       bodyEl.innerHTML = renderLauncherPane(prefs);
+    } else if (activeCategoryId === "chats") {
+      bodyEl.innerHTML = renderChatsPane(prefs);
     } else if (activeCategoryId === "shortcuts") {
       bodyEl.innerHTML = renderShortcutsPane(prefs);
     } else {
@@ -779,6 +872,7 @@ export function renderPrefsContent(
         showHoverActions: false,
         showSidebarBadges: true,
         showSidebarLab: true,
+        showSidebarChats: true,
         reduceMotion: false,
       });
       syncActivePaneDom();
@@ -805,6 +899,7 @@ export function renderPrefsContent(
         showHoverActions: true,
         showSidebarBadges: true,
         showSidebarLab: true,
+        showSidebarChats: true,
         reduceMotion: false,
       });
       syncActivePaneDom();

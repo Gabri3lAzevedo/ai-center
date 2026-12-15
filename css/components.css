@@ -109,10 +109,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: var(--ctrl-md);
-  padding: 0.45rem 0.92rem;
+  min-height: var(--ui-control-h, var(--ctrl-md));
+  padding: 0.42rem 0.92rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--ui-btn-radius, var(--radius-sm));
   background: transparent;
   color: var(--text-primary);
   font-size: 0.83rem;
@@ -129,9 +129,9 @@
 }
 
 .btn:active { transform: scale(0.97); }
-.btn-sm { min-height: var(--ctrl-md); padding: 0.4rem 0.84rem; font-size: var(--fs-sm); }
-.btn-xs { min-height: var(--ctrl-sm); padding: 0.26rem 0.75rem; font-size: 0.77rem; }
-.btn-pill { border-radius: 999px; }
+.btn-sm { min-height: var(--ui-control-h, var(--ctrl-md)); padding: 0.36rem 0.84rem; font-size: var(--fs-sm); }
+.btn-xs { min-height: var(--ui-control-h-sm, var(--ctrl-sm)); padding: 0.24rem 0.72rem; font-size: 0.77rem; }
+.btn-pill { border-radius: var(--ui-pill-radius, 999px); }
 .btn-full { width: 100%; }
 
 .btn-primary {
@@ -326,9 +326,9 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-height: var(--ctrl-md);
+  min-height: var(--ui-search-h, var(--ctrl-md));
   padding: 0 0.9rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-control-radius, var(--radius-md));
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
@@ -364,10 +364,10 @@
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  height: var(--ctrl-md);
+  height: var(--ui-control-h, var(--ctrl-md));
   padding: 0 2.15rem 0 0.82rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  border-radius: var(--ui-control-radius, var(--radius-sm));
   background-color: var(--bg-surface);
   background-image: var(--select-chevron);
   background-repeat: no-repeat;
@@ -391,7 +391,7 @@
 }
 
 .select-sm {
-  height: var(--ctrl-sm);
+  height: var(--ui-control-h-sm, var(--ctrl-sm));
   padding: 0 1.85rem 0 0.65rem;
   background-position: right 0.5rem center;
   font-size: 0.78rem;
@@ -484,8 +484,8 @@ html[data-density="compact"] .banner-favicon {
   display: flex;
   flex-direction: column;
   gap: 0.78rem;
-  padding: 0.95rem 1rem 0.92rem;
-  border-radius: var(--radius-lg);
+  padding: var(--ui-card-pad, 1rem);
+  border-radius: var(--ui-card-radius, var(--radius-lg));
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-sm);
@@ -3048,6 +3048,10 @@ html[data-sidebar-lab="false"] .nav-section-lab {
   display: none !important;
 }
 
+html[data-sidebar-chats="false"] .nav-item[data-view="chats"] {
+  display: none !important;
+}
+
 @media (hover: hover) and (pointer: fine) {
   html[data-hover-actions="false"]:not([data-density="ultra"]) .tool-card [data-action="edit"],
   html[data-hover-actions="false"]:not([data-density="ultra"]) .tool-card [data-action="delete"] {
@@ -4228,4 +4232,356 @@ html[data-density="ultra"] .idea-card:focus-within .tool-top-actions .card-icon-
     transform: scale(1.16);
     border-color: var(--text-primary);
   }
+}
+
+/* ==================== DESIGN SYSTEM PRIMITIVES (.ac-*) & ESTILOS GLOBAIS ==================== */
+
+/* Botões base partilhados */
+.ac-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: var(--ui-control-h, 34px);
+  padding: 0 0.85rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--ui-btn-radius, 10px);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 140ms var(--ease-spring),
+    box-shadow 180ms ease;
+}
+
+.ac-btn .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ac-btn.is-sm {
+  height: var(--ui-control-h-sm, 30px);
+  padding: 0 0.7rem;
+  font-size: 0.75rem;
+}
+
+.ac-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.ac-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.ac-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ac-btn.is-secondary {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.ac-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.ac-btn.is-danger {
+  background: var(--danger-fill);
+  border-color: var(--danger-fill);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ac-btn.is-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .ac-btn.is-secondary:hover:not(:disabled) {
+    border-color: var(--accent-border);
+    background: var(--bg-surface-alt);
+  }
+  .ac-btn.is-ghost:hover:not(:disabled) {
+    background: var(--bg-surface-alt);
+    color: var(--text-primary);
+  }
+  .ac-btn.is-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger-fill) 86%, #000000);
+    border-color: color-mix(in srgb, var(--danger-fill) 86%, #000000);
+  }
+}
+
+/* Select unificado */
+.ac-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  height: var(--ui-control-h, 34px);
+  padding: 0 2rem 0 0.78rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--ui-control-radius, 10px);
+  background-color: var(--bg-surface);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 13px 13px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.ac-select.is-sm {
+  height: var(--ui-control-h-sm, 30px);
+  padding: 0 1.8rem 0 0.68rem;
+  font-size: 0.75rem;
+}
+
+.ac-select:hover,
+.ac-select:focus {
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+.ac-select:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ac-select option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Barra de pesquisa unificada */
+.ac-search-bar {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.ac-search-bar .icon {
+  position: absolute;
+  left: 0.9rem;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.ac-search-input {
+  width: 100%;
+  height: var(--ui-search-h, 42px);
+  padding: 0 2.6rem 0 2.5rem;
+  border-radius: var(--ui-control-radius, 10px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.87rem;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.ac-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ac-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Prateleira e pills de filtro */
+.ac-filter-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+}
+
+.ac-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: var(--ui-control-h-sm, 30px);
+  padding: 0 0.72rem;
+  border-radius: var(--ui-pill-radius, 999px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.ac-filter-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.ac-filter-pill.active {
+  border-color: var(--accent-border);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+.ac-filter-count {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 0.04rem 0.38rem;
+  border-radius: var(--ui-pill-radius, 999px);
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-filter-pill.active .ac-filter-count {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Pill de estado de ligação / ponte local */
+.ac-bridge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: var(--ui-control-h-sm, 30px);
+  padding: 0 0.72rem;
+  border-radius: var(--ui-pill-radius, 999px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ac-bridge-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ac-bridge-pill.is-online {
+  border-color: color-mix(in srgb, var(--success-fill) 38%, var(--border-color));
+  color: var(--success);
+}
+
+.ac-bridge-pill.is-online::before {
+  background: var(--success-fill);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--success-fill) 58%, transparent);
+}
+
+.ac-bridge-pill.is-warn {
+  border-color: color-mix(in srgb, var(--warning-fill) 42%, var(--border-color));
+  color: var(--warning);
+}
+
+.ac-bridge-pill.is-warn::before {
+  background: var(--warning-fill);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--warning-fill) 50%, transparent);
+}
+
+.ac-bridge-pill.is-offline {
+  border-color: color-mix(in srgb, var(--danger-fill) 42%, var(--border-color));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ac-bridge-pill.is-offline::before {
+  background: var(--danger-fill);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--danger-fill) 50%, transparent);
+}
+
+/* Cartão base partilhado */
+.ac-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: var(--ui-card-pad, 1rem);
+  border-radius: var(--ui-card-radius, 16px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 180ms ease,
+    box-shadow 220ms var(--ease-spring),
+    transform 200ms var(--ease-spring),
+    background-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ac-card:hover {
+    border-color: var(--accent-border);
+  }
+}
+
+/* Modificadores globais: Estilo de Superfície (flat | elevated | glass) */
+html[data-surface-style="flat"] :is(.ac-card, .tool-card, .workspace-card, .prompt-card) {
+  box-shadow: none;
+}
+
+html[data-surface-style="elevated"] :is(.ac-card, .tool-card, .workspace-card, .prompt-card) {
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-surface-style="glass"] :is(.ac-card, .tool-card, .workspace-card, .prompt-card) {
+  background: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: color-mix(in srgb, var(--border-strong) 72%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Modificador global: Destaque de Fixados (accent-border) */
+html[data-pinned-highlight="accent-border"] :is(.ac-card.is-pinned, .tool-card.is-pinned, .prompt-card.is-pinned) {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), var(--shadow-sm);
+}
+
+/* Modificador global: Paleta de Badges (vivid) */
+html[data-badge-palette="vivid"] .ac-filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+html[data-badge-palette="vivid"] .ac-filter-pill.active .ac-filter-count {
+  background: color-mix(in srgb, var(--accent-contrast) 20%, transparent);
+  color: var(--accent-contrast);
+}
+
+html[data-badge-palette="vivid"] .version-chip {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
 }

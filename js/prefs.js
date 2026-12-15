@@ -122,12 +122,20 @@ const THEME_MAP = new Map(THEME_OPTIONS.map((t) => [t.id, t]));
 const ACCENT_MAP = new Map(ACCENT_OPTIONS.map((a) => [a.id, a]));
 
 const VALID_DENSITIES = new Set(["comfortable", "compact", "ultra"]);
+const VALID_UI_DENSITIES = new Set(["compact", "comfortable", "spacious"]);
+const VALID_BUTTON_SHAPES = new Set(["rounded", "pill", "sharp"]);
+const VALID_CARD_RADII = new Set(["compact", "balanced", "soft"]);
+const VALID_SURFACE_STYLES = new Set(["flat", "elevated", "glass"]);
+const VALID_PINNED_HIGHLIGHTS = new Set(["star-only", "accent-border"]);
+const VALID_BADGE_PALETTES = new Set(["minimal", "vivid"]);
+const VALID_TOPBAR_ACTION_MODES = new Set(["contextual", "global"]);
+const VALID_CHATS_HEALTH_PRESETS = new Set(["standard", "strict", "extended"]);
 const VALID_WIDTHS = new Set(["normal", "wide", "full"]);
 const VALID_FONT_FAMILIES = new Set(["system", "serif", "mono"]);
 const VALID_FONT_SCALES = new Set(["small", "normal", "large"]);
 const VALID_RADII = new Set(["sharp", "normal", "round"]);
 const VALID_BANNER_STYLES = new Set(["soft", "vivid", "medallion"]);
-const VALID_START_VIEWS = new Set(["last", "all", "pinned", "workspaces", "prompts", "blueprint", "ailab"]);
+const VALID_START_VIEWS = new Set(["last", "all", "pinned", "workspaces", "chats", "prompts", "blueprint", "ailab"]);
 const VALID_TOAST_DURATIONS = new Set(["short", "normal", "long"]);
 
 export const DEFAULT_PREFS = {
@@ -143,6 +151,13 @@ export const DEFAULT_PREFS = {
   medallionGlow: true,
   medallionBorder: true,
   density: "comfortable",
+  uiDensity: "comfortable",
+  buttonShape: "rounded",
+  cardRadius: "balanced",
+  surfaceStyle: "elevated",
+  pinnedHighlight: "star-only",
+  badgePalette: "minimal",
+  topbarActionMode: "contextual",
   gridColumns: 0, // 0 = Automático, ou 4–8
   contentWidth: "wide",
   fontFamily: "system",
@@ -159,6 +174,8 @@ export const DEFAULT_PREFS = {
   showHoverActions: true,
   showSidebarBadges: true,
   showSidebarLab: true,
+  showSidebarChats: true,
+  chatsHealthPreset: "standard",
   confirmDeletes: true,
   clearSearchOnNav: false,
   toastDuration: "normal",
@@ -228,6 +245,13 @@ function normalizePrefs(raw) {
     medallionGlow: src.medallionGlow !== undefined ? Boolean(src.medallionGlow) : true,
     medallionBorder: src.medallionBorder !== undefined ? Boolean(src.medallionBorder) : true,
     density: VALID_DENSITIES.has(src.density) ? src.density : DEFAULT_PREFS.density,
+    uiDensity: VALID_UI_DENSITIES.has(src.uiDensity) ? src.uiDensity : DEFAULT_PREFS.uiDensity,
+    buttonShape: VALID_BUTTON_SHAPES.has(src.buttonShape) ? src.buttonShape : DEFAULT_PREFS.buttonShape,
+    cardRadius: VALID_CARD_RADII.has(src.cardRadius) ? src.cardRadius : DEFAULT_PREFS.cardRadius,
+    surfaceStyle: VALID_SURFACE_STYLES.has(src.surfaceStyle) ? src.surfaceStyle : DEFAULT_PREFS.surfaceStyle,
+    pinnedHighlight: VALID_PINNED_HIGHLIGHTS.has(src.pinnedHighlight) ? src.pinnedHighlight : DEFAULT_PREFS.pinnedHighlight,
+    badgePalette: VALID_BADGE_PALETTES.has(src.badgePalette) ? src.badgePalette : DEFAULT_PREFS.badgePalette,
+    topbarActionMode: VALID_TOPBAR_ACTION_MODES.has(src.topbarActionMode) ? src.topbarActionMode : DEFAULT_PREFS.topbarActionMode,
     gridColumns,
     contentWidth: VALID_WIDTHS.has(src.contentWidth) ? src.contentWidth : DEFAULT_PREFS.contentWidth,
     fontFamily: VALID_FONT_FAMILIES.has(src.fontFamily) ? src.fontFamily : DEFAULT_PREFS.fontFamily,
@@ -244,6 +268,10 @@ function normalizePrefs(raw) {
     showHoverActions: src.showHoverActions !== undefined ? Boolean(src.showHoverActions) : true,
     showSidebarBadges: src.showSidebarBadges !== undefined ? Boolean(src.showSidebarBadges) : true,
     showSidebarLab: src.showSidebarLab !== undefined ? Boolean(src.showSidebarLab) : true,
+    showSidebarChats: src.showSidebarChats !== undefined ? Boolean(src.showSidebarChats) : true,
+    chatsHealthPreset: VALID_CHATS_HEALTH_PRESETS.has(src.chatsHealthPreset)
+      ? src.chatsHealthPreset
+      : DEFAULT_PREFS.chatsHealthPreset,
     confirmDeletes: src.confirmDeletes !== undefined ? Boolean(src.confirmDeletes) : true,
     clearSearchOnNav: Boolean(src.clearSearchOnNav),
     toastDuration: VALID_TOAST_DURATIONS.has(src.toastDuration) ? src.toastDuration : "normal",
@@ -287,7 +315,13 @@ export function applyPrefs(prefs = currentPrefs) {
   root.setAttribute("data-theme", prefs.theme);
   root.setAttribute("data-accent", prefs.accent);
   root.setAttribute("data-width", prefs.contentWidth);
-  root.setAttribute("data-density", prefs.density);
+  root.setAttribute("data-density", prefs.density === "ultra" ? "ultra" : (prefs.uiDensity || prefs.density || "comfortable"));
+  root.setAttribute("data-ui-density", prefs.uiDensity || "comfortable");
+  root.setAttribute("data-btn-shape", prefs.buttonShape || "rounded");
+  root.setAttribute("data-card-radius", prefs.cardRadius || "balanced");
+  root.setAttribute("data-surface-style", prefs.surfaceStyle || "elevated");
+  root.setAttribute("data-pinned-highlight", prefs.pinnedHighlight || "star-only");
+  root.setAttribute("data-badge-palette", prefs.badgePalette || "minimal");
   root.setAttribute("data-font-family", prefs.fontFamily);
   root.setAttribute("data-font-scale", prefs.fontScale);
   root.setAttribute("data-radius", prefs.radius);
@@ -325,6 +359,9 @@ export function applyPrefs(prefs = currentPrefs) {
 
   if (prefs.showSidebarLab === false) root.setAttribute("data-sidebar-lab", "false");
   else root.removeAttribute("data-sidebar-lab");
+
+  if (prefs.showSidebarChats === false) root.setAttribute("data-sidebar-chats", "false");
+  else root.removeAttribute("data-sidebar-chats");
 
   root.classList.toggle("sidebar-collapsed", Boolean(prefs.sidebarCollapsed));
 

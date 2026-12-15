@@ -444,7 +444,7 @@ html[data-width="full"] .main-content   { max-width: none; }
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
-  gap: 0.95rem;
+  gap: var(--ui-grid-gap, 0.95rem);
 }
 
 html[data-density="compact"] .cards-grid {
@@ -477,14 +477,14 @@ html[data-density="ultra"] .cards-grid {
 .workspaces-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 0.95rem;
+  gap: var(--ui-grid-gap, 0.95rem);
 }
 
 .prompts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   align-items: start;
-  gap: 1rem;
+  gap: var(--ui-grid-gap, 1rem);
 }
 
 /* ==================== MODO CARRIL (ÍCONES FIXOS NO MESMO X/Y) ==================== */

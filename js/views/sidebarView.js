@@ -121,8 +121,11 @@ export function syncTopbarPrimaryAction(currentView) {
         ? btnPrompt
         : btnTool;
 
+  const isContextual = (getPrefs().topbarActionMode || "contextual") === "contextual";
+
   [btnTool, btnWs, btnPrompt].forEach((btn) => {
     const isPrimary = btn === activeBtn;
+    btn.classList.toggle("hidden", isContextual && !isPrimary);
     btn.classList.toggle("btn-primary", isPrimary);
     btn.classList.toggle("btn-secondary", !isPrimary);
   });

@@ -23,6 +23,17 @@ html[data-theme="amoled"] {
   --radius-lg: 16px;
   --radius-xl: 20px;
 
+  /* Tokens dinâmicos do Design System (Fase 1 · ligados às Definições via data-*) */
+  --ui-btn-radius: 10px;
+  --ui-control-radius: 10px;
+  --ui-card-radius: 16px;
+  --ui-pill-radius: 999px;
+  --ui-control-h: 34px;
+  --ui-control-h-sm: 30px;
+  --ui-search-h: 42px;
+  --ui-card-pad: 1rem;
+  --ui-grid-gap: 0.9rem;
+
   /* Padrão: Meia-Noite (AMOLED) */
   --bg-page: #000000;
   --bg-surface: #0b0d12;
@@ -292,6 +303,54 @@ html[data-radius="round"] {
   --radius-md: 16px;
   --radius-lg: 22px;
   --radius-xl: 26px;
+}
+
+/* ==================== DESIGN SYSTEM DINÂMICO (FORMA, RAIOS & DENSIDADE) ==================== */
+html[data-btn-shape="rounded"] {
+  --ui-btn-radius: 10px;
+  --ui-control-radius: 10px;
+}
+
+html[data-btn-shape="pill"] {
+  --ui-btn-radius: 999px;
+  --ui-control-radius: 999px;
+}
+
+html[data-btn-shape="sharp"] {
+  --ui-btn-radius: 6px;
+  --ui-control-radius: 6px;
+}
+
+html[data-card-radius="compact"]  { --ui-card-radius: 12px; }
+html[data-card-radius="balanced"] { --ui-card-radius: 16px; }
+html[data-card-radius="soft"]     { --ui-card-radius: 20px; }
+
+html[data-density="compact"],
+html[data-density="ultra"],
+html[data-ui-density="compact"] {
+  --ui-control-h: 30px;
+  --ui-control-h-sm: 26px;
+  --ui-search-h: 38px;
+  --ui-card-pad: 0.8rem;
+  --ui-grid-gap: 0.65rem;
+}
+
+html[data-density="comfortable"],
+html[data-ui-density="comfortable"] {
+  --ui-control-h: 34px;
+  --ui-control-h-sm: 30px;
+  --ui-search-h: 42px;
+  --ui-card-pad: 1rem;
+  --ui-grid-gap: 0.9rem;
+}
+
+html[data-density="spacious"],
+html[data-ui-density="spacious"] {
+  --ui-control-h: 38px;
+  --ui-control-h-sm: 34px;
+  --ui-search-h: 46px;
+  --ui-card-pad: 1.2rem;
+  --ui-grid-gap: 1.15rem;
 }
 
 /* ==================== BASE GLOBAL ==================== */

@@ -33,7 +33,15 @@
           root.style.setProperty("--accent-contrast", p.accentContrast);
         }
         root.setAttribute("data-width", p.contentWidth || "wide");
-        if (p.density) root.setAttribute("data-density", p.density);
+        if (p.density === "ultra") root.setAttribute("data-density", "ultra");
+        else if (p.uiDensity) root.setAttribute("data-density", p.uiDensity);
+        else if (p.density) root.setAttribute("data-density", p.density);
+        if (p.uiDensity) root.setAttribute("data-ui-density", p.uiDensity);
+        if (p.buttonShape) root.setAttribute("data-btn-shape", p.buttonShape);
+        if (p.cardRadius) root.setAttribute("data-card-radius", p.cardRadius);
+        if (p.surfaceStyle) root.setAttribute("data-surface-style", p.surfaceStyle);
+        if (p.pinnedHighlight) root.setAttribute("data-pinned-highlight", p.pinnedHighlight);
+        if (p.badgePalette) root.setAttribute("data-badge-palette", p.badgePalette);
         if (p.gridColumns >= 4 && p.gridColumns <= 8) root.setAttribute("data-grid-cols", String(p.gridColumns));
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
         if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
@@ -46,6 +54,7 @@
         if (p.showHoverActions === false) root.setAttribute("data-hover-actions", "false");
         if (p.showSidebarBadges === false) root.setAttribute("data-sidebar-badges", "false");
         if (p.showSidebarLab === false) root.setAttribute("data-sidebar-lab", "false");
+        if (p.showSidebarChats === false) root.setAttribute("data-sidebar-chats", "false");
         if (p.sidebarCollapsed) root.classList.add("sidebar-collapsed");
       } catch (e) {}
     })();
