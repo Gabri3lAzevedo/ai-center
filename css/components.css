@@ -2025,7 +2025,7 @@ html[data-density="ultra"] .tool-card:focus-within .tool-top-actions .card-icon-
   display: none;
 }
 
-html[data-density="ultra"] .ultra-app-badge {
+html[data-density="ultra"] .tool-banner > .ultra-app-badge {
   position: absolute;
   bottom: 0.42rem;
   left: 0.42rem;
@@ -3151,7 +3151,7 @@ html.dark-mode[data-banner-style="medallion"] .tool-banner::before {
   transition: transform 0.28s var(--ease-spring);
 }
 
-html.dark-mode[data-banner-style="medallion"] .tool-banner > * {
+html.dark-mode[data-banner-style="medallion"] .tool-banner > :not(.ultra-app-badge) {
   position: relative;
   z-index: 1;
 }

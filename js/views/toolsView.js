@@ -248,9 +248,6 @@ function createToolCard(
         <button type="button" class="${pinClass}" data-action="pin" title="${tool.pinned ? "Desafixar ferramenta" : "Fixar ferramenta"}" aria-label="Fixar ferramenta">
           <svg class="icon"><use href="${tool.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
         </button>
-        <button type="button" class="card-icon-btn" data-action="edit" title="Editar ferramenta" aria-label="Editar ferramenta">
-          <svg class="icon"><use href="#i-edit"></use></svg>
-        </button>
       </div>
     </div>
 
