@@ -28,6 +28,7 @@ import {
   indexChatEmbeddingsOllama,
 } from "../chats.js";
 import { escapeHtml, debounce } from "../utils.js";
+import { getPrefs } from "../prefs.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
 
 function safeExternalHref(rawUrl) {
@@ -70,12 +71,30 @@ function healthLabel(h) {
   return { green: "Leve", amber: "Médio", red: "Crítico", unknown: "Sem histórico" }[h] || "—";
 }
 
-function computeContextPercent(estTokens, turnsCount) {
+const HEALTH_PRESETS = {
+  strict: { warn: 80_000, crit: 220_000, cap: 280_000, warnLabel: "80k", critLabel: "220k" },
+  standard: { warn: 150_000, crit: 400_000, cap: 500_000, warnLabel: "150k", critLabel: "400k" },
+  extended: { warn: 250_000, crit: 650_000, cap: 800_000, warnLabel: "250k", critLabel: "650k" },
+};
+
+function getHealthPresetConfig(preset) {
+  return HEALTH_PRESETS[preset] || HEALTH_PRESETS.standard;
+}
+
+function computeThreadHealth(estTokens, turnsCount, presetCfg) {
+  if (!turnsCount || turnsCount <= 0) return "unknown";
+  const tok = Math.max(0, Number(estTokens || 0));
+  if (tok >= presetCfg.crit) return "red";
+  if (tok >= presetCfg.warn) return "amber";
+  return "green";
+}
+
+function computeContextPercent(estTokens, turnsCount, presetCfg = HEALTH_PRESETS.standard) {
   if (!turnsCount || turnsCount <= 0) return 0;
   const tok = Math.max(0, Number(estTokens || 0));
   if (tok <= 0) return 6;
-  // Escala recalibrada para janelas grandes Gemini: 500k tok = 100% (150k=30% âmbar, 400k=80% vermelho)
-  return Math.max(6, Math.min(100, Math.round((tok / 500000) * 100)));
+  const cap = presetCfg?.cap || 500_000;
+  return Math.max(6, Math.min(100, Math.round((tok / cap) * 100)));
 }
 
 function filterRedundantTags(rawTags, folderName) {
@@ -1159,10 +1178,21 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     return;
   }
 
+  const prefs = getPrefs();
+  const showTagsPref = prefs.showTags !== false;
+  const healthPreset = prefs.chatsHealthPreset || "standard";
+  const healthCfg = getHealthPresetConfig(healthPreset);
+
   const foldersMap = new Map(st.folders.map((fld) => [fld.id, fld]));
   const totalInFolders = st.folders.reduce((acc, fld) => acc + Number(fld.count || 0), 0);
   const activeFiltersCount = countActiveSecondaryFilters(f);
-  const criticalCount = Number(st.counts?.critical || 0);
+  const criticalCount =
+    healthPreset === "standard"
+      ? Number(st.counts?.critical || 0)
+      : st.threads.reduce(
+          (acc, t) => acc + (computeThreadHealth(t.est_tokens, t.turns_count, healthCfg) === "red" ? 1 : 0),
+          0
+        );
 
   // ---- Topbar Direita: Status Pill (+ micro-badge críticos) + Ações Rápidas ----
   const statusPillLabel = st.ollama?.reachable
@@ -1180,9 +1210,9 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <strong>${st.counts.pinnedInGemini}</strong>
           <span>Chats ativos</span>
         </div>
-        <button type="button" class="chats-pop-stat is-clickable${criticalCount > 0 ? " is-crit" : ""}" data-status-quick="critical" title="Filtrar chats críticos (≥400k tok)">
+        <button type="button" class="chats-pop-stat is-clickable${criticalCount > 0 ? " is-crit" : ""}" data-status-quick="critical" title="Filtrar chats críticos (≥${healthCfg.critLabel} tok)">
           <strong>${criticalCount}</strong>
-          <span>Críticos (&ge;400k)</span>
+          <span>Críticos (&ge;${healthCfg.critLabel})</span>
         </button>
         <button type="button" class="chats-pop-stat is-clickable${st.counts.missingSummary > 0 ? " is-warn" : ""}" data-status-quick="missing" title="Filtrar chats sem Ficha Viva">
           <strong>${st.counts.missingSummary || 0}</strong>
@@ -1226,7 +1256,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         <button type="button" class="chats-status-pill" id="chatsStatusPillBtn" aria-expanded="${openPopoverName === "status" ? "true" : "false"}">
           <span class="chats-live-dot ${st.ollama?.reachable ? "is-online" : "is-warn"}"></span>
           <span>${statusPillLabel}</span>
-          ${criticalCount > 0 ? `<span class="chats-crit-micro" title="${criticalCount} ${criticalCount === 1 ? "chat crítico (≥400k tok)" : "chats críticos (≥400k tok)"}">${criticalCount}</span>` : ""}
+          ${criticalCount > 0 ? `<span class="chats-crit-micro" title="${criticalCount} ${criticalCount === 1 ? `chat crítico (≥${healthCfg.critLabel} tok)` : `chats críticos (≥${healthCfg.critLabel} tok)`}">${criticalCount}</span>` : ""}
           <svg class="icon chats-pill-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
         </button>
         ${statusPopoverHtml}
@@ -1264,8 +1294,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         <div class="chats-pop-chips">
           ${[
             ["all", "Todos"],
-            ["red", "Críticos (>400k)"],
-            ["amber", "Médios (150k–400k)"],
+            ["red", `Críticos (>${healthCfg.critLabel})`],
+            ["amber", `Médios (${healthCfg.warnLabel}–${healthCfg.critLabel})`],
             ["green", "Leves"],
             ["unknown", "Sem histórico"],
           ]
@@ -1339,7 +1369,13 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   // Chips de filtros ativos
   const activeChips = [];
   if (f.health !== "all") {
-    const mapH = { red: "Críticos (>400k)", amber: "Médios (150k–400k)", green: "Leves", heavy: "Médios/Críticos", unknown: "Sem histórico" };
+    const mapH = {
+      red: `Críticos (>${healthCfg.critLabel})`,
+      amber: `Médios (${healthCfg.warnLabel}–${healthCfg.critLabel})`,
+      green: "Leves",
+      heavy: "Médios/Críticos",
+      unknown: "Sem histórico",
+    };
     activeChips.push({ key: "health", label: mapH[f.health] || f.health });
   }
   if (f.memory !== "all") {
@@ -1468,11 +1504,13 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     const folderColor = fld?.color || "#38bdf8";
     const folderName = fld?.name || "Utilitários";
     const hasTurns = th.turns_count > 0;
-    const ctxPct = computeContextPercent(th.est_tokens, th.turns_count);
-    const isCritical = th.context_health === "red";
+    const effHealth = computeThreadHealth(th.est_tokens, th.turns_count, healthCfg);
+    const ctxPct = computeContextPercent(th.est_tokens, th.turns_count, healthCfg);
+    const isCritical = effHealth === "red";
     const isSelected = st.selectedIds.has(th.id);
     const isSummarizing = st.summarizingIds.has(th.id);
     const isMenuOpen = openCardMenuId === th.id;
+    const isPinned = Boolean(th.pinned_in_hub);
     const staggerMs = Math.min(idx, 10) * 24;
 
     const folderSelectOpts = st.folders
@@ -1485,10 +1523,11 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     const folderInlineHtml = `
       <span class="chat-folder-inline" title="Mudar pasta">
         <span class="chat-folder-inline-dot"></span>
+        <span class="chat-folder-label">${escapeHtml(folderName)}</span>
+        <svg class="icon chat-folder-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
         <select data-move-folder="${escapeHtml(th.id)}" aria-label="Mover pasta">
           ${folderSelectOpts}
         </select>
-        <svg class="icon chat-folder-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
       </span>
     `;
 
@@ -1506,7 +1545,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     const activeTagNorm = foldForCompare(f.tag);
 
     const tagsHtml =
-      cleanTags.length && viewMode !== "list"
+      showTagsPref && cleanTags.length && viewMode !== "list"
         ? `<div class="chat-card-tags${isTagsExpanded ? " is-expanded" : ""}">
             <div class="chat-card-tags-track">
               ${cleanTags
@@ -1565,7 +1604,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         : "";
 
     const meterTitle = hasTurns
-      ? `Contexto ${healthLabel(th.context_health)} (${ctxPct}%): ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} (${th.is_complete_history ? "completo" : "parcial"}) · Limiares: <150k leve · 150k–400k médio · ≥400k crítico`
+      ? `Contexto ${healthLabel(effHealth)} (${ctxPct}%): ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)} (${th.is_complete_history ? "completo" : "parcial"}) · Limiares: <${healthCfg.warnLabel} leve · ${healthCfg.warnLabel}–${healthCfg.critLabel} médio · ≥${healthCfg.critLabel} crítico`
       : "Abre no Gemini para sincronizar o histórico";
 
     const cardMenuHtml = renderCardMenuHtml(th, {
@@ -1578,7 +1617,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     // Vista Lista (horizontal compacta com paridade de menu, pasta e badges)
     if (viewMode === "list") {
       return `
-        <div class="chat-list-row is-${escapeHtml(th.status)}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
+        <div class="chat-list-row is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
           <div class="chat-list-left">
             <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" aria-label="Selecionar chat">
               <svg class="icon"><use href="#i-check"></use></svg>
@@ -1604,7 +1643,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
           <div class="chat-list-summary" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText || "Sem Ficha Viva")}</div>
 
-          <div class="chat-list-meter chat-meter-minimal is-${escapeHtml(th.context_health)}" title="${escapeHtml(meterTitle)}">
+          <div class="chat-list-meter chat-meter-minimal is-${escapeHtml(effHealth)}" title="${escapeHtml(meterTitle)}">
             <span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem sync"}</span>
             <div class="chat-meter-track"><div class="chat-meter-fill" style="width:${ctxPct}%;"></div></div>
           </div>
@@ -1627,7 +1666,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
     // Vista Grelha / Compacta
     return `
-      <article class="chat-card is-${escapeHtml(th.status)}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
+      <article class="chat-card is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
         <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" title="${isSelected ? "Desmarcar" : "Selecionar para ações em lote"}" aria-label="Selecionar chat">
           <svg class="icon"><use href="#i-check"></use></svg>
         </button>
@@ -1662,7 +1701,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           ${lineageStrip}
         </div>
 
-        <div class="chat-meter-minimal is-${escapeHtml(th.context_health)}" title="${escapeHtml(meterTitle)}">
+        <div class="chat-meter-minimal is-${escapeHtml(effHealth)}" title="${escapeHtml(meterTitle)}">
           <div class="chat-meter-row">
             <span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem histórico"}</span>
             ${exceptionFlag}

@@ -74,7 +74,7 @@ function createWorkspaceCard(ws, toolsById, index, { onLaunch, onEdit, onDelete 
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
       </div>
-      <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="launch">
+      <button type="button" class="btn btn-primary btn-xs" data-action="launch">
         <span>Lançar (${resolvedTools.length})</span>
         <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
       </button>

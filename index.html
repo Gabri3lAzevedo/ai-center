@@ -33,9 +33,7 @@
           root.style.setProperty("--accent-contrast", p.accentContrast);
         }
         root.setAttribute("data-width", p.contentWidth || "wide");
-        if (p.density === "ultra") root.setAttribute("data-density", "ultra");
-        else if (p.uiDensity) root.setAttribute("data-density", p.uiDensity);
-        else if (p.density) root.setAttribute("data-density", p.density);
+        if (p.density) root.setAttribute("data-density", p.density);
         if (p.uiDensity) root.setAttribute("data-ui-density", p.uiDensity);
         if (p.buttonShape) root.setAttribute("data-btn-shape", p.buttonShape);
         if (p.cardRadius) root.setAttribute("data-card-radius", p.cardRadius);
@@ -45,7 +43,6 @@
         if (p.gridColumns >= 4 && p.gridColumns <= 8) root.setAttribute("data-grid-cols", String(p.gridColumns));
         if (p.fontScale) root.setAttribute("data-font-scale", p.fontScale);
         if (p.fontFamily) root.setAttribute("data-font-family", p.fontFamily);
-        if (p.radius) root.setAttribute("data-radius", p.radius);
         if (p.reduceMotion) root.setAttribute("data-motion", "reduced");
         if (p.bannerStyle) root.setAttribute("data-banner-style", p.bannerStyle);
         if (p.medallionGlow !== false) root.setAttribute("data-medallion-glow", "true");
@@ -331,7 +328,7 @@
               <option value="cols-3">3 Colunas</option>
               <option value="grid-2x2">Grelha 2×2</option>
             </select>
-            <button class="btn btn-primary btn-xs btn-pill" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
+            <button class="btn btn-primary btn-xs" id="launchSelectedBtn" type="button">Abrir Lado a Lado</button>
             <button class="btn btn-outline btn-xs" id="clearSelectionBtn" type="button">Limpar</button>
           </div>
         </section>

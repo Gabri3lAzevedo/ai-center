@@ -89,7 +89,7 @@ function createIdeaCard(
   { index, onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea }
 ) {
   const card = document.createElement("article");
-  card.className = "idea-card";
+  card.className = `idea-card${idea.pinned ? " is-pinned" : ""}`;
   card.dataset.ideaId = idea.id;
   card.style.setProperty("--i", String(index));
 
@@ -141,7 +141,7 @@ function createIdeaCard(
         <button type="button" class="card-icon-btn danger" data-idea-action="delete" title="Remover ideia" aria-label="Remover ideia">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
-        <button type="button" class="btn btn-secondary btn-xs btn-pill" data-idea-action="open-btn">
+        <button type="button" class="btn btn-secondary btn-xs" data-idea-action="open-btn">
           <span>Ver / Editar</span>
         </button>
       </div>
@@ -180,7 +180,7 @@ function createToolCard(
 ) {
   const prefs = getPrefs();
   const card = document.createElement("article");
-  card.className = `tool-card${isSelected ? " selected" : ""}`;
+  card.className = `tool-card${isSelected ? " selected" : ""}${tool.pinned ? " is-pinned" : ""}`;
   card.dataset.toolId = tool.id;
   card.style.setProperty("--i", String(index));
 
@@ -258,7 +258,7 @@ function createToolCard(
         <button type="button" class="card-icon-btn danger" data-action="delete" title="Remover ferramenta" aria-label="Remover ferramenta">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
-        <button type="button" class="btn btn-primary btn-xs btn-pill" data-action="open">
+        <button type="button" class="btn btn-primary btn-xs" data-action="open">
           <span>Abrir</span>
           <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
         </button>

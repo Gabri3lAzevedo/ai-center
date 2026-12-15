@@ -337,7 +337,7 @@ function renderFeaturesPane(prefs) {
       ${renderSwitchRow({
         icon: "#i-layers",
         title: "Tags nos cartões",
-        desc: "Mostra as etiquetas rápidas de pesquisa no rodapé dos cartões de ferramentas.",
+        desc: "Mostra as etiquetas rápidas de pesquisa nos cartões de Ferramentas e All The Chats.",
         prefKey: "showTags",
         checked: prefs.showTags,
       })}

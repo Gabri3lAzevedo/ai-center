@@ -256,7 +256,7 @@ function normalizePrefs(raw) {
     contentWidth: VALID_WIDTHS.has(src.contentWidth) ? src.contentWidth : DEFAULT_PREFS.contentWidth,
     fontFamily: VALID_FONT_FAMILIES.has(src.fontFamily) ? src.fontFamily : DEFAULT_PREFS.fontFamily,
     fontScale: VALID_FONT_SCALES.has(src.fontScale) ? src.fontScale : DEFAULT_PREFS.fontScale,
-    radius: VALID_RADII.has(src.radius) ? src.radius : DEFAULT_PREFS.radius,
+    radius: "normal",
     reduceMotion: Boolean(src.reduceMotion),
     sidebarCollapsed: Boolean(src.sidebarCollapsed),
     launchMode: src.launchMode === "tab" ? "tab" : "popup",
@@ -315,7 +315,7 @@ export function applyPrefs(prefs = currentPrefs) {
   root.setAttribute("data-theme", prefs.theme);
   root.setAttribute("data-accent", prefs.accent);
   root.setAttribute("data-width", prefs.contentWidth);
-  root.setAttribute("data-density", prefs.density === "ultra" ? "ultra" : (prefs.uiDensity || prefs.density || "comfortable"));
+  root.setAttribute("data-density", prefs.density || "comfortable");
   root.setAttribute("data-ui-density", prefs.uiDensity || "comfortable");
   root.setAttribute("data-btn-shape", prefs.buttonShape || "rounded");
   root.setAttribute("data-card-radius", prefs.cardRadius || "balanced");
@@ -324,7 +324,7 @@ export function applyPrefs(prefs = currentPrefs) {
   root.setAttribute("data-badge-palette", prefs.badgePalette || "minimal");
   root.setAttribute("data-font-family", prefs.fontFamily);
   root.setAttribute("data-font-scale", prefs.fontScale);
-  root.setAttribute("data-radius", prefs.radius);
+  root.removeAttribute("data-radius");
   root.setAttribute("data-banner-style", prefs.bannerStyle || "soft");
   if (prefs.medallionGlow) root.setAttribute("data-medallion-glow", "true");
   else root.removeAttribute("data-medallion-glow");

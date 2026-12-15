@@ -291,20 +291,6 @@ html[data-font-scale="small"]  { font-size: 14.5px; }
 html[data-font-scale="normal"] { font-size: 16px; }
 html[data-font-scale="large"]  { font-size: 17.5px; }
 
-html[data-radius="sharp"] {
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 9px;
-  --radius-xl: 12px;
-}
-
-html[data-radius="round"] {
-  --radius-sm: 11px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 26px;
-}
-
 /* ==================== DESIGN SYSTEM DINÂMICO (FORMA, RAIOS & DENSIDADE) ==================== */
 html[data-btn-shape="rounded"] {
   --ui-btn-radius: 10px;
@@ -325,8 +311,6 @@ html[data-card-radius="compact"]  { --ui-card-radius: 12px; }
 html[data-card-radius="balanced"] { --ui-card-radius: 16px; }
 html[data-card-radius="soft"]     { --ui-card-radius: 20px; }
 
-html[data-density="compact"],
-html[data-density="ultra"],
 html[data-ui-density="compact"] {
   --ui-control-h: 30px;
   --ui-control-h-sm: 26px;
@@ -335,7 +319,6 @@ html[data-ui-density="compact"] {
   --ui-grid-gap: 0.65rem;
 }
 
-html[data-density="comfortable"],
 html[data-ui-density="comfortable"] {
   --ui-control-h: 34px;
   --ui-control-h-sm: 30px;
@@ -344,7 +327,6 @@ html[data-ui-density="comfortable"] {
   --ui-grid-gap: 0.9rem;
 }
 
-html[data-density="spacious"],
 html[data-ui-density="spacious"] {
   --ui-control-h: 38px;
   --ui-control-h-sm: 34px;

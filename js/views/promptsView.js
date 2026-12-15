@@ -27,7 +27,7 @@ function createPromptCard(
   { onCopy, onCopyAndOpen, onRunVariables, onPin, onDuplicate, onEdit, onDelete }
 ) {
   const card = document.createElement("article");
-  card.className = `prompt-card${prompt.pinned ? " is-pinned-prompt" : ""}`;
+  card.className = `prompt-card${prompt.pinned ? " is-pinned" : ""}`;
   card.style.setProperty("--i", String(index));
 
   const defaultTool = prompt.defaultToolId ? toolsById.get(prompt.defaultToolId) : null;
@@ -49,9 +49,9 @@ function createPromptCard(
       <div class="prompt-title-group">
         <div class="prompt-title-row">
           <h3 class="prompt-title">${escapeHtml(prompt.title)}</h3>
-          <span class="tag-pill">${escapeHtml(prompt.category || "Geral")}</span>
         </div>
         <div class="prompt-meta-row">
+          <span class="tag-pill">${escapeHtml(prompt.category || "Geral")}</span>
           ${toolBadgeHtml}
           <span class="prompt-meta-dot" aria-hidden="true">·</span>
           <span class="prompt-meta-text">${words} ${words === 1 ? "palavra" : "palavras"}</span>
@@ -91,7 +91,7 @@ function createPromptCard(
       <div class="prompt-footer-left">
         ${
           vars.length
-            ? `<button type="button" class="btn btn-secondary btn-xs btn-pill" data-action="fill-vars" title="Preencher variáveis antes de copiar">
+            ? `<button type="button" class="btn btn-secondary btn-xs" data-action="fill-vars" title="Preencher variáveis antes de copiar">
                  <svg class="icon"><use href="#i-sparkles"></use></svg>
                  <span>Preencher</span>
                </button>`
@@ -99,12 +99,12 @@ function createPromptCard(
         }
       </div>
       <div class="prompt-footer-actions">
-        <button type="button" class="btn btn-secondary btn-xs btn-pill" data-action="copy">
+        <button type="button" class="btn btn-secondary btn-xs" data-action="copy">
           ${COPY_BTN_IDLE_HTML}
         </button>
         ${
           defaultTool
-            ? `<button type="button" class="btn btn-primary btn-xs btn-pill prompt-open-btn" data-action="copy-open" title="Copiar e abrir ${escapeHtml(defaultTool.name)}">
+            ? `<button type="button" class="btn btn-primary btn-xs prompt-open-btn" data-action="copy-open" title="Copiar e abrir ${escapeHtml(defaultTool.name)}">
                  ${renderToolMiniLogo(defaultTool, 14, { framed: true })}
                  <span class="prompt-open-label">Copiar + Abrir</span>
                  <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
