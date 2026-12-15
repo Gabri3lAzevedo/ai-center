@@ -8,3 +8,12 @@ Thumbs.db
 
 # Pastas locais de testes de modelos (AI Lab)
 Desafios/
+
+# AI Center v5.0 All The Chats — dados locais privados (nunca versionar)
+*.db
+*.db-wal
+*.db-shm
+*.token
+*.user.js
+local_chats*
+chat_os_backup_*.json

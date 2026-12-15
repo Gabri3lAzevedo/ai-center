@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/ailab.css" />
+  <link rel="stylesheet" href="css/chats.css" />
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
@@ -137,7 +138,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v4.14</span>
+              <span class="version-chip">v5.0</span>
             </div>
           </div>
         </div>
@@ -167,6 +168,13 @@
             <span class="nav-item-text">Workspaces Rápidos</span>
             <span class="nav-count" id="countWorkspaces">0</span>
           </button>
+          <!-- CHAT_OS_V50_NAV_START -->
+          <button class="nav-item" data-view="chats" type="button" data-tooltip="All The Chats (Gemini Local)" aria-label="All The Chats">
+            <svg class="icon nav-icon"><use href="#i-message-square"></use></svg>
+            <span class="nav-item-text">All The Chats</span>
+            <span class="nav-count" id="countChats">—</span>
+          </button>
+          <!-- CHAT_OS_V50_NAV_END -->
           <button class="nav-item" data-view="prompts" type="button" data-tooltip="Biblioteca de Prompts" aria-label="Biblioteca de Prompts">
             <svg class="icon nav-icon"><use href="#i-terminal"></use></svg>
             <span class="nav-item-text">Biblioteca de Prompts</span>

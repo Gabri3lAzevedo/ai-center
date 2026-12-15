@@ -99,7 +99,7 @@ export function syncTopbarPrimaryAction(currentView) {
   const btnIdea = document.getElementById("newIdeaBtn");
   if (!btnTool || !btnWs || !btnPrompt) return;
 
-  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab";
+  const isLabOrBlueprint = currentView === "blueprint" || currentView === "ailab" || currentView === "chats";
   if (actionsWrap) {
     actionsWrap.classList.toggle("hidden", isLabOrBlueprint);
   }
@@ -130,6 +130,13 @@ export function syncVersionBadge(version) {
   if (chip.textContent !== shortVer) chip.textContent = shortVer;
 }
 
+// === CHAT_OS_V50_SB_START ===
+export function syncChatsNavBadge(count, online = true) {
+  const badge = document.getElementById("countChats");
+  if (!badge) return;
+  badge.textContent = online ? String(count ?? 0) : "—";
+}
+// === CHAT_OS_V50_SB_END ===
 export function syncLabNavBadge(runsCount) {
   const badge = document.getElementById("countAiLab");
   if (badge) badge.textContent = String(runsCount);

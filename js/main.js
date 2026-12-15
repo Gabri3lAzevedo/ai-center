@@ -88,6 +88,7 @@ import {
   syncLaunchModeButtons,
   syncBlueprintNavBadge,
   syncLabNavBadge,
+  syncChatsNavBadge,
 } from "./views/sidebarView.js";
 
 import {
@@ -134,10 +135,20 @@ import {
   exportBlueprintSnapshot,
   importBlueprintSnapshot,
 } from "./blueprint.js";
+// === CHAT_OS_V50_MAIN_IMPORTS_START ===
+import { renderChatsView, renderChatSnippetHtml } from "./views/chatsView.js";
+import {
+  initChats,
+  subscribeChats,
+  getChatsState,
+  refreshChats,
+  queryChatsForPalette,
+} from "./chats.js";
+// === CHAT_OS_V50_MAIN_IMPORTS_END ===
 import { initShortcuts } from "./shortcuts.js";
 
 const NAV_STORAGE_KEY = "ai_center_nav_v1";
-const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab"]);
+const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab", "chats"]);
 
 function isValidViewName(view) {
   return typeof view === "string" && (STATIC_VIEWS.has(view) || (view.startsWith("cat:") && view.length > 4));
@@ -188,6 +199,11 @@ let pendingRestoreScrollY = initialNav.scrollY;
 const selectedIds = new Set();
 
 let pendingLabRerender = false;
+// === CHAT_OS_V50_PAL_STATE_START ===
+let cmdChatResults = [];
+let cmdChatSeq = 0;
+let debouncedCmdChatSearch = null;
+// === CHAT_OS_V50_PAL_STATE_END ===
 let cmdActiveIndex = 0;
 let cmdItems = [];
 
@@ -234,6 +250,11 @@ function setCurrentView(nextView, { animate = true } = {}) {
   currentView = safeView;
   saveNavState({ includeScroll: !changed });
   setMobileSidebar(false);
+  // === CHAT_OS_V50_NAV_HOOK_START ===
+  if (safeView === "chats") {
+    refreshChats({ includeOllama: true }).catch(() => {});
+  }
+  // === CHAT_OS_V50_NAV_HOOK_END ===
   renderAll({ animate: animate && changed });
 }
 
@@ -503,7 +524,7 @@ function renderContentOnly({ animate = false } = {}) {
   const isBlueprintView = currentView === "blueprint";
   const isAiLabView = currentView === "ailab";
   const filterBar = document.getElementById("filterBar");
-  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView || isAiLabView);
+  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView || isAiLabView || currentView === "chats");
 
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
   toolsFilterControls.classList.toggle("hidden", !isToolView);
@@ -511,6 +532,24 @@ function renderContentOnly({ animate = false } = {}) {
     catFilterSelect.classList.toggle("hidden", currentView.startsWith("cat:"));
   }
 
+  // === CHAT_OS_V50_RENDER_START ===
+  if (currentView === "chats") {
+    renderChatsView({
+      root,
+      titleEl,
+      subtitleEl,
+      handlers: {
+        onOpenUrl: (url, title) => {
+          if (!url || !/^https?:\/\//i.test(url)) return;
+          window.open(url, "_blank", "noopener,noreferrer");
+          if (title) showToast(`A abrir "${title}" no Gemini…`);
+        },
+        onToast: (msg, type = "info") => showToast(msg, type),
+      },
+    });
+    return;
+  }
+  // === CHAT_OS_V50_RENDER_END ===
   if (isBlueprintView) {
     renderBlueprintView({
       root,
@@ -1057,6 +1096,39 @@ function buildPaletteItems(query) {
     }
   }
 
+  // === CHAT_OS_V50_PAL_ITEMS_START ===
+  const chatPalItems = [];
+  if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
+    chatPalItems.push({
+      type: "All The Chats",
+      title: "Abrir All The Chats (v5.0)",
+      subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
+      run: () => setCurrentView("chats"),
+    });
+  }
+  if (q && cmdChatResults.length) {
+    for (const hit of cmdChatResults.slice(0, 5)) {
+      const semPct = typeof hit.semantic_score === "number" ? ` ${Math.round(hit.semantic_score * 100)}%` : "";
+      const kindTag =
+        hit.match_source === "semantic"
+          ? `Semântico${semPct}`
+          : hit.match_source === "hybrid"
+            ? `Híbrido${semPct}`
+            : `v${hit.generation || 1}`;
+      chatPalItems.push({
+        type: `Chat · ${kindTag}`,
+        title: hit.title,
+        subtitle: hit.snippet || hit.url,
+        subtitleHtml: renderChatSnippetHtml(hit.snippet || hit.url),
+        run: () => {
+          if (hit.url && /^https?:\/\//i.test(hit.url)) {
+            window.open(hit.url, "_blank", "noopener,noreferrer");
+          }
+        },
+      });
+    }
+  }
+  // === CHAT_OS_V50_PAL_ITEMS_END ===
   if (!q) {
     return [
       ...toolItems.slice(0, 5),
@@ -1065,6 +1137,7 @@ function buildPaletteItems(query) {
       ...promptItems.slice(0, 2),
       ...bpItems.slice(0, 2),
       ...labItems.slice(0, 2),
+      ...chatPalItems.slice(0, 1),
     ];
   }
 
@@ -1080,6 +1153,7 @@ function buildPaletteItems(query) {
   );
   const finalTools = toolItems.slice(0, adjustedToolBudget);
   return [
+    ...chatPalItems,
     ...finalTools,
     ...reservedIdeas,
     ...reservedLab,
@@ -1124,7 +1198,7 @@ function renderCmdPalette() {
     btn.innerHTML = `
       <div>
         <div class="cmd-item-title">${escapeHtml(item.title)}</div>
-        <div class="cmd-item-sub">${escapeHtml(item.subtitle)}</div>
+        <div class="cmd-item-sub">${item.subtitleHtml || escapeHtml(item.subtitle)}</div>
       </div>
       <span class="cmd-type-badge">${escapeHtml(item.type)}</span>
     `;
@@ -1392,6 +1466,26 @@ function wireEvents() {
   cmdInput.addEventListener("input", () => {
     cmdActiveIndex = 0;
     renderCmdPalette();
+    // === CHAT_OS_V50_CMD_FTS_START ===
+    if (!debouncedCmdChatSearch) {
+      debouncedCmdChatSearch = debounce(async (qVal, seqId) => {
+        const hits = await queryChatsForPalette(qVal, 5);
+        if (seqId !== cmdChatSeq) return;
+        const modalEl = document.getElementById("cmdModal");
+        if (!modalEl || modalEl.classList.contains("hidden")) return;
+        cmdChatResults = hits;
+        renderCmdPalette();
+      }, 150);
+    }
+    const qNow = cmdInput.value.trim();
+    cmdChatSeq += 1;
+    if (qNow.length >= 2) {
+      debouncedCmdChatSearch(qNow, cmdChatSeq);
+    } else if (cmdChatResults.length) {
+      cmdChatResults = [];
+    }
+    // === CHAT_OS_V50_CMD_FTS_END ===
+
   });
   cmdInput.addEventListener("keydown", (e) => {
     if (!cmdItems.length) return;
@@ -1590,6 +1684,20 @@ async function bootstrap() {
     }
   });
   initLab().catch(() => {});
+  // === CHAT_OS_V50_BOOT_START ===
+  subscribeChats((cs) => {
+    syncChatsNavBadge(cs.counts?.total ?? 0, cs.bridgeOnline !== false);
+    if (currentView === "chats") {
+      renderContentOnly();
+    }
+  });
+  initChats().then(() => {
+    if (currentView === "chats") {
+      refreshChats({ includeOllama: true }).catch(() => {});
+    }
+  }).catch(() => {});
+  // === CHAT_OS_V50_BOOT_END ===
+
 
   try {
     await initState();

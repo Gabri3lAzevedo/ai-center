@@ -44,6 +44,12 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
+# === CHAT_OS_V50_IMPORT_START ===
+try:
+    import chat_os
+except Exception:
+    chat_os = None  # type: ignore[assignment]
+# === CHAT_OS_V50_IMPORT_END ===
 ROOT_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = ROOT_DIR / "data" / "catalog.json"
 
@@ -72,6 +78,7 @@ DEPLOY_PATHS = (
     "index.html",
     "manifest.json",
     "manage.py",
+    "chat_os.py",
     "css",
     "js",
     "data",
@@ -709,8 +716,92 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # === CHAT_OS_V50_AUTH_START ===
+    def _is_chats_authorized(self, require_mutation_header: bool = False) -> bool:
+        if not self._is_valid_host():
+            return False
+        if chat_os is None:
+            return False
+        token_hdr = (self.headers.get("X-AI-Center-Token") or "").strip()
+        if token_hdr and chat_os.verify_bridge_token(token_hdr):
+            return True
+        action_ok = (self.headers.get("X-AI-Center-Action") or "") == "chats-api"
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            if not self._is_trusted_origin(require_origin=True):
+                return False
+            return action_ok if require_mutation_header else True
+        # Same-origin GET from http://127.0.0.1:8090 omits Origin; require X-AI-Center-Action + trusted Referer (if present)
+        if not require_mutation_header and action_ok and self._is_trusted_origin(require_origin=False):
+            return True
+        return False
+    # === CHAT_OS_V50_AUTH_END ===
     def do_GET(self) -> None:
         raw_path = urllib.parse.urlsplit(self.path).path
+        # === CHAT_OS_V50_GET_START ===
+        if raw_path.startswith("/api/chats/"):
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            if chat_os is None:
+                self._send_json(503, {"ok": False, "error": "Módulo chat_os.py indisponível."})
+                return
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            q1 = {k: v[0] for k, v in qs.items() if v}
+
+            if raw_path == "/api/chats/health":
+                self._send_json(200, chat_os.get_health(include_ollama=q1.get("ollama", "1") != "0"))
+                return
+
+            if raw_path == "/api/chats/radar.user.js":
+                tok = q1.get("token") or (self.headers.get("X-AI-Center-Token") or "")
+                if not chat_os.verify_bridge_token(tok):
+                    self._send_json(403, {"ok": False, "error": "Token inválido para radar.user.js"})
+                    return
+                port_num = int(self.server.server_address[1])
+                _rpath, js_text = chat_os.generate_radar_userscript(port=port_num)
+                raw_js = js_text.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw_js)))
+                self.end_headers()
+                self.wfile.write(raw_js)
+                return
+
+            if not self._is_chats_authorized(require_mutation_header=False):
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+
+            try:
+                if raw_path == "/api/chats/list":
+                    self._send_json(200, chat_os.list_chats(q1))
+                    return
+                if raw_path == "/api/chats/detail":
+                    cid = q1.get("id", "")
+                    lim = int(q1.get("limit", "40") or "40")
+                    off = int(q1.get("offset", "0") or "0")
+                    self._send_json(200, chat_os.get_chat_detail(cid, limit=lim, offset=off))
+                    return
+                if raw_path == "/api/chats/search":
+                    lim = int(q1.get("limit", "20") or "20")
+                    mode = q1.get("mode", "hybrid")
+                    self._send_json(200, chat_os.search_chats(q1.get("q", ""), limit=lim, mode=mode))
+                    return
+                if raw_path == "/api/chats/handoff/pending":
+                    self._send_json(200, chat_os.get_pending_handoffs(q1))
+                    return
+                self.send_error(404, "Not Found")
+                return
+            except KeyError as exc:
+                self._send_json(404, {"ok": False, "error": str(exc)})
+                return
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+                return
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": f"Erro interno Chat OS: {exc}"})
+                return
+        # === CHAT_OS_V50_GET_END ===
         if raw_path == "/api/lab/scan":
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
@@ -785,7 +876,7 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_response(204)
         self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-AI-Center-Action")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-AI-Center-Action, X-AI-Center-Token")
         self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -815,6 +906,73 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         raw_path = urllib.parse.urlsplit(self.path).path
         action_hdr = self.headers.get("X-AI-Center-Action") or ""
 
+        # === CHAT_OS_V50_POST_START ===
+        if raw_path.startswith("/api/chats/"):
+            if not self._is_chats_authorized(require_mutation_header=True):
+                try:
+                    cl = int(self.headers.get("Content-Length") or "0")
+                    if 0 < cl <= 65536:
+                        self.rfile.read(cl)
+                except Exception:
+                    pass
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+            max_sz = 8 * 1024 * 1024 if raw_path == "/api/chats/ingest-turns" else 512 * 1024
+            body = self._read_json_body(max_sz)
+            if body is None:
+                return
+            try:
+                if raw_path == "/api/chats/sync-sidebar":
+                    self._send_json(200, chat_os.sync_sidebar(body))
+                    return
+                if raw_path == "/api/chats/ingest-turns":
+                    self._send_json(200, chat_os.ingest_turns(body))
+                    return
+                if raw_path == "/api/chats/update":
+                    self._send_json(200, chat_os.update_chat(body))
+                    return
+                if raw_path == "/api/chats/folder":
+                    self._send_json(200, chat_os.manage_folder(body))
+                    return
+                if raw_path == "/api/chats/checkpoint":
+                    self._send_json(200, chat_os.save_checkpoint(body))
+                    return
+                if raw_path == "/api/chats/checkpoint/delete":
+                    self._send_json(200, chat_os.delete_checkpoint(body))
+                    return
+                if raw_path == "/api/chats/handoff/request":
+                    self._send_json(200, chat_os.request_handoff(body))
+                    return
+                if raw_path == "/api/chats/handoff/consume":
+                    self._send_json(200, chat_os.consume_handoff(body))
+                    return
+                if raw_path == "/api/chats/link-lineage":
+                    self._send_json(200, chat_os.link_lineage(body))
+                    return
+                if raw_path == "/api/chats/merge":
+                    self._send_json(200, chat_os.merge_chats_handoff(body))
+                    return
+                if raw_path == "/api/chats/ollama/summarize":
+                    self._send_json(200, chat_os.summarize_chat_ollama(body))
+                    return
+                if raw_path == "/api/chats/ollama/index-embeddings":
+                    self._send_json(200, chat_os.index_all_embeddings_ollama(body))
+                    return
+                if raw_path == "/api/chats/backup":
+                    self._send_json(200, chat_os.export_private_backup())
+                    return
+                self.send_error(404, "Not Found")
+                return
+            except KeyError as exc:
+                self._send_json(404, {"ok": False, "error": str(exc)})
+                return
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+                return
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": f"Erro interno Chat OS: {exc}"})
+                return
+        # === CHAT_OS_V50_POST_END ===
         if not self._is_valid_host() or not self._is_trusted_origin(require_origin=True):
             self.send_error(403, "Forbidden")
             return
@@ -1981,6 +2139,115 @@ def cmd_deploy(args: argparse.Namespace) -> None:
     print(f"[OK] Push concluído para origin/{branch}. O GitHub Pages atualizará dentro de 1–2 minutos.")
 
 
+# === CHAT_OS_V50_CLI_START ===
+def cmd_chat_status(_args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    health = chat_os.get_health(include_ollama=True)
+    folders = chat_os.list_folders()
+    print(f"=== AI Center v5.0 'All The Chats' ({health['version']}) ===")
+    print(f"  DB SQLite : {health['dbPath']}")
+    print(f"  Schema    : v{health['schemaVersion']} | FTS5: {'OK' if health['fts5Ready'] else 'ERRO'}")
+    print(f"  Token     : {chat_os.get_token_path()} ({'presente' if health['tokenConfigured'] else 'em falta'})")
+    print(f"  Radar JS  : {chat_os.get_radar_script_path()} ({'pronto' if health['radarScriptPresent'] else 'por gerar'})")
+    st = health["stats"]
+    print(
+        f"  Registos  : {st['threads']} chats ({st['pinnedThreads']} afixados/ativos, {st['renewedThreads']} renovados) "
+        f"| {st['turns']} turnos | {st['checkpoints']} checkpoints | {st.get('embeddings', 0)} vetores"
+    )
+    ol = health.get("ollama", {})
+    print(
+        f"  Ollama    : {'ativo' if ol.get('reachable') else 'inativo'} "
+        f"(chat={ol.get('chatModel') or '—'} | embed={ol.get('embedModel') or '—'} | threads={ol.get('numThread') or 'auto'})"
+    )
+    print("  Pastas    :")
+    for f in folders:
+        print(f"    - {f['id']:12s} | {f['name']:15s} | {f['count']} chat(s)")
+
+
+def cmd_chat_backup(_args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    res = chat_os.export_private_backup()
+    print(f"[OK] Backup privado guardado em: {res['path']} ({res['bytes']} bytes; {res['threads']} chats, {res['turns']} turnos).")
+
+
+def cmd_chat_radar(args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    port = int(getattr(args, "port", 8090) or 8090)
+    rpath, _js = chat_os.generate_radar_userscript(port=port)
+    token = chat_os.get_or_create_bridge_token()
+    install_url = f"http://127.0.0.1:{port}/api/chats/radar.user.js?token={urllib.parse.quote(token, safe='')}"
+    print(f"[OK] Userscript Radar gerado em: {rpath} (chmod 600, fora do OneDrive/Git)")
+
+    if getattr(args, "no_open", False):
+        print("[INFO] --no-open ativo. Para instalar no Violentmonkey, corre sem --no-open ou importa o ficheiro acima.")
+        return
+
+    bridge_up = False
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.4):
+            bridge_up = True
+    except OSError:
+        bridge_up = False
+
+    if not bridge_up:
+        print(f"[AVISO] A ponte local não está ativa na porta {port}.")
+        print("        Arranca-a com: systemctl --user restart ai-center-bridge.service")
+        print(f"        Ou importa manualmente no Violentmonkey o ficheiro: {rpath}")
+        return
+
+    print("[OK] A abrir URL local no Chrome para instalação em 1 clique no Violentmonkey...")
+    webbrowser.open(install_url)
+    print("     (No Violentmonkey, clica em 'Confirm installation' / 'Confirmar instalação' e recarrega o Gemini Web.)")
+
+
+def cmd_chat_index(args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    res = chat_os.index_all_embeddings_ollama({"force": bool(getattr(args, "force", False))})
+    print(
+        f"[OK] Embeddings Ollama ({res['model']}, dim={res['dim']}): "
+        f"+{res['indexed']} indexados, {res['skipped']} em cache, {res['failed']} falhas (total {res['total']})."
+    )
+    for err in res.get("errors", []):
+        print("  [AVISO]", err)
+
+
+def cmd_chat_summarize(args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    cid = getattr(args, "chat_id", "")
+    cp = bool(getattr(args, "checkpoint", False))
+    print(f"[...] A gerar Ficha Viva local via Ollama para {cid}...")
+    res = chat_os.summarize_chat_ollama({"chat_id": cid, "also_checkpoint": cp, "queue_boot": False})
+    th = res["thread"]
+    print(f"[OK] {th['title']} ({res['model']}, embed={res['embedStatus']})")
+    print(f"  Objetivo : {th['summary']}")
+    print(f"  Estado   : {th['current_state']}")
+    print(f"  Tags     : {', '.join(th['tags'])}")
+    if res.get("checkpoint_id"):
+        print(f"  Checkpoint #{res['checkpoint_id']} guardado.")
+
+def cmd_chat_audit(_args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    from pathlib import Path as _AuditPath
+    res = chat_os.audit_privacy(_AuditPath(__file__).resolve().parent)
+    print(f"=== Auditoria de Privacidade & Integridade AI Center v{res['version']} ===")
+    print(f"  Projeto   : {res['projectDir']}")
+    print(f"  DB SQLite : {res['dbPath']} (fora do repo)")
+    print(f"  Token     : {res['tokenPath']} (fora do repo)")
+    print(f"  Radar JS  : {res['radarPath']} (fora do repo)")
+    for w in res["warnings"]:
+        print(f"  [AVISO]   {w}")
+    for iss in res["issues"]:
+        print(f"  [ERRO]    {iss}")
+    if not res["ok"]:
+        sys.exit("[FALHA] Auditoria de privacidade detetou problemas — corrige antes de fazer deploy!")
+    print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
+# === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.14)")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2043,6 +2310,30 @@ def build_parser() -> argparse.ArgumentParser:
     p_dep.add_argument("-m", "--message", default="Update AI Center", help="Mensagem de commit")
     p_dep.set_defaults(func=cmd_deploy)
 
+    # === CHAT_OS_V50_PARSER_START ===
+    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.0)")
+    p_cs.set_defaults(func=cmd_chat_status)
+
+    p_cb = sub.add_parser("chat-backup", help="Exporta backup privado atómico em JSON (fora do OneDrive/Git)")
+    p_cb.set_defaults(func=cmd_chat_backup)
+
+    p_cr = sub.add_parser("chat-radar", help="Gera o userscript Radar autenticado e abre no Chrome para instalar no Violentmonkey")
+    p_cr.add_argument("--port", type=int, default=8090, help="Porta da ponte local (default: 8090)")
+    p_cr.add_argument("--no-open", action="store_true", help="Apenas gerar o ficheiro sem abrir o browser")
+    p_cr.set_defaults(func=cmd_chat_radar)
+
+    p_ci = sub.add_parser("chat-index", help="Indexa vetores semânticos de todos os chats via Ollama (nomic-embed-text)")
+    p_ci.add_argument("--force", action="store_true", help="Recalcular todos os embeddings mesmo sem alterações")
+    p_ci.set_defaults(func=cmd_chat_index)
+
+    p_cm = sub.add_parser("chat-summarize", help="Gera Ficha Viva local (Ollama llama3.1:8b) para um chat_id")
+    p_cm.add_argument("chat_id", help="ID do chat (ex.: gemini:e379d335120ec588 ou apenas o ID externo)")
+    p_cm.add_argument("--checkpoint", action="store_true", help="Guardar também Checkpoint + Prompt de Arranque offline")
+    p_cm.set_defaults(func=cmd_chat_summarize)
+
+    p_ca = sub.add_parser("chat-audit", help="Audita privacidade, .gitignore e isolamento antes do deploy no GitHub Pages")
+    p_ca.set_defaults(func=cmd_chat_audit)
+    # === CHAT_OS_V50_PARSER_END ===
     return parser
 
 
