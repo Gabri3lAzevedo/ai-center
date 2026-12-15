@@ -1101,7 +1101,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v5.0)",
+      title: "Abrir All The Chats (v5.1)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1222,6 +1222,9 @@ function openCmdPalette() {
   const input = document.getElementById("cmdInput");
   showModalBackdrop(modal);
   input.value = "";
+  cmdChatSeq += 1;
+  cmdChatResults = [];
+  debouncedCmdChatSearch?.cancel?.();
   cmdActiveIndex = 0;
   renderCmdPalette();
   requestAnimationFrame(() => input.focus());
@@ -1465,7 +1468,6 @@ function wireEvents() {
   const cmdInput = document.getElementById("cmdInput");
   cmdInput.addEventListener("input", () => {
     cmdActiveIndex = 0;
-    renderCmdPalette();
     // === CHAT_OS_V50_CMD_FTS_START ===
     if (!debouncedCmdChatSearch) {
       debouncedCmdChatSearch = debounce(async (qVal, seqId) => {
@@ -1479,13 +1481,15 @@ function wireEvents() {
     }
     const qNow = cmdInput.value.trim();
     cmdChatSeq += 1;
-    if (qNow.length >= 2) {
-      debouncedCmdChatSearch(qNow, cmdChatSeq);
-    } else if (cmdChatResults.length) {
+    if (qNow.length < 2) {
+      debouncedCmdChatSearch?.cancel?.();
       cmdChatResults = [];
+      renderCmdPalette();
+    } else {
+      renderCmdPalette();
+      debouncedCmdChatSearch(qNow, cmdChatSeq);
     }
     // === CHAT_OS_V50_CMD_FTS_END ===
-
   });
   cmdInput.addEventListener("keydown", (e) => {
     if (!cmdItems.length) return;
@@ -1686,7 +1690,7 @@ async function bootstrap() {
   initLab().catch(() => {});
   // === CHAT_OS_V50_BOOT_START ===
   subscribeChats((cs) => {
-    syncChatsNavBadge(cs.counts?.total ?? 0, cs.bridgeOnline !== false);
+    syncChatsNavBadge(cs.counts?.pinnedInGemini ?? cs.counts?.total ?? 0, cs.bridgeOnline !== false);
     if (currentView === "chats") {
       renderContentOnly();
     }

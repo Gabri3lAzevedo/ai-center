@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v4.14)
+AI Center — Utilitário CLI Local (manage.py v5.1)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -447,7 +447,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "4.14.0",
+        "serverVersion": "5.1.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -2109,6 +2109,16 @@ def cmd_deploy(args: argparse.Namespace) -> None:
             print(f"  - {err}")
         sys.exit(1)
 
+    if chat_os is not None:
+        priv = chat_os.audit_privacy(ROOT_DIR)
+        for warn in priv.get("warnings", []):
+            print(f"[AVISO] Privacidade: {warn}")
+        if not priv.get("ok"):
+            print("[ERRO] Deploy cancelado pela auditoria de privacidade:")
+            for iss in priv.get("issues", []):
+                print(f"  - {iss}")
+            sys.exit(1)
+
     if not (ROOT_DIR / ".git").exists():
         sys.exit("[ERRO] Esta pasta ainda não é um repositório Git. Inicializa primeiro o Git/GitHub.")
 
@@ -2146,7 +2156,7 @@ def cmd_chat_status(_args: argparse.Namespace) -> None:
         sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
     health = chat_os.get_health(include_ollama=True)
     folders = chat_os.list_folders()
-    print(f"=== AI Center v5.0 'All The Chats' ({health['version']}) ===")
+    print(f"=== AI Center v5.1 'All The Chats' ({health['version']}) ===")
     print(f"  DB SQLite : {health['dbPath']}")
     print(f"  Schema    : v{health['schemaVersion']} | FTS5: {'OK' if health['fts5Ready'] else 'ERRO'}")
     print(f"  Token     : {chat_os.get_token_path()} ({'presente' if health['tokenConfigured'] else 'em falta'})")
@@ -2250,7 +2260,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v4.14)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v5.1)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -2312,7 +2322,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dep.set_defaults(func=cmd_deploy)
 
     # === CHAT_OS_V50_PARSER_START ===
-    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.0)")
+    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.1)")
     p_cs.set_defaults(func=cmd_chat_status)
 
     p_cb = sub.add_parser("chat-backup", help="Exporta backup privado atómico em JSON (fora do OneDrive/Git)")
@@ -2327,7 +2337,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ci.add_argument("--force", action="store_true", help="Recalcular todos os embeddings mesmo sem alterações")
     p_ci.set_defaults(func=cmd_chat_index)
 
-    p_cm = sub.add_parser("chat-summarize", help="Gera Ficha Viva local (Ollama llama3.1:8b) para um chat_id")
+    p_cm = sub.add_parser("chat-summarize", help="Gera Ficha Viva local (Ollama) para um chat_id")
     p_cm.add_argument("chat_id", help="ID do chat (ex.: gemini:e379d335120ec588 ou apenas o ID externo)")
     p_cm.add_argument("--checkpoint", action="store_true", help="Guardar também Checkpoint + Prompt de Arranque offline")
     p_cm.set_defaults(func=cmd_chat_summarize)

@@ -1,5 +1,5 @@
 /**
- * AI Center v5.0 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v5.1 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -125,7 +125,9 @@ async function resolveBridgeBase() {
         chatsState.version = health.version || "";
         chatsState.fts5Ready = Boolean(health.fts5Ready);
         if (health.stats) {
-          chatsState.counts.total = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
+          const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
+          chatsState.counts.total = activePinned;
+          chatsState.counts.pinnedInGemini = activePinned;
         }
         return base;
       }
@@ -153,9 +155,11 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
         if (health.ollama) chatsState.ollama = health.ollama;
         if (health.stats) chatsState.embeddingsCount = Number(health.stats.embeddings || 0);
         if (health.stats) {
+          const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
           chatsState.counts = {
             ...chatsState.counts,
-            total: Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0),
+            total: activePinned,
+            pinnedInGemini: activePinned,
           };
         }
         chatsState.lastError = "";
