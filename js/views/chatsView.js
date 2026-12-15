@@ -68,7 +68,16 @@ function renderMatchBadge(hit) {
   return '<span class="chat-match-badge">Título/Meta</span>';
 }
 
+let inspectorSessionId = 0;
+
+function isInspectorSessionAlive(sessionId) {
+  if (sessionId !== inspectorSessionId) return false;
+  const modal = document.getElementById("editorModal");
+  return Boolean(modal && !modal.classList.contains("hidden"));
+}
+
 function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
+  inspectorSessionId += 1;
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
   const titleEl = document.getElementById("editorModalTitle");
@@ -94,6 +103,7 @@ function openEditorSurface(title, sub, bodyHtml, { wide = true } = {}) {
 }
 
 function closeEditorSurface() {
+  inspectorSessionId += 1;
   hideModalBackdrop(document.getElementById("editorModal"), 160);
 }
 
@@ -477,6 +487,8 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     box.textContent = text;
   };
 
+  const mySessionId = inspectorSessionId;
+
   body.querySelector("#cdOllamaSummarizeBtn")?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
     const otherBtn = body.querySelector("#cdOllamaHandoffBtn");
@@ -484,38 +496,47 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     if (otherBtn) otherBtn.disabled = true;
     const prevHtml = btn.innerHTML;
     const started = Date.now();
+    let timer = null;
     const updateTick = () => {
+      if (!isInspectorSessionAlive(mySessionId)) {
+        if (timer) clearInterval(timer);
+        return;
+      }
       const sec = Math.floor((Date.now() - started) / 1000);
       btn.textContent = `A resumir (${sec}s)…`;
       setOllamaBanner(
         "running",
-        `Ollama local a gerar Ficha Viva (${sec}s)… Na 1.ª execução o modelo é carregado em RAM; as seguintes são mais rápidas.`
+        `Ollama local a gerar Ficha Viva (${sec}s)… Podes fechar este modal se quiseres; o resumo continua em segundo plano.`
       );
     };
     updateTick();
-    const timer = setInterval(updateTick, 1000);
+    timer = setInterval(updateTick, 1000);
     try {
       const res = await summarizeChatOllama({ chatId: th.id, alsoCheckpoint: false, queueBoot: false });
       clearInterval(timer);
       const t = res.thread || {};
-      const msg = `Ficha Viva gerada em ${res.elapsedSec ?? "?"}s via ${res.model} (${(t.decisions || []).length} decisões, ${(t.tags || []).length} tags).`;
+      const msg = `Ficha Viva de "${th.title}" gerada em ${res.elapsedSec ?? "?"}s via ${res.model} (${(t.decisions || []).length} decisões, ${(t.tags || []).length} tags).`;
       onToast?.(msg);
-      openChatInspector(th.id, {
-        folders: allFolders,
-        onOpenUrl,
-        onToast,
-        bannerNote: { kind: "ok", text: msg },
-      });
+      if (isInspectorSessionAlive(mySessionId)) {
+        openChatInspector(th.id, {
+          folders: allFolders,
+          onOpenUrl,
+          onToast,
+          bannerNote: { kind: "ok", text: msg },
+        });
+      }
     } catch (err) {
       clearInterval(timer);
-      btn.disabled = false;
-      if (otherBtn) otherBtn.disabled = false;
-      btn.innerHTML = prevHtml;
       const errMsg =
         err?.name === "AbortError"
           ? "Timeout ao aguardar resposta do Ollama local."
           : err?.message || "Falha ao resumir com Ollama.";
-      setOllamaBanner("err", `Erro Ollama: ${errMsg}`);
+      if (isInspectorSessionAlive(mySessionId)) {
+        btn.disabled = false;
+        if (otherBtn) otherBtn.disabled = false;
+        btn.innerHTML = prevHtml;
+        setOllamaBanner("err", `Erro Ollama: ${errMsg}`);
+      }
       onToast?.(errMsg, "error");
     }
   });
@@ -527,30 +548,37 @@ export async function openChatInspector(chatId, { folders, onOpenUrl, onToast, b
     if (otherBtn) otherBtn.disabled = true;
     const prevTxt = btn.textContent;
     const started = Date.now();
+    let timer = null;
     const updateTick = () => {
+      if (!isInspectorSessionAlive(mySessionId)) {
+        if (timer) clearInterval(timer);
+        return;
+      }
       const sec = Math.floor((Date.now() - started) / 1000);
       btn.textContent = `Handoff (${sec}s)…`;
       setOllamaBanner("running", `Ollama local a gerar Checkpoint + Prompt de Arranque offline (${sec}s)…`);
     };
     updateTick();
-    const timer = setInterval(updateTick, 1000);
+    timer = setInterval(updateTick, 1000);
     try {
       const res = await summarizeChatOllama({ chatId: th.id, alsoCheckpoint: true, queueBoot: true });
       clearInterval(timer);
       try { await navigator.clipboard.writeText(res.boot_prompt || ""); } catch {}
-      closeEditorSurface();
+      if (isInspectorSessionAlive(mySessionId)) closeEditorSurface();
       onOpenUrl?.("https://gemini.google.com/app", th.title);
       onToast?.(`Checkpoint offline gerado em ${res.elapsedSec ?? "?"}s (${res.model})! Novo chat aberto.`);
     } catch (err) {
       clearInterval(timer);
-      btn.disabled = false;
-      if (otherBtn) otherBtn.disabled = false;
-      btn.textContent = prevTxt;
       const errMsg =
         err?.name === "AbortError"
           ? "Timeout ao aguardar Handoff Offline do Ollama."
           : err?.message || "Falha ao gerar Handoff Offline.";
-      setOllamaBanner("err", `Erro Ollama: ${errMsg}`);
+      if (isInspectorSessionAlive(mySessionId)) {
+        btn.disabled = false;
+        if (otherBtn) otherBtn.disabled = false;
+        btn.textContent = prevTxt;
+        setOllamaBanner("err", `Erro Ollama: ${errMsg}`);
+      }
       onToast?.(errMsg, "error");
     }
   });

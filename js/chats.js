@@ -75,9 +75,17 @@ export function updateChatsFilters(patch, { silent = false } = {}) {
   if (!silent) notify();
 }
 
-async function fetchBridgeJson(base, path, { method = "GET", body = null, timeoutMs = 4000 } = {}) {
+let refreshSeq = 0;
+let activeFtsAbort = null;
+
+async function fetchBridgeJson(base, path, { method = "GET", body = null, timeoutMs = 4000, signal: extSignal = null } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExtAbort = () => controller.abort();
+  if (extSignal) {
+    if (extSignal.aborted) controller.abort();
+    else extSignal.addEventListener("abort", onExtAbort, { once: true });
+  }
   try {
     const headers = { "X-AI-Center-Action": "chats-api" };
     const opts = {
@@ -98,6 +106,7 @@ async function fetchBridgeJson(base, path, { method = "GET", body = null, timeou
     return data;
   } finally {
     clearTimeout(timer);
+    if (extSignal) extSignal.removeEventListener("abort", onExtAbort);
   }
 }
 
@@ -163,6 +172,7 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
 }
 
 export async function refreshChats({ includeOllama = true } = {}) {
+  const mySeq = ++refreshSeq;
   chatsState.loading = true;
   chatsState.lastError = "";
   notify();
@@ -193,6 +203,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
         : Promise.resolve(null),
     ]);
 
+    if (mySeq !== refreshSeq) return true;
     chatsState.bridgeOnline = true;
     chatsState.initialized = true;
     chatsState.threads = Array.isArray(listData.threads) ? listData.threads : [];
@@ -211,13 +222,19 @@ export async function refreshChats({ includeOllama = true } = {}) {
     chatsState.bridgeOnline = false;
     return false;
   } finally {
-    chatsState.loading = false;
-    notify();
+    if (mySeq === refreshSeq) {
+      chatsState.loading = false;
+      notify();
+    }
   }
 }
 
 export async function searchChatsFts(query, limit = 12) {
   const clean = String(query || "").trim();
+  if (activeFtsAbort) {
+    activeFtsAbort.abort();
+    activeFtsAbort = null;
+  }
   if (clean.length < 2) {
     chatsState.ftsQuery = "";
     chatsState.ftsResults = [];
@@ -230,6 +247,8 @@ export async function searchChatsFts(query, limit = 12) {
   const base = await resolveBridgeBase();
   if (base === null) return [];
 
+  const ac = new AbortController();
+  activeFtsAbort = ac;
   chatsState.ftsQuery = clean;
   chatsState.ftsLoading = true;
   notify();
@@ -238,7 +257,7 @@ export async function searchChatsFts(query, limit = 12) {
     const res = await fetchBridgeJson(
       base,
       `/api/chats/search?q=${encodeURIComponent(clean)}&limit=${encodeURIComponent(String(limit))}`,
-      { timeoutMs: 3500 }
+      { timeoutMs: 3500, signal: ac.signal }
     );
     const list = Array.isArray(res.results) ? res.results : [];
     if (chatsState.ftsQuery === clean) {
