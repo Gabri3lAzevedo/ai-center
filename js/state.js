@@ -222,7 +222,7 @@ function mergeRepoUpdates(saved, repo) {
     }
   }
 
-  if (merged.version !== repo.version) {
+  if (isUpgrade) {
     merged.version = repo.version;
     changed = true;
   }
@@ -370,9 +370,32 @@ export function previewImportCatalogJson(rawText) {
 }
 
 export function commitImportedCatalog(catalog) {
+  const imported = structuredClone(catalog);
+  const importedToolIds = new Set((imported.tools || []).map((t) => t.id));
+  const importedWsIds = new Set((imported.workspaces || []).map((w) => w.id));
+  const importedPrIds = new Set((imported.prompts || []).map((p) => p.id));
+  const prevTomb = normalizeTombstones(state.tombstones);
+  const nextToolsTomb = new Set(prevTomb.tools.filter((id) => !importedToolIds.has(id)));
+  const nextWsTomb = new Set(prevTomb.workspaces.filter((id) => !importedWsIds.has(id)));
+  const nextPrTomb = new Set(prevTomb.prompts.filter((id) => !importedPrIds.has(id)));
+  if (defaultCatalog) {
+    for (const t of defaultCatalog.tools || []) {
+      if (!importedToolIds.has(t.id)) nextToolsTomb.add(t.id);
+    }
+    for (const w of defaultCatalog.workspaces || []) {
+      if (!importedWsIds.has(w.id)) nextWsTomb.add(w.id);
+    }
+    for (const p of defaultCatalog.prompts || []) {
+      if (!importedPrIds.has(p.id)) nextPrTomb.add(p.id);
+    }
+  }
   state = {
-    ...structuredClone(catalog),
-    tombstones: { tools: [], workspaces: [], prompts: [] },
+    ...imported,
+    tombstones: {
+      tools: Array.from(nextToolsTomb),
+      workspaces: Array.from(nextWsTomb),
+      prompts: Array.from(nextPrTomb),
+    },
   };
   return persistState();
 }

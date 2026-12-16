@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v5.4)
+AI Center — Utilitário CLI Local (manage.py v6.0)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -447,7 +447,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "5.9",
+        "serverVersion": "6.0",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -726,13 +726,16 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         if token_hdr and chat_os.verify_bridge_token(token_hdr):
             return True
         action_ok = (self.headers.get("X-AI-Center-Action") or "") == "chats-api"
+        if not action_ok:
+            return False
+        sec_fetch = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
         origin = (self.headers.get("Origin") or "").strip()
         if origin:
-            if not self._is_trusted_origin(require_origin=True):
-                return False
-            return action_ok if require_mutation_header else True
+            return self._is_trusted_origin(require_origin=True)
+        if sec_fetch == "cross-site":
+            return False
         # Same-origin GET from http://127.0.0.1:8090 omits Origin; require X-AI-Center-Action + trusted Referer (if present)
-        if not require_mutation_header and action_ok and self._is_trusted_origin(require_origin=False):
+        if not require_mutation_header and self._is_trusted_origin(require_origin=False):
             return True
         return False
     # === CHAT_OS_V50_AUTH_END ===
@@ -2189,6 +2192,35 @@ def cmd_chat_backup(_args: argparse.Namespace) -> None:
     print(f"[OK] Backup privado guardado em: {res['path']} ({res['bytes']} bytes; {res['threads']} chats, {res['turns']} turnos).")
 
 
+def cmd_chat_restore(args: argparse.Namespace) -> None:
+    if chat_os is None:
+        sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
+    raw_path = str(getattr(args, "file", "") or "").strip()
+    if not raw_path or getattr(args, "latest", False):
+        backups = chat_os.list_private_backups()
+        if not backups:
+            sys.exit("[ERRO] Nenhum backup privado encontrado em ~/.local/share/ai-center/backups/.")
+        if not raw_path and not getattr(args, "latest", False):
+            print("=== Backups privados disponíveis ===")
+            for b in backups:
+                print(f"  - {b['name']} ({b['bytes']} bytes · {b['modifiedAt']})")
+            print("\nUsa: python3 manage.py chat-restore --latest [--replace]")
+            return
+        target_path = Path(backups[0]["path"])
+    else:
+        target_path = Path(raw_path).expanduser().resolve()
+    replace = bool(getattr(args, "replace", False))
+    if replace:
+        safety = chat_os.export_private_backup()
+        print(f"[INFO] Snapshot de segurança criado antes de substituir: {safety['path']}")
+    res = chat_os.import_private_backup(target_path, replace=replace)
+    mode_lbl = "substituído" if replace else "fundido"
+    print(
+        f"[OK] Backup {mode_lbl} com sucesso a partir de {res['source']}: "
+        f"{res['folders']} pastas, {res['threads']} chats, +{res['turns']} turnos, +{res['checkpoints']} checkpoints (FTS5 reconstruído)."
+    )
+
+
 def cmd_chat_radar(args: argparse.Namespace) -> None:
     if chat_os is None:
         sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
@@ -2379,6 +2411,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cb = sub.add_parser("chat-backup", help="Exporta backup privado atómico em JSON (fora do OneDrive/Git)")
     p_cb.set_defaults(func=cmd_chat_backup)
+
+    p_cre = sub.add_parser("chat-restore", help="Lista ou restaura um backup privado JSON (reconstrói o índice FTS5)")
+    p_cre.add_argument("file", nargs="?", default="", help="Caminho para o ficheiro chat_os_backup_*.json")
+    p_cre.add_argument("--latest", action="store_true", help="Restaurar automaticamente o backup mais recente")
+    p_cre.add_argument("--replace", action="store_true", help="Substituir integralmente a BD atual (cria snapshot de segurança antes)")
+    p_cre.set_defaults(func=cmd_chat_restore)
 
     p_cr = sub.add_parser("chat-radar", help="Gera o userscript Radar autenticado e abre no Chrome para instalar no Violentmonkey")
     p_cr.add_argument("--port", type=int, default=8090, help="Porta da ponte local (default: 8090)")

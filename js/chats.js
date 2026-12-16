@@ -1,5 +1,5 @@
 /**
- * AI Center v5.4 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v6.0 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -182,6 +182,51 @@ export function selectAllVisibleChats() {
 let refreshSeq = 0;
 let ftsSeq = 0;
 let activeFtsAbort = null;
+let lastDataSignature = "";
+let lastFetchCompletedAt = 0;
+let silentConsecutiveFailures = 0;
+let pendingSilentRender = false;
+let autoRefreshTimerId = null;
+let autoRefreshVisHandler = null;
+let autoRefreshShouldPause = null;
+let autoRefreshInFlight = false;
+
+function computeChatsDataSignature({ threads, folders, counts, ollama, embeddingsCount }) {
+  const thPart = (threads || [])
+    .map((t) =>
+      [
+        t.id,
+        t.title,
+        t.folder_id,
+        t.status,
+        t.pinned_in_hub ? 1 : 0,
+        t.pinned_in_gemini ? 1 : 0,
+        t.sort_order || 0,
+        t.turns_count || 0,
+        t.est_tokens || 0,
+        t.is_complete_history ? 1 : 0,
+        t.checkpoints_count || 0,
+        t.lineage_size || 1,
+        t.generation || 1,
+        t.last_activity_at || "",
+        t.last_summarized_at || "",
+        (t.summary || "").length,
+        (t.current_state || "").length,
+        Array.isArray(t.tags) ? t.tags.join(",") : "",
+      ].join("|")
+    )
+    .join(";");
+  const fldPart = (folders || []).map((f) => `${f.id}:${f.name}:${f.color}:${f.count}`).join(",");
+  const cntPart = counts ? JSON.stringify(counts) : "";
+  const olPart = `${ollama?.reachable ? 1 : 0}:${ollama?.chatModel || ""}:${embeddingsCount || 0}`;
+  return `${thPart}##${fldPart}##${cntPart}##${olPart}`;
+}
+
+export function consumeSilentRenderFlag() {
+  const val = pendingSilentRender;
+  pendingSilentRender = false;
+  return val;
+}
 
 async function fetchBridgeJson(base, path, { method = "GET", body = null, timeoutMs = 4000, signal: extSignal = null } = {}) {
   const controller = new AbortController();
@@ -334,6 +379,15 @@ export async function refreshChats({ includeOllama = true } = {}) {
         if (!validIds.has(sid)) chatsState.selectedIds.delete(sid);
       }
     }
+    silentConsecutiveFailures = 0;
+    lastFetchCompletedAt = Date.now();
+    lastDataSignature = computeChatsDataSignature({
+      threads: chatsState.threads,
+      folders: chatsState.folders,
+      counts: chatsState.counts,
+      ollama: chatsState.ollama,
+      embeddingsCount: chatsState.embeddingsCount,
+    });
     chatsState.lastError = "";
     return true;
   } catch (err) {
@@ -347,6 +401,139 @@ export async function refreshChats({ includeOllama = true } = {}) {
       notify();
     }
   }
+}
+
+export async function refreshChatsSilent({ includeOllama = false } = {}) {
+  if (autoRefreshInFlight || chatsState.loading || chatsState.batchSummarize.running) {
+    return false;
+  }
+  const mySeq = refreshSeq;
+  autoRefreshInFlight = true;
+  try {
+    const base = await resolveBridgeBase();
+    if (base === null) {
+      silentConsecutiveFailures += 1;
+      if (silentConsecutiveFailures >= 2 && chatsState.bridgeOnline !== false) {
+        chatsState.bridgeOnline = false;
+        pendingSilentRender = true;
+        notify();
+      }
+      return false;
+    }
+
+    const f = chatsState.filters;
+    const params = new URLSearchParams();
+    if (f.folder && f.folder !== "all") params.set("folder", f.folder);
+    if (f.status && f.status !== "all") params.set("status", f.status);
+    if (f.activity && f.activity !== "all") params.set("activity", f.activity);
+    if (f.health && f.health !== "all") params.set("health", f.health);
+    if (f.memory && f.memory !== "all") params.set("memory", f.memory);
+    if (f.tag && f.tag.trim()) params.set("tag", f.tag.trim());
+    if (f.sort && f.sort !== "manual") params.set("sort", f.sort);
+    if (f.q && f.q.trim()) params.set("q", f.q.trim());
+    params.set("grouped", f.grouped ? "1" : "0");
+    params.set("pinned_only", f.pinnedOnly ? "1" : "0");
+
+    const [listData, healthData] = await Promise.all([
+      fetchBridgeJson(base, `/api/chats/list?${params.toString()}`, { timeoutMs: 4500 }),
+      includeOllama
+        ? fetchBridgeJson(base, "/api/chats/health?ollama=1", { timeoutMs: 2500 }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (mySeq !== refreshSeq) return false;
+    silentConsecutiveFailures = 0;
+    lastFetchCompletedAt = Date.now();
+
+    const nextThreads = Array.isArray(listData.threads) ? listData.threads : [];
+    const nextFolders = Array.isArray(listData.folders) ? listData.folders : [];
+    const nextCounts = listData.counts ? { ...chatsState.counts, ...listData.counts } : chatsState.counts;
+    const nextOllama = healthData && healthData.ok && healthData.ollama ? healthData.ollama : chatsState.ollama;
+    const nextEmbCount =
+      healthData && healthData.ok && healthData.stats
+        ? Number(healthData.stats.embeddings || 0)
+        : chatsState.embeddingsCount;
+
+    const wasOffline = chatsState.bridgeOnline === false;
+    const nextSig = computeChatsDataSignature({
+      threads: nextThreads,
+      folders: nextFolders,
+      counts: nextCounts,
+      ollama: nextOllama,
+      embeddingsCount: nextEmbCount,
+    });
+
+    if (!wasOffline && nextSig === lastDataSignature) {
+      return false;
+    }
+
+    lastDataSignature = nextSig;
+    chatsState.bridgeOnline = true;
+    chatsState.initialized = true;
+    chatsState.threads = nextThreads;
+    chatsState.folders = nextFolders;
+    chatsState.counts = nextCounts;
+    if (healthData && healthData.ok) {
+      chatsState.version = healthData.version || chatsState.version;
+      chatsState.fts5Ready = Boolean(healthData.fts5Ready);
+      if (healthData.ollama) chatsState.ollama = healthData.ollama;
+      if (healthData.stats) chatsState.embeddingsCount = Number(healthData.stats.embeddings || 0);
+    }
+    if (chatsState.selectedIds.size > 0) {
+      const validIds = new Set(chatsState.threads.map((t) => t.id));
+      for (const sid of Array.from(chatsState.selectedIds)) {
+        if (!validIds.has(sid)) chatsState.selectedIds.delete(sid);
+      }
+    }
+    chatsState.lastError = "";
+    pendingSilentRender = true;
+    notify();
+    return true;
+  } catch {
+    silentConsecutiveFailures += 1;
+    if (silentConsecutiveFailures >= 2 && chatsState.bridgeOnline !== false) {
+      chatsState.bridgeOnline = false;
+      pendingSilentRender = true;
+      notify();
+    }
+    return false;
+  } finally {
+    autoRefreshInFlight = false;
+  }
+}
+
+export function startChatsAutoRefresh({ shouldPause = null, intervalMs = 15000 } = {}) {
+  autoRefreshShouldPause = typeof shouldPause === "function" ? shouldPause : null;
+  if (autoRefreshTimerId !== null) return;
+
+  let pollTicks = 0;
+  const runTick = ({ forceOllama = false } = {}) => {
+    if (document.hidden) return;
+    if (autoRefreshShouldPause && autoRefreshShouldPause()) return;
+    pollTicks += 1;
+    const checkOllama = forceOllama || pollTicks % 4 === 0;
+    refreshChatsSilent({ includeOllama: checkOllama }).catch(() => {});
+  };
+
+  autoRefreshTimerId = setInterval(() => runTick(), Math.max(5000, Number(intervalMs) || 15000));
+  autoRefreshVisHandler = () => {
+    if (!document.hidden && Date.now() - lastFetchCompletedAt >= 5000) {
+      runTick({ forceOllama: false });
+    }
+  };
+  document.addEventListener("visibilitychange", autoRefreshVisHandler);
+}
+
+export function stopChatsAutoRefresh() {
+  if (autoRefreshTimerId !== null) {
+    clearInterval(autoRefreshTimerId);
+    autoRefreshTimerId = null;
+  }
+  if (autoRefreshVisHandler) {
+    document.removeEventListener("visibilitychange", autoRefreshVisHandler);
+    autoRefreshVisHandler = null;
+  }
+  autoRefreshShouldPause = null;
 }
 
 export async function searchChatsFts(query, limit = 12) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v5.4 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v6.0 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -25,12 +25,13 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "5.9"
+CHAT_OS_VERSION = "6.0"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -239,6 +240,42 @@ def verify_bridge_token(candidate: str | None) -> bool:
         return False
     expected = get_or_create_bridge_token()
     return hmac.compare_digest(candidate.strip(), expected)
+
+
+def _sanitize_http_url(raw: str | None, fallback: str = "") -> str:
+    """Aceita apenas URLs http:// ou https:// com host válido (bloqueia javascript:, data:, file:, etc.)."""
+    s = re.sub(r"[\x00-\x1f\x7f]+", "", str(raw or "")).strip()[:512]
+    if s:
+        try:
+            u = urllib.parse.urlsplit(s)
+            if u.scheme.lower() in ("http", "https") and bool(u.netloc):
+                return s
+        except Exception:
+            pass
+    fb = re.sub(r"[\x00-\x1f\x7f]+", "", str(fallback or "")).strip()[:512]
+    if fb:
+        try:
+            u = urllib.parse.urlsplit(fb)
+            if u.scheme.lower() in ("http", "https") and bool(u.netloc):
+                return fb
+        except Exception:
+            pass
+    return ""
+
+
+def _prune_old_handoffs(conn: sqlite3.Connection, now_dt: datetime | None = None) -> int:
+    """Remove handoffs já finalizados (expired/consumed/superseded/cancelled) com mais de 24h."""
+    cutoff = (
+        ((now_dt or datetime.now(timezone.utc)) - timedelta(hours=24))
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    cur = conn.execute(
+        "DELETE FROM pending_handoffs WHERE status != 'pending' AND created_at < ?",
+        (cutoff,),
+    )
+    return int(cur.rowcount or 0)
 
 
 def _fold_text(raw: str | None) -> str:
@@ -745,9 +782,8 @@ def sync_sidebar(payload: dict[str, Any]) -> dict[str, Any]:
                     continue
                 seen_ids.add(chat_id)
                 title = str(item.get("title") or "").strip()[:240] or "Novo chat"
-                url = str(item.get("url") or "").strip()[:512]
-                if not url and plat == "gemini":
-                    url = f"https://gemini.google.com/app/{ext_id}"
+                fallback_url = f"https://gemini.google.com/app/{ext_id}" if plat == "gemini" else ""
+                url = _sanitize_http_url(item.get("url"), fallback_url)
 
                 existing = conn.execute(
                     "SELECT id, title, title_locked, folder_id, folder_locked FROM chat_threads WHERE id = ?",
@@ -836,9 +872,8 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
     chat_id, plat, ext_id = normalize_chat_id(raw_id, platform_name)
 
     title = str(payload.get("title") or "").strip()[:240]
-    url = str(payload.get("url") or "").strip()[:512]
-    if not url and plat == "gemini":
-        url = f"https://gemini.google.com/app/{ext_id}"
+    fallback_url = f"https://gemini.google.com/app/{ext_id}" if plat == "gemini" else ""
+    url = _sanitize_http_url(payload.get("url"), fallback_url)
     is_complete = 1 if payload.get("is_complete_history") else 0
     pinned = payload.get("pinned_in_gemini")
     turns = payload.get("turns")
@@ -1146,7 +1181,8 @@ def save_checkpoint(payload: dict[str, Any]) -> dict[str, Any]:
             if child_raw:
                 child_id, c_plat, c_ext = normalize_chat_id(child_raw, platform_name)
                 child_title = str(payload.get("child_title") or parent["title"]).strip()[:240]
-                child_url = str(payload.get("child_url") or (f"https://gemini.google.com/app/{c_ext}" if c_plat == "gemini" else "")).strip()
+                child_fallback = f"https://gemini.google.com/app/{c_ext}" if c_plat == "gemini" else ""
+                child_url = _sanitize_http_url(payload.get("child_url"), child_fallback)
                 existing_child = conn.execute("SELECT id FROM chat_threads WHERE id = ?", (child_id,)).fetchone()
                 if existing_child is None:
                     conn.execute(
@@ -1939,6 +1975,294 @@ def export_private_backup() -> dict[str, Any]:
     }
 
 
+def list_private_backups() -> list[dict[str, Any]]:
+    """Lista os backups JSON privados existentes do mais recente para o mais antigo."""
+    bdir = get_backups_dir()
+    files = sorted(bdir.glob("chat_os_backup_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    out: list[dict[str, Any]] = []
+    for p in files:
+        try:
+            st = p.stat()
+            out.append({
+                "name": p.name,
+                "path": str(p),
+                "bytes": st.st_size,
+                "modifiedAt": datetime.fromtimestamp(st.st_mtime, timezone.utc)
+                .replace(microsecond=0)
+                .isoformat()
+                .replace("+00:00", "Z"),
+            })
+        except OSError:
+            continue
+    return out
+
+
+def import_private_backup(backup_path: str | Path, *, replace: bool = False) -> dict[str, Any]:
+    """Restaura um backup JSON privado para o SQLite local e reconstrói o índice FTS5."""
+    init_db()
+    src = Path(backup_path).expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Ficheiro de backup não encontrado: {src}")
+    if src.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError("Ficheiro de backup demasiado grande (máximo 64 MB).")
+
+    raw_data = json.loads(src.read_text(encoding="utf-8"))
+    if not isinstance(raw_data, dict):
+        raise ValueError("Backup inválido: objeto JSON esperado.")
+
+    folders = raw_data.get("folders") if isinstance(raw_data.get("folders"), list) else []
+    threads = raw_data.get("threads") if isinstance(raw_data.get("threads"), list) else []
+    turns = raw_data.get("turns") if isinstance(raw_data.get("turns"), list) else []
+    checkpoints = raw_data.get("checkpoints") if isinstance(raw_data.get("checkpoints"), list) else []
+
+    if not threads and not folders:
+        raise ValueError("Backup sem pastas nem chats para restaurar.")
+
+    now = utc_now_iso()
+    restored_folders = 0
+    restored_threads = 0
+    restored_turns = 0
+    restored_checkpoints = 0
+
+    with _WRITE_LOCK:
+        conn = _connect()
+        try:
+            if replace:
+                conn.execute("DELETE FROM chat_checkpoints")
+                conn.execute("DELETE FROM chat_embeddings")
+                conn.execute("DELETE FROM chat_turns")
+                conn.execute("DELETE FROM chat_threads")
+                conn.execute("DELETE FROM folders")
+                for fid, fname, ficon, fcolor, forder in DEFAULT_FOLDERS:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO folders(id, name, icon, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (fid, fname, ficon, fcolor, forder, now),
+                    )
+
+            valid_folders = {r["id"] for r in conn.execute("SELECT id FROM folders").fetchall()}
+            for f in folders:
+                if not isinstance(f, dict):
+                    continue
+                fid = str(f.get("id") or "").strip().lower()
+                fname = str(f.get("name") or "").strip()[:60]
+                if not fid or not fname or not SAFE_FOLDER_ID_RE.match(fid):
+                    continue
+                ficon = re.sub(r"[^a-z0-9-]", "", str(f.get("icon") or "folder").lower()) or "folder"
+                fcolor = str(f.get("color") or "#38bdf8").strip()
+                if not HEX_COLOR_RE.match(fcolor):
+                    fcolor = "#38bdf8"
+                fsort = int(f.get("sort_order") or 90)
+                fcat = str(f.get("created_at") or now)
+                conn.execute(
+                    """
+                    INSERT INTO folders(id, name, icon, color, sort_order, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, icon = excluded.icon,
+                        color = excluded.color, sort_order = excluded.sort_order
+                    """,
+                    (fid, fname, ficon, fcolor, fsort, fcat),
+                )
+                valid_folders.add(fid)
+                restored_folders += 1
+
+            valid_threads: set[str] = set()
+            for t in threads:
+                if not isinstance(t, dict):
+                    continue
+                raw_cid = str(t.get("id") or t.get("external_id") or "").strip()
+                if not raw_cid:
+                    continue
+                try:
+                    cid, plat, ext_id = normalize_chat_id(raw_cid, str(t.get("platform") or "gemini"))
+                except ValueError:
+                    continue
+                fallback_url = f"https://gemini.google.com/app/{ext_id}" if plat == "gemini" else ""
+                safe_url = _sanitize_http_url(t.get("url"), fallback_url)
+                fid = str(t.get("folder_id") or "utilitarios").strip()
+                if fid not in valid_folders:
+                    fid = "utilitarios"
+                st = str(t.get("status") or "active").strip().lower()
+                if st not in VALID_STATUSES:
+                    st = "active"
+                title = str(t.get("title") or "Novo chat").strip()[:240] or "Novo chat"
+                decs = t.get("decisions_json")
+                if not isinstance(decs, str):
+                    decs = json.dumps(decs if isinstance(decs, list) else [], ensure_ascii=False)
+                tags = t.get("tags_json")
+                if not isinstance(tags, str):
+                    tags = json.dumps(tags if isinstance(tags, list) else [], ensure_ascii=False)
+                conn.execute(
+                    """
+                    INSERT INTO chat_threads (
+                        id, platform, external_id, title, title_locked, url, folder_id, folder_locked,
+                        status, lineage_root_id, parent_chat_id, generation,
+                        pinned_in_gemini, pinned_in_hub, sort_order,
+                        summary, current_state, decisions_json, tags_json, notes,
+                        linked_tool_id, linked_local_path, turns_count, total_chars, est_tokens,
+                        is_complete_history, first_seen_at, last_activity_at, last_synced_at, last_summarized_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        title = excluded.title,
+                        title_locked = excluded.title_locked,
+                        url = excluded.url,
+                        folder_id = excluded.folder_id,
+                        folder_locked = excluded.folder_locked,
+                        status = excluded.status,
+                        lineage_root_id = excluded.lineage_root_id,
+                        parent_chat_id = excluded.parent_chat_id,
+                        generation = excluded.generation,
+                        pinned_in_gemini = excluded.pinned_in_gemini,
+                        pinned_in_hub = excluded.pinned_in_hub,
+                        sort_order = excluded.sort_order,
+                        summary = excluded.summary,
+                        current_state = excluded.current_state,
+                        decisions_json = excluded.decisions_json,
+                        tags_json = excluded.tags_json,
+                        notes = excluded.notes,
+                        turns_count = excluded.turns_count,
+                        total_chars = excluded.total_chars,
+                        est_tokens = excluded.est_tokens,
+                        is_complete_history = excluded.is_complete_history,
+                        last_activity_at = excluded.last_activity_at,
+                        last_synced_at = excluded.last_synced_at,
+                        last_summarized_at = excluded.last_summarized_at
+                    """,
+                    (
+                        cid,
+                        plat,
+                        ext_id,
+                        title,
+                        1 if t.get("title_locked") else 0,
+                        safe_url,
+                        fid,
+                        1 if t.get("folder_locked") else 0,
+                        st,
+                        str(t.get("lineage_root_id") or cid),
+                        t.get("parent_chat_id"),
+                        max(1, int(t.get("generation") or 1)),
+                        1 if t.get("pinned_in_gemini") else 0,
+                        1 if t.get("pinned_in_hub") else 0,
+                        int(t.get("sort_order") or 0),
+                        str(t.get("summary") or "")[:4000],
+                        str(t.get("current_state") or "")[:4000],
+                        decs,
+                        tags,
+                        str(t.get("notes") or "")[:4000],
+                        str(t.get("linked_tool_id") or "")[:128],
+                        str(t.get("linked_local_path") or "")[:512],
+                        max(0, int(t.get("turns_count") or 0)),
+                        max(0, int(t.get("total_chars") or 0)),
+                        max(0, int(t.get("est_tokens") or 0)),
+                        1 if t.get("is_complete_history") else 0,
+                        str(t.get("first_seen_at") or now),
+                        str(t.get("last_activity_at") or now),
+                        str(t.get("last_synced_at") or now),
+                        t.get("last_summarized_at"),
+                    ),
+                )
+                valid_threads.add(cid)
+                restored_threads += 1
+
+            existing_threads = {r["id"] for r in conn.execute("SELECT id FROM chat_threads").fetchall()}
+            valid_threads |= existing_threads
+
+            turn_batch: list[tuple[Any, ...]] = []
+            for tr in turns:
+                if not isinstance(tr, dict):
+                    continue
+                raw_cid = str(tr.get("chat_id") or "").strip()
+                if not raw_cid:
+                    continue
+                try:
+                    cid, _, _ = normalize_chat_id(raw_cid, "gemini")
+                except ValueError:
+                    continue
+                if cid not in valid_threads:
+                    continue
+                role = str(tr.get("role") or "user").strip().lower()
+                if role not in VALID_ROLES:
+                    role = "user"
+                content = str(tr.get("content") or "").strip()[:250_000]
+                if not content:
+                    continue
+                thash = str(tr.get("turn_hash") or "").strip() or compute_turn_hash(cid, role, content)
+                seq_hint = int(tr.get("seq_hint") or 0)
+                cap_at = str(tr.get("captured_at") or now)
+                turn_batch.append((cid, thash, role, seq_hint, content, len(content), cap_at))
+
+            if turn_batch:
+                before_turns = conn.execute("SELECT COUNT(*) FROM chat_turns").fetchone()[0]
+                conn.executemany(
+                    """
+                    INSERT OR IGNORE INTO chat_turns (chat_id, turn_hash, role, seq_hint, content, char_count, captured_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    turn_batch,
+                )
+                after_turns = conn.execute("SELECT COUNT(*) FROM chat_turns").fetchone()[0]
+                restored_turns = max(0, int(after_turns) - int(before_turns))
+
+            existing_cp_sigs = {
+                (r["chat_id"], r["created_at"], r["source"])
+                for r in conn.execute("SELECT chat_id, created_at, source FROM chat_checkpoints").fetchall()
+            }
+            for cp in checkpoints:
+                if not isinstance(cp, dict):
+                    continue
+                raw_cid = str(cp.get("chat_id") or "").strip()
+                if not raw_cid:
+                    continue
+                try:
+                    cid, _, _ = normalize_chat_id(raw_cid, "gemini")
+                except ValueError:
+                    continue
+                if cid not in valid_threads:
+                    continue
+                src_cp = str(cp.get("source") or "gemini").strip().lower()
+                if src_cp not in VALID_CHECKPOINT_SOURCES:
+                    src_cp = "gemini"
+                created_at = str(cp.get("created_at") or now)
+                sig = (cid, created_at, src_cp)
+                if sig in existing_cp_sigs:
+                    continue
+                sjson = cp.get("summary_json")
+                if not isinstance(sjson, str):
+                    sjson = json.dumps(sjson if isinstance(sjson, dict) else {}, ensure_ascii=False)
+                conn.execute(
+                    """
+                    INSERT INTO chat_checkpoints (chat_id, child_chat_id, source, checkpoint_md, boot_prompt, summary_json, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        cid,
+                        cp.get("child_chat_id"),
+                        src_cp,
+                        str(cp.get("checkpoint_md") or ""),
+                        str(cp.get("boot_prompt") or ""),
+                        sjson,
+                        created_at,
+                    ),
+                )
+                existing_cp_sigs.add(sig)
+                restored_checkpoints += 1
+
+            # Reconstruir índice FTS5 após restauro para garantir sincronização 100%
+            conn.execute("INSERT INTO chat_turns_fts(chat_turns_fts) VALUES('rebuild')")
+            conn.commit()
+        finally:
+            conn.close()
+
+    return {
+        "ok": True,
+        "source": str(src),
+        "replace": replace,
+        "folders": restored_folders,
+        "threads": restored_threads,
+        "turns": restored_turns,
+        "checkpoints": restored_checkpoints,
+    }
+
+
 
 def prune_unpinned_chats(include_with_turns: bool = False) -> dict[str, Any]:
     """Remove chats não afixados no Gemini (nem no AI Center, nem parte de linhagem)."""
@@ -2004,6 +2328,7 @@ def request_handoff(payload: dict[str, Any]) -> dict[str, Any]:
                 "UPDATE pending_handoffs SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?",
                 (now,),
             )
+            _prune_old_handoffs(conn)
 
             if raw_src:
                 source_chat_id, _, ext_id = normalize_chat_id(raw_src, str(payload.get("platform") or "gemini"))
@@ -2014,7 +2339,7 @@ def request_handoff(payload: dict[str, Any]) -> dict[str, Any]:
                     elif not source_title:
                         source_title = row["title"]
                     if kind == "renew_source":
-                        open_url = row["url"] or f"https://gemini.google.com/app/{ext_id}"
+                        open_url = _sanitize_http_url(row["url"], f"https://gemini.google.com/app/{ext_id}")
                     extra.setdefault("parent_generation", int(row["generation"] or 1))
                 elif kind == "renew_source":
                     raise KeyError(f"Chat não encontrado: {source_chat_id}")
@@ -2110,6 +2435,7 @@ def get_pending_handoffs(params: dict[str, str] | None = None) -> dict[str, Any]
                     "UPDATE pending_handoffs SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?",
                     (now,),
                 )
+                _prune_old_handoffs(wconn)
                 wconn.commit()
             finally:
                 wconn.close()

@@ -1,5 +1,5 @@
 /**
- * AI Center v5.9 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -10,6 +10,9 @@ import {
   toggleChatSelection,
   clearChatSelection,
   refreshChats,
+  startChatsAutoRefresh,
+  stopChatsAutoRefresh,
+  consumeSilentRenderFlag,
   searchChatsFts,
   getChatDetail,
   updateChatThread,
@@ -171,6 +174,7 @@ function ensureTopbarChatsSlot() {
 }
 
 export function cleanupChatsView() {
+  stopChatsAutoRefresh();
   openPopoverName = null;
   openCardMenuId = null;
   prevBulkCount = 0;
@@ -1319,6 +1323,32 @@ function renderCardMenuHtml(th, { hasTurns, isSummarizing, ollamaReachable, isMe
 
 export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   bindGlobalListenersOnce();
+  const isSilentRender = consumeSilentRenderFlag();
+  startChatsAutoRefresh({
+    intervalMs: 15000,
+    shouldPause: () => {
+      const cur = getChatsState();
+      const ed = document.getElementById("editorModal");
+      const cmd = document.getElementById("cmdModal");
+      const modalOpen =
+        Boolean(ed && !ed.classList.contains("hidden")) ||
+        Boolean(cmd && !cmd.classList.contains("hidden"));
+      const searchFocused = Boolean(document.activeElement && document.activeElement.id === "chatsSearchInput");
+      const dragging =
+        document.body.classList.contains("is-dragging-chat-card") || Date.now() < justDraggedUntil;
+      return (
+        modalOpen ||
+        openPopoverName !== null ||
+        openCardMenuId !== null ||
+        dragging ||
+        searchFocused ||
+        cur.loading ||
+        cur.batchSummarize.running ||
+        cur.summarizingIds.size > 0 ||
+        cur.indexingEmbeddings
+      );
+    },
+  });
 
   const st = getChatsState();
   const { onOpenUrl, onToast } = handlers || {};
@@ -1689,7 +1719,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
   const canDragReorder = Boolean(!ftsActive && !groupByFolder && viewMode !== "list" && st.threads.length > 1);
   const nextCardSig = `${viewMode}:${groupByFolder ? 1 : 0}:${st.threads.map((t) => t.id).join("|")}`;
-  const shouldAnimateCards = !keepSearchFocus && nextCardSig !== lastRenderedCardSig;
+  const shouldAnimateCards = !isSilentRender && !keepSearchFocus && nextCardSig !== lastRenderedCardSig;
   lastRenderedCardSig = nextCardSig;
 
   const renderCardHtml = (th, idx) => {
