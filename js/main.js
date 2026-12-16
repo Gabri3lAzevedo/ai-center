@@ -7,6 +7,7 @@ import {
   getToolsMap,
   canResetToDefaults,
   upsertTool,
+  batchPatchTools,
   togglePinTool,
   togglePinPrompt,
   duplicatePrompt,
@@ -1115,7 +1116,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v6.0)",
+      title: "Abrir All The Chats (v6.1)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1553,14 +1554,18 @@ function migrateToolGlowPaletteV414() {
     return;
   }
   const { tools } = getState();
+  const patches = new Map();
   for (const tool of tools) {
     const rec = getRecommendedToolGlowColor(tool);
     if (rec && String(tool.color || "").toLowerCase() !== rec.toLowerCase()) {
-      try {
-        upsertTool({ ...tool, color: rec });
-      } catch {
-        // ignora
-      }
+      patches.set(tool.id, { color: rec });
+    }
+  }
+  if (patches.size > 0) {
+    try {
+      batchPatchTools(patches);
+    } catch {
+      // ignora
     }
   }
   try {

@@ -446,6 +446,26 @@ export function upsertTool(rawTool) {
   return persistState();
 }
 
+export function batchPatchTools(patchesById) {
+  if (!(patchesById instanceof Map) || patchesById.size === 0) return false;
+  const validCategoryIds = new Set(state.categories.map((c) => c.id));
+  const defaultCategoryId = state.categories[0]?.id || "llm";
+  let changed = false;
+  state.tools = state.tools.map((tool) => {
+    const patch = patchesById.get(tool.id);
+    if (!patch) return tool;
+    const clean = validateTool(
+      { ...tool, ...patch },
+      { validCategoryIds, defaultCategoryId, strict: false, existingTool: tool }
+    );
+    if (!clean) return tool;
+    if (tool.customLogo) clean.customLogo = true;
+    changed = true;
+    return clean;
+  });
+  return changed ? persistState() : false;
+}
+
 export function togglePinTool(toolId) {
   const tool = state.tools.find((t) => t.id === toolId);
   if (!tool) return false;

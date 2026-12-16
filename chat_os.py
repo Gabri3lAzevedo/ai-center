@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v6.0 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v6.1 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "6.0"
+CHAT_OS_VERSION = "6.1"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -640,42 +640,63 @@ def _resolve_ollama_threads() -> int:
     return max(4, min(8, logical // 2))
 
 
-def _check_ollama_quick() -> dict[str, Any]:
+_OLLAMA_QUICK_CACHE: dict[str, Any] = {"ts": 0.0, "base": "", "data": None}
+_OLLAMA_QUICK_TTL_SEC = 8.0
+
+
+def _check_ollama_quick(*, force: bool = False) -> dict[str, Any]:
     base = _get_ollama_base()
+    now_mono = time.monotonic()
+    if not force:
+        with _EMBED_CACHE_LOCK:
+            cached = _OLLAMA_QUICK_CACHE.get("data")
+            if (
+                cached is not None
+                and _OLLAMA_QUICK_CACHE.get("base") == base
+                and (now_mono - float(_OLLAMA_QUICK_CACHE.get("ts") or 0.0)) < _OLLAMA_QUICK_TTL_SEC
+            ):
+                return dict(cached)
+
     host = "127.0.0.1"
     port = 11434
     try:
-        import urllib.parse as _up
-        u = _up.urlsplit(base)
+        u = urllib.parse.urlsplit(base)
         host = u.hostname or "127.0.0.1"
         port = u.port or (443 if u.scheme == "https" else 80)
     except Exception:
         pass
 
+    result: dict[str, Any]
     try:
         with socket.create_connection((host, port), timeout=0.2):
             pass
     except OSError:
-        return {"reachable": False, "models": [], "chatModel": "", "embedModel": ""}
+        result = {"reachable": False, "models": [], "chatModel": "", "embedModel": ""}
+    else:
+        try:
+            with urllib.request.urlopen(f"{base}/api/tags", timeout=0.9) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
+                env_chat = os.environ.get("AI_CENTER_OLLAMA_MODEL", "").strip()
+                chosen_chat = env_chat if (env_chat and env_chat in names) else _pick_ollama_model(names, OLLAMA_PREF_CHAT_MODELS, for_embed=False)
+                env_handoff = os.environ.get("AI_CENTER_OLLAMA_HANDOFF_MODEL", "").strip()
+                chosen_handoff = env_handoff if (env_handoff and env_handoff in names) else chosen_chat
+                result = {
+                    "reachable": True,
+                    "models": names,
+                    "chatModel": chosen_chat,
+                    "handoffModel": chosen_handoff,
+                    "embedModel": _pick_ollama_model(names, OLLAMA_PREF_EMBED_MODELS, for_embed=True),
+                    "numThread": _resolve_ollama_threads(),
+                }
+        except Exception:
+            result = {"reachable": True, "models": [], "chatModel": "", "embedModel": ""}
 
-    try:
-        with urllib.request.urlopen(f"{base}/api/tags", timeout=0.9) as resp:
-            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
-            names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
-            env_chat = os.environ.get("AI_CENTER_OLLAMA_MODEL", "").strip()
-            chosen_chat = env_chat if (env_chat and env_chat in names) else _pick_ollama_model(names, OLLAMA_PREF_CHAT_MODELS, for_embed=False)
-            env_handoff = os.environ.get("AI_CENTER_OLLAMA_HANDOFF_MODEL", "").strip()
-            chosen_handoff = env_handoff if (env_handoff and env_handoff in names) else chosen_chat
-            return {
-                "reachable": True,
-                "models": names,
-                "chatModel": chosen_chat,
-                "handoffModel": chosen_handoff,
-                "embedModel": _pick_ollama_model(names, OLLAMA_PREF_EMBED_MODELS, for_embed=True),
-                "numThread": _resolve_ollama_threads(),
-            }
-    except Exception:
-        return {"reachable": True, "models": [], "chatModel": "", "embedModel": ""}
+    with _EMBED_CACHE_LOCK:
+        _OLLAMA_QUICK_CACHE["ts"] = time.monotonic()
+        _OLLAMA_QUICK_CACHE["base"] = base
+        _OLLAMA_QUICK_CACHE["data"] = dict(result)
+    return result
 
 
 def get_health(include_ollama: bool = True) -> dict[str, Any]:
@@ -939,6 +960,14 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
             ).fetchone()
             next_seq = int(max_seq_row["mx"]) + 1 if max_seq_row else 0
 
+            existing_hashes = {
+                r["turn_hash"]
+                for r in conn.execute("SELECT turn_hash FROM chat_turns WHERE chat_id = ?", (chat_id,)).fetchall()
+            }
+            seen_batch_hashes: set[str] = set()
+            complete_batch: list[tuple[Any, ...]] = []
+            incremental_batch: list[tuple[Any, ...]] = []
+
             for idx, turn in enumerate(turns[:2000]):
                 if not isinstance(turn, dict):
                     continue
@@ -954,38 +983,38 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
 
                 if is_complete:
                     auth_seq = int(turn.get("seq_hint") if turn.get("seq_hint") is not None else idx)
-                    exists_row = conn.execute(
-                        "SELECT id FROM chat_turns WHERE chat_id = ? AND turn_hash = ?",
-                        (chat_id, thash),
-                    ).fetchone()
-                    if exists_row is not None:
-                        conn.execute(
-                            "UPDATE chat_turns SET seq_hint = ? WHERE id = ?",
-                            (auth_seq, exists_row["id"]),
-                        )
+                    complete_batch.append((chat_id, thash, role, auth_seq, content, len(content), now))
+                    if thash in existing_hashes or thash in seen_batch_hashes:
                         skipped += 1
                     else:
-                        conn.execute(
-                            """
-                            INSERT INTO chat_turns (chat_id, turn_hash, role, seq_hint, content, char_count, captured_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                            """,
-                            (chat_id, thash, role, auth_seq, content, len(content), now),
-                        )
                         inserted += 1
+                        seen_batch_hashes.add(thash)
                 else:
-                    cur = conn.execute(
-                        """
-                        INSERT OR IGNORE INTO chat_turns (chat_id, turn_hash, role, seq_hint, content, char_count, captured_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (chat_id, thash, role, next_seq, content, len(content), now),
-                    )
-                    if cur.rowcount > 0:
+                    if thash in existing_hashes or thash in seen_batch_hashes:
+                        skipped += 1
+                    else:
+                        incremental_batch.append((chat_id, thash, role, next_seq, content, len(content), now))
                         inserted += 1
                         next_seq += 1
-                    else:
-                        skipped += 1
+                        seen_batch_hashes.add(thash)
+
+            if complete_batch:
+                conn.executemany(
+                    """
+                    INSERT INTO chat_turns (chat_id, turn_hash, role, seq_hint, content, char_count, captured_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(chat_id, turn_hash) DO UPDATE SET seq_hint = excluded.seq_hint
+                    """,
+                    complete_batch,
+                )
+            elif incremental_batch:
+                conn.executemany(
+                    """
+                    INSERT OR IGNORE INTO chat_turns (chat_id, turn_hash, role, seq_hint, content, char_count, captured_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    incremental_batch,
+                )
 
             agg = conn.execute(
                 "SELECT COUNT(*) AS cnt, COALESCE(SUM(char_count), 0) AS chars FROM chat_turns WHERE chat_id = ?",
@@ -1238,9 +1267,13 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
     try:
         rows = conn.execute(
             """
-            SELECT t.*,
-                   (SELECT COUNT(*) FROM chat_checkpoints c WHERE c.chat_id = t.id) AS checkpoints_count
+            SELECT t.*, COALESCE(cp.checkpoints_count, 0) AS checkpoints_count
             FROM chat_threads t
+            LEFT JOIN (
+                SELECT chat_id, COUNT(*) AS checkpoints_count
+                FROM chat_checkpoints
+                GROUP BY chat_id
+            ) cp ON cp.chat_id = t.id
             ORDER BY CASE WHEN t.sort_order > 0 THEN 0 ELSE 1 END ASC, t.sort_order ASC, t.pinned_in_hub DESC, t.last_activity_at DESC
             """
         ).fetchall()
@@ -1331,12 +1364,12 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
             return sorted(items, key=lambda x: (int(x.get("est_tokens") or 0), int(x.get("turns_count") or 0)), reverse=True)
         if sort_mode == "turns_desc":
             return sorted(items, key=lambda x: (int(x.get("turns_count") or 0), int(x.get("est_tokens") or 0)), reverse=True)
+        def _iso_ts(raw_iso: str | None) -> float:
+            dt = parse_iso_utc(raw_iso)
+            return dt.timestamp() if dt else 0.0
+
         if sort_mode == "recent":
-            return sorted(
-                items,
-                key=lambda x: (parse_iso_utc(x.get("last_activity_at")).timestamp() if parse_iso_utc(x.get("last_activity_at")) else 0.0),
-                reverse=True,
-            )
+            return sorted(items, key=lambda x: _iso_ts(x.get("last_activity_at")), reverse=True)
         if sort_mode == "az":
             return sorted(items, key=lambda x: _fold_text(re.sub(r"^[^\wÀ-ÿ]+", "", x.get("title") or "")))
 
@@ -1506,7 +1539,7 @@ def search_chats(query: str, limit: int = 20, mode: str = "hybrid") -> dict[str,
         q_words = [w for w in re.findall(r"[^\W_]+", folded_q, flags=re.UNICODE) if w]
         all_meta_rows = conn.execute(
             """
-            SELECT t.*, (SELECT COUNT(*) FROM chat_checkpoints c WHERE c.chat_id = t.id) AS checkpoints_count
+            SELECT t.*, 0 AS checkpoints_count
             FROM chat_threads t
             ORDER BY t.last_activity_at DESC
             """
@@ -1606,54 +1639,72 @@ def search_chats(query: str, limit: int = 20, mode: str = "hybrid") -> dict[str,
             if emb_rows:
                 model_counts = Counter(r["model"] for r in emb_rows if r["model"])
                 ol_quick = _check_ollama_quick()
-                active_embed = ol_quick.get("embedModel") if ol_quick.get("reachable") else ""
-                if active_embed and active_embed in model_counts:
-                    target_model = active_embed
-                else:
-                    target_model = model_counts.most_common(1)[0][0]
-                q_vec = _embed_query_cached(clean_q, target_model, timeout=1.8)
-                if q_vec is not None:
-                    semantic_used = True
-                    q_dim = len(q_vec)
-                    for r in emb_rows:
-                        if int(r["dim"]) != q_dim or r["model"] != target_model:
-                            continue
-                        doc_vec = _unpack_vec(r["vector_blob"], q_dim)
-                        if doc_vec is None:
-                            continue
-                        sim = _dot_product(q_vec, doc_vec)
-                        if sim < 0.43:
-                            continue
-                        cid = r["chat_id"]
-                        if cid in results_by_chat:
-                            results_by_chat[cid]["score"] = round(results_by_chat[cid]["score"] + sim * 25.0, 3)
-                            results_by_chat[cid]["semantic_score"] = round(sim, 3)
-                            results_by_chat[cid]["match_source"] = "hybrid"
-                        else:
-                            turns_c = int(r["turns_count"] or 0)
-                            est_tok = int(r["est_tokens"] or 0)
-                            health = "unknown" if turns_c == 0 else ("red" if est_tok >= 400_000 else ("amber" if est_tok >= 150_000 else "green"))
-                            snip = (r["summary"] or r["current_state"] or r["notes"] or "").strip()
-                            if not snip:
-                                first_t = conn.execute(
-                                    "SELECT content FROM chat_turns WHERE chat_id = ? ORDER BY seq_hint ASC, id ASC LIMIT 1",
-                                    (cid,),
-                                ).fetchone()
-                                snip = re.sub(r"\s+", " ", first_t["content"]).strip()[:180] if first_t else r["title"]
-                            results_by_chat[cid] = {
-                                "chat_id": cid,
-                                "title": r["title"],
-                                "url": r["url"],
-                                "folder_id": r["folder_id"],
-                                "status": r["status"],
-                                "generation": int(r["generation"]),
-                                "last_activity_at": r["last_activity_at"],
-                                "context_health": health,
-                                "match_source": "semantic",
-                                "semantic_score": round(sim, 3),
-                                "snippet": snip[:220],
-                                "score": round(sim * 42.0, 3),
-                            }
+                if ol_quick.get("reachable"):
+                    active_embed = ol_quick.get("embedModel") or ""
+                    if active_embed and active_embed in model_counts:
+                        target_model = active_embed
+                    else:
+                        target_model = model_counts.most_common(1)[0][0]
+                    q_vec = _embed_query_cached(clean_q, target_model, timeout=1.8, skip_health_check=True)
+                    if q_vec is not None:
+                        semantic_used = True
+                        q_dim = len(q_vec)
+                        need_snippet_ids: list[str] = []
+                        for r in emb_rows:
+                            if int(r["dim"]) != q_dim or r["model"] != target_model:
+                                continue
+                            doc_vec = _unpack_vec(r["vector_blob"], q_dim)
+                            if doc_vec is None:
+                                continue
+                            sim = _dot_product(q_vec, doc_vec)
+                            if sim < 0.43:
+                                continue
+                            cid = r["chat_id"]
+                            if cid in results_by_chat:
+                                results_by_chat[cid]["score"] = round(results_by_chat[cid]["score"] + sim * 25.0, 3)
+                                results_by_chat[cid]["semantic_score"] = round(sim, 3)
+                                results_by_chat[cid]["match_source"] = "hybrid"
+                            else:
+                                turns_c = int(r["turns_count"] or 0)
+                                est_tok = int(r["est_tokens"] or 0)
+                                health = "unknown" if turns_c == 0 else ("red" if est_tok >= 400_000 else ("amber" if est_tok >= 150_000 else "green"))
+                                snip = (r["summary"] or r["current_state"] or r["notes"] or "").strip()
+                                if not snip:
+                                    need_snippet_ids.append(cid)
+                                results_by_chat[cid] = {
+                                    "chat_id": cid,
+                                    "title": r["title"],
+                                    "url": r["url"],
+                                    "folder_id": r["folder_id"],
+                                    "status": r["status"],
+                                    "generation": int(r["generation"]),
+                                    "last_activity_at": r["last_activity_at"],
+                                    "context_health": health,
+                                    "match_source": "semantic",
+                                    "semantic_score": round(sim, 3),
+                                    "snippet": snip[:220] if snip else r["title"],
+                                    "score": round(sim * 42.0, 3),
+                                }
+                        if need_snippet_ids:
+                            ph = ",".join("?" for _ in need_snippet_ids)
+                            ft_rows = conn.execute(
+                                f"""
+                                SELECT t1.chat_id, t1.content
+                                FROM chat_turns t1
+                                JOIN (
+                                    SELECT chat_id, MIN(seq_hint) AS min_seq
+                                    FROM chat_turns
+                                    WHERE chat_id IN ({ph})
+                                    GROUP BY chat_id
+                                ) t2 ON t1.chat_id = t2.chat_id AND t1.seq_hint = t2.min_seq
+                                GROUP BY t1.chat_id
+                                """,
+                                need_snippet_ids,
+                            ).fetchall()
+                            for ft in ft_rows:
+                                cid = ft["chat_id"]
+                                if cid in results_by_chat and ft["content"]:
+                                    results_by_chat[cid]["snippet"] = re.sub(r"\s+", " ", ft["content"]).strip()[:220]
     finally:
         conn.close()
 
@@ -2424,52 +2475,42 @@ def get_pending_handoffs(params: dict[str, str] | None = None) -> dict[str, Any]
             "SELECT COUNT(*) FROM pending_handoffs WHERE status = 'pending' AND expires_at <= ?",
             (now,),
         ).fetchone()[0]
-    finally:
-        conn.close()
-
-    if exp_cnt > 0:
-        with _WRITE_LOCK:
-            wconn = _connect()
-            try:
-                wconn.execute(
+        if exp_cnt > 0:
+            with _WRITE_LOCK:
+                conn.execute(
                     "UPDATE pending_handoffs SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?",
                     (now,),
                 )
-                _prune_old_handoffs(wconn)
-                wconn.commit()
-            finally:
-                wconn.close()
+                _prune_old_handoffs(conn)
+                conn.commit()
 
-    conn = _connect()
-    try:
-        if True:
-            if for_new:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM pending_handoffs
-                    WHERE status = 'pending' AND kind = 'boot_new' AND expires_at > ?
-                    ORDER BY created_at DESC LIMIT 3
-                    """,
-                    (now,),
-                ).fetchall()
-            elif chat_id_norm:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM pending_handoffs
-                    WHERE status = 'pending' AND kind = 'renew_source' AND source_chat_id = ? AND expires_at > ?
-                    ORDER BY created_at DESC LIMIT 3
-                    """,
-                    (chat_id_norm, now),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM pending_handoffs
-                    WHERE status = 'pending' AND expires_at > ?
-                    ORDER BY created_at DESC LIMIT 10
-                    """,
-                    (now,),
-                ).fetchall()
+        if for_new:
+            rows = conn.execute(
+                """
+                SELECT * FROM pending_handoffs
+                WHERE status = 'pending' AND kind = 'boot_new' AND expires_at > ?
+                ORDER BY created_at DESC LIMIT 3
+                """,
+                (now,),
+            ).fetchall()
+        elif chat_id_norm:
+            rows = conn.execute(
+                """
+                SELECT * FROM pending_handoffs
+                WHERE status = 'pending' AND kind = 'renew_source' AND source_chat_id = ? AND expires_at > ?
+                ORDER BY created_at DESC LIMIT 3
+                """,
+                (chat_id_norm, now),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM pending_handoffs
+                WHERE status = 'pending' AND expires_at > ?
+                ORDER BY created_at DESC LIMIT 10
+                """,
+                (now,),
+            ).fetchall()
     finally:
         conn.close()
 
@@ -2898,7 +2939,13 @@ def _embed_text_ollama(text: str, model: str | None = None, timeout: float = 12.
     return _l2_normalize(vec), eff_model
 
 
-def _embed_query_cached(query: str, model: str, timeout: float = 1.8) -> tuple[float, ...] | None:
+def _embed_query_cached(
+    query: str,
+    model: str,
+    timeout: float = 1.8,
+    *,
+    skip_health_check: bool = False,
+) -> tuple[float, ...] | None:
     key = (model, query.strip().lower())
     with _EMBED_CACHE_LOCK:
         hit = _QUERY_EMBED_CACHE.get(key)
@@ -2906,10 +2953,10 @@ def _embed_query_cached(query: str, model: str, timeout: float = 1.8) -> tuple[f
             _QUERY_EMBED_CACHE.move_to_end(key)
             return hit
 
-    # Quick socket check so offline Ollama never stalls search
-    info = _check_ollama_quick()
-    if not info.get("reachable"):
-        return None
+    if not skip_health_check:
+        info = _check_ollama_quick()
+        if not info.get("reachable"):
+            return None
     try:
         vec, _used = _embed_text_ollama(query, model=model, timeout=timeout)
     except Exception:
@@ -2923,11 +2970,20 @@ def _embed_query_cached(query: str, model: str, timeout: float = 1.8) -> tuple[f
     return vec
 
 
-def _build_chat_semantic_doc(conn: sqlite3.Connection, row: sqlite3.Row) -> str:
+def _build_chat_semantic_doc(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    folder_names: dict[str, str] | None = None,
+) -> str:
     parts = [f"Título: {row['title']}"]
-    f_row = conn.execute("SELECT name FROM folders WHERE id = ?", (row["folder_id"],)).fetchone()
-    if f_row:
-        parts.append(f"Pasta: {f_row['name']}")
+    if folder_names is not None:
+        fname = folder_names.get(row["folder_id"])
+        if fname:
+            parts.append(f"Pasta: {fname}")
+    else:
+        f_row = conn.execute("SELECT name FROM folders WHERE id = ?", (row["folder_id"],)).fetchone()
+        if f_row:
+            parts.append(f"Pasta: {f_row['name']}")
     if row["summary"]:
         parts.append(f"Objetivo: {row['summary']}")
     if row["current_state"]:
@@ -3032,53 +3088,94 @@ def index_all_embeddings_ollama(payload: dict[str, Any] | None = None) -> dict[s
     payload = payload or {}
     force = bool(payload.get("force", False))
     include_all = bool(payload.get("all", False))
-    info = _check_ollama_quick()
+    info = _check_ollama_quick(force=True)
     if not info.get("reachable"):
         raise RuntimeError("Ollama offline em 127.0.0.1:11434.")
     embed_model = str(payload.get("model") or info.get("embedModel") or "").strip()
     if not embed_model:
         raise RuntimeError("Nenhum modelo de embeddings encontrado no Ollama (ex.: nomic-embed-text).")
 
+    work_items: list[tuple[str, str, str]] = []
+    skipped = 0
+    dim = 0
+    total = 0
+
     conn = _connect()
     try:
+        folder_names = {
+            fr["id"]: fr["name"] for fr in conn.execute("SELECT id, name FROM folders").fetchall()
+        }
+        existing_embs = {
+            er["chat_id"]: (er["model"], int(er["dim"] or 0), er["source_hash"])
+            for er in conn.execute("SELECT chat_id, model, dim, source_hash FROM chat_embeddings").fetchall()
+        }
         if include_all:
-            rows = conn.execute("SELECT id FROM chat_threads WHERE status != 'archived' ORDER BY last_activity_at DESC").fetchall()
+            rows = conn.execute("SELECT * FROM chat_threads WHERE status != 'archived' ORDER BY last_activity_at DESC").fetchall()
         else:
             rows = conn.execute(
                 """
-                SELECT id FROM chat_threads
+                SELECT * FROM chat_threads
                 WHERE status != 'archived'
                   AND (pinned_in_gemini = 1 OR pinned_in_hub = 1 OR parent_chat_id IS NOT NULL OR turns_count > 0)
                 ORDER BY last_activity_at DESC
                 """
             ).fetchall()
+        total = len(rows)
+        for row in rows:
+            cid = row["id"]
+            doc = _build_chat_semantic_doc(conn, row, folder_names=folder_names)
+            src_hash = hashlib.sha256(f"{embed_model}|{doc}".encode("utf-8")).hexdigest()
+            prev = existing_embs.get(cid)
+            if not force and prev is not None and prev[0] == embed_model and prev[2] == src_hash:
+                dim = max(dim, prev[1])
+                skipped += 1
+                continue
+            work_items.append((cid, doc, src_hash))
     finally:
         conn.close()
 
     indexed = 0
-    skipped = 0
     failed = 0
-    dim = 0
     errors: list[str] = []
+    pending_writes: list[tuple[Any, ...]] = []
 
-    for r in rows:
+    for cid, doc, src_hash in work_items:
         try:
-            res = embed_chat_ollama(r["id"], force=force, model=embed_model)
-            dim = max(dim, int(res.get("dim") or 0))
-            if res["status"] == "indexed":
-                indexed += 1
-            else:
-                skipped += 1
+            vec, used_model = _embed_text_ollama(doc, model=embed_model, timeout=15.0)
+            dim = max(dim, len(vec))
+            pending_writes.append((cid, used_model, len(vec), _pack_vec(vec), src_hash, utc_now_iso()))
+            indexed += 1
         except Exception as exc:
             failed += 1
             if len(errors) < 5:
-                errors.append(f"{r['id']}: {exc}")
+                errors.append(f"{cid}: {exc}")
+
+    if pending_writes:
+        with _WRITE_LOCK:
+            wconn = _connect()
+            try:
+                wconn.executemany(
+                    """
+                    INSERT INTO chat_embeddings (chat_id, model, dim, vector_blob, source_hash, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(chat_id) DO UPDATE SET
+                        model = excluded.model,
+                        dim = excluded.dim,
+                        vector_blob = excluded.vector_blob,
+                        source_hash = excluded.source_hash,
+                        updated_at = excluded.updated_at
+                    """,
+                    pending_writes,
+                )
+                wconn.commit()
+            finally:
+                wconn.close()
 
     return {
         "ok": True,
         "model": embed_model,
         "dim": dim,
-        "total": len(rows),
+        "total": total,
         "indexed": indexed,
         "skipped": skipped,
         "failed": failed,

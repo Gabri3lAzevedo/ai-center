@@ -1,5 +1,5 @@
 /**
- * AI Center v6.0 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v6.1 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -260,20 +260,28 @@ async function fetchBridgeJson(base, path, { method = "GET", body = null, timeou
   }
 }
 
-async function resolveBridgeBase() {
+let lastOllamaHealthAt = 0;
+
+async function resolveBridgeBase({ includeOllama = false } = {}) {
   if (chatsState.bridgeBase !== null && chatsState.bridgeOnline) {
     return chatsState.bridgeBase;
   }
   const candidates = isLocalOrigin() ? [""] : BRIDGE_CANDIDATES;
+  const qs = includeOllama ? "?ollama=1" : "?ollama=0";
   for (const base of candidates) {
     try {
-      const health = await fetchBridgeJson(base, "/api/chats/health?ollama=0", { timeoutMs: 1800 });
+      const health = await fetchBridgeJson(base, `/api/chats/health${qs}`, { timeoutMs: includeOllama ? 2500 : 1800 });
       if (health && health.ok) {
         chatsState.bridgeBase = base;
         chatsState.bridgeOnline = true;
         chatsState.version = health.version || "";
         chatsState.fts5Ready = Boolean(health.fts5Ready);
+        if (health.ollama) {
+          chatsState.ollama = health.ollama;
+          lastOllamaHealthAt = Date.now();
+        }
         if (health.stats) {
+          chatsState.embeddingsCount = Number(health.stats.embeddings || 0);
           const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
           chatsState.counts.total = activePinned;
           chatsState.counts.pinnedInGemini = activePinned;
@@ -287,6 +295,29 @@ async function resolveBridgeBase() {
   chatsState.bridgeOnline = false;
   chatsState.bridgeBase = null;
   return null;
+}
+
+function patchThreadInState(updatedThread) {
+  if (!updatedThread || !updatedThread.id) return;
+  const idx = chatsState.threads.findIndex((t) => t.id === updatedThread.id);
+  if (idx < 0) return;
+  const prev = chatsState.threads[idx];
+  const hadSummary = Boolean((prev.summary || "").trim());
+  const hasSummaryNow = Boolean((updatedThread.summary || "").trim());
+  chatsState.threads[idx] = { ...prev, ...updatedThread };
+  if (!hadSummary && hasSummaryNow && Number(chatsState.counts.missingSummary || 0) > 0) {
+    chatsState.counts = {
+      ...chatsState.counts,
+      missingSummary: Math.max(0, Number(chatsState.counts.missingSummary) - 1),
+    };
+  }
+  lastDataSignature = computeChatsDataSignature({
+    threads: chatsState.threads,
+    folders: chatsState.folders,
+    counts: chatsState.counts,
+    ollama: chatsState.ollama,
+    embeddingsCount: chatsState.embeddingsCount,
+  });
 }
 
 export async function probeChatsHealth({ includeOllama = false } = {}) {
@@ -332,7 +363,8 @@ export async function refreshChats({ includeOllama = true } = {}) {
   notify();
 
   try {
-    const base = await resolveBridgeBase();
+    const wasOfflineOrUninit = !(chatsState.bridgeBase !== null && chatsState.bridgeOnline);
+    const base = await resolveBridgeBase({ includeOllama: Boolean(includeOllama && wasOfflineOrUninit) });
     if (base === null) {
       chatsState.loading = false;
       chatsState.initialized = true;
@@ -353,12 +385,16 @@ export async function refreshChats({ includeOllama = true } = {}) {
     params.set("grouped", f.grouped ? "1" : "0");
     params.set("pinned_only", f.pinnedOnly ? "1" : "0");
 
+    const needHealthCall = Boolean(includeOllama) && (Date.now() - lastOllamaHealthAt > 3000);
     const [listData, healthData] = await Promise.all([
       fetchBridgeJson(base, `/api/chats/list?${params.toString()}`, { timeoutMs: 4500 }),
-      includeOllama
+      needHealthCall
         ? fetchBridgeJson(base, "/api/chats/health?ollama=1", { timeoutMs: 2500 }).catch(() => null)
         : Promise.resolve(null),
     ]);
+    if (healthData && healthData.ok && healthData.ollama) {
+      lastOllamaHealthAt = Date.now();
+    }
 
     if (mySeq !== refreshSeq) return true;
     chatsState.bridgeOnline = true;
@@ -813,13 +849,16 @@ export async function runBatchSummarizeChats(targets, { onToast } = {}) {
       notify();
 
       try {
-        await summarizeChatOllama({
+        const sumRes = await summarizeChatOllama({
           chatId: th.id,
           alsoCheckpoint: false,
           queueBoot: false,
           skipEmbed: true,
           silentRefresh: true,
         });
+        if (sumRes?.thread) {
+          patchThreadInState(sumRes.thread);
+        }
         okCount += 1;
       } catch {
         failCount += 1;
@@ -830,7 +869,7 @@ export async function runBatchSummarizeChats(targets, { onToast } = {}) {
         done: i + 1,
         failed: failCount,
       };
-      await refreshChats({ includeOllama: false });
+      notify();
     }
 
     if (okCount > 0) {
