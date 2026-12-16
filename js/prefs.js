@@ -133,7 +133,6 @@ const VALID_CHATS_HEALTH_PRESETS = new Set(["standard", "strict", "extended"]);
 const VALID_WIDTHS = new Set(["normal", "wide", "full"]);
 const VALID_FONT_FAMILIES = new Set(["system", "serif", "mono"]);
 const VALID_FONT_SCALES = new Set(["small", "normal", "large"]);
-const VALID_RADII = new Set(["sharp", "normal", "round"]);
 const VALID_BANNER_STYLES = new Set(["soft", "vivid", "medallion"]);
 const VALID_START_VIEWS = new Set(["last", "all", "pinned", "workspaces", "chats", "prompts", "blueprint", "ailab"]);
 const VALID_TOAST_DURATIONS = new Set(["short", "normal", "long"]);
@@ -162,7 +161,6 @@ export const DEFAULT_PREFS = {
   contentWidth: "wide",
   fontFamily: "system",
   fontScale: "normal",
-  radius: "normal",
   reduceMotion: false,
   sidebarCollapsed: false,
   launchMode: "popup",
@@ -256,7 +254,6 @@ function normalizePrefs(raw) {
     contentWidth: VALID_WIDTHS.has(src.contentWidth) ? src.contentWidth : DEFAULT_PREFS.contentWidth,
     fontFamily: VALID_FONT_FAMILIES.has(src.fontFamily) ? src.fontFamily : DEFAULT_PREFS.fontFamily,
     fontScale: VALID_FONT_SCALES.has(src.fontScale) ? src.fontScale : DEFAULT_PREFS.fontScale,
-    radius: "normal",
     reduceMotion: Boolean(src.reduceMotion),
     sidebarCollapsed: Boolean(src.sidebarCollapsed),
     launchMode: src.launchMode === "tab" ? "tab" : "popup",

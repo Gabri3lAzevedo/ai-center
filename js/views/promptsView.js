@@ -5,6 +5,7 @@
 
 import {
   escapeHtml,
+  foldText,
   extractPromptVariables,
   formatPromptPreviewHtml,
 } from "../utils.js";
@@ -188,7 +189,7 @@ export function renderPromptsView({
   titleEl.textContent = "Biblioteca de Prompts";
   if (searchInput) searchInput.placeholder = "Filtrar prompts por título, categoria ou conteúdo...";
 
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
   const catCounts = new Map();
   let pinnedCount = 0;
   for (const p of prompts) {
@@ -232,9 +233,9 @@ export function renderPromptsView({
     }
     if (!q) return true;
     return (
-      p.title.toLowerCase().includes(q) ||
-      p.content.toLowerCase().includes(q) ||
-      (p.category || "").toLowerCase().includes(q)
+      foldText(p.title).includes(q) ||
+      foldText(p.content).includes(q) ||
+      foldText(p.category).includes(q)
     );
   });
 

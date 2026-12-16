@@ -2,6 +2,7 @@ import {
   APP_VERSION,
   MAX_IMPORT_BYTES,
   MAX_PROMPT_LENGTH,
+  getUtf8ByteLength,
   sanitizeCatalog,
   validateTool,
   slugify,
@@ -339,29 +340,37 @@ export function resetToDefaults() {
   return true;
 }
 
-export function exportCatalogJson() {
+export function exportCatalogObject() {
   const cleanTools = state.tools.map((t) => {
     const { customLogo: _cl, shortcut: _sc, ...rest } = t;
     return rest;
   });
-  const cleanExport = {
+  return {
     version: state.version || defaultCatalog?.version || APP_VERSION,
-    categories: state.categories,
-    tools: cleanTools,
-    workspaces: state.workspaces,
-    prompts: state.prompts,
+    categories: structuredClone(state.categories),
+    tools: structuredClone(cleanTools),
+    workspaces: structuredClone(state.workspaces),
+    prompts: structuredClone(state.prompts),
   };
-  return JSON.stringify(cleanExport, null, 2);
 }
 
-export function previewImportCatalogJson(rawText) {
-  if (typeof rawText !== "string" || !rawText.trim()) {
-    throw new Error("Ficheiro JSON vazio.");
+export function exportCatalogJson() {
+  return JSON.stringify(exportCatalogObject(), null, 2);
+}
+
+export function previewImportCatalogJson(rawInput) {
+  let parsed;
+  if (rawInput && typeof rawInput === "object") {
+    parsed = rawInput;
+  } else {
+    if (typeof rawInput !== "string" || !rawInput.trim()) {
+      throw new Error("Ficheiro JSON vazio.");
+    }
+    if (getUtf8ByteLength(rawInput) > MAX_IMPORT_BYTES) {
+      throw new Error("Ficheiro demasiado grande (máximo permitido: 2 MB).");
+    }
+    parsed = JSON.parse(rawInput);
   }
-  if (rawText.length > MAX_IMPORT_BYTES) {
-    throw new Error("Ficheiro demasiado grande (máximo permitido: 2 MB).");
-  }
-  const parsed = JSON.parse(rawText);
   const { catalog, discarded } = sanitizeCatalog(parsed, { strict: true });
   const desktopProtocols = catalog.tools
     .filter((t) => Boolean(t.protocolUrl))

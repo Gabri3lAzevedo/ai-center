@@ -13,6 +13,7 @@ import {
   duplicatePrompt,
   applyVisibleToolOrder,
   resetToDefaults,
+  exportCatalogObject,
   exportCatalogJson,
   previewImportCatalogJson,
   commitImportedCatalog,
@@ -42,6 +43,7 @@ import {
   TOP_SHORTCUT_KEYS,
   MAX_IMPORT_BYTES,
   escapeHtml,
+  foldText,
   debounce,
   getToolShortcutByIndex,
   extractPromptVariables,
@@ -417,16 +419,7 @@ function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8") 
 }
 
 function triggerExport() {
-  const blob = new Blob([exportCatalogJson()], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "catalog.json";
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadTextFile("catalog.json", exportCatalogJson(), "application/json");
   showToast("catalog.json exportado. Substitui em data/catalog.json para sincronizar.");
 }
 
@@ -435,7 +428,7 @@ function triggerExportFullBackup() {
     app: "ai-center-full-backup",
     version: APP_VERSION,
     exportedAt: new Date().toISOString(),
-    catalog: JSON.parse(exportCatalogJson()),
+    catalog: exportCatalogObject(),
     ailab: JSON.parse(exportLabJson()),
     blueprint: exportBlueprintSnapshot(),
     projectIdeas: exportIdeasSnapshot(),
@@ -824,7 +817,7 @@ function renderAll({ animate = false } = {}) {
 function buildPaletteItems(query) {
   const { tools, workspaces, prompts } = getState();
   const toolsById = getToolsMap();
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
 
   const toolItems = [];
   const wsItems = [];
@@ -833,9 +826,9 @@ function buildPaletteItems(query) {
   tools.forEach((tool, idx) => {
     if (
       !q ||
-      tool.name.toLowerCase().includes(q) ||
-      (tool.description || "").toLowerCase().includes(q) ||
-      (tool.tags || []).some((t) => t.toLowerCase().includes(q))
+      foldText(tool.name).includes(q) ||
+      foldText(tool.description).includes(q) ||
+      (tool.tags || []).some((t) => foldText(t).includes(q))
     ) {
       const sc = getToolShortcutByIndex(idx);
       toolItems.push({
@@ -849,7 +842,7 @@ function buildPaletteItems(query) {
 
   const ideaItems = [];
   for (const idea of getIdeas()) {
-    if (!q || idea.title.toLowerCase().includes(q) || (idea.description || "").toLowerCase().includes(q)) {
+    if (!q || foldText(idea.title).includes(q) || foldText(idea.description).includes(q)) {
       ideaItems.push({
         type: "Ideia",
         title: idea.title,
@@ -874,7 +867,7 @@ function buildPaletteItems(query) {
   }
 
   for (const ws of workspaces) {
-    if (!q || ws.name.toLowerCase().includes(q) || (ws.description || "").toLowerCase().includes(q)) {
+    if (!q || foldText(ws.name).includes(q) || foldText(ws.description).includes(q)) {
       wsItems.push({
         type: "Workspace",
         title: ws.name,
@@ -888,7 +881,7 @@ function buildPaletteItems(query) {
   }
 
   for (const p of prompts) {
-    if (!q || p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q)) {
+    if (!q || foldText(p.title).includes(q) || foldText(p.content).includes(q) || foldText(p.category).includes(q)) {
       const hasVars = extractPromptVariables(p.content).length > 0;
       const defaultTool = p.defaultToolId ? toolsById.get(p.defaultToolId) || null : null;
       promptItems.push({
@@ -979,7 +972,7 @@ function buildPaletteItems(query) {
     ...(lab.challenges || []).map((ch) => ({
       title: `Copiar Prompt · ${ch.code} (${ch.shortName})`,
       subtitle: ch.pillar,
-      search: `ai lab benchmark prompt ${ch.code} ${ch.shortName} ${ch.name}`.toLowerCase(),
+      search: foldText(`ai lab benchmark prompt ${ch.code} ${ch.shortName} ${ch.name}`),
       run: async () => {
         const ok = await copyText(ch.prompt);
         showToast(ok ? `Prompt do ${ch.code} copiado.` : "Falha ao copiar.", ok ? "info" : "error");
@@ -988,7 +981,7 @@ function buildPaletteItems(query) {
   ];
 
   for (const act of labActions) {
-    if (!q || act.title.toLowerCase().includes(q) || act.search.includes(q)) {
+    if (!q || foldText(act.title).includes(q) || foldText(act.search).includes(q)) {
       labItems.push({
         type: "AI Lab",
         title: act.title,
@@ -1079,7 +1072,7 @@ function buildPaletteItems(query) {
     ...(bp.modules || []).map((mod) => ({
       title: `Copiar peça: ${mod.name}`,
       subtitle: mod.shortDesc,
-      search: `blueprint peca modulo ${mod.name} ${mod.shortDesc}`.toLowerCase(),
+      search: foldText(`blueprint peca modulo ${mod.name} ${mod.shortDesc}`),
       run: async () => {
         const ok = await copyText(compileSingleModulePrompt(mod));
         showToast(ok ? `Peça "${mod.name}" copiada.` : "Falha ao copiar.", ok ? "info" : "error");
@@ -1088,7 +1081,7 @@ function buildPaletteItems(query) {
   ];
 
   for (const act of bpActions) {
-    if (!q || act.title.toLowerCase().includes(q) || act.search.includes(q)) {
+    if (!q || foldText(act.title).includes(q) || foldText(act.search).includes(q)) {
       bpItems.push({
         type: "Blueprint",
         title: act.title,
@@ -1100,8 +1093,8 @@ function buildPaletteItems(query) {
 
   for (const cat of SETTINGS_CATEGORIES) {
     const title = `Definições: ${cat.label}`;
-    const hay = `definicoes preferencias configuracoes settings ${cat.label} ${cat.search || ""}`.toLowerCase();
-    if (q && (title.toLowerCase().includes(q) || hay.includes(q))) {
+    const hay = foldText(`definicoes preferencias configuracoes settings ${cat.label} ${cat.search || ""}`);
+    if (q && (foldText(title).includes(q) || hay.includes(q))) {
       bpItems.push({
         type: "Definições",
         title,
@@ -1116,7 +1109,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v6.1)",
+      title: "Abrir All The Chats (v6.2)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1379,9 +1372,6 @@ function wireEvents() {
     renderSelectionBar(selectedIds);
   });
 
-  document.getElementById("exportDataBtn")?.addEventListener("click", triggerExport);
-  document.getElementById("importDataBtn")?.addEventListener("click", triggerImport);
-
   const fileInput = document.getElementById("importFileInput");
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
@@ -1397,7 +1387,7 @@ function wireEvents() {
         let previewCat = null;
         let catalogSummary = "";
         if (rawParsed.catalog && Array.isArray(rawParsed.catalog.tools)) {
-          previewCat = previewImportCatalogJson(JSON.stringify(rawParsed.catalog));
+          previewCat = previewImportCatalogJson(rawParsed.catalog);
           catalogSummary = `${previewCat.catalog.tools.length} ferramentas · ${previewCat.catalog.workspaces.length} workspaces · ${previewCat.catalog.prompts.length} prompts`;
         }
         openFullBackupImportModal({

@@ -1,5 +1,5 @@
 /**
- * AI Center v6.1 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.2 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -30,7 +30,7 @@ import {
   cancelBatchSummarize,
   indexChatEmbeddingsOllama,
 } from "../chats.js";
-import { APP_VERSION, escapeHtml, debounce } from "../utils.js";
+import { APP_VERSION, escapeHtml, foldText, debounce } from "../utils.js";
 import { getPrefs } from "../prefs.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
 
@@ -40,10 +40,7 @@ function safeExternalHref(rawUrl) {
 }
 
 function foldForCompare(raw) {
-  return String(raw || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+  return foldText(raw)
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }

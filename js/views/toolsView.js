@@ -6,6 +6,7 @@
 import { getPrefs } from "../prefs.js";
 import {
   escapeHtml,
+  foldText,
   getDomain,
   getToolShortcutByIndex,
   isLocalhostUrl,
@@ -376,14 +377,14 @@ export function renderToolsView({
     shortcutById.set(t.id, getToolShortcutByIndex(idx));
   });
 
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
   const matchesTool = (t) => {
     if (!q) return true;
     return (
-      t.name.toLowerCase().includes(q) ||
-      (t.description || "").toLowerCase().includes(q) ||
-      t.url.toLowerCase().includes(q) ||
-      (t.tags || []).some((tag) => tag.toLowerCase().includes(q))
+      foldText(t.name).includes(q) ||
+      foldText(t.description).includes(q) ||
+      foldText(t.url).includes(q) ||
+      (t.tags || []).some((tag) => foldText(tag).includes(q))
     );
   };
 
@@ -410,8 +411,8 @@ export function renderToolsView({
   const matchesIdea = (idea) => {
     if (!q) return true;
     return (
-      idea.title.toLowerCase().includes(q) ||
-      (idea.description || "").toLowerCase().includes(q)
+      foldText(idea.title).includes(q) ||
+      foldText(idea.description).includes(q)
     );
   };
 

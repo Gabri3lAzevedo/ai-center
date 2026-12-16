@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v6.1)
+AI Center — Utilitário CLI Local (manage.py v6.2)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -79,6 +79,7 @@ DEPLOY_PATHS = (
     "manifest.json",
     "manage.py",
     "chat_os.py",
+    "chat_radar_template.js",
     "css",
     "js",
     "data",
@@ -447,7 +448,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "6.1",
+        "serverVersion": "6.2",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),

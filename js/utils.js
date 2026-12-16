@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "6.1";
+export const APP_VERSION = "6.2";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 
@@ -60,6 +60,26 @@ export function escapeHtml(str = "") {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * Normalização Unicode NFD sem diacríticos + lowercase para pesquisa PT-PT
+ * insensível a acentos (ex.: "Álgebra" -> "algebra").
+ */
+export function foldText(raw = "") {
+  if (!raw) return "";
+  return String(raw)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+const _utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+
+export function getUtf8ByteLength(str = "") {
+  const s = String(str || "");
+  if (_utf8Encoder) return _utf8Encoder.encode(s).length;
+  return typeof Blob !== "undefined" ? new Blob([s]).size : s.length;
+}
+
 export function isValidHexColor(value) {
   return typeof value === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
 }
@@ -70,11 +90,10 @@ export function sanitizeCssColor(value, fallback = "#2563eb") {
 }
 
 /**
- * Calcula a cor de texto com maior contraste WCAG (#ffffff vs #0b0d12)
- * sobre uma cor de fundo hexadecimal (ex.: --accent).
+ * Calcula luminância relativa WCAG 2.1 (linearização sRGB real) de uma cor hex.
  */
-export function getContrastColor(hexColor) {
-  if (!isValidHexColor(hexColor)) return "#ffffff";
+export function getRelativeLuminance(hexColor) {
+  if (!isValidHexColor(hexColor)) return null;
   let hex = hexColor.trim().slice(1);
   if (hex.length === 3) {
     hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
@@ -82,8 +101,17 @@ export function getContrastColor(hexColor) {
   const r = parseInt(hex.slice(0, 2), 16) / 255;
   const g = parseInt(hex.slice(2, 4), 16) / 255;
   const b = parseInt(hex.slice(4, 6), 16) / 255;
-  const linearize = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const lum = 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b);
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * Calcula a cor de texto com maior contraste WCAG (#ffffff vs #0b0d12)
+ * sobre uma cor de fundo hexadecimal (ex.: --accent).
+ */
+export function getContrastColor(hexColor) {
+  const lum = getRelativeLuminance(hexColor);
+  if (lum === null) return "#ffffff";
   const contrastWhite = 1.05 / (lum + 0.05);
   const contrastDark = (lum + 0.05) / 0.0532; // #0b0d12 relative luminance ~0.0032
   return contrastDark > contrastWhite ? "#0b0d12" : "#ffffff";
@@ -556,15 +584,7 @@ export function getRecommendedToolGlowColor(tool) {
  */
 export function resolveMedallionGlowColor(rawHex) {
   const clean = sanitizeCssColor(rawHex, "#cbd5e1");
-  let hex = clean.slice(1);
-  if (hex.length === 3) {
-    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-  }
-  const r = parseInt(hex.slice(0, 2), 16) / 255;
-  const g = parseInt(hex.slice(2, 4), 16) / 255;
-  const b = parseInt(hex.slice(4, 6), 16) / 255;
-  const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  if (lum < 0.045) return "#cbd5e1";
+  const lum = getRelativeLuminance(clean);
+  if (lum === null || lum < 0.045) return "#cbd5e1";
   return clean;
 }
