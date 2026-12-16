@@ -6,6 +6,8 @@
 
 const BRIDGE_CANDIDATES = ["http://127.0.0.1:8090"];
 const CHATS_UI_PREFS_KEY = "ai_center_chats_ui_v54";
+const VALID_CHAT_SORTS = new Set(["manual", "tokens_desc", "turns_desc", "recent", "az"]);
+const DEFAULT_CHAT_SORT = "recent";
 
 function isLocalOrigin() {
   const h = window.location.hostname;
@@ -20,12 +22,13 @@ function loadChatsUiPrefs() {
       return {
         viewMode: ["grid", "compact", "list"].includes(p?.viewMode) ? p.viewMode : "grid",
         groupByFolder: Boolean(p?.groupByFolder),
+        sort: VALID_CHAT_SORTS.has(p?.sort) ? p.sort : DEFAULT_CHAT_SORT,
       };
     }
   } catch {
     // ignora
   }
-  return { viewMode: "grid", groupByFolder: false };
+  return { viewMode: "grid", groupByFolder: false, sort: DEFAULT_CHAT_SORT };
 }
 
 function saveChatsUiPrefs(prefs) {
@@ -37,6 +40,7 @@ function saveChatsUiPrefs(prefs) {
 }
 
 const listeners = new Set();
+const initialChatsUiPrefs = loadChatsUiPrefs();
 
 const chatsState = {
   initialized: false,
@@ -75,10 +79,10 @@ const chatsState = {
     status: "active",
     grouped: true,
     pinnedOnly: true,
-    sort: "manual",
+    sort: initialChatsUiPrefs.sort,
     q: "",
   },
-  ui: loadChatsUiPrefs(),
+  ui: initialChatsUiPrefs,
   selectedIds: new Set(),
   summarizingIds: new Set(),
   batchSummarize: {
@@ -115,7 +119,14 @@ export function getChatsState() {
 }
 
 export function updateChatsFilters(patch, { silent = false } = {}) {
-  chatsState.filters = { ...chatsState.filters, ...patch };
+  const next = { ...chatsState.filters, ...patch };
+  if (patch && Object.prototype.hasOwnProperty.call(patch, "sort")) {
+    const validSort = VALID_CHAT_SORTS.has(patch.sort) ? patch.sort : DEFAULT_CHAT_SORT;
+    next.sort = validSort;
+    chatsState.ui = { ...chatsState.ui, sort: validSort };
+    saveChatsUiPrefs(chatsState.ui);
+  }
+  chatsState.filters = next;
   if (!silent) notify();
 }
 
@@ -129,7 +140,7 @@ export function resetChatsFilters({ keepFolder = false } = {}) {
     status: "active",
     grouped: true,
     pinnedOnly: true,
-    sort: chatsState.filters.sort || "manual",
+    sort: chatsState.filters.sort || DEFAULT_CHAT_SORT,
     q: "",
   };
   chatsState.ftsQuery = "";
@@ -686,6 +697,8 @@ export async function reorderChats(orderedIds) {
   if (!Array.isArray(orderedIds) || orderedIds.length < 2) return null;
   if (chatsState.filters.sort !== "manual") {
     chatsState.filters = { ...chatsState.filters, sort: "manual" };
+    chatsState.ui = { ...chatsState.ui, sort: "manual" };
+    saveChatsUiPrefs(chatsState.ui);
   }
   const byId = new Map(chatsState.threads.map((t) => [t.id, t]));
   const reordered = [];
