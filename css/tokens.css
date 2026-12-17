@@ -89,6 +89,10 @@ html[data-theme="amoled"] {
   --blind-accent: #c084fc;
   --blind-bg: rgba(168, 85, 247, 0.18);
   --blind-border: rgba(168, 85, 247, 0.52);
+  --override-accent: #fdba74;
+  --override-fill: #fb923c;
+  --override-bg: rgba(251, 146, 60, 0.14);
+  --override-border: rgba(251, 146, 60, 0.44);
   --stage-canvas: #05070b;
 
   /* Escala uniforme de alturas & camadas z-index */
@@ -245,6 +249,10 @@ html:not(.dark-mode) {
   --blind-accent: #6d28d9;
   --blind-bg: rgba(124, 58, 237, 0.13);
   --blind-border: rgba(109, 40, 217, 0.42);
+  --override-accent: #9a3412;
+  --override-fill: #ea580c;
+  --override-bg: rgba(234, 88, 12, 0.12);
+  --override-border: rgba(194, 65, 12, 0.40);
   --stage-canvas: #d5dfef;
 
   --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);

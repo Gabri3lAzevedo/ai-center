@@ -125,11 +125,11 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    transform 150ms var(--ease-spring),
-    box-shadow 180ms ease;
+    background-color var(--dur-fast, 140ms) ease,
+    border-color var(--dur-fast, 140ms) ease,
+    color var(--dur-fast, 140ms) ease,
+    transform var(--dur-fast, 140ms) var(--ease-spring),
+    box-shadow var(--dur-base, 200ms) ease;
 }
 
 .btn:active { transform: scale(0.97); }
@@ -951,6 +951,7 @@ html.dark-mode .ws-preview-pane {
 
 .prompt-card {
   gap: 0.85rem;
+  height: 100%;
   overflow: hidden;
   min-width: 0;
 }
@@ -1379,30 +1380,6 @@ html.dark-mode .ws-preview-pane {
 /* ==================== PREFERÊNCIAS (9 TEMAS) ==================== */
 .prefs-stack { display: flex; flex-direction: column; gap: 1.05rem; }
 
-.prefs-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding: 3px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-page);
-}
-
-.prefs-tab-btn {
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: 0.48rem 0.55rem;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
-}
-
-.prefs-tab-btn.active { background: var(--accent); color: var(--accent-contrast); }
-
 .prefs-panel-body {
   display: flex;
   flex-direction: column;
@@ -1497,29 +1474,6 @@ html.dark-mode .ws-preview-pane {
   cursor: pointer;
 }
 
-.prefs-toggles {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-page);
-  overflow: hidden;
-}
-
-.pref-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem;
-  padding: 0.68rem 0.88rem;
-  cursor: pointer;
-}
-
-.pref-toggle-row + .pref-toggle-row { border-top: 1px solid var(--border-color); }
-.pref-toggle-copy { display: flex; flex-direction: column; gap: 0.1rem; }
-.pref-toggle-copy strong { font-size: 0.83rem; color: var(--text-primary); }
-.pref-toggle-copy small { font-size: 0.74rem; color: var(--text-muted); }
-
 .pref-switch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
 .pref-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 
@@ -1553,17 +1507,6 @@ html.dark-mode .ws-preview-pane {
 .pref-switch input:checked + .pref-switch-track { background: var(--accent); border-color: var(--accent); }
 .pref-switch input:checked + .pref-switch-track::after { transform: translateX(18px); background: var(--accent-contrast); }
 
-.prefs-system-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.82rem 0.92rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-page);
-}
-
-.prefs-system-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: var(--fs-sm); color: var(--text-secondary); }
 .prefs-actions-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .field-hint { font-size: 0.75rem; color: var(--text-muted); }
 
@@ -1738,11 +1681,6 @@ html.dark-mode .ws-preview-pane {
   .cmd-item:hover {
     background: var(--accent-soft);
     border-color: var(--accent-border);
-  }
-
-  .prefs-tab-btn:hover:not(.active) {
-    color: var(--text-primary);
-    background: var(--bg-surface-alt);
   }
 
   .theme-card:hover {
@@ -2187,7 +2125,13 @@ html[data-density="ultra"] .tool-card .ultra-app-badge .icon {
   );
   outline: none;
   cursor: pointer;
-  transition: opacity 150ms ease;
+  transition: opacity var(--dur-fast, 140ms) ease, box-shadow var(--dur-fast, 140ms) ease;
+}
+
+.pref-range-input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .pref-range-input::-webkit-slider-thumb {
@@ -3009,44 +2953,6 @@ html[data-density="ultra"] .tool-card .ultra-app-badge .icon {
     background: var(--bg-hover);
     color: var(--text-primary);
   }
-}
-
-.backup-strip {
-  margin-top: 1rem;
-  padding: 0.85rem 0.95rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--accent-border);
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-page));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.backup-strip-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.14rem;
-  min-width: 0;
-  flex: 1 1 240px;
-}
-
-.backup-strip-copy strong {
-  font-size: 0.84rem;
-  color: var(--text-primary);
-}
-
-.backup-strip-copy small {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-.backup-strip-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
 }
 
 .backup-checklist {
@@ -4886,6 +4792,21 @@ html[data-surface-style="glass"] :is(.selection-bar, .settings-preview-float, .c
   border-color: color-mix(in srgb, var(--border-strong) 82%, transparent);
 }
 
+html[data-surface-style="glass"] .modal-dialog.modal-settings {
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-color: color-mix(in srgb, var(--border-strong) 82%, transparent);
+}
+
+html[data-surface-style="glass"] .modal-dialog.modal-settings .settings-main {
+  background: transparent;
+}
+
+html[data-surface-style="glass"] .modal-dialog.modal-settings .settings-nav {
+  background: color-mix(in srgb, var(--sidebar-base) 76%, transparent);
+}
+
 /* Modificador global: Destaque de Fixados (accent-border) */
 html[data-pinned-highlight="accent-border"] :is(.ac-card.is-pinned, .tool-card.is-pinned, .idea-card.is-pinned, .prompt-card.is-pinned) {
   border-color: var(--accent-border);
@@ -4970,4 +4891,34 @@ html:not([data-density="ultra"]) .tool-card:focus-within [data-action="open"],
 .card-icon-btn.is-star-pop svg,
 .chat-card-icon-btn.is-star-pop svg {
   animation: star-pop var(--dur-slow, 280ms) var(--ease-spring) both;
+}
+
+/* ==================== REFINAMENTO UI v6.3 (PROMPTS HOVER & BLUEPRINT DESKTOP) ==================== */
+@media (min-width: 1081px) {
+  #topbarBlueprintActions {
+    display: none !important;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prompt-card [data-action="duplicate"],
+  .prompt-card [data-action="edit"],
+  .prompt-card [data-action="delete"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
+  }
+
+  .prompt-card:hover [data-action="duplicate"],
+  .prompt-card:hover [data-action="edit"],
+  .prompt-card:hover [data-action="delete"],
+  .prompt-card:focus-within [data-action="duplicate"],
+  .prompt-card:focus-within [data-action="edit"],
+  .prompt-card:focus-within [data-action="delete"],
+  html[data-hover-actions="false"] .prompt-card [data-action="duplicate"],
+  html[data-hover-actions="false"] .prompt-card [data-action="edit"],
+  html[data-hover-actions="false"] .prompt-card [data-action="delete"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }

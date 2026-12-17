@@ -323,12 +323,6 @@ html:not(.dark-mode) .brand-logo-wrap {
   gap: 0.4rem;
 }
 
-.sidebar-data-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.4rem;
-}
-
 /* Backdrop mobile sincronizado com animação da sidebar */
 .sidebar-overlay {
   position: fixed;
@@ -484,7 +478,7 @@ html[data-density="ultra"] .cards-grid {
 .prompts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: var(--ui-grid-gap, 1rem);
 }
 
@@ -541,8 +535,7 @@ html[data-density="ultra"] .cards-grid {
     align-items: center;
   }
 
-  .sidebar-collapsed .sidebar-footer-row,
-  .sidebar-collapsed .sidebar-data-actions {
+  .sidebar-collapsed .sidebar-footer-row {
     grid-template-columns: 1fr;
     justify-items: center;
     width: 100%;

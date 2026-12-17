@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v6.2 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v6.3 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -51,6 +51,11 @@
   }
 }
 
+@keyframes chatBatchShimmer {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
 .chats-view {
   display: flex;
   flex-direction: column;
@@ -81,7 +86,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  height: 32px;
+  height: var(--ui-control-h, 34px);
   padding: 0 0.72rem;
   border-radius: 999px;
   border: 1px solid var(--border-color);
@@ -92,7 +97,7 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  transition: border-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease;
 }
 
 .chats-status-pill:hover,
@@ -259,7 +264,7 @@
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  z-index: 45;
+  z-index: 32;
   width: 320px;
   max-width: calc(100vw - 2rem);
   padding: 0.85rem;
@@ -499,7 +504,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  height: 32px;
+  height: var(--ui-control-h, 34px);
   padding: 0 0.72rem;
   border-radius: 999px;
   border: 1px solid var(--border-color);
@@ -509,7 +514,7 @@
   font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition: border-color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
 }
 
 .chats-folder-pill:hover {
@@ -612,10 +617,16 @@
   width: 100%;
 }
 
-.chats-select-pill:hover,
-.chats-select-pill:focus {
+.chats-select-pill:hover {
   border-color: var(--border-strong);
   color: var(--text-primary);
+}
+
+.chats-select-pill:focus,
+.chats-select-pill:focus-visible {
+  border-color: var(--accent-text);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .chats-select-pill option {
@@ -626,6 +637,7 @@
 .chats-view-seg {
   display: inline-flex;
   align-items: center;
+  height: var(--ui-control-h, 34px);
   padding: 2px;
   border-radius: 999px;
   background: var(--bg-surface);
@@ -633,8 +645,8 @@
 }
 
 .chats-view-seg-btn {
-  width: 28px;
-  height: 26px;
+  width: calc(var(--ui-control-h, 34px) - 4px);
+  height: calc(var(--ui-control-h, 34px) - 6px);
   border-radius: 999px;
   border: 0;
   background: transparent;
@@ -642,7 +654,7 @@
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
 }
 
 .chats-view-seg-btn .icon {
@@ -749,6 +761,7 @@
 }
 
 .chats-batch-track {
+  position: relative;
   width: 100%;
   max-width: 340px;
   height: 4px;
@@ -758,11 +771,24 @@
   margin-top: 0.25rem;
 }
 
+.chats-batch-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-text) 65%, transparent), transparent);
+  animation: chatBatchShimmer 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .chats-batch-fill {
+  position: relative;
+  z-index: 1;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.3s ease;
+  transition: width var(--dur-slow, 280ms) var(--ease);
 }
 
 /* ---------- 4. Painel de Pesquisa Híbrida (FTS5 + Semântica Ollama) ---------- */
@@ -1042,7 +1068,7 @@
 
 .chat-card.is-menu-open,
 .chat-list-row.is-menu-open {
-  z-index: 44;
+  z-index: 26;
 }
 
 /* Checkbox de seleção múltipla posicionada no canto exterior — ZERO jitter no título */
@@ -1120,7 +1146,11 @@
 
 .chats-grid.is-compact .chat-card-title {
   font-size: 0.91rem;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
+}
+
+.chats-grid.is-compact .chat-gen-badge.is-v1 {
+  display: none;
 }
 
 .chat-card-head-right {
@@ -1186,7 +1216,7 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 48;
+  z-index: 34;
   min-width: 186px;
   padding: 0.35rem;
   border-radius: var(--radius-md);
@@ -1760,13 +1790,37 @@
   font-size: 0.74rem !important;
 }
 
+.chat-list-actions .chat-open-link {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.chat-list-row:focus-within .chat-list-actions .chat-open-link {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-list-row:hover .chat-list-actions .chat-open-link {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .chat-list-row:hover .chat-list-actions .chat-open-link:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+}
+
 /* ---------- Barra Flutuante de Seleção Múltipla (Bulk Actions) ---------- */
 .chats-bulk-bar {
   position: fixed;
   left: calc(50% + var(--sidebar-width) / 2);
   bottom: 1.25rem;
   transform: translate3d(-50%, 0, 0);
-  z-index: 55;
+  z-index: 30;
   width: max-content;
   display: flex;
   flex-wrap: wrap;
@@ -2697,7 +2751,8 @@ body.is-dragging-chat-card * {
   .chats-popover.is-opening,
   .chat-card-menu,
   .chats-bulk-bar.is-entering,
-  .chats-action-btn.is-loading .icon-spin {
+  .chats-action-btn.is-loading .icon-spin,
+  .chats-batch-track::after {
     animation: none !important;
   }
   .chat-card,
@@ -2714,7 +2769,8 @@ html[data-motion="reduced"] .chats-live-dot.is-online,
 html[data-motion="reduced"] .chats-popover.is-opening,
 html[data-motion="reduced"] .chat-card-menu,
 html[data-motion="reduced"] .chats-bulk-bar.is-entering,
-html[data-motion="reduced"] .chats-action-btn.is-loading .icon-spin {
+html[data-motion="reduced"] .chats-action-btn.is-loading .icon-spin,
+html[data-motion="reduced"] .chats-batch-track::after {
   animation: none !important;
 }
 
