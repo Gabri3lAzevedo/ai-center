@@ -1,5 +1,5 @@
 /**
- * AI Center v6.4 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v6.5 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -50,6 +50,7 @@ const chatsState = {
   version: "",
   fts5Ready: false,
   ollama: { reachable: false, models: [], chatModel: "", embedModel: "" },
+  settings: { autoDailyBackup: true, autoSummarize: false, autoSummarizeMinDelta: 6, lastAutoBackupDate: "" },
   embeddingsCount: 0,
   indexingEmbeddings: false,
   ftsSemanticUsed: false,
@@ -280,6 +281,7 @@ async function resolveBridgeBase({ includeOllama = false } = {}) {
           chatsState.ollama = health.ollama;
           lastOllamaHealthAt = Date.now();
         }
+        if (health.settings) chatsState.settings = { ...chatsState.settings, ...health.settings };
         if (health.stats) {
           chatsState.embeddingsCount = Number(health.stats.embeddings || 0);
           const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
@@ -333,6 +335,7 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
         chatsState.version = health.version || "";
         chatsState.fts5Ready = Boolean(health.fts5Ready);
         if (health.ollama) chatsState.ollama = health.ollama;
+        if (health.settings) chatsState.settings = { ...chatsState.settings, ...health.settings };
         if (health.stats) chatsState.embeddingsCount = Number(health.stats.embeddings || 0);
         if (health.stats) {
           const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
@@ -406,6 +409,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
       chatsState.version = healthData.version || chatsState.version;
       chatsState.fts5Ready = Boolean(healthData.fts5Ready);
       if (healthData.ollama) chatsState.ollama = healthData.ollama;
+      if (healthData.settings) chatsState.settings = { ...chatsState.settings, ...healthData.settings };
       if (healthData.stats) chatsState.embeddingsCount = Number(healthData.stats.embeddings || 0);
     }
     // Limpar IDs selecionados que já não existam nos threads visíveis
@@ -513,6 +517,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
       chatsState.version = healthData.version || chatsState.version;
       chatsState.fts5Ready = Boolean(healthData.fts5Ready);
       if (healthData.ollama) chatsState.ollama = healthData.ollama;
+      if (healthData.settings) chatsState.settings = { ...chatsState.settings, ...healthData.settings };
       if (healthData.stats) chatsState.embeddingsCount = Number(healthData.stats.embeddings || 0);
     }
     if (chatsState.selectedIds.size > 0) {
@@ -644,6 +649,51 @@ export async function getChatDetail(chatId, { limit = 80, offset = 0, order = "d
     `/api/chats/detail?id=${encodeURIComponent(chatId)}&limit=${limit}&offset=${offset}&order=${encodeURIComponent(order)}`,
     { timeoutMs: 5000 }
   );
+}
+
+export async function searchChatTurns(chatId, query, { limit = 120, order = "desc", signal = null } = {}) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  return fetchBridgeJson(
+    base,
+    `/api/chats/turns-search?id=${encodeURIComponent(chatId)}&q=${encodeURIComponent(query)}&limit=${limit}&order=${encodeURIComponent(order)}`,
+    { timeoutMs: 5000, signal }
+  );
+}
+
+export async function exportChatMarkdown(chatId) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  return fetchBridgeJson(
+    base,
+    `/api/chats/export-md?id=${encodeURIComponent(chatId)}`,
+    { timeoutMs: 12000 }
+  );
+}
+
+export async function updateChatsSettings(patch) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  const res = await fetchBridgeJson(base, "/api/chats/settings", {
+    method: "POST",
+    body: patch || {},
+    timeoutMs: 5000,
+  });
+  if (res?.settings) {
+    chatsState.settings = { ...chatsState.settings, ...res.settings };
+    notify();
+  }
+  return res;
+}
+
+export async function openChatLocalPath(localPath) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  return fetchBridgeJson(base, "/api/chats/open-path", {
+    method: "POST",
+    body: { path: String(localPath || "").trim() },
+    timeoutMs: 4000,
+  });
 }
 
 export async function updateChatThread(payload) {

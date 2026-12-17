@@ -552,6 +552,7 @@ function renderContentOnly({ animate = false } = {}) {
           window.open(url, "_blank", "noopener,noreferrer");
           if (title) showToast(`A abrir "${title}" no Gemini…`);
         },
+        onOpenTool: (tool) => handleOpenTool(tool, false),
         onToast: (msg, type = "info") => showToast(msg, type),
       },
     });
@@ -1109,7 +1110,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v6.4)",
+      title: "Abrir All The Chats (v6.5)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });

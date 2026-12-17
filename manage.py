@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v6.4)
+AI Center — Utilitário CLI Local (manage.py v6.5)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -448,7 +448,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "6.4",
+        "serverVersion": "6.5",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -787,6 +787,17 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     order = q1.get("order", "desc")
                     self._send_json(200, chat_os.get_chat_detail(cid, limit=lim, offset=off, order=order))
                     return
+                if raw_path == "/api/chats/turns-search":
+                    cid = q1.get("id", "")
+                    q_txt = q1.get("q", "")
+                    lim = int(q1.get("limit", "120") or "120")
+                    order = q1.get("order", "desc")
+                    self._send_json(200, chat_os.search_chat_turns(cid, q_txt, limit=lim, order=order))
+                    return
+                if raw_path == "/api/chats/export-md":
+                    cid = q1.get("id", "")
+                    self._send_json(200, chat_os.export_chat_markdown(cid))
+                    return
                 if raw_path == "/api/chats/search":
                     lim = int(q1.get("limit", "20") or "20")
                     mode = q1.get("mode", "hybrid")
@@ -971,6 +982,25 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return
                 if raw_path == "/api/chats/backup":
                     self._send_json(200, chat_os.export_private_backup())
+                    return
+                if raw_path == "/api/chats/settings":
+                    self._send_json(200, chat_os.update_chat_settings(body))
+                    return
+                if raw_path == "/api/chats/open-path":
+                    raw_local = str(body.get("path") or "").strip()
+                    if not raw_local:
+                        self._send_json(400, {"ok": False, "error": "Caminho local vazio."})
+                        return
+                    home_root = Path.home().resolve()
+                    target = Path(raw_local).expanduser().resolve()
+                    if not target.is_relative_to(home_root):
+                        self._send_json(403, {"ok": False, "error": "Apenas pastas dentro da tua pasta pessoal (~/) são permitidas."})
+                        return
+                    if not target.is_dir():
+                        self._send_json(404, {"ok": False, "error": f"Pasta não encontrada: {raw_local}"})
+                        return
+                    open_folder_native(target)
+                    self._send_json(200, {"ok": True, "path": str(target)})
                     return
                 self.send_error(404, "Not Found")
                 return

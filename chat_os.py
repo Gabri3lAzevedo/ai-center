@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v6.4 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v6.5 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "6.4"
+CHAT_OS_VERSION = "6.5"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -88,6 +88,9 @@ _INIT_DONE_PATHS: set[str] = set()
 _TOKEN_CACHE: dict[str, Any] = {"path": "", "mtime_ns": -1, "token": ""}
 _SUMMARIZE_LOCK = threading.Lock()
 _SUMMARIZE_IN_FLIGHT: set[str] = set()
+_AUTO_BACKUP_LOCK = threading.Lock()
+_AUTO_SUMMARIZE_SEM = threading.Semaphore(1)
+_AUTO_SUMMARIZE_LAST_ATTEMPT: dict[str, float] = {}
 RENEW_SENTINEL_TEXT = "[AI CENTER · PROTOCOLO DE RENOVAÇÃO DE CHAT]"
 _QUERY_EMBED_CACHE: OrderedDict[tuple[str, str], tuple[float, ...]] = OrderedDict()
 _QUERY_EMBED_CACHE_MAX = 48
@@ -701,6 +704,146 @@ def _check_ollama_quick(*, force: bool = False) -> dict[str, Any]:
     return result
 
 
+def get_chat_settings(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """Lê preferências persistentes do motor local na tabela meta."""
+    close_after = conn is None
+    if conn is None:
+        init_db()
+        conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT key, value FROM meta WHERE key IN ('auto_daily_backup', 'auto_summarize_enabled', 'auto_summarize_min_delta', 'last_auto_backup_date')"
+        ).fetchall()
+        kv = {r["key"]: r["value"] for r in rows}
+    finally:
+        if close_after:
+            conn.close()
+    try:
+        min_delta = max(2, min(40, int(kv.get("auto_summarize_min_delta") or 6)))
+    except ValueError:
+        min_delta = 6
+    return {
+        "autoDailyBackup": kv.get("auto_daily_backup", "1") != "0",
+        "autoSummarize": kv.get("auto_summarize_enabled", "0") == "1",
+        "autoSummarizeMinDelta": min_delta,
+        "lastAutoBackupDate": kv.get("last_auto_backup_date", ""),
+    }
+
+
+def update_chat_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    """Atualiza preferências persistentes (backup diário automático e auto-Ficha Viva)."""
+    init_db()
+    updates: list[tuple[str, str]] = []
+    if "autoDailyBackup" in payload:
+        updates.append(("auto_daily_backup", "1" if payload["autoDailyBackup"] else "0"))
+    if "autoSummarize" in payload:
+        updates.append(("auto_summarize_enabled", "1" if payload["autoSummarize"] else "0"))
+    if "autoSummarizeMinDelta" in payload:
+        try:
+            delta = max(2, min(40, int(payload["autoSummarizeMinDelta"])))
+        except (TypeError, ValueError):
+            delta = 6
+        updates.append(("auto_summarize_min_delta", str(delta)))
+
+    with _WRITE_LOCK:
+        conn = _connect()
+        try:
+            for k, v in updates:
+                conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", (k, v))
+            conn.commit()
+            settings = get_chat_settings(conn)
+        finally:
+            conn.close()
+    return {"ok": True, "settings": settings}
+
+
+def _maybe_daily_auto_backup() -> None:
+    """Garante 1 backup privado silencioso por dia UTC em background (sem travar a escrita)."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    def _worker() -> None:
+        if not _AUTO_BACKUP_LOCK.acquire(blocking=False):
+            return
+        try:
+            st = get_chat_settings()
+            if not st["autoDailyBackup"] or st["lastAutoBackupDate"] == today:
+                return
+            export_private_backup()
+            with _WRITE_LOCK:
+                conn = _connect()
+                try:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO meta(key, value) VALUES ('last_auto_backup_date', ?)",
+                        (today,),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception:
+            pass
+        finally:
+            _AUTO_BACKUP_LOCK.release()
+
+    threading.Thread(target=_worker, name="chat-daily-backup", daemon=True).start()
+
+
+def _maybe_background_auto_summarize(chat_id: str, total_turns: int, inserted: int) -> None:
+    """Atualiza Ficha Viva em background via Ollama quando ativado e há turnos novos suficientes."""
+    if inserted <= 0 or total_turns < 4:
+        return
+    now_mono = time.monotonic()
+    last_try = _AUTO_SUMMARIZE_LAST_ATTEMPT.get(chat_id, 0.0)
+    if now_mono - last_try < 300.0:
+        return
+
+    def _worker() -> None:
+        if not _AUTO_SUMMARIZE_SEM.acquire(blocking=False):
+            return
+        try:
+            st = get_chat_settings()
+            if not st["autoSummarize"]:
+                return
+            conn = _connect()
+            try:
+                row = conn.execute(
+                    "SELECT summary, turns_count, last_summarized_at FROM chat_threads WHERE id = ?",
+                    (chat_id,),
+                ).fetchone()
+                if row is None:
+                    return
+                has_summary = bool((row["summary"] or "").strip())
+                if has_summary:
+                    last_sum = row["last_summarized_at"] or ""
+                    if last_sum:
+                        new_since = conn.execute(
+                            "SELECT COUNT(*) FROM chat_turns WHERE chat_id = ? AND captured_at > ?",
+                            (chat_id, last_sum),
+                        ).fetchone()[0]
+                        if int(new_since or 0) < int(st["autoSummarizeMinDelta"]):
+                            return
+                    elif inserted < int(st["autoSummarizeMinDelta"]):
+                        return
+            finally:
+                conn.close()
+
+            ol = _check_ollama_quick()
+            if not ol.get("reachable") or not ol.get("chatModel"):
+                return
+            _AUTO_SUMMARIZE_LAST_ATTEMPT[chat_id] = time.monotonic()
+            summarize_chat_ollama({
+                "chat_id": chat_id,
+                "also_checkpoint": False,
+                "queue_boot": False,
+                "skip_embed": False,
+            })
+        except Exception:
+            pass
+        finally:
+            _AUTO_SUMMARIZE_SEM.release()
+
+    threading.Thread(target=_worker, name=f"auto-sum-{chat_id[:16]}", daemon=True).start()
+
+
 def get_health(include_ollama: bool = True) -> dict[str, Any]:
     init_db()
     conn = _connect()
@@ -730,6 +873,7 @@ def get_health(include_ollama: bool = True) -> dict[str, Any]:
             "SELECT COUNT(*) FROM pending_handoffs WHERE status = 'pending' AND expires_at > ?",
             (now_iso,),
         ).fetchone()[0]
+        chat_settings = get_chat_settings(conn)
     finally:
         conn.close()
 
@@ -743,6 +887,7 @@ def get_health(include_ollama: bool = True) -> dict[str, Any]:
         "fts5Ready": fts_ok,
         "pendingHandoffs": pending_handoffs_cnt,
         "stats": stats,
+        "settings": chat_settings,
     }
     if include_ollama:
         out["ollama"] = _check_ollama_quick()
@@ -1070,6 +1215,10 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
             conn.commit()
         finally:
             conn.close()
+
+    if inserted > 0:
+        _maybe_daily_auto_backup()
+        _maybe_background_auto_summarize(chat_id, cnt, inserted)
 
     return {
         "ok": True,
@@ -1510,6 +1659,180 @@ def get_chat_detail(raw_chat_id: str, limit: int = 80, offset: int = 0, order: s
             "order": eff_order,
             "hasMore": (offset + len(turns)) < int(thread["turns_count"] or 0),
         },
+    }
+
+
+def search_chat_turns(raw_chat_id: str, query: str, limit: int = 120, order: str = "desc") -> dict[str, Any]:
+    """Pesquisa dentro de todos os turnos de um chat específico (FTS5 + fallback substring PT-PT)."""
+    init_db()
+    chat_id, _, _ = normalize_chat_id(raw_chat_id, "gemini")
+    clean_q = (query or "").strip()
+    limit = max(1, min(int(limit or 120), 250))
+    eff_order = "asc" if (order or "desc").strip().lower() == "asc" else "desc"
+    sql_order = "ASC" if eff_order == "asc" else "DESC"
+
+    if not clean_q:
+        return {"ok": True, "chat_id": chat_id, "query": "", "totalMatches": 0, "turns": []}
+
+    conn = _connect()
+    try:
+        exists = conn.execute("SELECT id FROM chat_threads WHERE id = ?", (chat_id,)).fetchone()
+        if exists is None:
+            raise KeyError(f"Chat não encontrado: {chat_id}")
+
+        and_q, _or_q = _build_fts_queries(clean_q)
+        matched_rows: list[sqlite3.Row] = []
+        if and_q:
+            try:
+                matched_rows = conn.execute(
+                    f"""
+                    SELECT t.id, t.role, t.seq_hint, t.content, t.char_count, t.captured_at
+                    FROM chat_turns_fts
+                    JOIN chat_turns t ON t.id = chat_turns_fts.rowid
+                    WHERE chat_turns_fts MATCH ? AND t.chat_id = ?
+                    ORDER BY t.seq_hint {sql_order}, t.id {sql_order}
+                    LIMIT ?
+                    """,
+                    (and_q, chat_id, limit),
+                ).fetchall()
+            except sqlite3.Error:
+                matched_rows = []
+
+        if not matched_rows:
+            folded_q = _fold_text(clean_q)
+            q_words = [w for w in re.findall(r"[^\W_]+", folded_q, flags=re.UNICODE) if w]
+            all_rows = conn.execute(
+                f"""
+                SELECT id, role, seq_hint, content, char_count, captured_at
+                FROM chat_turns
+                WHERE chat_id = ?
+                ORDER BY seq_hint {sql_order}, id {sql_order}
+                """,
+                (chat_id,),
+            ).fetchall()
+            for r in all_rows:
+                hay = _fold_text(r["content"])
+                if folded_q in hay or (len(q_words) > 1 and all(w in hay for w in q_words)):
+                    matched_rows.append(r)
+                    if len(matched_rows) >= limit:
+                        break
+    finally:
+        conn.close()
+
+    turns = [dict(r) for r in matched_rows]
+    return {
+        "ok": True,
+        "chat_id": chat_id,
+        "query": clean_q,
+        "totalMatches": len(turns),
+        "order": eff_order,
+        "turns": turns,
+    }
+
+
+def export_chat_markdown(raw_chat_id: str) -> dict[str, Any]:
+    """Exporta a conversa completa (Ficha Viva + Checkpoints + todos os turnos cronológicos) em Markdown."""
+    init_db()
+    chat_id, _, ext_id = normalize_chat_id(raw_chat_id, "gemini")
+    now_dt = datetime.now(timezone.utc)
+
+    conn = _connect()
+    try:
+        row = conn.execute(
+            """
+            SELECT t.*, (SELECT COUNT(*) FROM chat_checkpoints c WHERE c.chat_id = t.id) AS checkpoints_count
+            FROM chat_threads t WHERE t.id = ?
+            """,
+            (chat_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Chat não encontrado: {chat_id}")
+
+        th = _compute_thread_metrics(row, now_dt)
+        f_row = conn.execute("SELECT name FROM folders WHERE id = ?", (th["folder_id"],)).fetchone()
+        folder_name = f_row["name"] if f_row else th["folder_id"]
+
+        turns = conn.execute(
+            """
+            SELECT id, role, seq_hint, content, char_count, captured_at
+            FROM chat_turns
+            WHERE chat_id = ?
+            ORDER BY seq_hint ASC, id ASC
+            """,
+            (chat_id,),
+        ).fetchall()
+
+        checkpoints = conn.execute(
+            """
+            SELECT id, source, checkpoint_md, created_at
+            FROM chat_checkpoints
+            WHERE chat_id = ?
+            ORDER BY created_at DESC, id DESC
+            """,
+            (chat_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    status_map = {"active": "Ativo", "paused": "Em Pausa", "renewed": "Renovado", "archived": "Arquivado"}
+    lines: list[str] = [
+        f"# {th['title']}",
+        "",
+        f"- **Plataforma:** {th['platform'].upper()} · **Geração:** v{th['generation']} · **Estado:** {status_map.get(th['status'], th['status'])}",
+        f"- **Pasta:** {folder_name} · **Turnos:** {len(turns)} (~{th['est_tokens']:,} tokens) · **Histórico:** {'Completo' if th['is_complete_history'] else 'Parcial'}",
+    ]
+    if th["tags"]:
+        lines.append("- **Tags:** " + ", ".join(f"#{str(t).lstrip('#')}" for t in th["tags"]))
+    if th["url"]:
+        lines.append(f"- **Link:** {th['url']}")
+    if th["linked_local_path"]:
+        lines.append(f"- **Pasta Local:** `{th['linked_local_path']}`")
+    lines.append(f"- **Exportado em:** {utc_now_iso()}")
+
+    if th["summary"] or th["current_state"] or th["decisions"] or th["notes"]:
+        lines.append("")
+        lines.append("## Ficha Viva")
+        if th["summary"]:
+            lines.extend(["", "### Objetivo / Resumo", th["summary"]])
+        if th["current_state"]:
+            lines.extend(["", "### Estado Atual", th["current_state"]])
+        if th["decisions"]:
+            lines.extend(["", "### Decisões Fechadas", *[f"- {d}" for d in th["decisions"]]])
+        if th["notes"]:
+            lines.extend(["", "### Notas Pessoais", th["notes"]])
+
+    if checkpoints:
+        lines.extend(["", f"## Checkpoints ({len(checkpoints)})"])
+        for cp in checkpoints:
+            cp_date = str(cp["created_at"] or "")[:10]
+            lines.extend([
+                "",
+                f"### Checkpoint #{cp['id']} ({str(cp['source']).upper()} · {cp_date})",
+                (cp["checkpoint_md"] or "").strip(),
+            ])
+
+    lines.extend(["", "---", "", f"## Conversa Completa ({len(turns)} turnos)"])
+    for idx, tr in enumerate(turns, start=1):
+        who = "Utilizador" if tr["role"] == "user" else ("Gemini" if tr["role"] == "model" else "Sistema")
+        cap = str(tr["captured_at"] or "")[:16].replace("T", " ")
+        lines.extend([
+            "",
+            f"### {idx}. {who} ({tr['char_count']} chars · {cap})",
+            "",
+            (tr["content"] or "").strip(),
+        ])
+
+    md_text = "\n".join(lines).strip() + "\n"
+    slug = re.sub(r"[^a-z0-9]+", "_", _fold_text(th["title"])).strip("_")[:48] or ext_id[:16]
+    filename = f"{slug}_v{th['generation']}.md"
+
+    return {
+        "ok": True,
+        "chat_id": chat_id,
+        "filename": filename,
+        "turnsCount": len(turns),
+        "bytes": len(md_text.encode("utf-8")),
+        "markdown": md_text,
     }
 
 

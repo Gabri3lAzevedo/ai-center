@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v6.4 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v6.5 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -2826,4 +2826,169 @@ html[data-badge-palette="vivid"] .chat-match-badge.is-semantic {
   background: var(--success-fill);
   border-color: var(--success-fill);
   color: #ffffff;
+}
+
+/* ---------- 9. Inspetor Pro v6.5 (Pesquisa Interna nos Turnos + Projetos/Pastas Ligados) ---------- */
+.chat-linked-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.chat-linked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  max-width: 100%;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.73rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--dur-fast, 140ms) ease, border-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
+}
+
+.chat-linked-chip .icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.chat-linked-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-linked-chip.is-path {
+  border-color: var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-linked-chip:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .chat-linked-chip.is-path:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+}
+
+.chat-turns-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.45rem 0 0.68rem;
+  height: var(--ui-control-h, 34px);
+  border-radius: var(--ui-control-radius, 10px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-muted);
+  transition: border-color var(--dur-fast, 140ms) ease, box-shadow var(--dur-fast, 140ms) ease;
+}
+
+.chat-turns-search-bar:focus-within {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chat-turns-search-bar > .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.chat-turns-search-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.8rem !important;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.chat-turns-search-bar input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.chat-turns-search-bar .chats-search-clear {
+  position: static;
+  flex-shrink: 0;
+}
+
+.chat-turns-match-count {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-turns-jump-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.chat-turns-jump-group .chats-action-btn.is-xs {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+}
+
+mark.chat-turn-mark {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--text-primary);
+  padding: 0 2px;
+  border-radius: 4px;
+  font-weight: 650;
+}
+
+mark.chat-turn-mark.is-current {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.chats-pop-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.52rem 0.62rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+}
+
+.chats-pop-check {
+  display: flex;
+  align-items: center;
+  gap: 0.46rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.chats-pop-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
 }

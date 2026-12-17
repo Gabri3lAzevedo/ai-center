@@ -1,5 +1,5 @@
 /**
- * AI Center v6.4 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.5 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -15,6 +15,10 @@ import {
   consumeSilentRenderFlag,
   searchChatsFts,
   getChatDetail,
+  searchChatTurns,
+  exportChatMarkdown,
+  updateChatsSettings,
+  openChatLocalPath,
   updateChatThread,
   bulkUpdateChats,
   reorderChats,
@@ -32,6 +36,7 @@ import {
 } from "../chats.js";
 import { APP_VERSION, escapeHtml, foldText, debounce } from "../utils.js";
 import { getPrefs } from "../prefs.js";
+import { getState } from "../state.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
 
 function safeExternalHref(rawUrl) {
@@ -115,6 +120,44 @@ function buildChatSummaryMarkdown(th, { folderName = "", checkpoints = [] } = {}
   }
 
   return { text: lines.join("\n"), hasRichContent };
+}
+
+function highlightTurnHtml(rawText, query) {
+  const safe = escapeHtml(rawText || "");
+  const cleanQ = String(query || "").trim();
+  if (!cleanQ) return safe;
+  const words = Array.from(
+    new Set(
+      cleanQ
+        .split(/\s+/)
+        .map((w) => w.trim())
+        .filter((w) => w.length >= 2)
+    )
+  ).slice(0, 6);
+  const terms = words.length ? words : [cleanQ];
+  const pattern = terms
+    .map((t) => escapeHtml(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  if (!pattern) return safe;
+  try {
+    const re = new RegExp(`(${pattern})`, "gi");
+    return safe.replace(re, '<mark class="chat-turn-mark">$1</mark>');
+  } catch {
+    return safe;
+  }
+}
+
+function downloadMarkdownFile(filename, content) {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename || "chat.md";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function fmtCharCount(n) {
@@ -582,7 +625,7 @@ async function triggerRenewFlow(chatId, chatTitle, { onOpenUrl, onToast }) {
 
 export async function openChatInspector(
   chatId,
-  { folders, onOpenUrl, onToast, bannerNote = null, initialTab = "ficha" }
+  { folders, onOpenUrl, onOpenTool, onToast, bannerNote = null, initialTab = "ficha" }
 ) {
   const loadingBody = openEditorSurface(
     "A carregar chat…",
@@ -673,20 +716,33 @@ export async function openChatInspector(
       `
     : '<div class="chat-empty-cp-bar">Sem checkpoints guardados — usa "Renovar" ou "Handoff" para criar um ponto de retoma.</div>';
 
+  let activeTurnQuery = "";
+  let searchMatchedTurns = null;
+  let activeMarkIndex = -1;
+  let activeTurnSearchAbort = null;
+
   const renderTurnsList = (desc) => {
-    if (!turnsDesc.length) {
-      return '<div class="empty-state chat-empty-inline">Ainda sem turnos capturados neste chat. Abre-o no Gemini e clica em "Importar histórico completo" na pílula do Radar.</div>';
+    const sourceList = searchMatchedTurns !== null ? searchMatchedTurns : turnsDesc;
+    if (!sourceList.length) {
+      return activeTurnQuery
+        ? `<div class="empty-state chat-empty-inline">Nenhuma ocorrência para "${escapeHtml(activeTurnQuery)}" neste chat.</div>`
+        : '<div class="empty-state chat-empty-inline">Ainda sem turnos capturados neste chat. Abre-o no Gemini e clica em "Importar histórico completo" na pílula do Radar.</div>';
     }
-    const ordered = desc ? turnsDesc : [...turnsDesc].reverse();
+    const ordered =
+      searchMatchedTurns !== null
+        ? sourceList
+        : desc
+          ? sourceList
+          : [...sourceList].reverse();
     return ordered
       .map(
         (t) => `
-          <div class="chat-turn-item role-${escapeHtml(t.role)}">
+          <div class="chat-turn-item role-${escapeHtml(t.role)}" data-turn-id="${t.id}">
             <div class="chat-turn-role">
-              <span>${t.role === "user" ? "Tu" : "Gemini"}</span>
+              <span>#${Number(t.seq_hint || 0) + 1} · ${t.role === "user" ? "Tu" : "Gemini"}</span>
               <span>${fmtCharCount(t.char_count)}</span>
             </div>
-            <div class="chat-turn-body">${escapeHtml(t.content)}</div>
+            <div class="chat-turn-body">${activeTurnQuery ? highlightTurnHtml(t.content, activeTurnQuery) : escapeHtml(t.content)}</div>
           </div>
         `
       )
@@ -705,6 +761,36 @@ export async function openChatInspector(
   const folderColor = folderMeta?.color || "#38bdf8";
   const statusLabels = { active: "Ativo", paused: "Em Pausa", renewed: "Renovado", archived: "Arquivado" };
   const statusLabel = statusLabels[th.status] || th.status || "Ativo";
+  const catalogTools = getState().tools || [];
+  const linkedToolObj = th.linked_tool_id ? catalogTools.find((t) => t.id === th.linked_tool_id) || null : null;
+  const linkedLocalPath = String(th.linked_local_path || "").trim();
+  const toolSelectOptions = [
+    '<option value="">Nenhuma ferramenta ligada</option>',
+    ...catalogTools.map(
+      (t) => `<option value="${escapeHtml(t.id)}" ${t.id === th.linked_tool_id ? "selected" : ""}>${escapeHtml(t.name)}</option>`
+    ),
+  ].join("");
+  const linkedChipsHtml =
+    linkedToolObj || linkedLocalPath
+      ? `<div class="chat-linked-bar">
+          ${
+            linkedToolObj
+              ? `<button type="button" class="chat-linked-chip" id="cdOpenLinkedToolBtn" title="Abrir ${escapeHtml(linkedToolObj.name)}">
+                   <svg class="icon"><use href="#i-rocket"></use></svg>
+                   <span>${escapeHtml(linkedToolObj.name)} ↗</span>
+                 </button>`
+              : ""
+          }
+          ${
+            linkedLocalPath
+              ? `<button type="button" class="chat-linked-chip is-path" id="cdOpenLinkedPathBtn" title="Abrir pasta local no explorador de ficheiros">
+                   <svg class="icon"><use href="#i-folder"></use></svg>
+                   <span>${escapeHtml(linkedLocalPath)}</span>
+                 </button>`
+              : ""
+          }
+        </div>`
+      : "";
   const decisionsArr = Array.isArray(th.decisions) ? th.decisions.filter(Boolean) : [];
   const tagsArr = Array.isArray(th.tags) ? th.tags.filter(Boolean) : [];
   let isEditMode = false;
@@ -801,6 +887,7 @@ export async function openChatInspector(
                   }
                 </div>
               </div>
+              ${linkedChipsHtml}
 
               <div class="chat-read-grid">
                 <div class="chat-read-block" data-read-block="summary">
@@ -892,7 +979,18 @@ export async function openChatInspector(
                 </div>
                 <div class="field">
                   <label for="cdNotes">Notas / Pendências</label>
-                  <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou caminho local..." />
+                  <input id="cdNotes" type="text" value="${escapeHtml(th.notes || "")}" placeholder="O que falta fazer ou lembretes..." />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="cdLinkedTool">Projeto / Ferramenta ligada</label>
+                  <select id="cdLinkedTool">${toolSelectOptions}</select>
+                </div>
+                <div class="field">
+                  <label for="cdLinkedLocalPath">Pasta local no PC (dentro de ~/)</label>
+                  <input id="cdLinkedLocalPath" type="text" value="${escapeHtml(linkedLocalPath)}" placeholder="Ex.: ~/OneDrive/!Iscte Sintra/zExtra e Projetos (uni)/AI Center" />
                 </div>
               </div>
             </form>
@@ -907,8 +1005,23 @@ export async function openChatInspector(
                 <div class="chat-turns-controls">
                   ${hasMoreTurns ? '<button type="button" class="chats-action-btn is-xs" id="cdLoadMoreTurnsBtn">Carregar mais antigos</button>' : ""}
                   ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn is-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
+                  ${th.turns_count > 0 ? '<button type="button" class="chats-action-btn is-xs" id="cdExportMdBtn" title="Descarregar conversa completa em Markdown (.md)"><svg class="icon"><use href="#i-download"></use></svg><span>Exportar .md</span></button>' : ""}
                 </div>
               </div>
+              ${
+                th.turns_count > 0
+                  ? `<div class="chat-turns-search-bar">
+                       <svg class="icon"><use href="#i-search"></use></svg>
+                       <input type="search" id="cdTurnsSearchInput" placeholder="Pesquisar em todos os ${th.turns_count} turnos deste chat…" autocomplete="off" />
+                       <span class="chat-turns-match-count hidden" id="cdTurnsMatchCount"></span>
+                       <div class="chat-turns-jump-group hidden" id="cdTurnsJumpGroup">
+                         <button type="button" class="chats-action-btn is-xs" id="cdTurnsPrevBtn" title="Ocorrência anterior">↑</button>
+                         <button type="button" class="chats-action-btn is-xs" id="cdTurnsNextBtn" title="Próxima ocorrência">↓</button>
+                       </div>
+                       <button type="button" class="chats-search-clear hidden" id="cdTurnsSearchClearBtn" title="Limpar pesquisa">×</button>
+                     </div>`
+                  : ""
+              }
               <div class="chat-turns-box" id="cdTurnsBox">${renderTurnsList(newestFirst)}</div>
             </div>
           </div>
@@ -1082,6 +1195,7 @@ export async function openChatInspector(
         openChatInspector(th.id, {
           folders: allFolders,
           onOpenUrl,
+          onOpenTool,
           onToast,
           bannerNote: { kind: "ok", text: msg },
           initialTab: "ficha",
@@ -1154,7 +1268,7 @@ export async function openChatInspector(
     try {
       await linkChatLineage({ parentChatId: parentId, childChatId: th.id });
       onToast?.("Linhagem ligada com sucesso!");
-      openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast, initialTab: "ficha" });
+      openChatInspector(th.id, { folders: allFolders, onOpenUrl, onOpenTool, onToast, initialTab: "ficha" });
     } catch (err) {
       onToast?.(err.message || "Falha ao ligar linhagem.", "error");
     }
@@ -1187,7 +1301,7 @@ export async function openChatInspector(
       try {
         await deleteChatCheckpoint(Number(btn.dataset.delCp));
         onToast?.("Checkpoint removido.");
-        openChatInspector(th.id, { folders: allFolders, onOpenUrl, onToast, initialTab: "history" });
+        openChatInspector(th.id, { folders: allFolders, onOpenUrl, onOpenTool, onToast, initialTab: "history" });
       } catch (err) {
         onToast?.(err.message || "Falha ao apagar checkpoint.", "error");
       }
@@ -1233,14 +1347,145 @@ export async function openChatInspector(
 
   body.querySelector("#cdCancelBtn")?.addEventListener("click", () => setEditMode(false));
 
+  body.querySelector("#cdOpenLinkedToolBtn")?.addEventListener("click", () => {
+    if (!linkedToolObj) return;
+    if (typeof onOpenTool === "function") {
+      onOpenTool(linkedToolObj);
+    } else if (safeExternalHref(linkedToolObj.url)) {
+      window.open(linkedToolObj.url, "_blank", "noopener,noreferrer");
+    }
+  });
+
+  body.querySelector("#cdOpenLinkedPathBtn")?.addEventListener("click", async () => {
+    if (!linkedLocalPath) return;
+    try {
+      await openChatLocalPath(linkedLocalPath);
+      onToast?.("Pasta local aberta no explorador de ficheiros.");
+    } catch (err) {
+      onToast?.(err.message || "Não foi possível abrir a pasta local.", "error");
+    }
+  });
+
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
   const loadMoreBtn = body.querySelector("#cdLoadMoreTurnsBtn");
+  const exportMdBtn = body.querySelector("#cdExportMdBtn");
   const turnsCountLabel = body.querySelector("#cdTurnsCountLabel");
   const turnsBox = body.querySelector("#cdTurnsBox");
+  const turnsSearchInput = body.querySelector("#cdTurnsSearchInput");
+  const turnsMatchCount = body.querySelector("#cdTurnsMatchCount");
+  const turnsJumpGroup = body.querySelector("#cdTurnsJumpGroup");
+  const turnsPrevBtn = body.querySelector("#cdTurnsPrevBtn");
+  const turnsNextBtn = body.querySelector("#cdTurnsNextBtn");
+  const turnsSearchClearBtn = body.querySelector("#cdTurnsSearchClearBtn");
+
+  const syncMarkNavigation = (jumpTo = 0) => {
+    if (!turnsBox) return;
+    const marks = Array.from(turnsBox.querySelectorAll("mark.chat-turn-mark"));
+    if (!activeTurnQuery || !marks.length) {
+      activeMarkIndex = -1;
+      if (turnsMatchCount) {
+        turnsMatchCount.textContent = activeTurnQuery ? "0" : "";
+        turnsMatchCount.classList.toggle("hidden", !activeTurnQuery);
+      }
+      turnsJumpGroup?.classList.add("hidden");
+      return;
+    }
+    activeMarkIndex = ((jumpTo % marks.length) + marks.length) % marks.length;
+    marks.forEach((m, idx) => m.classList.toggle("is-current", idx === activeMarkIndex));
+    marks[activeMarkIndex].scrollIntoView({ behavior: "smooth", block: "center" });
+    if (turnsMatchCount) {
+      turnsMatchCount.textContent = `${activeMarkIndex + 1}/${marks.length}`;
+      turnsMatchCount.classList.remove("hidden");
+    }
+    turnsJumpGroup?.classList.toggle("hidden", marks.length <= 1);
+  };
+
+  const runTurnSearch = async (rawQ) => {
+    const q = String(rawQ || "").trim();
+    activeTurnQuery = q;
+    turnsSearchClearBtn?.classList.toggle("hidden", !q);
+    if (activeTurnSearchAbort) {
+      activeTurnSearchAbort.abort();
+      activeTurnSearchAbort = null;
+    }
+    if (!q) {
+      searchMatchedTurns = null;
+      if (turnsCountLabel) turnsCountLabel.textContent = `Turnos Indexados (${turnsDesc.length} de ${th.turns_count})`;
+      if (turnsBox) turnsBox.innerHTML = renderTurnsList(newestFirst);
+      syncMarkNavigation(0);
+      return;
+    }
+    const ac = new AbortController();
+    activeTurnSearchAbort = ac;
+    try {
+      const res = await searchChatTurns(th.id, q, {
+        limit: 150,
+        order: newestFirst ? "desc" : "asc",
+        signal: ac.signal,
+      });
+      if (!isInspectorSessionAlive(mySessionId) || activeTurnQuery !== q) return;
+      searchMatchedTurns = Array.isArray(res.turns) ? res.turns : [];
+      if (turnsCountLabel) {
+        turnsCountLabel.textContent = `${searchMatchedTurns.length} turno(s) encontrado(s) de ${th.turns_count}`;
+      }
+      if (turnsBox) turnsBox.innerHTML = renderTurnsList(newestFirst);
+      syncMarkNavigation(0);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        onToast?.(err?.message || "Falha na pesquisa interna.", "error");
+      }
+    } finally {
+      if (activeTurnSearchAbort === ac) activeTurnSearchAbort = null;
+    }
+  };
+
+  const debouncedTurnSearch = debounce((val) => runTurnSearch(val), 220);
+  turnsSearchInput?.addEventListener("input", () => debouncedTurnSearch(turnsSearchInput.value));
+  turnsSearchInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeMarkIndex >= 0) syncMarkNavigation(activeMarkIndex + (e.shiftKey ? -1 : 1));
+      else {
+        debouncedTurnSearch.cancel();
+        runTurnSearch(turnsSearchInput.value);
+      }
+    } else if (e.key === "Escape" && turnsSearchInput.value) {
+      e.stopPropagation();
+      turnsSearchInput.value = "";
+      debouncedTurnSearch.cancel();
+      runTurnSearch("");
+    }
+  });
+  turnsPrevBtn?.addEventListener("click", () => syncMarkNavigation(activeMarkIndex - 1));
+  turnsNextBtn?.addEventListener("click", () => syncMarkNavigation(activeMarkIndex + 1));
+  turnsSearchClearBtn?.addEventListener("click", () => {
+    if (turnsSearchInput) turnsSearchInput.value = "";
+    debouncedTurnSearch.cancel();
+    runTurnSearch("");
+    turnsSearchInput?.focus();
+  });
+
+  exportMdBtn?.addEventListener("click", async () => {
+    exportMdBtn.disabled = true;
+    try {
+      const res = await exportChatMarkdown(th.id);
+      downloadMarkdownFile(res.filename, res.markdown);
+      onToast?.(`Conversa exportada (${res.turnsCount} turnos · ${res.filename}).`);
+    } catch (err) {
+      onToast?.(err.message || "Falha ao exportar conversa.", "error");
+    } finally {
+      if (exportMdBtn.isConnected) exportMdBtn.disabled = false;
+    }
+  });
+
   toggleOrderBtn?.addEventListener("click", () => {
     newestFirst = !newestFirst;
     toggleOrderBtn.textContent = newestFirst ? "Ordem: Mais recentes" : "Ordem: Cronológica (início)";
-    if (turnsBox) turnsBox.innerHTML = renderTurnsList(newestFirst);
+    if (activeTurnQuery) {
+      runTurnSearch(activeTurnQuery);
+    } else if (turnsBox) {
+      turnsBox.innerHTML = renderTurnsList(newestFirst);
+    }
   });
   loadMoreBtn?.addEventListener("click", async () => {
     loadMoreBtn.disabled = true;
@@ -1271,7 +1516,7 @@ export async function openChatInspector(
 
   body.querySelectorAll("[data-inspect-gen]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      openChatInspector(btn.dataset.inspectGen, { folders: allFolders, onOpenUrl, onToast, initialTab: activeTab });
+      openChatInspector(btn.dataset.inspectGen, { folders: allFolders, onOpenUrl, onOpenTool, onToast, initialTab: activeTab });
     });
   });
 
@@ -1312,12 +1557,26 @@ export async function openChatInspector(
       .map((x) => x.replace(/^[-*•]\s*/, "").trim())
       .filter(Boolean);
     const notes = body.querySelector("#cdNotes")?.value.trim();
+    const linked_tool_id = body.querySelector("#cdLinkedTool")?.value || "";
+    const linked_local_path = body.querySelector("#cdLinkedLocalPath")?.value.trim() || "";
     const tags = (body.querySelector("#cdTags")?.value || "")
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
     try {
-      await updateChatThread({ chat_id: th.id, title, folder_id, status, summary, current_state, decisions, notes, tags });
+      await updateChatThread({
+        chat_id: th.id,
+        title,
+        folder_id,
+        status,
+        summary,
+        current_state,
+        decisions,
+        notes,
+        tags,
+        linked_tool_id,
+        linked_local_path,
+      });
       closeEditorSurface();
       onToast?.("Alterações guardadas.");
     } catch (err) {
@@ -1445,7 +1704,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   });
 
   const st = getChatsState();
-  const { onOpenUrl, onToast } = handlers || {};
+  const { onOpenUrl, onOpenTool, onToast } = handlers || {};
   const topbarSlot = ensureTopbarChatsSlot();
 
   const prevActive = document.activeElement;
@@ -1546,6 +1805,16 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             ? `<strong>Ollama ativo:</strong> ${escapeHtml(st.ollama.chatModel || "—")} · ${escapeHtml(st.ollama.embedModel || "—")}`
             : "<strong>Ollama offline:</strong> inicia o Ollama para pesquisa semântica e Fichas Vivas."
         }
+      </div>
+      <div class="chats-pop-toggles">
+        <label class="chats-pop-check" title="Cria automaticamente 1 snapshot privado por dia na primeira escrita">
+          <input type="checkbox" id="chatsAutoBackupToggle" ${st.settings?.autoDailyBackup !== false ? "checked" : ""} />
+          <span>Backup diário automático${st.settings?.lastAutoBackupDate ? ` <small class="field-hint">(${escapeHtml(st.settings.lastAutoBackupDate)})</small>` : ""}</span>
+        </label>
+        <label class="chats-pop-check" title="Atualiza a Ficha Viva em background via Ollama quando um chat acumula novos turnos">
+          <input type="checkbox" id="chatsAutoSummarizeToggle" ${st.settings?.autoSummarize ? "checked" : ""} />
+          <span>Auto-Ficha Viva (Ollama em background)</span>
+        </label>
       </div>
       <div class="chats-pop-actions">
         ${
@@ -2228,6 +2497,32 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     if (ok) onToast?.("Lista de chats atualizada.");
   });
 
+  topbarSlot?.querySelector("#chatsAutoBackupToggle")?.addEventListener("change", async (e) => {
+    const enabled = Boolean(e.target.checked);
+    try {
+      await updateChatsSettings({ autoDailyBackup: enabled });
+      onToast?.(enabled ? "Backup diário automático ativado." : "Backup diário automático desativado.");
+    } catch (err) {
+      e.target.checked = !enabled;
+      onToast?.(err.message || "Falha ao atualizar definição.", "error");
+    }
+  });
+
+  topbarSlot?.querySelector("#chatsAutoSummarizeToggle")?.addEventListener("change", async (e) => {
+    const enabled = Boolean(e.target.checked);
+    try {
+      await updateChatsSettings({ autoSummarize: enabled });
+      onToast?.(
+        enabled
+          ? "Auto-Ficha Viva em background ativada (Ollama)."
+          : "Auto-Ficha Viva em background desativada."
+      );
+    } catch (err) {
+      e.target.checked = !enabled;
+      onToast?.(err.message || "Falha ao atualizar definição.", "error");
+    }
+  });
+
   topbarSlot?.querySelector("#chatsBackupBtn")?.addEventListener("click", async () => {
     closeLocalOverlays();
     try {
@@ -2401,7 +2696,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     card.addEventListener("click", (e) => {
       if (Date.now() < justDraggedUntil) return;
       if (e.target.closest(INTERACTIVE_CLICK_SEL)) return;
-      openChatInspector(card.dataset.chatId, { folders: st.folders, onOpenUrl, onToast });
+      openChatInspector(card.dataset.chatId, { folders: st.folders, onOpenUrl, onOpenTool, onToast });
     });
   });
 
@@ -2443,7 +2738,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       const cid = btn.dataset.chatTarget;
       closeLocalOverlays();
       if (action === "inspect") {
-        openChatInspector(cid, { folders: st.folders, onOpenUrl, onToast });
+        openChatInspector(cid, { folders: st.folders, onOpenUrl, onOpenTool, onToast });
       } else if (action === "summarize") {
         try {
           const res = await summarizeChatOllama({ chatId: cid, alsoCheckpoint: false, queueBoot: false });
@@ -2567,13 +2862,13 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   root.querySelectorAll("[data-inspect-id]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      openChatInspector(btn.dataset.inspectId, { folders: st.folders, onOpenUrl, onToast });
+      openChatInspector(btn.dataset.inspectId, { folders: st.folders, onOpenUrl, onOpenTool, onToast });
     });
   });
 
   root.querySelectorAll("[data-fts-inspect]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      openChatInspector(btn.dataset.ftsInspect, { folders: st.folders, onOpenUrl, onToast });
+      openChatInspector(btn.dataset.ftsInspect, { folders: st.folders, onOpenUrl, onOpenTool, onToast });
     });
   });
 
