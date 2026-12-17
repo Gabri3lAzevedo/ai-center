@@ -1,5 +1,5 @@
 /**
- * AI Center v6.8 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.9 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -56,6 +56,29 @@ function fmtTokens(n) {
   if (v < 1000) return `~${v} tok`;
   if (v >= 1_000_000) return `~${(v / 1_000_000).toFixed(1)}M tok`;
   return `~${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k tok`;
+}
+
+function fmtIntSpaced(n) {
+  const v = Math.max(0, Math.round(Number(n || 0)));
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function fmtLifetimeTurns(n) {
+  const v = Math.max(0, Math.round(Number(n || 0)));
+  if (v >= 100_000) return `${(v / 1000).toFixed(1)}k`;
+  return fmtIntSpaced(v);
+}
+
+function fmtLifetimeTokens(n) {
+  const v = Math.max(0, Math.round(Number(n || 0)));
+  if (v <= 0) return "0";
+  if (v < 1000) return `~${v}`;
+  if (v < 1_000_000) return `~${(v / 1000).toFixed(v >= 100_000 ? 0 : 1).replace(/\.0$/, "")}k`;
+  if (v < 1_000_000_000) {
+    const dec = v >= 100_000_000 ? 1 : 2;
+    return `~${(v / 1_000_000).toFixed(dec).replace(/\.0+$/, "").replace(/(\.\d)0$/, "$1")}M`;
+  }
+  return `~${(v / 1_000_000_000).toFixed(2).replace(/\.0+$/, "")}B`;
 }
 
 const CHAT_PLATFORM_LABELS = {
@@ -1845,9 +1868,34 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     </div>
   `;
 
+  const lt = st.lifetime || { turns: 0, tokens: 0, chars: 0, chats: 0, deletedChats: 0 };
+  const ltTooltip = [
+    "Consumo global acumulado no Gemini (só cresce — inclui chats renovados e apagados)",
+    `• Turnos totais: ${fmtIntSpaced(lt.turns)}`,
+    `• Tokens estimados: ~${fmtIntSpaced(lt.tokens)} (${fmtCharCount(lt.chars)})`,
+    `• Chats contabilizados: ${fmtIntSpaced(lt.chats)}${lt.deletedChats > 0 ? ` (${fmtIntSpaced(lt.deletedChats)} já removidos do índice)` : ""}`,
+  ].join("\n");
+  const lifetimeStripHtml = `
+    <div class="chats-lifetime-strip" title="${escapeHtml(ltTooltip)}" aria-label="Consumo global acumulado no Gemini">
+      <span class="chats-lifetime-chip is-turns">
+        <svg class="icon" aria-hidden="true"><use href="#i-message-square"></use></svg>
+        <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTurns(lt.turns))}</strong>
+        <span class="chats-lifetime-lbl">turnos</span>
+      </span>
+      <span class="chats-lifetime-sep" aria-hidden="true"></span>
+      <span class="chats-lifetime-chip is-tokens">
+        <svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg>
+        <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTokens(lt.tokens))}</strong>
+        <span class="chats-lifetime-lbl">tok</span>
+      </span>
+    </div>
+    <span class="chats-topbar-divider" aria-hidden="true"></span>
+  `;
+
   if (topbarSlot) {
     topbarSlot.classList.remove("hidden");
     topbarSlot.innerHTML = `
+      ${lifetimeStripHtml}
       <button type="button" class="chats-action-btn" id="chatsMergeBtn">Fundir Chats</button>
       <button type="button" class="chats-action-btn" id="chatsAddFolderBtn">+ Pasta</button>
       <button type="button" class="chats-action-btn${st.loading ? " is-loading" : ""}" id="chatsRefreshBtn" title="Atualizar lista de chats" ${st.loading ? "disabled" : ""}>

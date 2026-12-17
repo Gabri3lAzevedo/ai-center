@@ -1,5 +1,5 @@
 /**
- * AI Center v6.8 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v6.9 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -51,6 +51,7 @@ const chatsState = {
   fts5Ready: false,
   ollama: { reachable: false, models: [], chatModel: "", embedModel: "" },
   settings: { autoDailyBackup: true, autoSummarize: false, autoSummarizeMinDelta: 6, lastAutoBackupDate: "" },
+  lifetime: { platform: "gemini", turns: 0, chars: 0, tokens: 0, chats: 0, deletedChats: 0 },
   embeddingsCount: 0,
   indexingEmbeddings: false,
   ftsSemanticUsed: false,
@@ -192,7 +193,7 @@ let autoRefreshVisHandler = null;
 let autoRefreshShouldPause = null;
 let autoRefreshInFlight = false;
 
-function computeChatsDataSignature({ threads, folders, counts, ollama, embeddingsCount }) {
+function computeChatsDataSignature({ threads, folders, counts, ollama, embeddingsCount, lifetime }) {
   const thPart = (threads || [])
     .map((t) =>
       [
@@ -220,7 +221,8 @@ function computeChatsDataSignature({ threads, folders, counts, ollama, embedding
   const fldPart = (folders || []).map((f) => `${f.id}:${f.name}:${f.color}:${f.count}`).join(",");
   const cntPart = counts ? JSON.stringify(counts) : "";
   const olPart = `${ollama?.reachable ? 1 : 0}:${ollama?.chatModel || ""}:${embeddingsCount || 0}`;
-  return `${thPart}##${fldPart}##${cntPart}##${olPart}`;
+  const ltPart = `${lifetime?.turns || 0}:${lifetime?.tokens || 0}:${lifetime?.chats || 0}`;
+  return `${thPart}##${fldPart}##${cntPart}##${olPart}##${ltPart}`;
 }
 
 export function consumeSilentRenderFlag() {
@@ -282,6 +284,7 @@ async function resolveBridgeBase({ includeOllama = false } = {}) {
           lastOllamaHealthAt = Date.now();
         }
         if (health.settings) chatsState.settings = { ...chatsState.settings, ...health.settings };
+        if (health.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...health.lifetime };
         if (health.stats) {
           chatsState.embeddingsCount = Number(health.stats.embeddings || 0);
           const activePinned = Number(health.stats.pinnedThreads ?? health.stats.threads ?? 0);
@@ -405,6 +408,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
     chatsState.threads = Array.isArray(listData.threads) ? listData.threads : [];
     chatsState.folders = Array.isArray(listData.folders) ? listData.folders : [];
     if (listData.counts) chatsState.counts = { ...chatsState.counts, ...listData.counts };
+    if (listData.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...listData.lifetime };
     if (healthData && healthData.ok) {
       chatsState.version = healthData.version || chatsState.version;
       chatsState.fts5Ready = Boolean(healthData.fts5Ready);
@@ -427,6 +431,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
       counts: chatsState.counts,
       ollama: chatsState.ollama,
       embeddingsCount: chatsState.embeddingsCount,
+      lifetime: chatsState.lifetime,
     });
     chatsState.lastError = "";
     return true;
@@ -488,6 +493,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
     const nextThreads = Array.isArray(listData.threads) ? listData.threads : [];
     const nextFolders = Array.isArray(listData.folders) ? listData.folders : [];
     const nextCounts = listData.counts ? { ...chatsState.counts, ...listData.counts } : chatsState.counts;
+    const nextLifetime = listData.lifetime ? { ...chatsState.lifetime, ...listData.lifetime } : chatsState.lifetime;
     const nextOllama = healthData && healthData.ok && healthData.ollama ? healthData.ollama : chatsState.ollama;
     const nextEmbCount =
       healthData && healthData.ok && healthData.stats
@@ -501,6 +507,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
       counts: nextCounts,
       ollama: nextOllama,
       embeddingsCount: nextEmbCount,
+      lifetime: nextLifetime,
     });
 
     if (!wasOffline && nextSig === lastDataSignature) {
@@ -513,6 +520,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
     chatsState.threads = nextThreads;
     chatsState.folders = nextFolders;
     chatsState.counts = nextCounts;
+    chatsState.lifetime = nextLifetime;
     if (healthData && healthData.ok) {
       chatsState.version = healthData.version || chatsState.version;
       chatsState.fts5Ready = Boolean(healthData.fts5Ready);

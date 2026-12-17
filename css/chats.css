@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v6.8 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v6.9 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -2968,6 +2968,97 @@ mark.chat-turn-mark.is-current {
   color: var(--accent-contrast);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
+
+/* ---------- 10. Contadores Globais Acumulados na Topbar (v6.9) ---------- */
+.chats-lifetime-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: var(--ui-control-h, 34px);
+  padding: 0 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-surface) 88%, var(--bg-page));
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
+  transition: border-color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease;
+}
+
+.chats-lifetime-strip:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.chats-lifetime-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  line-height: 1;
+}
+
+.chats-lifetime-chip .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.chats-lifetime-chip.is-tokens .icon {
+  color: var(--accent-text);
+}
+
+.chats-lifetime-val {
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  font-weight: 750;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.chats-lifetime-lbl {
+  font-size: 0.71rem;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+.chats-lifetime-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border-color);
+  flex-shrink: 0;
+}
+
+.chats-topbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 0.16rem;
+  background: var(--border-color);
+  flex-shrink: 0;
+}
+
+html[data-surface-style="glass"] .chats-lifetime-strip {
+  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+@media (max-width: 1120px) {
+  .chats-topbar-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .chats-lifetime-strip {
+    gap: 0.42rem;
+    padding: 0 0.62rem;
+  }
+}
+
 
 .chats-pop-toggles {
   display: flex;
