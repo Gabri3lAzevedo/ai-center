@@ -523,18 +523,20 @@ export function openToolModal(tool = null) {
     <div class="studio-body">
       <div class="studio-split">
         <div class="studio-col">
-          <div class="studio-section-kicker">
-            <span>Pré-visualização</span>
-            <span class="studio-tool-preview-kbd" title="Atalho automático pela posição">${escapeHtml(shortcutBadgeText)}</span>
-          </div>
-          <div class="studio-tool-preview" id="toolLivePreview">
-            <div class="studio-tool-preview-top">
-              <span class="studio-tool-preview-cat" id="toolPrevCat">—</span>
+          <div class="studio-panel studio-preview-panel">
+            <div class="studio-section-kicker">
+              <span>Pré-visualização</span>
+              <span class="studio-tool-preview-kbd" title="Atalho automático pela posição">${escapeHtml(shortcutBadgeText)}</span>
             </div>
-            <div class="tool-banner" id="toolPrevBanner" style="--banner-bg:${escapeHtml(initialBannerBg)};--tool-color:${escapeHtml(initialGlowColor)}"></div>
-            <div class="studio-tool-preview-meta">
-              <strong class="studio-tool-preview-name" id="toolPrevName">${escapeHtml(tool?.name || "Nova Ferramenta")}</strong>
-              <span class="studio-tool-preview-sub" id="toolPrevSub">—</span>
+            <div class="studio-tool-preview" id="toolLivePreview">
+              <div class="studio-tool-preview-top">
+                <span class="studio-tool-preview-cat" id="toolPrevCat">—</span>
+              </div>
+              <div class="tool-banner" id="toolPrevBanner" style="--banner-bg:${escapeHtml(initialBannerBg)};--tool-color:${escapeHtml(initialGlowColor)}"></div>
+              <div class="studio-tool-preview-meta">
+                <strong class="studio-tool-preview-name" id="toolPrevName">${escapeHtml(tool?.name || "Nova Ferramenta")}</strong>
+                <span class="studio-tool-preview-sub" id="toolPrevSub">—</span>
+              </div>
             </div>
           </div>
 
@@ -599,7 +601,7 @@ export function openToolModal(tool = null) {
             </div>
             <div class="field">
               <label for="toolDesc">Descrição</label>
-              <textarea id="toolDesc" name="description" rows="3" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
+              <textarea id="toolDesc" name="description" rows="4" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
             </div>
           </div>
         </div>
@@ -987,6 +989,7 @@ export function openPromptModal(prompt = null) {
       "Estudo",
       "Investigação",
       "Produtividade",
+      "Revisão",
       ...prompts.map((p) => p.category || "Geral"),
     ])
   ).sort((a, b) => a.localeCompare(b, "pt"));
@@ -1001,30 +1004,55 @@ export function openPromptModal(prompt = null) {
     ),
   ].join("");
 
+  const quickCatPills = existingCats
+    .slice(0, 6)
+    .map(
+      (c) =>
+        `<button type="button" class="studio-cat-pill${(prompt?.category || "Geral") === c ? " active" : ""}" data-prompt-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+    )
+    .join("");
+
   form.innerHTML = `
     <div class="studio-body">
-      <div class="studio-prompt-meta">
-        <div class="field">
-          <label for="prTitle">Título</label>
-          <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica de código" />
-        </div>
-        <div class="field">
-          <label for="prCat">Categoria</label>
-          <input id="prCat" name="category" list="promptCatSuggestions" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
-          <datalist id="promptCatSuggestions">${catDatalist}</datalist>
-        </div>
-        <div class="field">
-          <label for="prTool">Ferramenta preferida</label>
-          <select id="prTool" name="defaultToolId">${toolOptions}</select>
-        </div>
-      </div>
+      <div class="studio-split is-prompt">
+        <div class="studio-col">
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Configuração</span></div>
+            <div class="field">
+              <label for="prTitle">Título</label>
+              <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica de código" />
+            </div>
+            <div class="field">
+              <label for="prCat">Categoria</label>
+              <input id="prCat" name="category" list="promptCatSuggestions" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
+              <datalist id="promptCatSuggestions">${catDatalist}</datalist>
+              <div class="studio-cat-pills" id="prCatPills">${quickCatPills}</div>
+            </div>
+            <div class="field">
+              <label for="prTool">Ferramenta preferida</label>
+              <select id="prTool" name="defaultToolId">${toolOptions}</select>
+            </div>
+          </div>
 
-      <div class="field">
-        <div class="field-label-row">
-          <label for="prContent">Texto do Prompt</label>
-          <span class="field-hint" id="prVarHint">Usa {{variavel}} para campos preenchíveis</span>
+          <div class="studio-panel">
+            <div class="studio-section-kicker">
+              <span>Variáveis Dinâmicas</span>
+              <button type="button" class="btn btn-outline btn-xs" id="prInsertVarBtn" title="Inserir marcador {{variavel}} na posição do cursor">+ {{var}}</button>
+            </div>
+            <div class="studio-var-chips" id="prVarChips"></div>
+            <span class="field-hint" id="prMetricsHint">0 palavras · 0 caracteres</span>
+          </div>
         </div>
-        <textarea id="prContent" name="content" rows="9" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
+
+        <div class="studio-col studio-col-stretch">
+          <div class="studio-panel studio-prompt-editor-panel">
+            <div class="studio-section-kicker">
+              <span>Texto do Prompt</span>
+              <button type="button" class="btn btn-outline btn-xs" id="prCopyRawBtn" title="Copiar texto atual do prompt">Copiar texto</button>
+            </div>
+            <textarea id="prContent" name="content" rows="12" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1042,17 +1070,61 @@ export function openPromptModal(prompt = null) {
     </div>
   `;
 
+  const catInput = form.querySelector("#prCat");
   const contentInput = form.querySelector("#prContent");
-  const varHint = form.querySelector("#prVarHint");
-  const syncVarHint = () => {
-    const vars = extractPromptVariables(contentInput.value);
-    const len = contentInput.value.length;
-    varHint.textContent = vars.length
-      ? `Variáveis: ${vars.map((v) => `{{${v}}}`).join(", ")} · ${len} chars`
-      : `Usa {{variavel}} para campos preenchíveis · ${len} chars`;
+  const varChipsEl = form.querySelector("#prVarChips");
+  const metricsHint = form.querySelector("#prMetricsHint");
+
+  const syncCatPills = () => {
+    const val = catInput.value.trim().toLowerCase();
+    form.querySelectorAll("[data-prompt-cat]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.promptCat.toLowerCase() === val);
+    });
   };
-  contentInput.addEventListener("input", syncVarHint);
-  syncVarHint();
+  catInput.addEventListener("input", syncCatPills);
+  form.querySelectorAll("[data-prompt-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      catInput.value = btn.dataset.promptCat;
+      syncCatPills();
+    });
+  });
+
+  const syncVarAndMetrics = () => {
+    const raw = contentInput.value || "";
+    const vars = extractPromptVariables(raw);
+    const words = raw.trim() ? raw.trim().split(/\s+/).length : 0;
+    if (metricsHint) {
+      metricsHint.textContent = `${words} ${words === 1 ? "palavra" : "palavras"} · ${raw.length} caracteres`;
+    }
+    if (varChipsEl) {
+      varChipsEl.innerHTML = vars.length
+        ? vars.map((v) => `<span class="studio-var-chip">{{${escapeHtml(v)}}}</span>`).join("")
+        : '<span class="field-hint">Sem variáveis — usa {{nome}} para criar campos preenchíveis.</span>';
+    }
+  };
+  contentInput.addEventListener("input", syncVarAndMetrics);
+  syncVarAndMetrics();
+
+  form.querySelector("#prInsertVarBtn")?.addEventListener("click", () => {
+    const start = contentInput.selectionStart ?? contentInput.value.length;
+    const end = contentInput.selectionEnd ?? start;
+    const snippet = "{{variavel}}";
+    contentInput.setRangeText(snippet, start, end, "select");
+    contentInput.setSelectionRange(start + 2, start + snippet.length - 2);
+    contentInput.focus();
+    syncVarAndMetrics();
+  });
+
+  form.querySelector("#prCopyRawBtn")?.addEventListener("click", async () => {
+    const txt = contentInput.value.trim();
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast("Texto do prompt copiado.");
+    } catch {
+      showToast("Falha ao copiar texto.", "error");
+    }
+  });
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -1074,7 +1146,7 @@ export function openPromptModal(prompt = null) {
     }
   });
 
-  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { studio: true, compactStudio: true });
+  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { studio: true });
 }
 
 export function openPromptRunnerModal(prompt, preferredTool, { onCopyRaw, onOpenWithText }) {
