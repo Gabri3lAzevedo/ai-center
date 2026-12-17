@@ -1,5 +1,5 @@
 /**
- * AI Center v6.3 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.4 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -51,6 +51,70 @@ function fmtTokens(n) {
   if (v < 1000) return `~${v} tok`;
   if (v >= 1_000_000) return `~${(v / 1_000_000).toFixed(1)}M tok`;
   return `~${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k tok`;
+}
+
+const CHAT_STATUS_LABELS = {
+  active: "Ativo",
+  paused: "Em Pausa",
+  renewed: "Renovado",
+  archived: "Arquivado",
+};
+
+function buildChatSummaryMarkdown(th, { folderName = "", checkpoints = [] } = {}) {
+  const statusLabel = CHAT_STATUS_LABELS[th.status] || th.status || "Ativo";
+  const metaParts = [
+    `**Pasta:** ${folderName || "Utilitários"}`,
+    `**Estado:** ${statusLabel}`,
+    `**Geração:** v${th.generation || 1}`,
+  ];
+  if (Number(th.turns_count || 0) > 0) {
+    metaParts.push(`**Turnos:** ${th.turns_count} (${fmtTokens(th.est_tokens)})`);
+    metaParts.push(`**Histórico:** ${th.is_complete_history ? "Completo" : "Parcial"}`);
+  } else {
+    metaParts.push("**Turnos:** Sem turnos indexados");
+  }
+
+  const lines = [`# ${th.title || "Chat sem título"}`, `- ${metaParts.join(" · ")}`];
+
+  const tags = Array.isArray(th.tags) ? th.tags.map((x) => String(x || "").trim()).filter(Boolean) : [];
+  if (tags.length) {
+    lines.push(`- **Tags:** ${tags.map((t) => (t.startsWith("#") ? t : `#${t}`)).join(", ")}`);
+  }
+  const safeUrl = safeExternalHref(th.url);
+  if (safeUrl) {
+    lines.push(`- **Link:** ${safeUrl}`);
+  }
+
+  const summary = String(th.summary || "").trim();
+  const currentState = String(th.current_state || "").trim();
+  const decisions = Array.isArray(th.decisions)
+    ? th.decisions.map((d) => String(d || "").trim()).filter(Boolean)
+    : [];
+  const notes = String(th.notes || "").trim();
+
+  if (summary) {
+    lines.push("", "## Objetivo / Resumo", summary);
+  }
+  if (currentState) {
+    lines.push("", "## Estado Atual", currentState);
+  }
+  if (decisions.length) {
+    lines.push("", "## Decisões Fechadas", ...decisions.map((d) => `- ${d}`));
+  }
+  if (notes) {
+    lines.push("", "## Notas Pessoais", notes);
+  }
+
+  let hasRichContent = Boolean(summary || currentState || decisions.length || notes);
+  if (!hasRichContent && Array.isArray(checkpoints) && checkpoints.length) {
+    const latestCp = String(checkpoints[0]?.checkpoint_md || "").trim();
+    if (latestCp) {
+      lines.push("", "## Último Checkpoint", latestCp);
+      hasRichContent = true;
+    }
+  }
+
+  return { text: lines.join("\n"), hasRichContent };
 }
 
 function fmtCharCount(n) {
@@ -855,6 +919,10 @@ export async function openChatInspector(
             <span class="field-hint">${escapeHtml(th.is_complete_history ? "Histórico completo no SQLite FTS5" : "Captura parcial · importa no Radar para histórico completo")}</span>
           </div>
           <div class="chat-inspector-footer-actions" id="cdFooterReadActions">
+            <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cdCopySummaryBtn" title="Copiar resumo estruturado completo deste chat (Markdown)">
+              <svg class="icon"><use href="#i-clipboard"></use></svg>
+              <span>Copiar Resumo</span>
+            </button>
             <button type="button" class="btn btn-outline btn-sm chat-btn-pill" id="cdFooterCloseBtn">Fechar</button>
           </div>
           <div class="chat-inspector-footer-actions" id="cdFooterEditActions" hidden>
@@ -1135,6 +1203,34 @@ export async function openChatInspector(
     }
   });
 
+  let copySummaryTimer = null;
+  const copySummaryBtn = body.querySelector("#cdCopySummaryBtn");
+  copySummaryBtn?.addEventListener("click", async () => {
+    const { text, hasRichContent } = buildChatSummaryMarkdown(th, {
+      folderName: folderLabel,
+      checkpoints,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.(
+        hasRichContent
+          ? "Resumo completo do chat copiado (Markdown)."
+          : "Metadados copiados (gera a Ficha Viva para incluir o resumo completo).",
+        hasRichContent ? "info" : "warn"
+      );
+      if (copySummaryTimer) clearTimeout(copySummaryTimer);
+      copySummaryBtn.classList.add("is-copied");
+      copySummaryBtn.innerHTML = '<svg class="icon"><use href="#i-check"></use></svg><span>Copiado</span>';
+      copySummaryTimer = setTimeout(() => {
+        if (!copySummaryBtn.isConnected) return;
+        copySummaryBtn.classList.remove("is-copied");
+        copySummaryBtn.innerHTML = '<svg class="icon"><use href="#i-clipboard"></use></svg><span>Copiar Resumo</span>';
+      }, 1500);
+    } catch {
+      onToast?.("Falha ao copiar resumo do chat.", "error");
+    }
+  });
+
   body.querySelector("#cdCancelBtn")?.addEventListener("click", () => setEditMode(false));
 
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
@@ -1307,6 +1403,7 @@ function renderCardMenuHtml(th, { hasTurns, isSummarizing, ollamaReachable, isMe
           ? `<button type="button" class="chat-card-menu-item" data-menu-action="summarize" data-chat-target="${escapeHtml(th.id)}">${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva (Ollama)"}</button>`
           : ""
       }
+      <button type="button" class="chat-card-menu-item" data-menu-action="copy-summary" data-chat-target="${escapeHtml(th.id)}">Copiar resumo</button>
       <button type="button" class="chat-card-menu-item" data-menu-action="copy-url" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Copiar URL</button>
       ${
         th.status !== "archived"
@@ -2353,6 +2450,24 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           onToast?.(`Ficha Viva gerada em ${res.elapsedSec ?? "?"}s.`);
         } catch (err) {
           onToast?.(err.message || "Falha ao gerar Ficha Viva.", "error");
+        }
+      } else if (action === "copy-summary") {
+        const target = st.threads.find((t) => t.id === cid);
+        if (!target) return;
+        const fld = foldersMap.get(target.folder_id);
+        const { text, hasRichContent } = buildChatSummaryMarkdown(target, {
+          folderName: fld?.name || "Utilitários",
+        });
+        try {
+          await navigator.clipboard.writeText(text);
+          onToast?.(
+            hasRichContent
+              ? "Resumo completo do chat copiado (Markdown)."
+              : "Metadados copiados (gera a Ficha Viva para incluir o resumo completo).",
+            hasRichContent ? "info" : "warn"
+          );
+        } catch {
+          onToast?.("Falha ao copiar resumo do chat.", "error");
         }
       } else if (action === "copy-url") {
         try {
