@@ -24,9 +24,13 @@ import {
   substitutePromptVariables,
   TOOL_GLOW_PRESETS,
   resolveMedallionGlowColor,
+  foldText,
+  getDomain,
+  resolveEffectiveLayout,
+  sanitizeCssColor,
 } from "./utils.js";
 
-import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
+import { renderToolMiniLogo, bindLogoFallbacks, renderToolBannerVisual } from "./brandIcons.js";
 import { getPrefs } from "./prefs.js";
 import { renderPrefsContent } from "./views/prefsView.js";
 import {
@@ -273,7 +277,7 @@ export function isAnyModalOpen() {
 export function openEditorModal(
   title,
   contentNode,
-  { subtitle = "", wide = false, settingsLayout = false } = {}
+  { subtitle = "", wide = false, studio = false, compactStudio = false, settingsLayout = false } = {}
 ) {
   const modal = document.getElementById("editorModal");
   const dialog = document.getElementById("editorModalDialog");
@@ -281,7 +285,9 @@ export function openEditorModal(
 
   if (!settingsLayout) cleanupFloatingSettingsPreview();
   dialog.classList.remove("modal-chat-inspector", "has-preview");
-  dialog.classList.toggle("modal-wide", Boolean(wide && !settingsLayout));
+  dialog.classList.toggle("modal-wide", Boolean(wide && !studio && !settingsLayout));
+  dialog.classList.toggle("modal-studio", Boolean(studio && !settingsLayout));
+  dialog.classList.toggle("is-studio-compact", Boolean(studio && compactStudio && !settingsLayout));
   dialog.classList.toggle("modal-settings", Boolean(settingsLayout));
   document.getElementById("editorModalTitle").textContent = title;
   if (subtitle) {
@@ -295,6 +301,15 @@ export function openEditorModal(
   const body = document.getElementById("editorModalBody");
   body.innerHTML = "";
   body.appendChild(contentNode);
+
+  if (studio && contentNode?.tagName === "FORM") {
+    contentNode.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        contentNode.requestSubmit();
+      }
+    });
+  }
 
   showModalBackdrop(modal);
 }
@@ -477,7 +492,7 @@ export function openToolModal(tool = null) {
   const { categories, tools } = getState();
   const isEdit = Boolean(tool);
   const form = document.createElement("form");
-  form.className = "form-grid";
+  form.className = "studio-form";
 
   const catOptions = categories
     .map(
@@ -487,11 +502,10 @@ export function openToolModal(tool = null) {
     .join("");
 
   const currentShortcut = tool ? getToolShortcut(tool.id, tools) : "";
-  const autoShortcutInfo = currentShortcut
-    ? `Tecla ${currentShortcut} (automático pela posição)`
-    : "Automático nas 10 primeiras posições (1–9, 0)";
+  const shortcutBadgeText = currentShortcut ? `Tecla ${currentShortcut}` : "Auto (1–0)";
   const initialGlowColor = tool ? resolveMedallionGlowColor(tool.color) : "#38bdf8";
   const initialBannerBg = tool?.bannerBg || "#f4f6fb";
+
   const glowSwatchesHtml = TOOL_GLOW_PRESETS.map(
     (p) => `
       <button
@@ -506,71 +520,142 @@ export function openToolModal(tool = null) {
   ).join("");
 
   form.innerHTML = `
-    <div class="field">
-      <label for="toolName">Nome</label>
-      <input id="toolName" name="name" required value="${escapeHtml(tool?.name || "")}" placeholder="Ex.: Perplexity" />
-    </div>
-    <div class="form-row-2">
-      <div class="field">
-        <label for="toolUrl">URL Web</label>
-        <input id="toolUrl" name="url" type="url" required value="${escapeHtml(tool?.url || "")}" placeholder="https://..." />
-      </div>
-      <div class="field">
-        <label for="toolProtocol">Protocolo App Local (opcional)</label>
-        <input id="toolProtocol" name="protocolUrl" value="${escapeHtml(tool?.protocolUrl || "")}" placeholder="Ex.: vscode://, claude://, deadliner://open" />
-      </div>
-    </div>
-    <div class="form-row-2">
-      <div class="field">
-        <label for="toolCategory">Categoria</label>
-        <select id="toolCategory" name="category">${catOptions}</select>
-      </div>
-      <div class="field">
-        <label>Atalho de teclado</label>
-        <input type="text" value="${escapeHtml(autoShortcutInfo)}" disabled class="input-muted" />
-      </div>
-    </div>
-    <div class="field">
-      <label for="toolLogo">Caminho do logotipo (opcional)</label>
-      <input id="toolLogo" name="logo" value="${escapeHtml(tool?.logo || "")}" placeholder="assets/logos/nome.png" />
-    </div>
-    <div class="form-row-2">
-      <div class="field">
-        <label for="toolColor">Cor do Glow (Medalhão)</label>
-        <div class="color-picker-field">
-          <input id="toolColor" name="color" type="color" value="${escapeHtml(initialGlowColor)}" />
-          <span class="color-picker-hex" id="toolColorHex">${escapeHtml(initialGlowColor.toUpperCase())}</span>
+    <div class="studio-body">
+      <div class="studio-split">
+        <div class="studio-col">
+          <div class="studio-section-kicker">
+            <span>Pré-visualização</span>
+            <span class="studio-tool-preview-kbd" title="Atalho automático pela posição">${escapeHtml(shortcutBadgeText)}</span>
+          </div>
+          <div class="studio-tool-preview" id="toolLivePreview">
+            <div class="studio-tool-preview-top">
+              <span class="studio-tool-preview-cat" id="toolPrevCat">—</span>
+            </div>
+            <div class="tool-banner" id="toolPrevBanner" style="--banner-bg:${escapeHtml(initialBannerBg)};--tool-color:${escapeHtml(initialGlowColor)}"></div>
+            <div class="studio-tool-preview-meta">
+              <strong class="studio-tool-preview-name" id="toolPrevName">${escapeHtml(tool?.name || "Nova Ferramenta")}</strong>
+              <span class="studio-tool-preview-sub" id="toolPrevSub">—</span>
+            </div>
+          </div>
+
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Aparência</span></div>
+            <div class="glow-swatch-row" role="group" aria-label="Sugestões rápidas de cor do glow">
+              ${glowSwatchesHtml}
+            </div>
+            <div class="studio-color-pair">
+              <div class="field">
+                <label for="toolColor">Glow</label>
+                <div class="color-picker-field">
+                  <input id="toolColor" name="color" type="color" value="${escapeHtml(initialGlowColor)}" />
+                  <span class="color-picker-hex" id="toolColorHex">${escapeHtml(initialGlowColor.toUpperCase())}</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="toolBannerBg">Fundo Hero</label>
+                <div class="color-picker-field">
+                  <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(initialBannerBg)}" />
+                  <span class="color-picker-hex" id="toolBannerBgHex">${escapeHtml(initialBannerBg.toUpperCase())}</span>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="toolLogo">Logotipo (opcional)</label>
+              <input id="toolLogo" name="logo" value="${escapeHtml(tool?.logo || "")}" placeholder="assets/logos/nome.png" />
+            </div>
+          </div>
         </div>
-        <div class="glow-swatch-row" role="group" aria-label="Sugestões rápidas de cor do glow">
-          ${glowSwatchesHtml}
+
+        <div class="studio-col">
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Identidade &amp; Acesso</span></div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="toolName">Nome</label>
+                <input id="toolName" name="name" required value="${escapeHtml(tool?.name || "")}" placeholder="Ex.: Perplexity" />
+              </div>
+              <div class="field">
+                <label for="toolCategory">Categoria</label>
+                <select id="toolCategory" name="category">${catOptions}</select>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="toolUrl">URL Web</label>
+                <input id="toolUrl" name="url" type="url" required value="${escapeHtml(tool?.url || "")}" placeholder="https://..." />
+              </div>
+              <div class="field">
+                <label for="toolProtocol">Protocolo App Local (opcional)</label>
+                <input id="toolProtocol" name="protocolUrl" value="${escapeHtml(tool?.protocolUrl || "")}" placeholder="vscode://, claude://, deadliner://open" />
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Detalhes</span></div>
+            <div class="field">
+              <label for="toolTags">Tags (separadas por vírgula)</label>
+              <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
+            </div>
+            <div class="field">
+              <label for="toolDesc">Descrição</label>
+              <textarea id="toolDesc" name="description" rows="3" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="field">
-        <label for="toolBannerBg">Fundo do cartão (Hero)</label>
-        <div class="color-picker-field">
-          <input id="toolBannerBg" name="bannerBg" type="color" value="${escapeHtml(initialBannerBg)}" />
-          <span class="color-picker-hex" id="toolBannerBgHex">${escapeHtml(initialBannerBg.toUpperCase())}</span>
-        </div>
+    </div>
+
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        <span class="studio-kbd-hint">Ctrl+Enter para guardar</span>
       </div>
-    </div>
-    <div class="field">
-      <label for="toolTags">Tags (separadas por vírgula)</label>
-      <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
-    </div>
-    <div class="field">
-      <label for="toolDesc">Descrição</label>
-      <textarea id="toolDesc" name="description" rows="2" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
-    </div>
-    <div class="form-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Adicionar Ferramenta"}</button>
+      </div>
     </div>
   `;
 
+  const nameInp = form.querySelector("#toolName");
+  const urlInp = form.querySelector("#toolUrl");
+  const protoInp = form.querySelector("#toolProtocol");
+  const catSel = form.querySelector("#toolCategory");
+  const logoInp = form.querySelector("#toolLogo");
   const glowColorInp = form.querySelector("#toolColor");
   const glowColorHex = form.querySelector("#toolColorHex");
   const bannerBgInp = form.querySelector("#toolBannerBg");
   const bannerBgHex = form.querySelector("#toolBannerBgHex");
+  const prevBanner = form.querySelector("#toolPrevBanner");
+  const prevName = form.querySelector("#toolPrevName");
+  const prevSub = form.querySelector("#toolPrevSub");
+  const prevCat = form.querySelector("#toolPrevCat");
+
+  const syncPreview = () => {
+    const nm = nameInp.value.trim() || "Nova Ferramenta";
+    const u = urlInp.value.trim();
+    const pr = protoInp.value.trim();
+    const lg = logoInp.value.trim();
+    const glow = resolveMedallionGlowColor(glowColorInp.value || "#38bdf8");
+    const bg = sanitizeCssColor(bannerBgInp.value, "#f4f6fb");
+    const catObj = categories.find((c) => c.id === catSel.value);
+
+    prevName.textContent = nm;
+    prevSub.textContent = pr || (u ? getDomain(u) : "https://...");
+    prevCat.textContent = catObj ? catObj.name : "Categoria";
+    prevBanner.style.setProperty("--banner-bg", bg);
+    prevBanner.style.setProperty("--tool-color", glow);
+    prevBanner.innerHTML = renderToolBannerVisual({
+      id: tool?.id || "preview",
+      name: nm,
+      url: u || "https://example.com",
+      logo: lg || undefined,
+      color: glow,
+      bannerBg: bg,
+      icon: tool?.icon,
+    });
+    bindLogoFallbacks(prevBanner);
+  };
 
   const syncGlowColorUi = (hex) => {
     const norm = String(hex || "#38bdf8").toLowerCase();
@@ -579,6 +664,7 @@ export function openToolModal(tool = null) {
     form.querySelectorAll("[data-tool-glow]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.toolGlow.toLowerCase() === norm);
     });
+    syncPreview();
   };
 
   form.querySelectorAll("[data-tool-glow]").forEach((btn) => {
@@ -587,7 +673,11 @@ export function openToolModal(tool = null) {
   glowColorInp.addEventListener("input", () => syncGlowColorUi(glowColorInp.value));
   bannerBgInp.addEventListener("input", () => {
     if (bannerBgHex) bannerBgHex.textContent = String(bannerBgInp.value || "#f4f6fb").toUpperCase();
+    syncPreview();
   });
+  [nameInp, urlInp, protoInp, logoInp].forEach((el) => el.addEventListener("input", syncPreview));
+  catSel.addEventListener("change", syncPreview);
+  syncPreview();
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -623,71 +713,255 @@ export function openToolModal(tool = null) {
     }
   });
 
-  openEditorModal(isEdit ? "Editar Ferramenta" : "Nova Ferramenta", form);
+  openEditorModal(isEdit ? "Editar Ferramenta" : "Nova Ferramenta", form, { studio: true });
 }
 
 export function openWorkspaceModal(ws = null) {
   const { tools } = getState();
+  const toolsById = new Map(tools.map((t) => [t.id, t]));
   const isEdit = Boolean(ws);
-  const selected = new Set(ws?.toolIds || []);
-  const form = document.createElement("form");
-  form.className = "form-grid";
+  const selectedIds = [];
+  for (const id of ws?.toolIds || []) {
+    if (toolsById.has(id) && !selectedIds.includes(id)) selectedIds.push(id);
+  }
+  const initialLayout = ws?.layout || "split-50";
 
-  const checkboxes = tools
+  const form = document.createElement("form");
+  form.className = "studio-form";
+
+  const layoutPresets = [
+    { id: "single", label: "Auto", wire: "w-single", cells: 1 },
+    { id: "split-50", label: "50/50", wire: "w-50", cells: 2 },
+    { id: "split-60-40", label: "60/40", wire: "w-60", cells: 2 },
+    { id: "cols-3", label: "3 Cols", wire: "w-3", cells: 3 },
+    { id: "grid-2x2", label: "2×2", wire: "w-2x2", cells: 4 },
+  ];
+
+  const layoutBtnsHtml = layoutPresets
     .map(
-      (t) => `
-      <label class="checkbox-pill">
-        <input type="checkbox" name="toolIds" value="${escapeHtml(t.id)}" ${selected.has(t.id) ? "checked" : ""} />
-        ${renderToolMiniLogo(t, 16, { framed: true })}
-        <span class="checkbox-pill-label">${escapeHtml(t.name)}</span>
-      </label>
-    `
+      (lp) => `
+        <button
+          type="button"
+          class="studio-layout-btn${initialLayout === lp.id ? " active" : ""}"
+          data-ws-layout="${lp.id}"
+          title="${escapeHtml(LAYOUT_LABELS[lp.id] || lp.label)}"
+        >
+          <span class="studio-layout-wire ${lp.wire}" aria-hidden="true">${"<i></i>".repeat(lp.cells)}</span>
+          <span>${escapeHtml(lp.label)}</span>
+        </button>
+      `
     )
     .join("");
 
-  const layoutOptions = Object.entries(LAYOUT_LABELS)
-    .map(
-      ([val, label]) =>
-        `<option value="${val}" ${(ws?.layout || "split-50") === val ? "selected" : ""}>${label}</option>`
-    )
+  const checkboxes = tools
+    .map((t) => {
+      const isChecked = selectedIds.includes(t.id);
+      const searchHay = foldText(`${t.name} ${t.description || ""} ${(t.tags || []).join(" ")}`);
+      return `
+        <label class="checkbox-pill${isChecked ? " is-checked" : ""}" data-ws-tool-row="${escapeHtml(t.id)}" data-search="${escapeHtml(searchHay)}">
+          <input type="checkbox" name="toolIds" value="${escapeHtml(t.id)}" ${isChecked ? "checked" : ""} />
+          ${renderToolMiniLogo(t, 16, { framed: true })}
+          <span class="checkbox-pill-label">${escapeHtml(t.name)}</span>
+        </label>
+      `;
+    })
     .join("");
 
   form.innerHTML = `
-    <div class="field">
-      <label for="wsName">Nome do Workspace</label>
-      <input id="wsName" name="name" required value="${escapeHtml(ws?.name || "")}" placeholder="Ex.: Revisão de Código" />
+    <div class="studio-body">
+      <div class="studio-split is-ws">
+        <div class="studio-col">
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Identidade</span></div>
+            <div class="field">
+              <label for="wsName">Nome do Workspace</label>
+              <input id="wsName" name="name" required value="${escapeHtml(ws?.name || "")}" placeholder="Ex.: Revisão de Código" />
+            </div>
+            <div class="field">
+              <label for="wsDesc">Descrição</label>
+              <input id="wsDesc" name="description" value="${escapeHtml(ws?.description || "")}" placeholder="Objetivo desta combinação" />
+            </div>
+          </div>
+
+          <div class="studio-panel">
+            <div class="studio-section-kicker">
+              <span>Layout de Janelas</span>
+              <span id="wsLayoutActiveLabel">${escapeHtml(LAYOUT_LABELS[initialLayout] || initialLayout)}</span>
+            </div>
+            <input type="hidden" id="wsLayoutInput" name="layout" value="${escapeHtml(initialLayout)}" />
+            <div class="studio-layout-grid" role="group" aria-label="Escolher layout de janelas">
+              ${layoutBtnsHtml}
+            </div>
+            <div class="studio-ws-preview-wrap">
+              <div class="studio-ws-stage" id="wsLiveStage"></div>
+              <div class="studio-ws-chips" id="wsSelectedChips"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-col">
+          <div class="studio-panel">
+            <div class="studio-picker-head">
+              <div class="studio-section-kicker">
+                <span>Ferramentas incluídas</span>
+                <span class="studio-picker-count" id="wsCountBadge">0 / 4</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" id="wsClearToolsBtn">Limpar</button>
+            </div>
+            <div class="studio-picker-search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+              <input type="search" id="wsToolFilterInp" placeholder="Filtrar ferramentas por nome ou tag…" autocomplete="off" />
+            </div>
+            <div class="studio-tool-picker-list" id="wsToolPickerList">${checkboxes}</div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="field">
-      <label for="wsDesc">Descrição</label>
-      <input id="wsDesc" name="description" value="${escapeHtml(ws?.description || "")}" placeholder="Objetivo desta combinação" />
-    </div>
-    <div class="field">
-      <label for="wsLayout">Layout de Janelas</label>
-      <select id="wsLayout" name="layout">${layoutOptions}</select>
-    </div>
-    <div class="field">
-      <label>Ferramentas incluídas (seleciona 2 a 4)</label>
-      <div class="checkbox-list">${checkboxes}</div>
-    </div>
-    <div class="form-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Workspace" : "Criar Workspace"}</button>
+
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        <span class="studio-kbd-hint">Seleciona 2 a 4 ferramentas · Ctrl+Enter para guardar</span>
+      </div>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Workspace" : "Criar Workspace"}</button>
+      </div>
     </div>
   `;
 
   bindLogoFallbacks(form);
+
+  const layoutInp = form.querySelector("#wsLayoutInput");
+  const layoutActiveLbl = form.querySelector("#wsLayoutActiveLabel");
+  const liveStage = form.querySelector("#wsLiveStage");
+  const chipsRoot = form.querySelector("#wsSelectedChips");
+  const countBadge = form.querySelector("#wsCountBadge");
+  const filterInp = form.querySelector("#wsToolFilterInp");
+  const pickerList = form.querySelector("#wsToolPickerList");
+
+  const LAYOUT_CLS = {
+    single: "ws-layout-single",
+    "split-50": "ws-layout-50-50",
+    "split-60-40": "ws-layout-60-40",
+    "cols-3": "ws-layout-cols-3",
+    "grid-2x2": "ws-layout-grid-2x2",
+  };
+
+  const syncWorkspacePreview = () => {
+    const resolved = selectedIds.map((id) => toolsById.get(id)).filter(Boolean);
+    const eff = resolveEffectiveLayout(layoutInp.value, resolved.length);
+    liveStage.className = `studio-ws-stage ${LAYOUT_CLS[eff] || "ws-layout-50-50"}`;
+
+    if (resolved.length) {
+      liveStage.innerHTML = resolved
+        .slice(0, 4)
+        .map(
+          (t) => `
+            <div class="ws-preview-pane" style="--pane-bg:${sanitizeCssColor(t.bannerBg, "#f4f6fb")}" title="${escapeHtml(t.name)}">
+              ${renderToolMiniLogo(t, resolved.length >= 4 ? 22 : 28, { framed: false })}
+            </div>
+          `
+        )
+        .join("");
+      bindLogoFallbacks(liveStage);
+    } else {
+      liveStage.innerHTML = '<div class="ws-preview-empty">Escolhe 2 a 4 ferramentas →</div>';
+    }
+
+    chipsRoot.innerHTML = resolved.length
+      ? resolved
+          .map(
+            (t) => `
+              <span class="studio-ws-chip">
+                ${renderToolMiniLogo(t, 13, { framed: true })}
+                <span>${escapeHtml(t.name)}</span>
+                <button type="button" data-remove-ws-tool="${escapeHtml(t.id)}" title="Remover ${escapeHtml(t.name)}" aria-label="Remover ${escapeHtml(t.name)}">×</button>
+              </span>
+            `
+          )
+          .join("")
+      : '<span class="field-hint">Nenhuma selecionada ainda.</span>';
+    bindLogoFallbacks(chipsRoot);
+
+    chipsRoot.querySelectorAll("[data-remove-ws-tool]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rid = btn.dataset.removeWsTool;
+        const idx = selectedIds.indexOf(rid);
+        if (idx >= 0) selectedIds.splice(idx, 1);
+        const cb = pickerList.querySelector(`input[value="${CSS.escape(rid)}"]`);
+        if (cb) {
+          cb.checked = false;
+          cb.closest(".checkbox-pill")?.classList.remove("is-checked");
+        }
+        syncWorkspacePreview();
+      });
+    });
+
+    const n = resolved.length;
+    countBadge.textContent = `${n} / 4`;
+    countBadge.classList.toggle("is-ok", n >= 2 && n <= 4);
+    countBadge.classList.toggle("is-warn", n < 2 || n > 4);
+  };
+
+  form.querySelectorAll("[data-ws-layout]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.wsLayout;
+      layoutInp.value = next;
+      if (layoutActiveLbl) layoutActiveLbl.textContent = LAYOUT_LABELS[next] || next;
+      form.querySelectorAll("[data-ws-layout]").forEach((b) => b.classList.toggle("active", b === btn));
+      syncWorkspacePreview();
+    });
+  });
+
+  pickerList.querySelectorAll('input[name="toolIds"]').forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const id = cb.value;
+      if (cb.checked) {
+        if (selectedIds.length >= 4 && !selectedIds.includes(id)) {
+          cb.checked = false;
+          showToast("Máximo de 4 ferramentas por workspace.", "warn");
+          return;
+        }
+        if (!selectedIds.includes(id)) selectedIds.push(id);
+      } else {
+        const idx = selectedIds.indexOf(id);
+        if (idx >= 0) selectedIds.splice(idx, 1);
+      }
+      cb.closest(".checkbox-pill")?.classList.toggle("is-checked", cb.checked);
+      syncWorkspacePreview();
+    });
+  });
+
+  form.querySelector("#wsClearToolsBtn")?.addEventListener("click", () => {
+    selectedIds.length = 0;
+    pickerList.querySelectorAll('input[name="toolIds"]').forEach((cb) => {
+      cb.checked = false;
+      cb.closest(".checkbox-pill")?.classList.remove("is-checked");
+    });
+    syncWorkspacePreview();
+  });
+
+  filterInp?.addEventListener("input", () => {
+    const q = foldText(filterInp.value.trim());
+    pickerList.querySelectorAll("[data-ws-tool-row]").forEach((row) => {
+      const hit = !q || (row.dataset.search || "").includes(q);
+      row.classList.toggle("is-filtered-out", !hit);
+    });
+  });
+
+  syncWorkspacePreview();
+
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const fd = new FormData(form);
-    const toolIds = fd.getAll("toolIds").map(String);
     try {
       upsertWorkspace({
         id: ws?.id,
         name: String(fd.get("name") || "").trim(),
         description: String(fd.get("description") || "").trim(),
         layout: String(fd.get("layout")),
-        toolIds,
+        toolIds: [...selectedIds],
       });
       closeEditorModal();
       showToast(isEdit ? "Workspace atualizado." : "Workspace criado.");
@@ -696,14 +970,14 @@ export function openWorkspaceModal(ws = null) {
     }
   });
 
-  openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form, { wide: true });
+  openEditorModal(isEdit ? "Editar Workspace" : "Novo Workspace", form, { studio: true });
 }
 
 export function openPromptModal(prompt = null) {
   const { tools, prompts } = getState();
   const isEdit = Boolean(prompt);
   const form = document.createElement("form");
-  form.className = "form-grid";
+  form.className = "studio-form";
 
   const existingCats = Array.from(
     new Set([
@@ -728,35 +1002,43 @@ export function openPromptModal(prompt = null) {
   ].join("");
 
   form.innerHTML = `
-    <div class="form-row-2">
+    <div class="studio-body">
+      <div class="studio-prompt-meta">
+        <div class="field">
+          <label for="prTitle">Título</label>
+          <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica de código" />
+        </div>
+        <div class="field">
+          <label for="prCat">Categoria</label>
+          <input id="prCat" name="category" list="promptCatSuggestions" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
+          <datalist id="promptCatSuggestions">${catDatalist}</datalist>
+        </div>
+        <div class="field">
+          <label for="prTool">Ferramenta preferida</label>
+          <select id="prTool" name="defaultToolId">${toolOptions}</select>
+        </div>
+      </div>
+
       <div class="field">
-        <label for="prTitle">Título</label>
-        <input id="prTitle" name="title" required value="${escapeHtml(prompt?.title || "")}" placeholder="Ex.: Revisão crítica de código" />
-      </div>
-      <div class="field">
-        <label for="prCat">Categoria</label>
-        <input id="prCat" name="category" list="promptCatSuggestions" value="${escapeHtml(prompt?.category || "Geral")}" placeholder="Análise, Código..." />
-        <datalist id="promptCatSuggestions">${catDatalist}</datalist>
+        <div class="field-label-row">
+          <label for="prContent">Texto do Prompt</label>
+          <span class="field-hint" id="prVarHint">Usa {{variavel}} para campos preenchíveis</span>
+        </div>
+        <textarea id="prContent" name="content" rows="9" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
       </div>
     </div>
-    <div class="field">
-      <label for="prTool">Ferramenta preferida</label>
-      <select id="prTool" name="defaultToolId">${toolOptions}</select>
-    </div>
-    <div class="field">
-      <div class="field-label-row">
-        <label for="prContent">Texto do Prompt</label>
-        <span class="field-hint" id="prVarHint">Usa {{variavel}} para campos preenchíveis</span>
+
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        <label class="select-toggle">
+          <input type="checkbox" name="pinned" ${prompt?.pinned ? "checked" : ""} />
+          <span>Fixar no topo da biblioteca</span>
+        </label>
       </div>
-      <textarea id="prContent" name="content" rows="6" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
-    </div>
-    <label class="select-toggle">
-      <input type="checkbox" name="pinned" ${prompt?.pinned ? "checked" : ""} />
-      <span>Fixar este prompt no topo da biblioteca</span>
-    </label>
-    <div class="form-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Prompt" : "Guardar Novo Prompt"}</button>
+      </div>
     </div>
   `;
 
@@ -764,9 +1046,10 @@ export function openPromptModal(prompt = null) {
   const varHint = form.querySelector("#prVarHint");
   const syncVarHint = () => {
     const vars = extractPromptVariables(contentInput.value);
+    const len = contentInput.value.length;
     varHint.textContent = vars.length
-      ? `Variáveis detetadas: ${vars.map((v) => `{{${v}}}`).join(", ")}`
-      : "Usa {{variavel}} para campos preenchíveis";
+      ? `Variáveis: ${vars.map((v) => `{{${v}}}`).join(", ")} · ${len} chars`
+      : `Usa {{variavel}} para campos preenchíveis · ${len} chars`;
   };
   contentInput.addEventListener("input", syncVarHint);
   syncVarHint();
@@ -791,7 +1074,7 @@ export function openPromptModal(prompt = null) {
     }
   });
 
-  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { wide: true });
+  openEditorModal(isEdit ? "Editar Prompt" : "Novo Prompt", form, { studio: true, compactStudio: true });
 }
 
 export function openPromptRunnerModal(prompt, preferredTool, { onCopyRaw, onOpenWithText }) {
@@ -1002,6 +1285,47 @@ export function openBlueprintBlockModal(block, { onSave }) {
 }
 
 
+function computeD3SuggestionFromResult(d3Result) {
+  if (!d3Result || !d3Result.ok) return null;
+  const clampHalf = (v) => Math.max(0, Math.min(10, Math.round((Number(v) || 0) * 2) / 2));
+  const checks = Array.isArray(d3Result.checks) ? d3Result.checks : [];
+  const total = Math.max(1, Number(d3Result.totalCount) || checks.length || 8);
+  const passed = Math.max(0, Math.min(total, Number(d3Result.passedCount) || 0));
+  const ratio = passed / total;
+  const byId = new Map(checks.map((c) => [c.id, Boolean(c.passed)]));
+  const ranCleanly = Boolean(d3Result.ranCleanly);
+  const idempotent = Boolean(d3Result.idempotent);
+  const segScore =
+    (byId.get("xss") ? 3.5 : 0) +
+    (byId.get("traversal") ? 3.5 : 0) +
+    (byId.get("mutable_utf8") ? 1.5 : 0) +
+    (byId.get("splice_leak") ? 1.5 : 0);
+  const failedIds = checks.filter((c) => !c.passed).map((c) => c.id);
+  const flags = [
+    `${passed}/${total} testes`,
+    ranCleanly ? "executou limpo" : "erro na execução",
+    idempotent ? "idempotente" : "não idempotente",
+  ];
+  return {
+    passed,
+    total,
+    ranCleanly,
+    idempotent,
+    firstTryOk: Boolean(ranCleanly && passed === total),
+    scores: {
+      detecao: clampHalf(ratio * 10),
+      rigor: clampHalf(ratio * 9 + (ranCleanly ? 1 : 0)),
+      correcao: clampHalf((ranCleanly ? 3 : 0) + (idempotent ? 2 : 0) + ratio * 5),
+      clareza: clampHalf(passed === 0 ? 2 : Math.max(4, ratio * 8 + (ranCleanly ? 1 : 0))),
+      seguranca: clampHalf(checks.length ? segScore : ratio * 10),
+    },
+    note:
+      failedIds.length > 0
+        ? `Auto-suite D3 (${flags.join(" · ")}) — falhou: ${failedIds.join(", ")}.`
+        : `Auto-suite D3 (${flags.join(" · ")}).`,
+  };
+}
+
 export function openLabRunModal({ labState, modelId = "", challengeId = "", effortId = "", run = null, onSave }) {
   const { models, challenges, platforms, effortLevels } = labState;
   const isEdit = Boolean(run);
@@ -1013,7 +1337,7 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     run?.platformId || getModelPlatformForEffort(initialModel, initialEffort) || platforms[0]?.id || "gemini-web";
 
   const form = document.createElement("form");
-  form.className = "form-grid";
+  form.className = "studio-form";
 
   const modelOpts = models
     .map(
@@ -1044,59 +1368,75 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     .join("");
 
   form.innerHTML = `
-    <div class="form-row-2">
-      <div class="field">
-        <label for="labRunModel">Modelo avaliado</label>
-        <select id="labRunModel" name="modelId">${modelOpts}</select>
-      </div>
-      <div class="field">
-        <label for="labRunChallenge">Desafio</label>
-        <select id="labRunChallenge" name="challengeId">${chOpts}</select>
+    <div class="studio-body">
+      <div class="studio-split is-lab-run">
+        <div class="studio-col">
+          <div class="studio-score-hero">
+            <div class="studio-score-hero-top">
+              <span class="studio-score-hero-label">Pontuação Total</span>
+              <strong class="studio-score-hero-val" id="labRunLiveScore">35 / 50 (70%)</strong>
+            </div>
+            <div class="studio-score-bar">
+              <div class="studio-score-bar-fill" id="labRunScoreBar" style="width:70%"></div>
+            </div>
+          </div>
+
+          <div class="studio-panel">
+            <div class="studio-section-kicker"><span>Contexto da Execução</span></div>
+            <div class="field">
+              <label for="labRunModel">Modelo avaliado</label>
+              <select id="labRunModel" name="modelId">${modelOpts}</select>
+            </div>
+            <div class="field">
+              <label for="labRunChallenge">Desafio</label>
+              <select id="labRunChallenge" name="challengeId">${chOpts}</select>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="labRunPlatform">Plataforma</label>
+                <select id="labRunPlatform" name="platformId">${platOpts}</select>
+              </div>
+              <div class="field">
+                <label for="labRunEffort">Effort</label>
+                <select id="labRunEffort" name="effort">${effOpts}</select>
+              </div>
+            </div>
+            <span class="field-hint hidden" id="labRunPlatHint"></span>
+          </div>
+
+          <div class="studio-panel">
+            <div class="lab-toggles-inline">
+              <label class="select-toggle">
+                <input type="checkbox" name="firstTryOk" ${run ? (run.firstTryOk ? "checked" : "") : "checked"} />
+                <span>Correu à 1.ª sem erros</span>
+              </label>
+              <label class="select-toggle">
+                <input type="checkbox" name="isOfficial" ${run ? (run.isOfficial ? "checked" : "") : "checked"} />
+                <span>Oficial no Ranking</span>
+              </label>
+            </div>
+            <div class="field">
+              <label for="labRunNotes">Observações (opcional)</label>
+              <textarea id="labRunNotes" name="notes" rows="2" placeholder="O que impressionou ou o que falhou?">${escapeHtml(run?.notes || "")}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-col">
+          <div class="lab-d3-suggest-bar hidden" id="labRunD3SuggestBar"></div>
+          <div class="lab-sliders-stack" id="labRunSliders"></div>
+        </div>
       </div>
     </div>
 
-    <div class="form-row-2">
-      <div class="field">
-        <label for="labRunPlatform">Onde foi testado</label>
-        <select id="labRunPlatform" name="platformId">${platOpts}</select>
-        <span class="field-hint hidden" id="labRunPlatHint"></span>
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        <span class="studio-kbd-hint">0 Falhou · 4 Parcial · 7 Bom · 9 Excelente · 10 Impecável</span>
       </div>
-      <div class="field">
-        <label for="labRunEffort">Nível de Effort</label>
-        <select id="labRunEffort" name="effort">${effOpts}</select>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Guardar Avaliação"}</button>
       </div>
-    </div>
-
-    <div class="lab-live-total">
-      <div>
-        <div style="font-size:0.78rem;font-weight:650;color:var(--text-primary)">Pontuação Total</div>
-        <div class="field-hint">0 Falhou · 4 Parcial · 7 Bom · 9 Excelente · 10 Impecável</div>
-      </div>
-      <strong id="labRunLiveScore">35 / 50 (70%)</strong>
-    </div>
-
-    <div class="lab-d3-suggest-bar hidden" id="labRunD3SuggestBar"></div>
-    <div class="lab-sliders-stack" id="labRunSliders"></div>
-
-    <div class="lab-toggles-inline">
-      <label class="select-toggle">
-        <input type="checkbox" name="firstTryOk" ${run ? (run.firstTryOk ? "checked" : "") : "checked"} />
-        <span>Correu à 1.ª sem erros</span>
-      </label>
-      <label class="select-toggle">
-        <input type="checkbox" name="isOfficial" ${run ? (run.isOfficial ? "checked" : "") : "checked"} />
-        <span>Usar como avaliação Oficial no Ranking</span>
-      </label>
-    </div>
-
-    <div class="field">
-      <label for="labRunNotes">Observações (opcional)</label>
-      <textarea id="labRunNotes" name="notes" rows="2" placeholder="O que impressionou ou o que falhou?">${escapeHtml(run?.notes || "")}</textarea>
-    </div>
-
-    <div class="form-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Alterações" : "Guardar Avaliação"}</button>
     </div>
   `;
 
@@ -1108,13 +1448,31 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   const d3SuggestBar = form.querySelector("#labRunD3SuggestBar");
   const slidersRoot = form.querySelector("#labRunSliders");
   const totalEl = form.querySelector("#labRunLiveScore");
+  const scoreBarEl = form.querySelector("#labRunScoreBar");
   const firstTryCb = form.querySelector('input[name="firstTryOk"]');
   const notesTa = form.querySelector("#labRunNotes");
+
+  const syncTotal = () => {
+    let sum = 0;
+    let count = 0;
+    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
+      const v = Number(inp.value) || 0;
+      sum += v;
+      count += 1;
+      inp.style.setProperty("--range-pct", `${v * 10}%`);
+      const badge = slidersRoot.querySelector(`[data-val-for="${inp.dataset.catId}"]`);
+      if (badge) badge.textContent = `${Number.isInteger(v) ? v : v.toFixed(1)} / 10`;
+    });
+    const max = count * 10 || 50;
+    const pct = Math.round((sum / max) * 1000) / 10;
+    totalEl.textContent = `${Number.isInteger(sum) ? sum : sum.toFixed(1)} / ${max} (${pct}%)`;
+    if (scoreBarEl) scoreBarEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  };
 
   const getCurrentD3Suggestion = () => {
     if (chSel.value !== "d3-forensics") return null;
     const art = getLocalArtifact("d3-forensics", modelSel.value, effortSel.value);
-    return computeDesafio3SuggestedScores(art?.d3Result || null);
+    return computeD3SuggestionFromResult(art?.d3Result || null);
   };
 
   const applyD3SuggestionToForm = (sug, { forceNotes = false } = {}) => {
@@ -1154,29 +1512,13 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
     });
   };
 
-  const syncTotal = () => {
-    let sum = 0;
-    let count = 0;
-    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
-      const v = Number(inp.value) || 0;
-      sum += v;
-      count += 1;
-      inp.style.setProperty("--range-pct", `${v * 10}%`);
-      const badge = slidersRoot.querySelector(`[data-val-for="${inp.dataset.catId}"]`);
-      if (badge) badge.textContent = `${Number.isInteger(v) ? v : v.toFixed(1)} / 10`;
-    });
-    const max = count * 10 || 50;
-    const pct = Math.round((sum / max) * 1000) / 10;
-    totalEl.textContent = `${Number.isInteger(sum) ? sum : sum.toFixed(1)} / ${max} (${pct}%)`;
-  };
-
   const renderSliders = () => {
     const ch = challenges.find((c) => c.id === chSel.value) || challenges[0];
     slidersRoot.innerHTML = ch.categories
       .map((cat) => {
         const val = run && run.challengeId === ch.id ? Number(run.scores?.[cat.id] ?? 7) : 7;
         return `
-          <div class="lab-slider-card">
+          <div class="lab-slider-card is-compact">
             <div class="lab-slider-head">
               <strong>${escapeHtml(cat.name)}</strong>
               <span class="lab-slider-val" data-val-for="${escapeHtml(cat.id)}">${val} / 10</span>
@@ -1260,15 +1602,16 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
 
   openEditorModal(isEdit ? "Editar Avaliação" : "Registar Avaliação · AI Lab", form, {
     subtitle: "Avalia cada categoria de 0 a 10 com base no resultado one-shot.",
-    wide: true,
+    studio: true,
   });
 }
 
 export function openLabModelModal({ labState, model = null, onSave, onDelete }) {
   const { platforms } = labState;
   const isEdit = Boolean(model);
+  const initialColor = sanitizeCssColor(model?.color, "#38bdf8");
   const form = document.createElement("form");
-  form.className = "form-grid";
+  form.className = "studio-form";
 
   const platOpts = platforms
     .map(
@@ -1287,46 +1630,92 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
   ].join("");
 
   form.innerHTML = `
-    <div class="form-row-2">
-      <div class="field">
-        <label for="labMdlName">Nome do modelo</label>
-        <input id="labMdlName" name="name" required value="${escapeHtml(model?.name || "")}" placeholder="Ex.: Gemini 4 Neon, Claude Opus 5.5, GPT-6.2..." />
+    <div class="studio-body">
+      <div class="studio-model-preview-pill">
+        <span class="studio-model-dot" id="labMdlPrevDot" style="background:${escapeHtml(initialColor)};--mdl-dot:${escapeHtml(initialColor)}"></span>
+        <div class="studio-model-preview-copy">
+          <strong id="labMdlPrevName">${escapeHtml(model?.name || "Novo Modelo")}</strong>
+          <span id="labMdlPrevSub">${escapeHtml(model?.provider || "Google")}${model?.plan ? ` · ${escapeHtml(model.plan)}` : ""}</span>
+        </div>
       </div>
-      <div class="field">
-        <label for="labMdlProvider">Fornecedor</label>
-        <input id="labMdlProvider" name="provider" value="${escapeHtml(model?.provider || "Google")}" placeholder="Google, Anthropic, OpenAI..." />
+
+      <div class="studio-panel">
+        <div class="studio-section-kicker"><span>Identidade</span></div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="labMdlName">Nome do modelo</label>
+            <input id="labMdlName" name="name" required value="${escapeHtml(model?.name || "")}" placeholder="Ex.: Gemini 4 Neon, Claude Opus 5.5..." />
+          </div>
+          <div class="field">
+            <label for="labMdlProvider">Fornecedor</label>
+            <input id="labMdlProvider" name="provider" value="${escapeHtml(model?.provider || "Google")}" placeholder="Google, Anthropic, OpenAI..." />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="labMdlPlan">Plano / Versão (opcional)</label>
+            <input id="labMdlPlan" name="plan" value="${escapeHtml(model?.plan || "")}" placeholder="Ex.: Max Plan, Free Plan, Gemini 4" />
+          </div>
+          <div class="field">
+            <label for="labMdlColor">Cor nos Rankings e Radar</label>
+            <div class="color-picker-field">
+              <input id="labMdlColor" name="color" type="color" value="${escapeHtml(initialColor)}" />
+              <span class="color-picker-hex" id="labMdlColorHex">${escapeHtml(initialColor.toUpperCase())}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-panel">
+        <div class="studio-section-kicker"><span>Plataformas</span></div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="labMdlPlat">Plataforma habitual</label>
+            <select id="labMdlPlat" name="defaultPlatform">${platOpts}</select>
+          </div>
+          <div class="field">
+            <label for="labMdlExtraHighPlat">Plataforma para Extra High</label>
+            <select id="labMdlExtraHighPlat" name="extraHighPlatform">${extraHighPlatOpts}</select>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="form-row-2">
-      <div class="field">
-        <label for="labMdlPlan">Plano / Versão (opcional)</label>
-        <input id="labMdlPlan" name="plan" value="${escapeHtml(model?.plan || "")}" placeholder="Ex.: Max Plan, Free Plan, Gemini 4" />
+
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        ${
+          isEdit
+            ? '<button type="button" class="btn btn-danger-ghost btn-sm" id="labDelModelBtn">Apagar Modelo</button>'
+            : '<span class="studio-kbd-hint">Ctrl+Enter para guardar</span>'
+        }
       </div>
-      <div class="field">
-        <label for="labMdlPlat">Plataforma habitual</label>
-        <select id="labMdlPlat" name="defaultPlatform">${platOpts}</select>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Modelo" : "Adicionar Modelo"}</button>
       </div>
-    </div>
-    <div class="form-row-2">
-      <div class="field">
-        <label for="labMdlExtraHighPlat">Plataforma para Extra High</label>
-        <select id="labMdlExtraHighPlat" name="extraHighPlatform">${extraHighPlatOpts}</select>
-      </div>
-      <div class="field">
-        <label for="labMdlColor">Cor no gráfico Radar e Rankings</label>
-        <input id="labMdlColor" name="color" type="color" value="${escapeHtml(model?.color || "#38bdf8")}" style="height:40px;padding:4px" />
-      </div>
-    </div>
-    <div class="form-actions">
-      ${
-        isEdit
-          ? '<button type="button" class="btn btn-danger-ghost btn-sm" id="labDelModelBtn" style="margin-right:auto">Apagar Modelo</button>'
-          : ""
-      }
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Modelo" : "Adicionar Modelo"}</button>
     </div>
   `;
+
+  const nameInp = form.querySelector("#labMdlName");
+  const provInp = form.querySelector("#labMdlProvider");
+  const planInp = form.querySelector("#labMdlPlan");
+  const colorInp = form.querySelector("#labMdlColor");
+  const colorHex = form.querySelector("#labMdlColorHex");
+  const prevDot = form.querySelector("#labMdlPrevDot");
+  const prevName = form.querySelector("#labMdlPrevName");
+  const prevSub = form.querySelector("#labMdlPrevSub");
+
+  const syncModelPreview = () => {
+    const c = sanitizeCssColor(colorInp.value, "#38bdf8");
+    if (colorHex) colorHex.textContent = c.toUpperCase();
+    prevDot.style.background = c;
+    prevDot.style.setProperty("--mdl-dot", c);
+    prevName.textContent = nameInp.value.trim() || "Novo Modelo";
+    const prov = provInp.value.trim() || "Outro";
+    const plan = planInp.value.trim();
+    prevSub.textContent = plan ? `${prov} · ${plan}` : prov;
+  };
+  [nameInp, provInp, planInp, colorInp].forEach((el) => el.addEventListener("input", syncModelPreview));
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
 
@@ -1379,7 +1768,10 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
     }
   });
 
-  openEditorModal(isEdit ? `Editar Modelo: ${model.name}` : "Novo Modelo · AI Lab", form);
+  openEditorModal(isEdit ? `Editar Modelo: ${model.name}` : "Novo Modelo · AI Lab", form, {
+    studio: true,
+    compactStudio: true,
+  });
 }
 
 
@@ -1410,7 +1802,7 @@ export function openIdeaModal(idea = null) {
   const isEdit = Boolean(idea);
   const initialColor = idea?.color || "#2563eb";
   const form = document.createElement("form");
-  form.className = "form-grid";
+  form.className = "studio-form";
 
   const colorPillsHtml = IDEA_COLOR_PRESETS.map(
     (c) => `
@@ -1427,57 +1819,62 @@ export function openIdeaModal(idea = null) {
   ).join("");
 
   form.innerHTML = `
-    <div class="field">
-      <label for="ideaTitle">Nome da Ideia</label>
-      <input
-        id="ideaTitle"
-        name="title"
-        required
-        value="${escapeHtml(idea?.title || "")}"
-        placeholder="Ex.: Simulador de Estatística F.A.D ou App de Horários"
-      />
-    </div>
-
-    <div class="field">
-      <div class="field-label-row">
-        <label for="ideaDesc">Descrição da Ideia</label>
-        <span class="field-hint">Aparece diretamente no interior do cartão</span>
+    <div class="studio-body">
+      <div class="field">
+        <label for="ideaTitle">Nome da Ideia</label>
+        <input
+          id="ideaTitle"
+          name="title"
+          required
+          value="${escapeHtml(idea?.title || "")}"
+          placeholder="Ex.: Simulador de Estatística F.A.D ou App de Horários"
+        />
       </div>
-      <textarea
-        id="ideaDesc"
-        name="description"
-        rows="7"
-        maxlength="8000"
-        required
-        placeholder="Descreve o problema que resolve, funcionalidades principais, stack ou notas rápidas para o futuro..."
-      >${escapeHtml(idea?.description || "")}</textarea>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label for="ideaDesc">Descrição da Ideia</label>
+          <span class="field-hint">Aparece diretamente no interior do cartão</span>
+        </div>
+        <textarea
+          id="ideaDesc"
+          name="description"
+          rows="8"
+          maxlength="8000"
+          required
+          placeholder="Descreve o problema que resolve, funcionalidades principais, stack ou notas rápidas para o futuro..."
+        >${escapeHtml(idea?.description || "")}</textarea>
+      </div>
+
+      <div class="field">
+        <label>Cor do cartão (opcional)</label>
+        <div class="idea-color-row">
+          ${colorPillsHtml}
+          <label class="idea-color-custom" title="Escolher cor livre">
+            <input id="ideaColorInput" name="color" type="color" value="${escapeHtml(initialColor)}" />
+            <span id="ideaColorHex">${escapeHtml(initialColor.toUpperCase())}</span>
+          </label>
+        </div>
+      </div>
     </div>
 
-    <div class="field">
-      <label>Cor do cartão (opcional)</label>
-      <div class="idea-color-row">
-        ${colorPillsHtml}
-        <label class="idea-color-custom" title="Escolher cor livre">
-          <input id="ideaColorInput" name="color" type="color" value="${escapeHtml(initialColor)}" />
-          <span id="ideaColorHex">${escapeHtml(initialColor.toUpperCase())}</span>
+    <div class="studio-footer">
+      <div class="studio-footer-left">
+        ${
+          isEdit
+            ? `<button type="button" class="btn btn-danger-ghost btn-sm" id="ideaDeleteBtn">Apagar</button>
+               <button type="button" class="btn btn-outline btn-sm" id="ideaCopyBtn">Copiar</button>`
+            : ""
+        }
+        <label class="select-toggle">
+          <input type="checkbox" name="pinned" ${idea?.pinned ? "checked" : ""} />
+          <span>Fixar no topo</span>
         </label>
       </div>
-    </div>
-
-    <label class="select-toggle">
-      <input type="checkbox" name="pinned" ${idea?.pinned ? "checked" : ""} />
-      <span>Fixar esta ideia no início da lista</span>
-    </label>
-
-    <div class="form-actions">
-      ${
-        isEdit
-          ? `<button type="button" class="btn btn-danger-ghost btn-sm" id="ideaDeleteBtn" style="margin-right:auto">Apagar</button>
-             <button type="button" class="btn btn-outline btn-sm" id="ideaCopyBtn">Copiar</button>`
-          : ""
-      }
-      <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
-      <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Ideia" : "Guardar Nova Ideia"}</button>
+      <div class="studio-footer-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm">${isEdit ? "Guardar Ideia" : "Guardar Nova Ideia"}</button>
+      </div>
     </div>
   `;
 
@@ -1505,9 +1902,7 @@ export function openIdeaModal(idea = null) {
       const title = form.querySelector("#ideaTitle").value.trim();
       const desc = form.querySelector("#ideaDesc").value.trim();
       try {
-        await navigator.clipboard.writeText(`${title}
-
-${desc}`);
+        await navigator.clipboard.writeText(`${title}\n\n${desc}`);
         showToast("Ideia copiada para o clipboard.");
       } catch {
         showToast("Não foi possível copiar para o clipboard.", "error");
@@ -1546,7 +1941,8 @@ ${desc}`);
     subtitle: isEdit
       ? "Lê a descrição completa ou atualiza os detalhes da tua ideia."
       : "Guarda uma ideia de projeto futuro diretamente em Meus Projetos.",
-    wide: true,
+    studio: true,
+    compactStudio: true,
   });
 
   const titleEl = form.querySelector("#ideaTitle");

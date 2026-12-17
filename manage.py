@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v6.6)
+AI Center — Utilitário CLI Local (manage.py v6.7)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -450,7 +450,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "6.6",
+        "serverVersion": "6.7",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
