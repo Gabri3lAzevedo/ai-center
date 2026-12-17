@@ -1,5 +1,5 @@
 /**
- * AI Center v6.9 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.0 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -51,7 +51,7 @@ const chatsState = {
   fts5Ready: false,
   ollama: { reachable: false, models: [], chatModel: "", embedModel: "" },
   settings: { autoDailyBackup: true, autoSummarize: false, autoSummarizeMinDelta: 6, lastAutoBackupDate: "" },
-  lifetime: { platform: "gemini", turns: 0, chars: 0, tokens: 0, chats: 0, deletedChats: 0 },
+  lifetime: { platform: "gemini", turns: 0, chars: 0, tokens: 0, chats: 0, deletedChats: 0, topChats: [] },
   embeddingsCount: 0,
   indexingEmbeddings: false,
   ftsSemanticUsed: false,
@@ -221,7 +221,8 @@ function computeChatsDataSignature({ threads, folders, counts, ollama, embedding
   const fldPart = (folders || []).map((f) => `${f.id}:${f.name}:${f.color}:${f.count}`).join(",");
   const cntPart = counts ? JSON.stringify(counts) : "";
   const olPart = `${ollama?.reachable ? 1 : 0}:${ollama?.chatModel || ""}:${embeddingsCount || 0}`;
-  const ltPart = `${lifetime?.turns || 0}:${lifetime?.tokens || 0}:${lifetime?.chats || 0}`;
+  const ltTopPart = Array.isArray(lifetime?.topChats) ? lifetime.topChats.map((c) => `${c.chat_id}:${c.tokens}:${c.deleted ? 1 : 0}`).join(",") : "";
+  const ltPart = `${lifetime?.turns || 0}:${lifetime?.tokens || 0}:${lifetime?.chats || 0}:${ltTopPart}`;
   return `${thPart}##${fldPart}##${cntPart}##${olPart}##${ltPart}`;
 }
 

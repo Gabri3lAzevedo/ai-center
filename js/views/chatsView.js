@@ -1,5 +1,5 @@
 /**
- * AI Center v6.9 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -60,7 +60,7 @@ function fmtTokens(n) {
 
 function fmtIntSpaced(n) {
   const v = Math.max(0, Math.round(Number(n || 0)));
-  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
 function fmtLifetimeTurns(n) {
@@ -344,9 +344,28 @@ function syncPopoversDom({ animate = false } = {}) {
   const statusBtn = document.getElementById("chatsStatusPillBtn");
   const filtersPop = document.getElementById("chatsFiltersPopover");
   const filtersBtn = document.getElementById("chatsFiltersBtn");
+  const lifetimePop = document.getElementById("chatsLifetimePopover");
+  const lifetimeBtn = document.getElementById("chatsLifetimeBtn");
 
   const statusOpen = openPopoverName === "status";
   const filtersOpen = openPopoverName === "filters";
+  const lifetimeOpen = openPopoverName === "lifetime";
+
+  if (lifetimePop) {
+    const wasHidden = lifetimePop.hidden;
+    lifetimePop.hidden = !lifetimeOpen;
+    if (lifetimeOpen) {
+      clampPopoverHorizontal(lifetimePop);
+      if (animate && wasHidden) {
+        lifetimePop.classList.remove("is-opening");
+        void lifetimePop.offsetWidth;
+        lifetimePop.classList.add("is-opening");
+      }
+    } else {
+      lifetimePop.classList.remove("is-opening", "is-flip-left");
+    }
+  }
+  if (lifetimeBtn) lifetimeBtn.setAttribute("aria-expanded", lifetimeOpen ? "true" : "false");
 
   if (statusPop) {
     const wasHidden = statusPop.hidden;
@@ -1868,26 +1887,74 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     </div>
   `;
 
-  const lt = st.lifetime || { turns: 0, tokens: 0, chars: 0, chats: 0, deletedChats: 0 };
-  const ltTooltip = [
-    "Consumo global acumulado no Gemini (só cresce — inclui chats renovados e apagados)",
-    `• Turnos totais: ${fmtIntSpaced(lt.turns)}`,
-    `• Tokens estimados: ~${fmtIntSpaced(lt.tokens)} (${fmtCharCount(lt.chars)})`,
-    `• Chats contabilizados: ${fmtIntSpaced(lt.chats)}${lt.deletedChats > 0 ? ` (${fmtIntSpaced(lt.deletedChats)} já removidos do índice)` : ""}`,
-  ].join("\n");
+  const lt = st.lifetime || { turns: 0, tokens: 0, chars: 0, chats: 0, deletedChats: 0, topChats: [] };
+  const topChats = Array.isArray(lt.topChats) ? lt.topChats.slice(0, 5) : [];
+  const maxTopTok = Math.max(1, ...topChats.map((c) => Number(c.tokens || 0)));
+  const tierRowsHtml = topChats.length
+    ? topChats
+        .map((c, idx) => {
+          const rank = idx + 1;
+          const pct = Math.max(6, Math.round((Number(c.tokens || 0) / maxTopTok) * 100));
+          const isDel = Boolean(c.deleted);
+          const tag = isDel ? "div" : "button";
+          const attrs = isDel
+            ? 'class="chats-tier-row is-deleted"'
+            : `type="button" class="chats-tier-row is-clickable" data-tier-inspect="${escapeHtml(c.chat_id)}" title="Abrir inspetor deste chat"`;
+          return `
+            <${tag} ${attrs}>
+              <div class="chats-tier-row-top">
+                <span class="chats-tier-rank is-${rank}">#${rank}</span>
+                <span class="chats-tier-title">${escapeHtml(c.title || c.chat_id)}</span>
+                ${isDel ? '<span class="chats-tier-deleted-tag">Apagado</span>' : ""}
+              </div>
+              <div class="chats-tier-row-meta">
+                <div class="chats-tier-bar"><div class="chats-tier-bar-fill" style="width:${pct}%"></div></div>
+                <span class="chats-tier-nums">${escapeHtml(fmtLifetimeTokens(c.tokens))} tok · ${escapeHtml(fmtIntSpaced(c.turns))}t</span>
+              </div>
+            </${tag}>
+          `;
+        })
+        .join("")
+    : '<div class="field-hint">Ainda sem histórico indexado no Gemini.</div>';
+
+  const lifetimePopoverHtml = `
+    <div class="chats-popover chats-lifetime-popover" id="chatsLifetimePopover" role="dialog" aria-label="Top 5 All-Time de tokens no Gemini" ${openPopoverName === "lifetime" ? "" : "hidden"}>
+      <div class="chats-pop-title">
+        <span>Top 5 All-Time · Gemini</span>
+        <span>${escapeHtml(fmtIntSpaced(lt.chats))} chats</span>
+      </div>
+      <div class="chats-tier-summary">
+        <div class="chats-pop-stat">
+          <strong>${escapeHtml(fmtIntSpaced(lt.turns))}</strong>
+          <span>Turnos acumulados</span>
+        </div>
+        <div class="chats-pop-stat">
+          <strong>${escapeHtml(fmtLifetimeTokens(lt.tokens))} tok</strong>
+          <span>${escapeHtml(fmtCharCount(lt.chars))}</span>
+        </div>
+      </div>
+      <div class="chats-tier-list">${tierRowsHtml}</div>
+      <div class="field-hint">Só cresce · inclui chats renovados e apagados${lt.deletedChats > 0 ? ` (${fmtIntSpaced(lt.deletedChats)} removidos)` : ""}.</div>
+    </div>
+  `;
+
   const lifetimeStripHtml = `
-    <div class="chats-lifetime-strip" title="${escapeHtml(ltTooltip)}" aria-label="Consumo global acumulado no Gemini">
-      <span class="chats-lifetime-chip is-turns">
-        <svg class="icon" aria-hidden="true"><use href="#i-message-square"></use></svg>
-        <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTurns(lt.turns))}</strong>
-        <span class="chats-lifetime-lbl">turnos</span>
-      </span>
-      <span class="chats-lifetime-sep" aria-hidden="true"></span>
-      <span class="chats-lifetime-chip is-tokens">
-        <svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg>
-        <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTokens(lt.tokens))}</strong>
-        <span class="chats-lifetime-lbl">tok</span>
-      </span>
+    <div class="chats-popover-anchor">
+      <button type="button" class="chats-lifetime-strip" id="chatsLifetimeBtn" aria-expanded="${openPopoverName === "lifetime" ? "true" : "false"}" title="Ver Top 5 All-Time de tokens no Gemini">
+        <span class="chats-lifetime-chip is-turns">
+          <svg class="icon" aria-hidden="true"><use href="#i-message-square"></use></svg>
+          <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTurns(lt.turns))}</strong>
+          <span class="chats-lifetime-lbl">turnos</span>
+        </span>
+        <span class="chats-lifetime-sep" aria-hidden="true"></span>
+        <span class="chats-lifetime-chip is-tokens">
+          <svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg>
+          <strong class="chats-lifetime-val">${escapeHtml(fmtLifetimeTokens(lt.tokens))}</strong>
+          <span class="chats-lifetime-lbl">tok</span>
+        </span>
+        <svg class="icon chats-lifetime-caret" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </button>
+      ${lifetimePopoverHtml}
     </div>
     <span class="chats-topbar-divider" aria-hidden="true"></span>
   `;
@@ -2538,6 +2605,22 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   }
 
   // ---- Wire Topbar Actions & Status Popover ----
+  topbarSlot?.querySelector("#chatsLifetimeBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openCardMenuId = null;
+    openPopoverName = openPopoverName === "lifetime" ? null : "lifetime";
+    syncCardMenusDom();
+    syncPopoversDom({ animate: true });
+  });
+
+  topbarSlot?.querySelectorAll("[data-tier-inspect]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cid = btn.dataset.tierInspect;
+      closeLocalOverlays();
+      if (cid) openChatInspector(cid, { folders: st.folders, onOpenUrl, onOpenTool, onToast });
+    });
+  });
+
   topbarSlot?.querySelector("#chatsStatusPillBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     openCardMenuId = null;

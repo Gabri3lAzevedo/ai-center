@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v6.9 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v7.0 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "6.9"
+CHAT_OS_VERSION = "7.0"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -502,6 +502,7 @@ def init_db(force: bool = False) -> Path:
                 CREATE TABLE IF NOT EXISTS chat_lifetime_ledger (
                     chat_id TEXT PRIMARY KEY,
                     platform TEXT NOT NULL DEFAULT 'gemini',
+                    title TEXT NOT NULL DEFAULT '',
                     max_turns INTEGER NOT NULL DEFAULT 0,
                     max_chars INTEGER NOT NULL DEFAULT 0,
                     max_tokens INTEGER NOT NULL DEFAULT 0,
@@ -516,6 +517,9 @@ def init_db(force: bool = False) -> Path:
                 conn.execute("ALTER TABLE chat_threads ADD COLUMN title_locked INTEGER NOT NULL DEFAULT 0")
             if "sort_order" not in cols:
                 conn.execute("ALTER TABLE chat_threads ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
+            lt_cols = {r["name"] for r in conn.execute("PRAGMA table_info(chat_lifetime_ledger)").fetchall()}
+            if "title" not in lt_cols:
+                conn.execute("ALTER TABLE chat_lifetime_ledger ADD COLUMN title TEXT NOT NULL DEFAULT ''")
             now = utc_now_iso()
             conn.execute(
                 "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', ?)",
@@ -535,12 +539,12 @@ def init_db(force: bool = False) -> Path:
                 )
             _sync_lifetime_ledger_from_db_in_tx(conn, now)
             seeded_row = conn.execute(
-                "SELECT value FROM meta WHERE key = 'lifetime_backups_seeded_v1'"
+                "SELECT value FROM meta WHERE key = 'lifetime_backups_seeded_v2'"
             ).fetchone()
             if seeded_row is None:
                 _seed_lifetime_ledger_from_backups_in_tx(conn, now)
                 conn.execute(
-                    "INSERT OR REPLACE INTO meta(key, value) VALUES ('lifetime_backups_seeded_v1', '1')"
+                    "INSERT OR REPLACE INTO meta(key, value) VALUES ('lifetime_backups_seeded_v2', '1')"
                 )
             conn.commit()
         finally:
@@ -559,8 +563,9 @@ def _record_chat_lifetime_in_tx(
     total_chars: int,
     est_tokens: int,
     now: str,
+    title: str = "",
 ) -> None:
-    """Regista high-water mark monotónico por chat_id (nunca decresce nem duplica)."""
+    """Regista high-water mark monotónico + título por chat_id (nunca decresce nem duplica)."""
     t_cnt = max(0, int(turns_count or 0))
     c_cnt = max(0, int(total_chars or 0))
     tok_cnt = max(0, int(est_tokens or 0))
@@ -571,31 +576,43 @@ def _record_chat_lifetime_in_tx(
     plat = (platform or "gemini").strip().lower()
     if plat not in VALID_PLATFORMS:
         plat = "gemini"
+    clean_title = str(title or "").strip()[:240]
+    if clean_title.lower() in GENERIC_TITLES:
+        clean_title = ""
     conn.execute(
         """
-        INSERT INTO chat_lifetime_ledger (chat_id, platform, max_turns, max_chars, max_tokens, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO chat_lifetime_ledger (chat_id, platform, title, max_turns, max_chars, max_tokens, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(chat_id) DO UPDATE SET
             platform = excluded.platform,
+            title = CASE
+                WHEN excluded.title != '' THEN excluded.title
+                ELSE chat_lifetime_ledger.title
+            END,
             max_turns = MAX(chat_lifetime_ledger.max_turns, excluded.max_turns),
             max_chars = MAX(chat_lifetime_ledger.max_chars, excluded.max_chars),
             max_tokens = MAX(chat_lifetime_ledger.max_tokens, excluded.max_tokens),
             updated_at = excluded.updated_at
         """,
-        (chat_id, plat, t_cnt, c_cnt, tok_cnt, now),
+        (chat_id, plat, clean_title, t_cnt, c_cnt, tok_cnt, now),
     )
 
 
 def _sync_lifetime_ledger_from_db_in_tx(conn: sqlite3.Connection, now: str) -> None:
-    """Sincroniza todos os chats atuais para o ledger monotónico numa única instrução SQL."""
+    """Sincroniza todos os chats atuais (incluindo títulos) para o ledger monotónico."""
     conn.execute(
         """
-        INSERT INTO chat_lifetime_ledger (chat_id, platform, max_turns, max_chars, max_tokens, updated_at)
-        SELECT id, platform, MAX(0, turns_count), MAX(0, total_chars), MAX(0, est_tokens), ?
+        INSERT INTO chat_lifetime_ledger (chat_id, platform, title, max_turns, max_chars, max_tokens, updated_at)
+        SELECT id, platform, title, MAX(0, turns_count), MAX(0, total_chars), MAX(0, est_tokens), ?
         FROM chat_threads
         WHERE turns_count > 0 OR total_chars > 0 OR est_tokens > 0
         ON CONFLICT(chat_id) DO UPDATE SET
             platform = excluded.platform,
+            title = CASE
+                WHEN excluded.title != '' AND LOWER(excluded.title) NOT IN ('novo chat', 'new chat', 'gemini', 'untitled') THEN excluded.title
+                WHEN chat_lifetime_ledger.title = '' THEN excluded.title
+                ELSE chat_lifetime_ledger.title
+            END,
             max_turns = MAX(chat_lifetime_ledger.max_turns, excluded.max_turns),
             max_chars = MAX(chat_lifetime_ledger.max_chars, excluded.max_chars),
             max_tokens = MAX(chat_lifetime_ledger.max_tokens, excluded.max_tokens),
@@ -606,7 +623,7 @@ def _sync_lifetime_ledger_from_db_in_tx(conn: sqlite3.Connection, now: str) -> N
 
 
 def _seed_lifetime_ledger_from_backups_in_tx(conn: sqlite3.Connection, now: str) -> int:
-    """Recupera histórico de chats já apagados a partir de backups privados JSON existentes (sem duplicar)."""
+    """Recupera histórico e títulos de chats já apagados a partir de backups privados JSON existentes."""
     recovered = 0
     bdir = get_backups_dir()
     if not bdir.is_dir():
@@ -638,6 +655,7 @@ def _seed_lifetime_ledger_from_backups_in_tx(conn: sqlite3.Connection, now: str)
                 int(entry.get("max_chars") or 0),
                 int(entry.get("max_tokens") or 0),
                 str(entry.get("updated_at") or now),
+                title=str(entry.get("title") or ""),
             )
             recovered += 1
         for t in (raw_data.get("threads") if isinstance(raw_data.get("threads"), list) else []):
@@ -654,19 +672,29 @@ def _seed_lifetime_ledger_from_backups_in_tx(conn: sqlite3.Connection, now: str)
             chars_c = int(t.get("total_chars") or 0)
             tok_c = int(t.get("est_tokens") or 0)
             if turns_c > 0 or chars_c > 0 or tok_c > 0:
-                _record_chat_lifetime_in_tx(conn, cid, plat, turns_c, chars_c, tok_c, now)
+                _record_chat_lifetime_in_tx(
+                    conn,
+                    cid,
+                    plat,
+                    turns_c,
+                    chars_c,
+                    tok_c,
+                    now,
+                    title=str(t.get("title") or ""),
+                )
                 recovered += 1
     return recovered
 
 
-def get_lifetime_stats(conn: sqlite3.Connection | None = None, platform: str = "gemini") -> dict[str, Any]:
-    """Devolve o consumo global acumulado (turnos + tokens) que só cresce, incluindo chats apagados/renovados."""
+def get_lifetime_stats(conn: sqlite3.Connection | None = None, platform: str = "gemini", top_n: int = 5) -> dict[str, Any]:
+    """Devolve o consumo global acumulado (turnos + tokens) e o Top N All-Time (incluindo chats apagados)."""
     close_after = conn is None
     if conn is None:
         init_db()
         conn = _connect()
     try:
         plat_filter = (platform or "gemini").strip().lower()
+        top_limit = max(1, min(int(top_n or 5), 20))
         if plat_filter and plat_filter != "all":
             row = conn.execute(
                 """
@@ -688,6 +716,21 @@ def get_lifetime_stats(conn: sqlite3.Connection | None = None, platform: str = "
                 """,
                 (plat_filter,),
             ).fetchone()[0]
+            top_rows = conn.execute(
+                """
+                SELECT l.chat_id, l.platform,
+                       COALESCE(NULLIF(t.title, ''), NULLIF(l.title, ''), l.chat_id) AS title,
+                       l.max_turns, l.max_chars, l.max_tokens,
+                       CASE WHEN t.id IS NULL THEN 1 ELSE 0 END AS is_deleted,
+                       COALESCE(t.status, 'deleted') AS status
+                FROM chat_lifetime_ledger l
+                LEFT JOIN chat_threads t ON t.id = l.chat_id
+                WHERE l.platform = ? AND (l.max_tokens > 0 OR l.max_turns > 0)
+                ORDER BY l.max_tokens DESC, l.max_turns DESC
+                LIMIT ?
+                """,
+                (plat_filter, top_limit),
+            ).fetchall()
         else:
             row = conn.execute(
                 """
@@ -706,9 +749,38 @@ def get_lifetime_stats(conn: sqlite3.Connection | None = None, platform: str = "
                 WHERE t.id IS NULL
                 """
             ).fetchone()[0]
+            top_rows = conn.execute(
+                """
+                SELECT l.chat_id, l.platform,
+                       COALESCE(NULLIF(t.title, ''), NULLIF(l.title, ''), l.chat_id) AS title,
+                       l.max_turns, l.max_chars, l.max_tokens,
+                       CASE WHEN t.id IS NULL THEN 1 ELSE 0 END AS is_deleted,
+                       COALESCE(t.status, 'deleted') AS status
+                FROM chat_lifetime_ledger l
+                LEFT JOIN chat_threads t ON t.id = l.chat_id
+                WHERE l.max_tokens > 0 OR l.max_turns > 0
+                ORDER BY l.max_tokens DESC, l.max_turns DESC
+                LIMIT ?
+                """,
+                (top_limit,),
+            ).fetchall()
     finally:
         if close_after:
             conn.close()
+
+    top_chats = [
+        {
+            "chat_id": r["chat_id"],
+            "platform": r["platform"],
+            "title": r["title"],
+            "turns": int(r["max_turns"] or 0),
+            "chars": int(r["max_chars"] or 0),
+            "tokens": int(r["max_tokens"] or 0),
+            "deleted": bool(r["is_deleted"]),
+            "status": r["status"],
+        }
+        for r in top_rows
+    ]
 
     return {
         "platform": plat_filter or "all",
@@ -717,8 +789,8 @@ def get_lifetime_stats(conn: sqlite3.Connection | None = None, platform: str = "
         "tokens": int(row["tokens"] or 0),
         "chats": int(row["chats"] or 0),
         "deletedChats": int(deleted_cnt or 0),
+        "topChats": top_chats,
     }
-
 
 def _parse_json_list(raw: str | None) -> list[Any]:
     try:
@@ -1399,7 +1471,8 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
                     (cnt, chars, est_tokens, now, chat_id),
                 )
 
-            _record_chat_lifetime_in_tx(conn, chat_id, plat, cnt, chars, est_tokens, now)
+            eff_lt_title = title or (existing["title"] if existing is not None else "")
+            _record_chat_lifetime_in_tx(conn, chat_id, plat, cnt, chars, est_tokens, now, title=eff_lt_title)
 
             # Optional lineage linking if child was spawned from a renewal handoff
             parent_raw = str(payload.get("parent_chat_id") or "").strip()
@@ -2257,6 +2330,7 @@ def update_chat(payload: dict[str, Any]) -> dict[str, Any]:
                     int(existing["total_chars"] or 0),
                     int(existing["est_tokens"] or 0),
                     now,
+                    title=str(existing["title"] or ""),
                 )
                 conn.execute("DELETE FROM chat_threads WHERE id = ?", (chat_id,))
                 conn.commit()
@@ -2851,6 +2925,7 @@ def import_private_backup(backup_path: str | Path, *, replace: bool = False) -> 
                     int(le.get("max_chars") or 0),
                     int(le.get("max_tokens") or 0),
                     str(le.get("updated_at") or now),
+                    title=str(le.get("title") or ""),
                 )
             _sync_lifetime_ledger_from_db_in_tx(conn, now)
             # Reconstruir índice FTS5 após restauro para garantir sincronização 100%

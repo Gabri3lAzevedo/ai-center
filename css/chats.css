@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v6.9 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.0 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -2969,81 +2969,243 @@ mark.chat-turn-mark.is-current {
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
-/* ---------- 10. Contadores Globais Acumulados na Topbar (v6.9) ---------- */
+/* ---------- 10. Contadores Globais Discretos & Tier List Top 5 (v7.0) ---------- */
 .chats-lifetime-strip {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   height: var(--ui-control-h, 34px);
-  padding: 0 0.78rem;
+  padding: 0 0.62rem;
   border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: color-mix(in srgb, var(--bg-surface) 88%, var(--bg-page));
-  color: var(--text-secondary);
-  font-size: 0.75rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.74rem;
   white-space: nowrap;
-  user-select: none;
-  cursor: default;
-  transition: border-color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease;
+  cursor: pointer;
+  transition: border-color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
 }
 
-.chats-lifetime-strip:hover {
-  border-color: var(--border-strong);
+.chats-lifetime-strip:hover,
+.chats-lifetime-strip[aria-expanded="true"] {
+  border-color: var(--border-color);
   background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.chats-lifetime-strip[aria-expanded="true"] {
+  border-color: var(--accent-border);
 }
 
 .chats-lifetime-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.34rem;
+  gap: 0.28rem;
   line-height: 1;
 }
 
 .chats-lifetime-chip .icon {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   color: var(--text-muted);
+  opacity: 0.78;
   flex-shrink: 0;
+  transition: color var(--dur-fast, 140ms) ease, opacity var(--dur-fast, 140ms) ease;
 }
 
-.chats-lifetime-chip.is-tokens .icon {
+.chats-lifetime-strip:hover .chats-lifetime-chip.is-tokens .icon,
+.chats-lifetime-strip[aria-expanded="true"] .chats-lifetime-chip.is-tokens .icon {
   color: var(--accent-text);
+  opacity: 1;
 }
 
 .chats-lifetime-val {
   font-family: var(--font-mono);
-  font-size: 0.77rem;
-  font-weight: 750;
-  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  transition: color var(--dur-fast, 140ms) ease;
+}
+
+.chats-lifetime-strip:hover .chats-lifetime-val,
+.chats-lifetime-strip[aria-expanded="true"] .chats-lifetime-val {
+  color: var(--text-primary);
 }
 
 .chats-lifetime-lbl {
-  font-size: 0.71rem;
-  font-weight: 550;
+  font-size: 0.7rem;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
 .chats-lifetime-sep {
   width: 1px;
-  height: 14px;
-  background: var(--border-color);
+  height: 12px;
+  background: color-mix(in srgb, var(--border-color) 85%, transparent);
   flex-shrink: 0;
+}
+
+.chats-lifetime-caret {
+  width: 11px;
+  height: 11px;
+  color: var(--text-muted);
+  opacity: 0.65;
+  margin-left: 0.06rem;
+  transition: transform var(--dur-fast, 140ms) ease, opacity var(--dur-fast, 140ms) ease;
+}
+
+.chats-lifetime-strip[aria-expanded="true"] .chats-lifetime-caret {
+  transform: rotate(180deg);
+  opacity: 1;
 }
 
 .chats-topbar-divider {
   width: 1px;
-  height: 18px;
-  margin: 0 0.16rem;
-  background: var(--border-color);
+  height: 16px;
+  margin: 0 0.14rem;
+  background: color-mix(in srgb, var(--border-color) 75%, transparent);
   flex-shrink: 0;
 }
 
-html[data-surface-style="glass"] .chats-lifetime-strip {
-  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
+/* Popover Tier List Top 5 All-Time */
+.chats-lifetime-popover {
+  width: 356px;
+  max-width: calc(100vw - 2rem);
+}
+
+.chats-tier-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.chats-tier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.chats-tier-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.48rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  color: var(--text-primary);
+  transition: border-color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease;
+}
+
+.chats-tier-row.is-clickable {
+  cursor: pointer;
+}
+
+.chats-tier-row.is-clickable:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-surface-alt);
+}
+
+.chats-tier-row.is-deleted {
+  opacity: 0.82;
+}
+
+.chats-tier-row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.chats-tier-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 0.28rem;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 800;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.chats-tier-rank.is-1 {
+  color: var(--medal-gold-text, #facc15);
+  background: var(--medal-gold-bg, rgba(250, 204, 21, 0.14));
+  border-color: var(--medal-gold-border, rgba(250, 204, 21, 0.4));
+}
+
+.chats-tier-rank.is-2 {
+  color: var(--medal-silver-text, #cbd5e1);
+  background: var(--medal-silver-bg, rgba(203, 213, 225, 0.14));
+  border-color: var(--medal-silver-border, rgba(203, 213, 225, 0.38));
+}
+
+.chats-tier-rank.is-3 {
+  color: var(--medal-bronze-text, #fb923c);
+  background: var(--medal-bronze-bg, rgba(251, 146, 60, 0.14));
+  border-color: var(--medal-bronze-border, rgba(251, 146, 60, 0.4));
+}
+
+.chats-tier-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chats-tier-deleted-tag {
+  font-size: 0.62rem;
+  font-weight: 650;
+  padding: 0.06rem 0.36rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.chats-tier-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chats-tier-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  overflow: hidden;
+}
+
+.chats-tier-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.chats-tier-nums {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 1120px) {
@@ -3054,55 +3216,7 @@ html[data-surface-style="glass"] .chats-lifetime-strip {
 
 @media (max-width: 640px) {
   .chats-lifetime-strip {
-    gap: 0.42rem;
-    padding: 0 0.62rem;
+    gap: 0.36rem;
+    padding: 0 0.5rem;
   }
-}
-
-
-.chats-pop-toggles {
-  display: flex;
-  flex-direction: column;
-  gap: 0.42rem;
-  padding: 0.52rem 0.62rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background: var(--bg-page);
-}
-
-.chats-pop-check {
-  display: flex;
-  align-items: center;
-  gap: 0.46rem;
-  font-size: 0.74rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.chats-pop-check input {
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.chat-platform-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.06rem 0.42rem;
-  border-radius: 999px;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-}
-
-.chat-platform-tag.is-chatgpt {
-  border-color: color-mix(in srgb, #10a37f 42%, var(--border-color));
-  color: color-mix(in srgb, #10a37f 72%, var(--text-primary));
-}
-
-.chat-platform-tag.is-claude {
-  border-color: color-mix(in srgb, #d97757 42%, var(--border-color));
-  color: color-mix(in srgb, #d97757 74%, var(--text-primary));
 }
