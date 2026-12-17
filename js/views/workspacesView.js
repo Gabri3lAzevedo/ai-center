@@ -4,11 +4,22 @@
 
 import {
   escapeHtml,
+  foldText,
   LAYOUT_LABELS,
   resolveEffectiveLayout,
   sanitizeCssColor,
 } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
+import { attachGridDragReorder, wasRecentlyDragged } from "../dragReorder.js";
+
+let activeWsDragCleanup = null;
+
+export function cleanupWorkspacesView() {
+  if (typeof activeWsDragCleanup === "function") {
+    activeWsDragCleanup();
+    activeWsDragCleanup = null;
+  }
+}
 
 const LAYOUT_CLASS_MAP = {
   single: "ws-layout-single",
@@ -18,9 +29,10 @@ const LAYOUT_CLASS_MAP = {
   "grid-2x2": "ws-layout-grid-2x2",
 };
 
-function createWorkspaceCard(ws, toolsById, index, { onLaunch, onEdit, onDelete }) {
+function createWorkspaceCard(ws, toolsById, index, { onLaunch, onEdit, onDelete }, { canReorder = false } = {}) {
   const card = document.createElement("article");
-  card.className = "workspace-card";
+  card.className = `workspace-card${canReorder ? " is-draggable-card" : ""}`;
+  card.dataset.workspaceId = ws.id;
   card.style.setProperty("--i", String(index));
 
   const resolvedTools = (ws.toolIds || [])
@@ -82,7 +94,10 @@ function createWorkspaceCard(ws, toolsById, index, { onLaunch, onEdit, onDelete 
   `;
 
   const stage = card.querySelector("[data-action='stage-launch']");
-  stage.addEventListener("click", () => onLaunch(ws, resolvedTools));
+  stage.addEventListener("click", () => {
+    if (wasRecentlyDragged()) return;
+    onLaunch(ws, resolvedTools);
+  });
   stage.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -108,19 +123,19 @@ export function renderWorkspacesView({
   workspaces,
   handlers,
 }) {
+  cleanupWorkspacesView();
   titleEl.textContent = "Workspaces Rápidos";
   if (searchInput) searchInput.placeholder = "Filtrar workspaces por nome, descrição ou ferramenta...";
 
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
   const filtered = workspaces.filter((ws) => {
     if (!q) return true;
-    const toolNames = (ws.toolIds || [])
-      .map((id) => toolsById.get(id)?.name || "")
-      .join(" ")
-      .toLowerCase();
+    const toolNames = foldText(
+      (ws.toolIds || []).map((id) => toolsById.get(id)?.name || "").join(" ")
+    );
     return (
-      ws.name.toLowerCase().includes(q) ||
-      (ws.description || "").toLowerCase().includes(q) ||
+      foldText(ws.name).includes(q) ||
+      foldText(ws.description).includes(q) ||
       toolNames.includes(q)
     );
   });
@@ -151,11 +166,23 @@ export function renderWorkspacesView({
     return;
   }
 
+  const canReorder = Boolean(handlers.onReorder && filtered.length > 1);
   const grid = document.createElement("div");
   grid.className = `workspaces-grid${animate ? " cards-stagger" : ""}`;
   const frag = document.createDocumentFragment();
-  filtered.forEach((ws, idx) => frag.appendChild(createWorkspaceCard(ws, toolsById, idx, handlers)));
+  filtered.forEach((ws, idx) =>
+    frag.appendChild(createWorkspaceCard(ws, toolsById, idx, handlers, { canReorder }))
+  );
   grid.appendChild(frag);
   bindLogoFallbacks(grid);
   root.appendChild(grid);
+  if (canReorder) {
+    activeWsDragCleanup = attachGridDragReorder(grid, {
+      cardSelector: ".workspace-card",
+      idKey: "workspaceId",
+      ignoreSelector: "button, input, label, a, select, textarea",
+      liveShortcuts: false,
+      onCommitOrder: (orderedIds) => handlers.onReorder?.(orderedIds),
+    });
+  }
 }

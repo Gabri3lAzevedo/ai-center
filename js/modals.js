@@ -29,7 +29,12 @@ import {
 import { renderToolMiniLogo, bindLogoFallbacks } from "./brandIcons.js";
 import { getPrefs } from "./prefs.js";
 import { renderPrefsContent } from "./views/prefsView.js";
-import { getModelPlatformForEffort, hasEffortPlatformOverride } from "./ailab.js";
+import {
+  getModelPlatformForEffort,
+  hasEffortPlatformOverride,
+  getLocalArtifact,
+  computeDesafio3SuggestedScores,
+} from "./ailab.js";
 import {
   IDEA_COLOR_PRESETS,
   upsertIdea,
@@ -1070,6 +1075,7 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
       <strong id="labRunLiveScore">35 / 50 (70%)</strong>
     </div>
 
+    <div class="lab-d3-suggest-bar hidden" id="labRunD3SuggestBar"></div>
     <div class="lab-sliders-stack" id="labRunSliders"></div>
 
     <div class="lab-toggles-inline">
@@ -1099,8 +1105,54 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   const platSel = form.querySelector("#labRunPlatform");
   const effortSel = form.querySelector("#labRunEffort");
   const platHintEl = form.querySelector("#labRunPlatHint");
+  const d3SuggestBar = form.querySelector("#labRunD3SuggestBar");
   const slidersRoot = form.querySelector("#labRunSliders");
   const totalEl = form.querySelector("#labRunLiveScore");
+  const firstTryCb = form.querySelector('input[name="firstTryOk"]');
+  const notesTa = form.querySelector("#labRunNotes");
+
+  const getCurrentD3Suggestion = () => {
+    if (chSel.value !== "d3-forensics") return null;
+    const art = getLocalArtifact("d3-forensics", modelSel.value, effortSel.value);
+    return computeDesafio3SuggestedScores(art?.d3Result || null);
+  };
+
+  const applyD3SuggestionToForm = (sug, { forceNotes = false } = {}) => {
+    if (!sug) return;
+    slidersRoot.querySelectorAll("input[type='range']").forEach((inp) => {
+      const v = sug.scores?.[inp.dataset.catId];
+      if (typeof v === "number") inp.value = String(v);
+    });
+    if (firstTryCb) firstTryCb.checked = Boolean(sug.firstTryOk);
+    if (notesTa && (forceNotes || !notesTa.value.trim())) {
+      notesTa.value = sug.note;
+    }
+    syncTotal();
+  };
+
+  const syncD3SuggestBar = ({ autoPrefill = false } = {}) => {
+    if (!d3SuggestBar) return;
+    const sug = getCurrentD3Suggestion();
+    if (!sug) {
+      d3SuggestBar.classList.add("hidden");
+      d3SuggestBar.innerHTML = "";
+      return;
+    }
+    const didAuto = Boolean(autoPrefill && !isEdit);
+    if (didAuto) applyD3SuggestionToForm(sug, { forceNotes: false });
+    d3SuggestBar.classList.remove("hidden");
+    d3SuggestBar.innerHTML = `
+      <div class="lab-d3-suggest-copy">
+        <strong>Auto-Suite D3 (${sug.passed}/${sug.total} testes · ${sug.idempotent ? "idempotente" : "não idempotente"})</strong>
+        <span>${didAuto ? "Sliders pré-preenchidos automaticamente — ajusta livremente." : "Sugestão objetiva pronta a aplicar aos 5 critérios."}</span>
+      </div>
+      <button type="button" class="btn btn-outline btn-xs" id="labRunApplyD3Btn">Aplicar sugestão</button>
+    `;
+    d3SuggestBar.querySelector("#labRunApplyD3Btn")?.addEventListener("click", () => {
+      applyD3SuggestionToForm(sug, { forceNotes: true });
+      showToast(`Notas sugeridas aplicadas (${sug.passed}/${sug.total} testes).`);
+    });
+  };
 
   const syncTotal = () => {
     let sum = 0;
@@ -1139,6 +1191,7 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
       inp.addEventListener("input", syncTotal);
     });
     syncTotal();
+    syncD3SuggestBar({ autoPrefill: !isEdit });
   };
 
   const syncPlatHint = () => {
@@ -1161,12 +1214,17 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
       const m = models.find((x) => x.id === modelSel.value);
       if (m) platSel.value = getModelPlatformForEffort(m, effortSel.value);
       syncPlatHint();
+      syncD3SuggestBar({ autoPrefill: true });
     };
     modelSel.addEventListener("change", syncSuggestedPlatform);
     effortSel.addEventListener("change", syncSuggestedPlatform);
   } else {
-    modelSel.addEventListener("change", syncPlatHint);
-    effortSel.addEventListener("change", syncPlatHint);
+    const syncEditSlot = () => {
+      syncPlatHint();
+      syncD3SuggestBar({ autoPrefill: false });
+    };
+    modelSel.addEventListener("change", syncEditSlot);
+    effortSel.addEventListener("change", syncEditSlot);
   }
   syncPlatHint();
   chSel.addEventListener("change", renderSliders);

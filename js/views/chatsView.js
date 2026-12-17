@@ -1,5 +1,5 @@
 /**
- * AI Center v6.5 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v6.6 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -56,6 +56,18 @@ function fmtTokens(n) {
   if (v < 1000) return `~${v} tok`;
   if (v >= 1_000_000) return `~${(v / 1_000_000).toFixed(1)}M tok`;
   return `~${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k tok`;
+}
+
+const CHAT_PLATFORM_LABELS = {
+  gemini: "Gemini",
+  chatgpt: "ChatGPT",
+  claude: "Claude",
+  other: "Outro",
+};
+
+function getChatPlatformLabel(platform) {
+  const key = String(platform || "gemini").toLowerCase();
+  return CHAT_PLATFORM_LABELS[key] || key.toUpperCase();
 }
 
 const CHAT_STATUS_LABELS = {
@@ -825,12 +837,16 @@ export async function openChatInspector(
         <div class="chat-inspector-sticky-top">
           <div class="chat-inspector-toolbar">
             <div class="chat-inspector-primary-zone">
-              <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no Gemini ↗</a>
+              <a class="btn btn-primary btn-sm chat-inspector-pill-btn" id="cdOpenGeminiBtn" href="${escapeHtml(safeExternalHref(th.url) || "#")}" target="_blank" rel="noopener noreferrer" draggable="false">Abrir no ${escapeHtml(getChatPlatformLabel(th.platform))} ↗</a>
               <span class="chat-inspector-divider" aria-hidden="true"></span>
               <div class="chat-inspector-ai-group" role="group" aria-label="Ações de memória e IA">
-                <button type="button" class="chats-action-btn is-sm" id="cdRenewBtn" title="Renovar chat em Neon Alto (v${th.generation} → v${th.generation + 1})">
-                  <span class="chats-btn-dot"></span>Renovar
-                </button>
+                ${
+                  (th.platform || "gemini") === "gemini"
+                    ? `<button type="button" class="chats-action-btn is-sm" id="cdRenewBtn" title="Renovar chat em Neon Alto (v${th.generation} → v${th.generation + 1})">
+                         <span class="chats-btn-dot"></span>Renovar
+                       </button>`
+                    : ""
+                }
                 <button type="button" class="chats-action-btn is-sm is-ollama" id="cdOllamaSummarizeBtn" title="Gerar Objetivo, Estado Atual, Decisões e Tags localmente no Ollama">
                   <span class="chats-btn-dot"></span>Ficha Viva
                 </button>
@@ -2119,12 +2135,18 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       </span>
     `;
 
+    const platKey = String(th.platform || "gemini").toLowerCase();
+    const platformBadgeHtml =
+      platKey !== "gemini"
+        ? `<span class="chat-platform-tag is-${escapeHtml(platKey)}">${escapeHtml(getChatPlatformLabel(platKey))}</span>`
+        : "";
     const statusBadgeHtml =
-      th.status === "renewed"
+      platformBadgeHtml +
+      (th.status === "renewed"
         ? '<span class="chat-status-tag is-renewed">Renovado</span>'
         : th.status === "archived"
           ? '<span class="chat-status-tag">Arquivado</span>'
-          : "";
+          : "");
 
     const cleanTags = filterRedundantTags(th.tags, folderName);
     const isTagsExpanded = expandedTagCardIds.has(th.id);

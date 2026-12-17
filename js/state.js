@@ -409,21 +409,41 @@ export function commitImportedCatalog(catalog) {
   return persistState();
 }
 
-export function applyVisibleToolOrder(newVisibleIds) {
-  if (!Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return false;
-  const byId = new Map(state.tools.map((t) => [t.id, t]));
+function reorderVisibleSubset(list, newVisibleIds) {
+  if (!Array.isArray(list) || !Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return null;
+  const byId = new Map(list.map((item) => [item.id, item]));
   const orderedSubset = Array.from(new Set(newVisibleIds.map(String))).filter((id) => byId.has(id));
-  if (orderedSubset.length < 2) return false;
+  if (orderedSubset.length < 2) return null;
   const visibleSet = new Set(orderedSubset);
-  const matchedCount = state.tools.reduce((acc, t) => acc + (visibleSet.has(t.id) ? 1 : 0), 0);
-  if (orderedSubset.length !== matchedCount) return false;
+  const matchedCount = list.reduce((acc, item) => acc + (visibleSet.has(item.id) ? 1 : 0), 0);
+  if (orderedSubset.length !== matchedCount) return null;
   let cursor = 0;
-  state.tools = state.tools.map((tool) => {
-    if (!visibleSet.has(tool.id)) return tool;
+  return list.map((item) => {
+    if (!visibleSet.has(item.id)) return item;
     const replacement = byId.get(orderedSubset[cursor]);
     cursor += 1;
-    return replacement || tool;
+    return replacement || item;
   });
+}
+
+export function applyVisibleToolOrder(newVisibleIds) {
+  const next = reorderVisibleSubset(state.tools, newVisibleIds);
+  if (!next) return false;
+  state.tools = next;
+  return persistState();
+}
+
+export function applyVisibleWorkspaceOrder(newVisibleIds) {
+  const next = reorderVisibleSubset(state.workspaces, newVisibleIds);
+  if (!next) return false;
+  state.workspaces = next;
+  return persistState();
+}
+
+export function applyVisiblePromptOrder(newVisibleIds) {
+  const next = reorderVisibleSubset(state.prompts, newVisibleIds);
+  if (!next) return false;
+  state.prompts = next;
   return persistState();
 }
 

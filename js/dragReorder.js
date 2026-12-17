@@ -18,7 +18,16 @@ export function wasRecentlyDragged() {
   return Date.now() - lastDragEndTs < 260;
 }
 
-export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrder }) {
+export function attachGridDragReorder(
+  grid,
+  {
+    cardSelector = ".tool-card",
+    idKey = "toolId",
+    ignoreSelector = "button, input, label, a:not(.tool-banner), select, textarea",
+    liveShortcuts = false,
+    onCommitOrder,
+  }
+) {
   if (!grid) return () => {};
 
   let session = null;
@@ -61,7 +70,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     document.body.classList.remove("is-reordering-tools");
 
     if (restoreOriginal && grid.isConnected) {
-      const byId = new Map(Array.from(grid.children).map((el) => [el.dataset.toolId, el]));
+      const byId = new Map(Array.from(grid.children).map((el) => [el.dataset[idKey], el]));
       s.initialOrder.forEach((id) => {
         const node = byId.get(id);
         if (node) grid.appendChild(node);
@@ -92,7 +101,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
 
       if (!restoreOriginal && grid.isConnected) {
         const finalOrder = Array.from(grid.children)
-          .map((el) => el.dataset.toolId)
+          .map((el) => el.dataset[idKey])
           .filter(Boolean);
         const changed =
           finalOrder.length === s.initialOrder.length &&
@@ -258,7 +267,7 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
     s.offsetX = s.startX - rect.left;
     s.offsetY = s.startY - rect.top;
     s.initialOrder = Array.from(grid.children)
-      .map((el) => el.dataset.toolId)
+      .map((el) => el.dataset[idKey])
       .filter(Boolean);
 
     const ghost = s.card.cloneNode(true);
@@ -334,13 +343,13 @@ export function attachGridDragReorder(grid, { liveShortcuts = false, onCommitOrd
   function onPointerDown(e) {
     if (isSettling || session) return;
     if (e.button !== 0) return;
-    if (e.target.closest("button, input, label, a:not(.tool-banner), select, textarea")) return;
-    const card = e.target.closest(".tool-card");
+    if (ignoreSelector && e.target.closest(ignoreSelector)) return;
+    const card = e.target.closest(cardSelector);
     if (!card || !grid.contains(card)) return;
 
     session = {
       card,
-      toolId: card.dataset.toolId,
+      toolId: card.dataset[idKey],
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,

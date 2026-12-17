@@ -18,6 +18,7 @@ import {
   upsertLabRun,
   saveLocalArtifact,
   runDesafio3Tests,
+  computeDesafio3SuggestedScores,
   computeRunMetrics,
   buildArenaSessions,
   formatBytesCompact,
@@ -208,6 +209,12 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
 
   const effLabel = getEffortLabel(lab.effortLevels, effortId);
   const displayName = getDisplayModelName(model, blindMap, blindMode);
+  const slotArtifact = getLocalArtifact(challenge.id, model.id, effortId);
+  const d3Suggestion =
+    challenge.id === "d3-forensics"
+      ? computeDesafio3SuggestedScores(slotArtifact?.d3Result || null)
+      : null;
+  const useD3Prefill = Boolean(!existingRun && d3Suggestion);
 
   drawerEl.innerHTML = `
     <div class="lab-stage-drawer-head">
@@ -231,10 +238,22 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
         <select id="stagePlatformSel" name="platformId">${platOpts}</select>
       </div>
 
+      ${
+        d3Suggestion
+          ? `<div class="lab-d3-suggest-bar is-compact">
+               <span><strong>D3 ${d3Suggestion.passed}/${d3Suggestion.total}</strong> · ${useD3Prefill ? "pré-preenchido" : "testes prontos"}</span>
+               <button type="button" class="btn btn-outline btn-xs" id="stageApplyD3SuggestBtn">Aplicar sugestão</button>
+             </div>`
+          : ""
+      }
       <div class="lab-sliders-stack" id="stageSliders">
         ${challenge.categories
           .map((cat) => {
-            const val = existingRun ? Number(existingRun.scores?.[cat.id] ?? 7) : 7;
+            const val = existingRun
+              ? Number(existingRun.scores?.[cat.id] ?? 7)
+              : useD3Prefill
+                ? Number(d3Suggestion.scores?.[cat.id] ?? 7)
+                : 7;
             return `
               <div class="lab-slider-card is-compact">
                 <div class="lab-slider-head">
@@ -251,7 +270,7 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
 
       <div class="lab-toggles-inline">
         <label class="select-toggle">
-          <input type="checkbox" name="firstTryOk" ${existingRun ? (existingRun.firstTryOk ? "checked" : "") : "checked"} />
+          <input type="checkbox" name="firstTryOk" ${existingRun ? (existingRun.firstTryOk ? "checked" : "") : useD3Prefill ? (d3Suggestion.firstTryOk ? "checked" : "") : "checked"} />
           <span>À 1.ª sem erros</span>
         </label>
         <label class="select-toggle">
@@ -262,7 +281,7 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
 
       <div class="field">
         <label for="stageNotesInp">Notas</label>
-        <textarea id="stageNotesInp" name="notes" rows="2" placeholder="Pontos fortes, bugs ou impressões...">${escapeHtml(existingRun?.notes || "")}</textarea>
+        <textarea id="stageNotesInp" name="notes" rows="2" placeholder="Pontos fortes, bugs ou impressões...">${escapeHtml(existingRun?.notes || (useD3Prefill ? d3Suggestion.note : ""))}</textarea>
       </div>
 
       <button type="submit" class="btn btn-primary btn-sm btn-full">
@@ -275,6 +294,19 @@ function mountRatingDrawer(drawerEl, { challenge, model, effortId, onSaved, onCl
   drawerEl.querySelector("#drawerCloseInlineBtn")?.addEventListener("click", () => onCloseDrawer());
 
   const form = drawerEl.querySelector("#stageRateForm");
+  form.querySelector("#stageApplyD3SuggestBtn")?.addEventListener("click", () => {
+    if (!d3Suggestion) return;
+    form.querySelectorAll("input[type='range']").forEach((inp) => {
+      const v = d3Suggestion.scores?.[inp.dataset.catId];
+      if (typeof v === "number") inp.value = String(v);
+    });
+    const ft = form.querySelector('input[name="firstTryOk"]');
+    if (ft) ft.checked = Boolean(d3Suggestion.firstTryOk);
+    const nt = form.querySelector("#stageNotesInp");
+    if (nt) nt.value = d3Suggestion.note;
+    syncTotal();
+    onToast?.(`Sugestão aplicada (${d3Suggestion.passed}/${d3Suggestion.total} testes).`);
+  });
   const liveScoreEl = drawerEl.querySelector("#stageLiveScore");
 
   const syncTotal = () => {

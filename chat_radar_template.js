@@ -1,10 +1,12 @@
 // ==UserScript==
-// @name         AI Center v5.2 — Gemini Radar ("All The Chats")
+// @name         AI Center v6.6 — Multi-AI Radar ("All The Chats")
 // @namespace    https://gabri3lazevedo.github.io/ai-center/
-// @version      5.2.2
-// @description  Radar silencioso (apenas afixados), Protocolo Renovar Chat (v1 -> v2) com delimitadores imunes a Markdown e renomeação automática com emoji + vN no Gemini.
+// @version      6.6.0
+// @description  Radar multi-plataforma (Gemini Web, ChatGPT e Claude) com memória local FTS5, Protocolo Renovar Chat (v1 -> v2) e renomeação automática no Gemini.
 // @author       Gabriel Azevedo
 // @match        https://gemini.google.com/*
+// @match        https://chatgpt.com/*
+// @match        https://claude.ai/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -19,7 +21,7 @@
   "use strict";
 
   const CONFIG = {
-    version: "5.2.2",
+    version: "6.6.0",
     bridgeBase: "__BRIDGE_BASE__",
     token: "__BRIDGE_TOKEN__",
     aiCenterUrl: "https://gabri3lazevedo.github.io/ai-center/#chats",
@@ -2374,5 +2376,485 @@
     });
   }
 
-  bootstrap();
+  function detectActivePlatform() {
+    const h = (location.hostname || "").toLowerCase();
+    if (h === "gemini.google.com" || h.endsWith(".gemini.google.com")) return "gemini";
+    if (h === "chatgpt.com" || h.endsWith(".chatgpt.com") || h === "chat.openai.com") return "chatgpt";
+    if (h === "claude.ai" || h.endsWith(".claude.ai")) return "claude";
+    return "gemini";
+  }
+
+  function bootstrapMultiPlatformRadar(platName) {
+    const platLabel = platName === "chatgpt" ? "ChatGPT" : "Claude";
+    console.info(`[AI Center Radar] Modo Multi-Plataforma (${platLabel}) v${CONFIG.version}`);
+
+    const mp = {
+      bridgeOk: null,
+      lastHealthCheckAt: 0,
+      globalStats: { threads: 0, pinnedThreads: 0, turns: 0, checkpoints: 0 },
+      currentChatId: null,
+      currentTracked: false,
+      currentCheckedBridge: false,
+      currentTitle: "",
+      currentThread: null,
+      sentTurnKeysByChat: new Map(),
+      lastSyncedDomProbe: "",
+      isSyncing: false,
+      tickBusy: false,
+      panelOpen: false,
+      statusNote: `Ponte local pronta (${platLabel} · captura manual ou seguida)`,
+      domTurns: 0,
+    };
+
+    function getExtId() {
+      const p = location.pathname || "";
+      if (platName === "chatgpt") {
+        const m = p.match(/^\/(?:g\/[^/]+\/)?c\/([a-zA-Z0-9_-]{6,})/);
+        return m ? m[1] : null;
+      }
+      if (platName === "claude") {
+        const m = p.match(/^\/chat\/([a-zA-Z0-9_-]{6,})/);
+        return m ? m[1] : null;
+      }
+      return null;
+    }
+
+    function getCanonicalUrl(extId) {
+      if (platName === "chatgpt") return `https://chatgpt.com/c/${extId}`;
+      if (platName === "claude") return `https://claude.ai/chat/${extId}`;
+      return location.href;
+    }
+
+    function isMpStreaming() {
+      if (platName === "chatgpt") {
+        const stopBtn = document.querySelector(
+          "button[data-testid='stop-button'], button[aria-label*='Stop' i], button[aria-label*='Parar' i]"
+        );
+        return Boolean(stopBtn && stopBtn.offsetParent !== null);
+      }
+      const claudeStop = document.querySelector(
+        "[data-is-streaming='true'], button[aria-label*='Stop' i], button[aria-label*='Parar' i]"
+      );
+      return Boolean(
+        claudeStop &&
+          (claudeStop.getAttribute("data-is-streaming") === "true" || claudeStop.offsetParent !== null)
+      );
+    }
+
+    function queryMpTurnNodes() {
+      if (platName === "chatgpt") {
+        const direct = document.querySelectorAll(
+          "[data-message-author-role='user'], [data-message-author-role='assistant']"
+        );
+        if (direct.length) return Array.from(direct);
+        return Array.from(document.querySelectorAll("article[data-testid^='conversation-turn']"));
+      }
+      const sel =
+        "[data-testid='user-message'], [data-testid='chat-message-content'], .font-user-message, .font-claude-response, .font-claude-message";
+      return Array.from(document.querySelectorAll(sel)).filter(
+        (n) => !(n.parentElement && n.parentElement.closest(sel))
+      );
+    }
+
+    function quickMpProbe() {
+      const nodes = queryMpTurnNodes();
+      mp.domTurns = nodes.length;
+      if (!nodes.length) return { count: 0, probe: "0" };
+      const last = nodes[nodes.length - 1];
+      const raw = last.textContent || "";
+      const firstLen = (nodes[0].textContent || "").length;
+      return {
+        count: nodes.length,
+        probe: `${nodes.length}|${firstLen}|${raw.length}|${quickFingerprint(raw.slice(-96))}`,
+      };
+    }
+
+    function extractMpTurns() {
+      const nodes = queryMpTurnNodes();
+      const out = [];
+      let seq = 0;
+      for (const node of nodes) {
+        let role = null;
+        if (platName === "chatgpt") {
+          const ar = (node.getAttribute("data-message-author-role") || "").toLowerCase();
+          if (ar === "user") role = "user";
+          else if (ar === "assistant") role = "model";
+          else {
+            const inner = node.querySelector("[data-message-author-role]");
+            const ir = (inner?.getAttribute("data-message-author-role") || "").toLowerCase();
+            role = ir === "user" ? "user" : ir === "assistant" ? "model" : null;
+          }
+        } else {
+          const tid = (node.getAttribute("data-testid") || "").toLowerCase();
+          const cls = String(node.className || "").toLowerCase();
+          role = tid === "user-message" || cls.includes("font-user-message") ? "user" : "model";
+        }
+        if (!role) continue;
+        const text = extractCleanText(node, true);
+        if (!text) continue;
+        out.push({ role, content: text, seq_hint: seq });
+        seq += 1;
+      }
+      mp.domTurns = out.length;
+      return out;
+    }
+
+    function detectMpTitle(turns) {
+      if (mp.currentThread && isValidTitle(mp.currentThread.title)) return mp.currentThread.title;
+      const rawDoc = (document.title || "")
+        .replace(/\s*[-–|]\s*(?:ChatGPT|Claude|Anthropic|OpenAI)\s*$/i, "")
+        .trim();
+      if (rawDoc && !/^(?:chatgpt|claude|new chat|novo chat)$/i.test(rawDoc)) {
+        return rawDoc.slice(0, 220);
+      }
+      const firstUser = turns.find((t) => t.role === "user" && t.content);
+      if (firstUser) {
+        const line = firstUser.content.split("\n")[0].trim();
+        if (line) return line.slice(0, 72);
+      }
+      return `${platLabel} Chat`;
+    }
+
+    let mpRefs = null;
+    function renderMpUI() {
+      if (!mpRefs) return;
+      mpRefs.panel.classList.toggle("open", mp.panelOpen);
+      let dotCls = "dot";
+      if (mp.isSyncing) dotCls += " busy";
+      else if (mp.bridgeOk === true) dotCls += " ok";
+      else if (mp.bridgeOk === false) dotCls += " err";
+      mpRefs.dot.className = dotCls;
+
+      if (mp.bridgeOk === false) {
+        mpRefs.pillMeta.textContent = "Offline";
+      } else if (mp.currentThread) {
+        mpRefs.pillMeta.textContent = `${platLabel} · ${mp.currentThread.turns_count}t · ${fmtTokens(mp.currentThread.est_tokens)}`;
+      } else if (mp.currentChatId) {
+        mpRefs.pillMeta.textContent = `${platLabel} · ${mp.domTurns}t`;
+      } else {
+        mpRefs.pillMeta.textContent = platLabel;
+      }
+
+      if (mp.currentChatId) {
+        const th = mp.currentThread;
+        mpRefs.chatTitle.textContent = (th && th.title) || mp.currentTitle || mp.currentChatId;
+        const health = (th && th.context_health) || "unknown";
+        const labels = {
+          green: "Leve",
+          amber: "Médio",
+          red: "Pesado",
+          unknown: mp.currentTracked ? "Seguido" : "Não seguido",
+        };
+        mpRefs.healthBadge.className = `health ${health}`;
+        mpRefs.healthBadge.textContent = labels[health] || "—";
+        mpRefs.chatMetrics.textContent = th
+          ? `${platLabel} · ${th.turns_count} turnos · ${fmtTokens(th.est_tokens)}`
+          : `${mp.domTurns} turnos no DOM`;
+        mpRefs.btnCapture.textContent = mp.currentTracked
+          ? "Sincronizar turnos agora"
+          : `Capturar e seguir chat (${platLabel})`;
+      } else {
+        mpRefs.chatTitle.textContent = `Abre uma conversa no ${platLabel}`;
+        mpRefs.healthBadge.className = "health unknown";
+        mpRefs.healthBadge.textContent = "Standby";
+        mpRefs.chatMetrics.textContent = "Nenhum chat aberto";
+        mpRefs.btnCapture.textContent = "Abre um chat primeiro";
+      }
+
+      const shown = mp.globalStats.pinnedThreads ?? mp.globalStats.threads ?? 0;
+      mpRefs.globalStats.textContent = `${shown} chats · ${mp.globalStats.turns || 0} turnos`;
+      mpRefs.statusLine.textContent = mp.statusNote;
+    }
+
+    function mountMpUI() {
+      if (document.getElementById("aicenter-radar-host")) return;
+      const host = el("div", {
+        id: "aicenter-radar-host",
+        style: "position:fixed;z-index:2147483000;pointer-events:none;inset:0;",
+      });
+      const shadow = host.attachShadow({ mode: "open" });
+      const styleNode = document.createElement("style");
+      styleNode.textContent = RADAR_CSS;
+      shadow.appendChild(styleNode);
+
+      const btnClose = el("button", { class: "close-btn", title: "Recolher", text: "✕" });
+      const healthBadge = el("span", { class: "health unknown", text: "Standby" });
+      const chatTitle = el("div", { class: "chat-name", text: `Nenhum chat aberto (${platLabel})` });
+      const chatMetrics = el("span", { text: "0 turnos" });
+      const globalStats = el("strong", {
+        style: "font-size:11.5px;font-variant-numeric:tabular-nums;",
+        text: "0 chats · 0 turnos",
+      });
+      const btnCapture = el("button", {
+        class: "btn primary",
+        text: `Capturar e seguir chat (${platLabel})`,
+      });
+      const btnOpenHub = el("button", { class: "btn", text: "Abrir All The Chats" });
+      const statusLine = el("div", { class: "status-line", text: mp.statusNote });
+
+      const panel = el("div", { class: "panel" }, [
+        el("div", { class: "p-head" }, [
+          el("div", { class: "p-title" }, [
+            el("span", { text: `All The Chats · ${platLabel}` }),
+            el("span", { class: "badge", text: `v${CONFIG.version}` }),
+          ]),
+          btnClose,
+        ]),
+        el("div", { class: "card" }, [
+          el("div", { class: "row" }, [el("span", { class: "muted", text: "Chat atual" }), healthBadge]),
+          chatTitle,
+          el("div", { class: "row muted", style: "font-size:11px;" }, [
+            chatMetrics,
+            el("span", { text: platLabel }),
+          ]),
+        ]),
+        el("div", { class: "card" }, [
+          el("div", { class: "row" }, [el("span", { class: "muted", text: "Base local (FTS5)" }), globalStats]),
+        ]),
+        el("div", { class: "actions" }, [btnCapture, btnOpenHub]),
+        statusLine,
+      ]);
+
+      const dot = el("span", { class: "dot" });
+      const pillMeta = el("span", { class: "pill-meta", text: platLabel });
+      const pill = el("button", { class: "pill", title: `AI Center · Radar ${platLabel} (arrasta para mover)` }, [
+        dot,
+        el("span", { text: "Radar" }),
+        pillMeta,
+      ]);
+      const wrap = el("div", { class: "wrap" }, [pill, panel]);
+      shadow.appendChild(wrap);
+      (document.body || document.documentElement).appendChild(host);
+
+      let initTop = 60;
+      let initRight = 18;
+      try {
+        const savedPos = GM_getValue("radar_pos_v2", null);
+        if (savedPos && typeof savedPos.top === "number" && typeof savedPos.right === "number") {
+          initTop = savedPos.top;
+          initRight = savedPos.right;
+        }
+      } catch (_e) {}
+      applyWrapOrientation(wrap, initTop, initRight);
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0;
+      let startY = 0;
+      let startTop = initTop;
+      let startRight = initRight;
+
+      pill.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        dragging = true;
+        moved = false;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        startTop = parseFloat(wrap.style.top) || 60;
+        startRight = parseFloat(wrap.style.right) || 18;
+        pill.setPointerCapture(ev.pointerId);
+      });
+      pill.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+        if (!moved) return;
+        applyWrapOrientation(wrap, startTop + dy, startRight - dx);
+      });
+      pill.addEventListener("pointerup", (ev) => {
+        if (!dragging) return;
+        dragging = false;
+        try { pill.releasePointerCapture(ev.pointerId); } catch (_e) {}
+        if (moved) {
+          try {
+            GM_setValue("radar_pos_v2", {
+              top: parseFloat(wrap.style.top) || 60,
+              right: parseFloat(wrap.style.right) || 18,
+            });
+          } catch (_e) {}
+        } else {
+          mp.panelOpen = !mp.panelOpen;
+          if (mp.panelOpen) checkMpHealth();
+          renderMpUI();
+        }
+      });
+
+      btnClose.addEventListener("click", () => {
+        mp.panelOpen = false;
+        renderMpUI();
+      });
+      btnCapture.addEventListener("click", () => syncMpTurns(true));
+      btnOpenHub.addEventListener("click", () => {
+        window.open(CONFIG.aiCenterUrl, "_blank", "noopener");
+      });
+
+      mpRefs = { panel, dot, pillMeta, healthBadge, chatTitle, chatMetrics, globalStats, btnCapture, statusLine };
+      renderMpUI();
+    }
+
+    async function checkMpHealth() {
+      mp.lastHealthCheckAt = Date.now();
+      try {
+        const res = await bridgeRequest("GET", "/api/chats/health?ollama=0", null, 3000);
+        mp.bridgeOk = Boolean(res && res.ok);
+        if (res && res.stats) mp.globalStats = res.stats;
+      } catch (_e) {
+        mp.bridgeOk = false;
+        mp.statusNote = "Ponte local offline (porta 8090)";
+      }
+      renderMpUI();
+      return mp.bridgeOk;
+    }
+
+    async function checkMpTracked(extId) {
+      try {
+        const det = await bridgeRequest(
+          "GET",
+          `/api/chats/detail?id=${encodeURIComponent(`${platName}:${extId}`)}&limit=1`,
+          null,
+          2500
+        );
+        if (det && det.ok && det.thread) {
+          mp.currentThread = det.thread;
+          return true;
+        }
+      } catch (_e) {}
+      return false;
+    }
+
+    async function syncMpTurns(forceCapture = false) {
+      const extId = getExtId();
+      if (!extId) {
+        mp.currentChatId = null;
+        mp.currentTracked = false;
+        mp.currentCheckedBridge = false;
+        mp.currentThread = null;
+        renderMpUI();
+        return;
+      }
+      if (extId !== mp.currentChatId) {
+        mp.currentChatId = extId;
+        mp.currentTracked = false;
+        mp.currentCheckedBridge = false;
+        mp.currentThread = null;
+        mp.lastSyncedDomProbe = "";
+      }
+      if (!mp.currentCheckedBridge && mp.bridgeOk) {
+        mp.currentCheckedBridge = true;
+        mp.currentTracked = await checkMpTracked(extId);
+      }
+      const probe = quickMpProbe();
+      if (!probe.count) {
+        if (forceCapture) mp.statusNote = "Nenhum turno visível na página.";
+        renderMpUI();
+        return;
+      }
+      if (!forceCapture && !mp.currentTracked) {
+        renderMpUI();
+        return;
+      }
+      if (!forceCapture && isMpStreaming()) {
+        mp.lastSyncedDomProbe = "";
+        mp.statusNote = `${platLabel} a gerar resposta…`;
+        renderMpUI();
+        return;
+      }
+      if (!forceCapture && probe.probe === mp.lastSyncedDomProbe) return;
+
+      const turns = extractMpTurns();
+      if (!turns.length) {
+        renderMpUI();
+        return;
+      }
+      const title = detectMpTitle(turns);
+      mp.currentTitle = title;
+
+      let sentSet = mp.sentTurnKeysByChat.get(extId);
+      if (!sentSet) {
+        sentSet = new Set();
+        mp.sentTurnKeysByChat.set(extId, sentSet);
+      }
+      const pending = [];
+      for (const t of turns) {
+        const key = quickFingerprint(`${t.role}|${t.content.replace(/\s+/g, " ").trim()}`);
+        if (forceCapture || !sentSet.has(key)) pending.push({ turn: t, key });
+      }
+      if (!pending.length) {
+        mp.lastSyncedDomProbe = probe.probe;
+        renderMpUI();
+        return;
+      }
+
+      try {
+        mp.isSyncing = true;
+        renderMpUI();
+        const res = await bridgeRequest(
+          "POST",
+          "/api/chats/ingest-turns",
+          {
+            platform: platName,
+            external_id: extId,
+            title,
+            url: getCanonicalUrl(extId),
+            pinned_in_gemini: true,
+            is_complete_history: forceCapture,
+            turns: pending.map((p) => p.turn),
+          },
+          15000
+        );
+        for (const p of pending) sentSet.add(p.key);
+        mp.currentTracked = true;
+        mp.lastSyncedDomProbe = probe.probe;
+        mp.bridgeOk = true;
+        if (res && res.thread) mp.currentThread = res.thread;
+        mp.statusNote =
+          res && res.inserted > 0
+            ? `Capturados +${res.inserted} turno(s) (${res.thread.turns_count} total · ${platLabel})`
+            : `Sincronizado com All The Chats (${platLabel})`;
+        await checkMpHealth();
+      } catch (err) {
+        mp.bridgeOk = false;
+        mp.statusNote = err.message;
+      } finally {
+        mp.isSyncing = false;
+        renderMpUI();
+      }
+    }
+
+    async function mpTick() {
+      if (document.hidden || mp.tickBusy) return;
+      mp.tickBusy = true;
+      try {
+        if (!document.getElementById("aicenter-radar-host")) mountMpUI();
+        if (
+          mp.bridgeOk === null ||
+          (mp.bridgeOk === false && Date.now() - mp.lastHealthCheckAt >= CONFIG.offlineRetryMs)
+        ) {
+          await checkMpHealth();
+        }
+        if (mp.bridgeOk === false) return;
+        if (Date.now() - mp.lastHealthCheckAt >= 12000) await checkMpHealth();
+        await syncMpTurns(false);
+      } finally {
+        mp.tickBusy = false;
+      }
+    }
+
+    mountMpUI();
+    checkMpHealth().then((ok) => {
+      if (ok) setTimeout(() => syncMpTurns(false), 1200);
+    });
+    setInterval(() => mpTick().catch(() => {}), CONFIG.pollIntervalMs);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkMpHealth().then((ok) => ok && mpTick().catch(() => {}));
+    });
+  }
+
+  const ACTIVE_PLATFORM = detectActivePlatform();
+  if (ACTIVE_PLATFORM === "gemini") {
+    bootstrap();
+  } else {
+    bootstrapMultiPlatformRadar(ACTIVE_PLATFORM);
+  }
 })();

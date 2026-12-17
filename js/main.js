@@ -12,6 +12,8 @@ import {
   togglePinPrompt,
   duplicatePrompt,
   applyVisibleToolOrder,
+  applyVisibleWorkspaceOrder,
+  applyVisiblePromptOrder,
   resetToDefaults,
   exportCatalogObject,
   exportCatalogJson,
@@ -101,8 +103,8 @@ import {
   clearToolSelectionsDom,
 } from "./views/toolsView.js";
 
-import { renderWorkspacesView } from "./views/workspacesView.js";
-import { renderPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
+import { renderWorkspacesView, cleanupWorkspacesView } from "./views/workspacesView.js";
+import { renderPromptsView, cleanupPromptsView, clearExpandedPrompts } from "./views/promptsView.js";
 import { renderBlueprintView, cleanupBlueprintView } from "./views/blueprintView.js";
 import { SETTINGS_CATEGORIES } from "./views/prefsView.js";
 import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
@@ -512,6 +514,8 @@ function renderContentOnly({ animate = false } = {}) {
   syncTopbarPrimaryAction(currentView);
   syncClearFiltersButton();
   cleanupToolsView();
+  cleanupWorkspacesView();
+  cleanupPromptsView();
   cleanupAiLabView();
   if (currentView !== "chats") cleanupChatsView();
   if (currentView !== "blueprint") cleanupBlueprintView();
@@ -550,7 +554,8 @@ function renderContentOnly({ animate = false } = {}) {
         onOpenUrl: (url, title) => {
           if (!url || !/^https?:\/\//i.test(url)) return;
           window.open(url, "_blank", "noopener,noreferrer");
-          if (title) showToast(`A abrir "${title}" no Gemini…`);
+          const platLbl = url.includes("chatgpt.com") ? "ChatGPT" : url.includes("claude.ai") ? "Claude" : "Gemini";
+          if (title) showToast(`A abrir "${title}" no ${platLbl}…`);
         },
         onOpenTool: (tool) => handleOpenTool(tool, false),
         onToast: (msg, type = "info") => showToast(msg, type),
@@ -702,6 +707,11 @@ function renderContentOnly({ animate = false } = {}) {
         onDelete: (ws) => confirmDeleteWorkspace(ws),
         onClearFilters: clearActiveFilters,
         onCreateNew: () => openWorkspaceModal(null),
+        onReorder: (orderedIds) => {
+          if (applyVisibleWorkspaceOrder(orderedIds)) {
+            showToast("Ordem dos workspaces guardada.");
+          }
+        },
       },
     });
     return;
@@ -747,6 +757,11 @@ function renderContentOnly({ animate = false } = {}) {
         onDelete: (prompt) => confirmDeletePrompt(prompt),
         onClearFilters: clearActiveFilters,
         onCreateNew: () => openPromptModal(null),
+        onReorder: (orderedIds) => {
+          if (applyVisiblePromptOrder(orderedIds)) {
+            showToast("Ordem dos prompts guardada.");
+          }
+        },
       },
     });
     return;
@@ -1110,7 +1125,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v6.5)",
+      title: "Abrir All The Chats (v6.6)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });

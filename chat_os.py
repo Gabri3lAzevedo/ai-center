@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v6.5 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v6.6 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "6.5"
+CHAT_OS_VERSION = "6.6"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -244,6 +244,16 @@ def verify_bridge_token(candidate: str | None) -> bool:
         return False
     expected = get_or_create_bridge_token()
     return hmac.compare_digest(candidate.strip(), expected)
+
+
+def _default_platform_url(plat: str, ext_id: str) -> str:
+    if plat == "gemini":
+        return f"https://gemini.google.com/app/{ext_id}"
+    if plat == "chatgpt":
+        return f"https://chatgpt.com/c/{ext_id}"
+    if plat == "claude":
+        return f"https://claude.ai/chat/{ext_id}"
+    return ""
 
 
 def _sanitize_http_url(raw: str | None, fallback: str = "") -> str:
@@ -950,8 +960,7 @@ def sync_sidebar(payload: dict[str, Any]) -> dict[str, Any]:
                     continue
                 seen_ids.add(chat_id)
                 title = str(item.get("title") or "").strip()[:240] or "Novo chat"
-                fallback_url = f"https://gemini.google.com/app/{ext_id}" if plat == "gemini" else ""
-                url = _sanitize_http_url(item.get("url"), fallback_url)
+                url = _sanitize_http_url(item.get("url"), _default_platform_url(plat, ext_id))
 
                 existing = conn.execute(
                     "SELECT id, title, title_locked, folder_id, folder_locked FROM chat_threads WHERE id = ?",
@@ -1040,8 +1049,7 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
     chat_id, plat, ext_id = normalize_chat_id(raw_id, platform_name)
 
     title = str(payload.get("title") or "").strip()[:240]
-    fallback_url = f"https://gemini.google.com/app/{ext_id}" if plat == "gemini" else ""
-    url = _sanitize_http_url(payload.get("url"), fallback_url)
+    url = _sanitize_http_url(payload.get("url"), _default_platform_url(plat, ext_id))
     is_complete = 1 if payload.get("is_complete_history") else 0
     pinned = payload.get("pinned_in_gemini")
     turns = payload.get("turns")

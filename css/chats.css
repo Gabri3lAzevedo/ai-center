@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v6.5 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v6.6 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -2991,4 +2991,27 @@ mark.chat-turn-mark.is-current {
 .chats-pop-check input {
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.chat-platform-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+}
+
+.chat-platform-tag.is-chatgpt {
+  border-color: color-mix(in srgb, #10a37f 42%, var(--border-color));
+  color: color-mix(in srgb, #10a37f 72%, var(--text-primary));
+}
+
+.chat-platform-tag.is-claude {
+  border-color: color-mix(in srgb, #d97757 42%, var(--border-color));
+  color: color-mix(in srgb, #d97757 74%, var(--text-primary));
 }

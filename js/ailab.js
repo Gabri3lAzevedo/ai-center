@@ -1037,6 +1037,50 @@ export function deleteLabRun(runId) {
   notify();
 }
 
+/* ==================== SUGESTÃO AUTOMÁTICA DESAFIO 3 (FORENSICS) ==================== */
+export function computeDesafio3SuggestedScores(d3Result) {
+  if (!d3Result || !d3Result.ok) return null;
+  const checks = Array.isArray(d3Result.checks) ? d3Result.checks : [];
+  const total = Math.max(1, Number(d3Result.totalCount) || checks.length || 8);
+  const passed = Math.max(0, Math.min(total, Number(d3Result.passedCount) || 0));
+  const ratio = passed / total;
+  const byId = new Map(checks.map((c) => [c.id, Boolean(c.passed)]));
+  const ranCleanly = Boolean(d3Result.ranCleanly);
+  const idempotent = Boolean(d3Result.idempotent);
+
+  const detecao = clampScore(ratio * 10);
+  const rigor = clampScore(ratio * 9 + (ranCleanly ? 1 : 0));
+  const correcao = clampScore((ranCleanly ? 3 : 0) + (idempotent ? 2 : 0) + ratio * 5);
+  const clareza = clampScore(passed === 0 ? 2 : Math.max(4, ratio * 8 + (ranCleanly ? 1 : 0)));
+  const segScore =
+    (byId.get("xss") ? 3.5 : 0) +
+    (byId.get("traversal") ? 3.5 : 0) +
+    (byId.get("mutable_utf8") ? 1.5 : 0) +
+    (byId.get("splice_leak") ? 1.5 : 0);
+  const seguranca = clampScore(checks.length ? segScore : ratio * 10);
+
+  const failedIds = checks.filter((c) => !c.passed).map((c) => c.id);
+  const flags = [
+    `${passed}/${total} testes`,
+    ranCleanly ? "executou limpo" : "erro na execução",
+    idempotent ? "idempotente" : "não idempotente",
+  ];
+  const note =
+    failedIds.length > 0
+      ? `Auto-suite D3 (${flags.join(" · ")}) — falhou: ${failedIds.join(", ")}.`
+      : `Auto-suite D3 (${flags.join(" · ")}).`;
+
+  return {
+    passed,
+    total,
+    ranCleanly,
+    idempotent,
+    firstTryOk: Boolean(ranCleanly && passed === total),
+    scores: { detecao, rigor, correcao, clareza, seguranca },
+    note,
+  };
+}
+
 /* ==================== SCORING, RANKINGS & ARENA SCOREBOARD ==================== */
 export function computeRunMetrics(run, challenge) {
   if (!run || !challenge) return { sum: 0, max: 50, pct: 0 };

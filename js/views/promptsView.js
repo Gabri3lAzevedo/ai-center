@@ -10,8 +10,17 @@ import {
   formatPromptPreviewHtml,
 } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
+import { attachGridDragReorder } from "../dragReorder.js";
 
 const expandedPrompts = new Set();
+let activePromptDragCleanup = null;
+
+export function cleanupPromptsView() {
+  if (typeof activePromptDragCleanup === "function") {
+    activePromptDragCleanup();
+    activePromptDragCleanup = null;
+  }
+}
 let lastPinnedPromptId = null;
 const copyResetTimers = new WeakMap();
 
@@ -26,10 +35,12 @@ function createPromptCard(
   prompt,
   toolsById,
   index,
-  { onCopy, onCopyAndOpen, onRunVariables, onPin, onDuplicate, onEdit, onDelete }
+  { onCopy, onCopyAndOpen, onRunVariables, onPin, onDuplicate, onEdit, onDelete },
+  { canReorder = false } = {}
 ) {
   const card = document.createElement("article");
-  card.className = `prompt-card${prompt.pinned ? " is-pinned" : ""}`;
+  card.className = `prompt-card${prompt.pinned ? " is-pinned" : ""}${canReorder ? " is-draggable-card" : ""}`;
+  card.dataset.promptId = prompt.id;
   card.style.setProperty("--i", String(index));
 
   const defaultTool = prompt.defaultToolId ? toolsById.get(prompt.defaultToolId) : null;
@@ -186,6 +197,7 @@ export function renderPromptsView({
   prompts,
   handlers,
 }) {
+  cleanupPromptsView();
   titleEl.textContent = "Biblioteca de Prompts";
   if (searchInput) searchInput.placeholder = "Filtrar prompts por título, categoria ou conteúdo...";
 
@@ -267,10 +279,22 @@ export function renderPromptsView({
     return;
   }
 
+  const canReorder = Boolean(handlers.onReorder && filtered.length > 1);
   const grid = document.createElement("div");
   grid.className = `prompts-grid${animate ? " cards-stagger" : ""}`;
   const frag = document.createDocumentFragment();
-  filtered.forEach((p, idx) => frag.appendChild(createPromptCard(p, toolsById, idx, handlers)));
+  filtered.forEach((p, idx) =>
+    frag.appendChild(createPromptCard(p, toolsById, idx, handlers, { canReorder }))
+  );
+  if (canReorder) {
+    activePromptDragCleanup = attachGridDragReorder(grid, {
+      cardSelector: ".prompt-card",
+      idKey: "promptId",
+      ignoreSelector: "button, input, label, a, select, textarea",
+      liveShortcuts: false,
+      onCommitOrder: (orderedIds) => handlers.onReorder?.(orderedIds),
+    });
+  }
   grid.appendChild(frag);
   bindLogoFallbacks(grid);
   root.appendChild(grid);
