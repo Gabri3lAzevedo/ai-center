@@ -71,6 +71,8 @@ ALLOWED_DESKTOP_PROTOCOLS = {
     "discord",
     "linear",
     "spotify",
+    "opencode",
+    "freebuff",
 }
 ALLOWED_SERVE_FILES = {"/index.html", "/manifest.json"}
 ALLOWED_SERVE_PREFIXES = ("/css/", "/js/", "/data/", "/assets/", "/desafios/")

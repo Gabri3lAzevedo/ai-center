@@ -350,6 +350,46 @@
       ]
     },
     {
+      "id": "opencode",
+      "name": "OpenCode",
+      "url": "https://opencode.ai/",
+      "protocolUrl": "opencode://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "Agente de programação open-source em desktop com planeamento e edição multi-modelo.",
+      "color": "#94a3b8",
+      "bannerBg": "#f1f5f9",
+      "icon": "opencode",
+      "logo": "assets/logos/opencode.png",
+      "pinned": false,
+      "tags": [
+        "agente",
+        "codigo",
+        "opensource",
+        "app"
+      ]
+    },
+    {
+      "id": "freebuff",
+      "name": "Freebuff",
+      "url": "https://www.codebuff.com/",
+      "protocolUrl": "freebuff://",
+      "isDesktopApp": true,
+      "category": "dev",
+      "description": "Assistente agêntico local de código em desktop para editar e publicar projetos.",
+      "color": "#65a30d",
+      "bannerBg": "#f0fdf4",
+      "icon": "freebuff",
+      "logo": "assets/logos/freebuff.png",
+      "pinned": false,
+      "tags": [
+        "agente",
+        "codigo",
+        "desktop",
+        "app"
+      ]
+    },
+    {
       "id": "claude-desktop",
       "name": "Claude Desktop",
       "url": "https://claude.ai/download",

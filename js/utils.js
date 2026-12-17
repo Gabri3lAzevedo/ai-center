@@ -25,6 +25,8 @@ export const ALLOWED_DESKTOP_PROTOCOLS = new Set([
   "discord:",
   "linear:",
   "spotify:",
+  "opencode:",
+  "freebuff:",
 ]);
 
 const DANGEROUS_PROTOCOLS = new Set([
