@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AI Center v6.6 — Multi-AI Radar ("All The Chats")
+// @name         AI Center v7.1 — Multi-AI Radar ("All The Chats")
 // @namespace    https://gabri3lazevedo.github.io/ai-center/
-// @version      6.6.0
+// @version      7.1.0
 // @description  Radar multi-plataforma (Gemini Web, ChatGPT e Claude) com memória local FTS5, Protocolo Renovar Chat (v1 -> v2) e renomeação automática no Gemini.
 // @author       Gabriel Azevedo
 // @match        https://gemini.google.com/*
@@ -21,7 +21,7 @@
   "use strict";
 
   const CONFIG = {
-    version: "6.6.0",
+    version: "7.1.0",
     bridgeBase: "__BRIDGE_BASE__",
     token: "__BRIDGE_TOKEN__",
     aiCenterUrl: "https://gabri3lazevedo.github.io/ai-center/#chats",
@@ -256,7 +256,7 @@
     const clean = String(parentTitle || "").trim();
     const base = clean.replace(VERSION_SUFFIX_RE, "").trim() || clean || "Chat";
     const gen = Math.max(2, Number(nextGen || 2));
-    return `${base} v${gen}`.slice(0, 220);
+    return `${base} (v${gen})`.slice(0, 220);
   }
 
   function isRenewBusy() {
@@ -841,7 +841,7 @@
   }
 
   // =========================================================================
-  // RENOMEAÇÃO AUTOMÁTICA NA SIDEBAR DO GEMINI (menu ⋮ -> Mudar o nome -> Guardar)
+  // RENOMEAÇÃO AUTOMÁTICA (MODAL ABERTO, AUTO-PREFILL & SIDEBAR DO GEMINI)
   // =========================================================================
   function findSidebarRowForChat(extId) {
     if (!extId) return null;
@@ -899,17 +899,222 @@
   }
 
   function setNativeInputValue(inputEl, value) {
+    if (!inputEl) return false;
     inputEl.focus();
-    const proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value");
+    const isTa = inputEl.tagName === "TEXTAREA";
+    const proto = Object.getOwnPropertyDescriptor(
+      isTa ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
+      "value"
+    );
     if (proto && proto.set) proto.set.call(inputEl, value);
     else inputEl.value = value;
-    inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+
+    try {
+      inputEl.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          composed: true,
+          inputType: "insertReplacementText",
+          data: value,
+        })
+      );
+    } catch (_e) {
+      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     inputEl.dispatchEvent(new Event("change", { bubbles: true }));
-    inputEl.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    inputEl.dispatchEvent(new KeyboardEvent("keyup", { key: "a", bubbles: true }));
+    try {
+      const len = String(value || "").length;
+      inputEl.setSelectionRange(len, len);
+    } catch (_e) {}
+    return true;
+  }
+
+  function findOpenRenameDialog() {
+    const dialogs = document.querySelectorAll("mat-dialog-container, cdk-dialog-container, [role='dialog']");
+    for (const dialog of dialogs) {
+      if (dialog.closest("#aicenter-radar-host")) continue;
+      const rect = dialog.getBoundingClientRect();
+      if (rect.width < 120 || rect.height < 60) continue;
+
+      const directInput = dialog.querySelector("input[data-test-id='edit-title-input']");
+      if (directInput) return { dialog, inputEl: directInput };
+
+      const textInput = dialog.querySelector(
+        "input[type='text'], input:not([type]):not([disabled]), input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='search']):not([type='file']):not([disabled])"
+      );
+      if (!textInput) continue;
+
+      const dialogText = (dialog.textContent || "").slice(0, 400);
+      if (/(?:renomear|mudar\s+o\s+nome|rename|edit\s+title)/i.test(dialogText)) {
+        return { dialog, inputEl: textInput };
+      }
+    }
+    const stray = document.querySelector("input[data-test-id='edit-title-input']");
+    if (stray && stray.offsetParent !== null) {
+      return {
+        dialog: stray.closest("mat-dialog-container, cdk-dialog-container, [role='dialog']") || stray.parentElement,
+        inputEl: stray,
+      };
+    }
+    return null;
+  }
+
+  function findRenameDialogSaveButton(dialog) {
+    if (!dialog) return null;
+    const direct = dialog.querySelector("button[data-test-id='save-button'], button[type='submit']");
+    if (direct && isUsableButton(direct)) return direct;
+    for (const b of dialog.querySelectorAll("button")) {
+      if (!isUsableButton(b)) continue;
+      const lbl = extractCleanText(b, false).toLowerCase();
+      if (/^(?:cancelar|cancel|fechar|close)$/.test(lbl)) continue;
+      if (/^(?:mudar\s+o\s+nome|renomear|guardar|salvar|ok|confirmar|rename|save)$/.test(lbl)) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  async function applyRenameToOpenDialog(targetTitle, { autoSubmit = true } = {}) {
+    const found = findOpenRenameDialog();
+    if (!found || !found.inputEl) {
+      return { ok: false, reason: "dialog_input_not_found" };
+    }
+    const { dialog, inputEl } = found;
+    inputEl.dataset.aicenterPrefilled = "1";
+    setNativeInputValue(inputEl, targetTitle);
+
+    if (!autoSubmit) {
+      return { ok: true, submitted: false };
+    }
+
+    await sleep(180);
+    let saveBtn = findRenameDialogSaveButton(dialog);
+    if (!saveBtn) {
+      // Segundo tick para o Angular habilitar o botão após validação de formulário
+      await sleep(160);
+      saveBtn = findRenameDialogSaveButton(dialog);
+    }
+
+    if (saveBtn && isUsableButton(saveBtn)) {
+      saveBtn.click();
+    } else {
+      inputEl.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })
+      );
+      inputEl.dispatchEvent(
+        new KeyboardEvent("keyup", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })
+      );
+    }
+
+    await sleep(450);
+    return { ok: true, submitted: true };
+  }
+
+  function computeSuggestedTitleForOpenDialog(currentVal) {
+    const cur = String(currentVal || "").trim();
+    if (!cur) return "";
+
+    const mm = getTitleMismatchForCurrentChat();
+    if (mm && mm.expected && mm.expected !== cur) {
+      const curBase = cur.replace(VERSION_SUFFIX_RE, "").trim().toLowerCase();
+      const expBase = mm.expected.replace(VERSION_SUFFIX_RE, "").trim().toLowerCase();
+      if (cur === mm.sidebarNow || (curBase && curBase === expBase)) {
+        return mm.expected;
+      }
+    }
+
+    // Conversão prática universal para qualquer chat antigo aberto no modal: "Nome v2" -> "Nome (v2)"
+    if (/\s+v(\d+)\s*$/i.test(cur)) {
+      const converted = cur.replace(/\s+v(\d+)\s*$/i, " (v$1)").trim();
+      if (converted && converted !== cur) return converted;
+    }
+    return "";
+  }
+
+  function autoPrefillOpenRenameDialog(retry = 0) {
+    if (state.isRenaming) return false;
+    const found = findOpenRenameDialog();
+    if (!found || !found.inputEl) return false;
+
+    const { inputEl } = found;
+    if (inputEl.dataset.aicenterPrefilled === "1") return false;
+
+    const curVal = String(inputEl.value || "").trim();
+    if (!curVal && retry < 2) {
+      setTimeout(() => autoPrefillOpenRenameDialog(retry + 1), 160);
+      return false;
+    }
+
+    inputEl.dataset.aicenterPrefilled = "1";
+    const suggested = computeSuggestedTitleForOpenDialog(curVal);
+    if (!suggested || suggested === curVal) return false;
+
+    setNativeInputValue(inputEl, suggested);
+    state.statusNote = `Modal pré-preenchido com "${suggested}" — prime Enter para confirmar.`;
+    renderUI();
+    return true;
+  }
+
+  let renameDialogObserverInstalled = false;
+  function installRenameModalObserver() {
+    if (renameDialogObserverInstalled || typeof MutationObserver === "undefined") return;
+    renameDialogObserverInstalled = true;
+
+    let timer = null;
+    const scheduleCheck = () => {
+      if (state.isRenaming || timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        autoPrefillOpenRenameDialog(0);
+      }, 140);
+    };
+
+    const obs = new MutationObserver((mutations) => {
+      if (state.isRenaming) return;
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (!node || node.nodeType !== 1) continue;
+          const elNode = node;
+          if (elNode.id === "aicenter-radar-host") continue;
+          if (
+            elNode.matches?.("mat-dialog-container, cdk-dialog-container, [role='dialog']") ||
+            elNode.querySelector?.("mat-dialog-container, cdk-dialog-container, [role='dialog'], input[data-test-id='edit-title-input']")
+          ) {
+            scheduleCheck();
+            return;
+          }
+        }
+      }
+    });
+
+    try {
+      obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    } catch (_e) {}
   }
 
   async function renameChatInGeminiSidebar(extId, targetTitle, { copyFallback = false } = {}) {
     if (!extId || !targetTitle || state.isRenaming) return { ok: false, reason: "busy" };
+
+    // 1. Se o modal "Renomear esta conversa" já estiver aberto, escreve e submete diretamente (imune ao Superpower)
+    const openDlg = findOpenRenameDialog();
+    if (openDlg) {
+      state.isRenaming = true;
+      try {
+        const applied = await applyRenameToOpenDialog(targetTitle, { autoSubmit: true });
+        if (applied.ok) {
+          state.sidebarTitles.set(extId, targetTitle);
+          return { ok: true, already: false, via: "open_dialog" };
+        }
+        if (copyFallback) { try { await navigator.clipboard.writeText(targetTitle); } catch (_e) {} }
+        return applied;
+      } catch (_err) {
+        return { ok: false, reason: "exception" };
+      } finally {
+        state.isRenaming = false;
+      }
+    }
+
     const row = findSidebarRowForChat(extId);
     if (!row) {
       if (copyFallback) {
@@ -949,44 +1154,14 @@
       renameItem.click();
       await sleep(280);
 
-      const dialog = document.querySelector("mat-dialog-container, [role='dialog']");
-      const inputEl =
-        (dialog && dialog.querySelector("input[data-test-id='edit-title-input'], input[type='text'], input:not([type='hidden'])")) ||
-        document.querySelector("input[data-test-id='edit-title-input']");
-
-      if (!inputEl) {
+      const applied = await applyRenameToOpenDialog(targetTitle, { autoSubmit: true });
+      if (!applied.ok) {
         if (copyFallback) { try { await navigator.clipboard.writeText(targetTitle); } catch (_e) {} }
-        return { ok: false, reason: "dialog_input_not_found" };
+        return applied;
       }
 
-      setNativeInputValue(inputEl, targetTitle);
-      await sleep(180);
-
-      let saveBtn =
-        (dialog && dialog.querySelector("button[data-test-id='save-button'], button[type='submit']")) || null;
-      if (!saveBtn && dialog) {
-        for (const b of dialog.querySelectorAll("button")) {
-          if (!isUsableButton(b)) continue;
-          const lbl = extractCleanText(b, false).toLowerCase();
-          if (/^(?:cancelar|cancel|fechar|close)$/.test(lbl)) continue;
-          if (/^(?:mudar\s+o\s+nome|renomear|guardar|salvar|ok|confirmar|rename|save)$/.test(lbl)) {
-            saveBtn = b;
-            break;
-          }
-        }
-      }
-
-      if (saveBtn && isUsableButton(saveBtn)) {
-        saveBtn.click();
-      } else {
-        inputEl.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })
-        );
-      }
-
-      await sleep(450);
       state.sidebarTitles.set(extId, targetTitle);
-      return { ok: true, already: false };
+      return { ok: true, already: false, via: "sidebar" };
     } catch (_err) {
       return { ok: false, reason: "exception" };
     } finally {
@@ -2069,7 +2244,7 @@
       el("div", { class: "p-head" }, [
         el("div", { class: "p-title" }, [
           el("span", { text: "All The Chats" }),
-          el("span", { class: "badge", text: "v5.2.2" }),
+          el("span", { class: "badge", text: `v${CONFIG.version}` }),
         ]),
         btnClose,
       ]),
@@ -2169,8 +2344,12 @@
       if (res.ok) {
         state.pendingRename = null;
         state.statusNote = `Renomeado no Gemini para "${mm.expected}"!`;
-      } else {
+      } else if (res.reason === "row_not_visible") {
         state.statusNote = `Abre a sidebar para renomear (título "${mm.expected}" copiado para o clipboard).`;
+      } else if (res.reason === "menu_btn_not_found" || res.reason === "rename_item_not_found") {
+        state.statusNote = `Menu ⋮ não detetado (ex.: Superpower ativo). Abre "Renomear esta conversa" que o Radar preenche automaticamente (título copiado).`;
+      } else {
+        state.statusNote = `Não foi possível concluir a renomeação (${res.reason || "erro"}) — título "${mm.expected}" copiado.`;
       }
       renderUI();
     });
@@ -2335,6 +2514,7 @@
 
       await checkPendingHandoffsFromBridge();
       await processPendingAutoRename();
+      autoPrefillOpenRenameDialog(0);
 
       if (
         state.renewState &&
@@ -2349,6 +2529,7 @@
 
   function bootstrap() {
     console.info(`[AI Center Radar] Iniciado v${CONFIG.version}`);
+    installRenameModalObserver();
     try {
       mountUI();
     } catch (err) {

@@ -1,5 +1,5 @@
 /**
- * AI Center v7.0 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.1 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
