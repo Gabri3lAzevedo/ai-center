@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.1 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.2 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3219,4 +3219,49 @@ mark.chat-turn-mark.is-current {
     gap: 0.36rem;
     padding: 0 0.5rem;
   }
+}
+/* ---------- 11. Botão 1-Clique "Abrir & Importar Histórico Completo" (v7.2) ---------- */
+.chat-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.chat-card-import-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  padding: 0.1rem 0.46rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-border) 78%, var(--border-color));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast, 140ms) ease, border-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease;
+}
+
+.chat-card-import-pill .icon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-card-import-pill:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+}
+
+.chat-list-meter .chat-card-import-pill {
+  display: none;
 }

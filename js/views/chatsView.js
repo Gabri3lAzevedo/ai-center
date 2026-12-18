@@ -1,5 +1,5 @@
 /**
- * AI Center v7.1 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.2 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -15,6 +15,7 @@ import {
   consumeSilentRenderFlag,
   searchChatsFts,
   getChatDetail,
+  requestChatImportHandoff,
   searchChatTurns,
   exportChatMarkdown,
   updateChatsSettings,
@@ -179,6 +180,22 @@ function highlightTurnHtml(rawText, query) {
     return safe.replace(re, '<mark class="chat-turn-mark">$1</mark>');
   } catch {
     return safe;
+  }
+}
+
+async function triggerAutoImportInGemini(chatId, fallbackUrl, { onOpenUrl, onToast } = {}) {
+  try {
+    const res = await requestChatImportHandoff(chatId);
+    const targetUrl = res?.open_url || fallbackUrl || "";
+    if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+      if (typeof onOpenUrl === "function") onOpenUrl(targetUrl, "");
+      else window.open(targetUrl, "_blank", "noopener,noreferrer");
+    }
+    onToast?.("Chat aberto no Gemini — o Radar vai importar o histórico completo automaticamente.");
+    return true;
+  } catch (err) {
+    onToast?.(err?.message || "Falha ao agendar importação automática.", "error");
+    return false;
   }
 }
 
@@ -1063,6 +1080,7 @@ export async function openChatInspector(
                 <div class="chat-turns-controls">
                   ${hasMoreTurns ? '<button type="button" class="chats-action-btn is-xs" id="cdLoadMoreTurnsBtn">Carregar mais antigos</button>' : ""}
                   ${turnsDesc.length > 1 ? '<button type="button" class="chats-action-btn is-xs" id="cdToggleOrderBtn">Ordem: Mais recentes</button>' : ""}
+                  ${(th.platform || "gemini") === "gemini" ? '<button type="button" class="chats-action-btn is-xs" id="cdImportHistoryBtn" title="Abrir no Gemini e importar histórico completo automaticamente"><svg class="icon"><use href="#i-refresh"></use></svg><span>Importar no Gemini ↗</span></button>' : ""}
                   ${th.turns_count > 0 ? '<button type="button" class="chats-action-btn is-xs" id="cdExportMdBtn" title="Descarregar conversa completa em Markdown (.md)"><svg class="icon"><use href="#i-download"></use></svg><span>Exportar .md</span></button>' : ""}
                 </div>
               </div>
@@ -1090,6 +1108,14 @@ export async function openChatInspector(
             <span class="field-hint">${escapeHtml(th.is_complete_history ? "Histórico completo no SQLite FTS5" : "Captura parcial · importa no Radar para histórico completo")}</span>
           </div>
           <div class="chat-inspector-footer-actions" id="cdFooterReadActions">
+            ${
+              !th.is_complete_history && (th.platform || "gemini") === "gemini"
+                ? `<button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cdFooterImportBtn" title="Abrir no Gemini e importar todos os turnos automaticamente">
+                     <svg class="icon"><use href="#i-download"></use></svg>
+                     <span>Importar Histórico ↗</span>
+                   </button>`
+                : ""
+            }
             <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="cdCopySummaryBtn" title="Copiar resumo estruturado completo deste chat (Markdown)">
               <svg class="icon"><use href="#i-clipboard"></use></svg>
               <span>Copiar Resumo</span>
@@ -1424,6 +1450,17 @@ export async function openChatInspector(
     }
   });
 
+  const handleInspectorAutoImport = async (btnEl) => {
+    if (btnEl) btnEl.disabled = true;
+    try {
+      await triggerAutoImportInGemini(th.id, th.url, { onOpenUrl, onToast });
+    } finally {
+      if (btnEl && btnEl.isConnected) btnEl.disabled = false;
+    }
+  };
+  body.querySelector("#cdImportHistoryBtn")?.addEventListener("click", (e) => handleInspectorAutoImport(e.currentTarget));
+  body.querySelector("#cdFooterImportBtn")?.addEventListener("click", (e) => handleInspectorAutoImport(e.currentTarget));
+
   const toggleOrderBtn = body.querySelector("#cdToggleOrderBtn");
   const loadMoreBtn = body.querySelector("#cdLoadMoreTurnsBtn");
   const exportMdBtn = body.querySelector("#cdExportMdBtn");
@@ -1720,6 +1757,7 @@ function renderCardMenuHtml(th, { hasTurns, isSummarizing, ollamaReachable, isMe
           ? `<button type="button" class="chat-card-menu-item" data-menu-action="summarize" data-chat-target="${escapeHtml(th.id)}">${isSummarizing ? "A gerar Ficha Viva…" : "Gerar Ficha Viva (Ollama)"}</button>`
           : ""
       }
+      ${(th.platform || "gemini") === "gemini" ? `<button type="button" class="chat-card-menu-item" data-menu-action="import-history" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Importar histórico ↗</button>` : ""}
       <button type="button" class="chat-card-menu-item" data-menu-action="copy-summary" data-chat-target="${escapeHtml(th.id)}">Copiar resumo</button>
       <button type="button" class="chat-card-menu-item" data-menu-action="copy-url" data-chat-target="${escapeHtml(th.id)}" data-chat-url="${escapeHtml(th.url)}">Copiar URL</button>
       ${
@@ -2369,7 +2407,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <div class="chat-list-summary" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText || "Sem Ficha Viva")}</div>
 
           <div class="chat-list-meter chat-meter-minimal is-${escapeHtml(effHealth)}" title="${escapeHtml(meterTitle)}">
-            <span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem sync"}</span>
+            <div class="chat-meter-head"><span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem sync"}</span>${!th.is_complete_history && (th.platform || "gemini") === "gemini" ? `<button type="button" class="chat-card-import-pill" data-import-history="${escapeHtml(th.id)}" title="Abrir no Gemini e importar histórico completo automaticamente"><svg class="icon"><use href="#i-download"></use></svg><span>Importar ↗</span></button>` : ""}</div>
             <div class="chat-meter-track"><div class="chat-meter-fill" style="width:${ctxPct}%;"></div></div>
           </div>
 
@@ -2605,6 +2643,21 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   }
 
   // ---- Wire Topbar Actions & Status Popover ----
+  root.querySelectorAll("[data-import-history]").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const cid = btn.dataset.importHistory;
+      if (!cid) return;
+      const target = st.threads.find((t) => t.id === cid);
+      btn.disabled = true;
+      try {
+        await triggerAutoImportInGemini(cid, target?.url || "", { onOpenUrl, onToast });
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+  });
+
   topbarSlot?.querySelector("#chatsLifetimeBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     openCardMenuId = null;
@@ -2899,6 +2952,9 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         } catch (err) {
           onToast?.(err.message || "Falha ao gerar Ficha Viva.", "error");
         }
+      } else if (action === "import-history") {
+        const target = st.threads.find((t) => t.id === cid);
+        await triggerAutoImportInGemini(cid, btn.dataset.chatUrl || target?.url || "", { onOpenUrl, onToast });
       } else if (action === "copy-summary") {
         const target = st.threads.find((t) => t.id === cid);
         if (!target) return;

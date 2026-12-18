@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AI Center v7.1 — Multi-AI Radar ("All The Chats")
+// @name         AI Center v7.2 — Multi-AI Radar ("All The Chats")
 // @namespace    https://gabri3lazevedo.github.io/ai-center/
-// @version      7.1.0
+// @version      7.2.0
 // @description  Radar multi-plataforma (Gemini Web, ChatGPT e Claude) com memória local FTS5, Protocolo Renovar Chat (v1 -> v2) e renomeação automática no Gemini.
 // @author       Gabriel Azevedo
 // @match        https://gemini.google.com/*
@@ -21,7 +21,7 @@
   "use strict";
 
   const CONFIG = {
-    version: "7.1.0",
+    version: "7.2.0",
     bridgeBase: "__BRIDGE_BASE__",
     token: "__BRIDGE_TOKEN__",
     aiCenterUrl: "https://gabri3lazevedo.github.io/ai-center/#chats",
@@ -29,8 +29,8 @@
     pollIntervalMs: 3500,
     offlineRetryMs: 15000,
     sidebarMinResyncMs: 5 * 60 * 1000,
-    maxImportCycles: 65,
-    importStepDelayMs: 950,
+    maxImportCycles: 150,
+    importStepDelayMs: 650,
     handoffTtlMs: 20 * 60 * 1000,
     requireNeonHighForRenew: true,
     targetModelLabel: "Neon",
@@ -1339,19 +1339,25 @@
   }
 
   function findChatScrollContainer() {
+    const firstTurn = document.querySelector(SELECTORS.turnNodes);
+    if (firstTurn) {
+      let cur = firstTurn.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const st = window.getComputedStyle(cur);
+        const oy = st.overflowY;
+        if ((oy === "auto" || oy === "scroll" || oy === "overlay") && cur.scrollHeight > cur.clientHeight + 8) {
+          return cur;
+        }
+        cur = cur.parentElement;
+      }
+    }
     for (const sel of SELECTORS.scrollContainers) {
       const node = document.querySelector(sel);
-      if (node && node.scrollHeight > node.clientHeight + 20) return node;
+      if (node && node.scrollHeight > node.clientHeight + 8) return node;
     }
-    const firstTurn = document.querySelector(SELECTORS.turnNodes);
-    let cur = firstTurn ? firstTurn.parentElement : null;
-    while (cur && cur !== document.body) {
-      const st = window.getComputedStyle(cur);
-      const oy = st.overflowY;
-      if ((oy === "auto" || oy === "scroll") && cur.scrollHeight > cur.clientHeight + 20) {
-        return cur;
-      }
-      cur = cur.parentElement;
+    if (firstTurn) {
+      const fallback = firstTurn.closest("infinite-scroller, [data-test-id='chat-history-container'], chat-window-content, main");
+      if (fallback) return fallback;
     }
     return document.scrollingElement || document.documentElement;
   }
@@ -1742,10 +1748,10 @@
         }
       }
 
-      if (!isRenewBusy() && state.pendingHandoffsCount > 0) {
+      if (!isRenewBusy() && !state.isImporting && state.pendingHandoffsCount > 0) {
         const domTurnsLen = document.querySelectorAll(SELECTORS.turnNodes).length;
-        const hydrated = domTurnsLen > 0 || Date.now() - state.currentChatOpenedAt >= 4500;
-        if (!hydrated || !findComposerInput()) return;
+        const hydrated = domTurnsLen > 0 || Date.now() - state.currentChatOpenedAt >= 4000;
+        if (!hydrated) return;
 
         try {
           const res = await bridgeRequest(
@@ -1756,7 +1762,19 @@
           );
           if (res && res.handoffs && res.handoffs.length) {
             const h = res.handoffs[0];
-            await startRenewCurrentChat(h.id, h.source_title || "");
+            if (h.kind === "import_history") {
+              await bridgeRequest("POST", "/api/chats/handoff/consume", {
+                handoff_id: h.id,
+                status: "consumed",
+              }).catch(() => {});
+              state.pendingHandoffsCount = Math.max(0, state.pendingHandoffsCount - 1);
+              state.currentChatPinned = true;
+              await importFullHistory({ autoTriggered: true });
+              return;
+            }
+            if (findComposerInput()) {
+              await startRenewCurrentChat(h.id, h.source_title || "");
+            }
           }
         } catch (_e) {}
       }
@@ -1848,6 +1866,39 @@
       }
     } catch (_e) {}
     return false;
+  }
+
+  function hasVisibleHistorySpinner(scroller) {
+    const sel = "mat-progress-spinner, [role='progressbar'], .loading-spinner, .spinner, .loader";
+    const scopes = [scroller, document.querySelector("chat-window, main")].filter(Boolean);
+    for (const sc of scopes) {
+      for (const elNode of sc.querySelectorAll(sel)) {
+        if (elNode.closest("#aicenter-radar-host")) continue;
+        const r = elNode.getBoundingClientRect();
+        if (r.width >= 10 && r.height >= 10 && r.top >= -40 && r.top <= window.innerHeight * 0.65) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function buildTurnBatches(items, maxTurns = 60, maxChars = 1_400_000) {
+    const batches = [];
+    let cur = [];
+    let curChars = 0;
+    for (const item of items) {
+      const len = (item.turn.content || "").length + 120;
+      if (cur.length > 0 && (cur.length >= maxTurns || curChars + len > maxChars)) {
+        batches.push(cur);
+        cur = [];
+        curChars = 0;
+      }
+      cur.push(item);
+      curChars += len;
+    }
+    if (cur.length) batches.push(cur);
+    return batches;
   }
 
   async function syncActiveChatTurns(forceAll = false, isCompleteHistory = false) {
@@ -1970,35 +2021,64 @@
     try {
       state.isSyncing = true;
       renderUI();
-      const payload = {
-        platform: "gemini",
-        external_id: extId,
-        title: state.currentTitle || undefined,
-        url: `https://gemini.google.com/app/${extId}`,
-        is_complete_history: Boolean(isCompleteHistory),
-        turns: pending.map((p) => p.turn),
-      };
-      if (pinnedNow === true) payload.pinned_in_gemini = true;
 
-      const res = await bridgeRequest("POST", "/api/chats/ingest-turns", payload, 15000);
-      for (const p of pending) sentSet.add(p.key);
+      // Envio em lotes (~1.4 MB / 60 turnos) evita HTTP 413 e timeouts em chats gigantes (ex.: 4M+ tokens)
+      const batches = pending.length ? buildTurnBatches(pending, 60, 1_400_000) : [[]];
+      let totalInserted = 0;
+      let totalSkipped = 0;
+      let lastRes = null;
+      let sentSoFar = 0;
+
+      for (let bIdx = 0; bIdx < batches.length; bIdx += 1) {
+        const batch = batches[bIdx];
+        const isLastBatch = bIdx === batches.length - 1;
+        if (batches.length > 1) {
+          state.statusNote = `A gravar lote ${bIdx + 1}/${batches.length} (${sentSoFar}/${pending.length} turnos) no SQLite FTS5…`;
+          renderUI();
+        }
+        const payload = {
+          platform: "gemini",
+          external_id: extId,
+          title: state.currentTitle || undefined,
+          url: `https://gemini.google.com/app/${extId}`,
+          authoritative_seq: Boolean(forceAll || isCompleteHistory),
+          is_complete_history: Boolean(isCompleteHistory && isLastBatch),
+          turns: batch.map((p) => p.turn),
+        };
+        if (pinnedNow === true) payload.pinned_in_gemini = true;
+
+        const res = await bridgeRequest("POST", "/api/chats/ingest-turns", payload, 25000);
+        for (const p of batch) sentSet.add(p.key);
+        sentSoFar += batch.length;
+        totalInserted += Number((res && res.inserted) || 0);
+        totalSkipped += Number((res && res.skipped) || 0);
+        lastRes = res;
+        if (res && res.thread) {
+          state.currentThread = res.thread;
+        }
+      }
+
       state.lastSyncedDomProbe = probeInfo.probe;
       state.bridgeOk = true;
-      if (res && res.thread) {
-        state.currentThread = res.thread;
-      }
+      const finalCount = (lastRes && lastRes.thread && lastRes.thread.turns_count) || turns.length;
       if (!isRenewBusy()) {
-        if (res && res.inserted > 0) {
-          state.statusNote = `Capturados +${res.inserted} turno(s) (${res.thread.turns_count} total)`;
+        if (isCompleteHistory) {
+          state.statusNote =
+            totalInserted > 0
+              ? `Histórico completo importado (+${totalInserted} novos · ${finalCount} total)`
+              : `Histórico completo confirmado (${finalCount} turnos)`;
           await checkBridgeHealth();
-        } else if (isCompleteHistory) {
-          state.statusNote = `Histórico completo ordenado (${res.thread.turns_count} turnos)`;
+        } else if (totalInserted > 0) {
+          state.statusNote = `Capturados +${totalInserted} turno(s) (${finalCount} total)`;
+          await checkBridgeHealth();
         } else {
           state.statusNote = "Sincronizado com o AI Center";
         }
       }
       renderUI();
-      return res;
+      return lastRes
+        ? { ...lastRes, inserted: totalInserted, skipped: totalSkipped }
+        : { ok: true, inserted: totalInserted, skipped: totalSkipped };
     } catch (err) {
       state.bridgeOk = false;
       state.statusNote = err.message;
@@ -2010,8 +2090,9 @@
     }
   }
 
-  async function importFullHistory() {
+  async function importFullHistory({ autoTriggered = false } = {}) {
     if (state.isImporting) {
+      if (autoTriggered) return;
       state.abortImport = true;
       state.statusNote = "A parar importação…";
       renderUI();
@@ -2026,47 +2107,106 @@
 
     state.isImporting = true;
     state.abortImport = false;
-    state.statusNote = "A percorrer histórico até ao topo…";
+    if (autoTriggered) state.panelOpen = true;
+    state.statusNote = autoTriggered
+      ? "Auto-importação iniciada · a aguardar conversa…"
+      : "A percorrer histórico até ao topo…";
     renderUI();
 
-    const scroller = findChatScrollContainer();
-    let prevCount = document.querySelectorAll(SELECTORS.turnNodes).length;
-    let prevHeight = scroller ? scroller.scrollHeight : 0;
-    let stableHits = 0;
-
     try {
-      for (let cycle = 1; cycle <= CONFIG.maxImportCycles; cycle += 1) {
+      // Aguardar hidratação inicial dos primeiros turnos (essencial ao abrir o separador via AI Center)
+      let waitMs = 0;
+      while (!state.abortImport && document.querySelectorAll(SELECTORS.turnNodes).length === 0 && waitMs < 6000) {
+        if (extractExternalIdFromUrl(location.href) !== extId) {
+          state.abortImport = true;
+          break;
+        }
+        await sleep(300);
+        waitMs += 300;
+      }
+
+      let scroller = findChatScrollContainer();
+      let prevCount = document.querySelectorAll(SELECTORS.turnNodes).length;
+      let prevHeight = scroller ? scroller.scrollHeight : 0;
+      let stableHits = 0;
+      let spinnerWaits = 0;
+      let reachedTop = false;
+      const maxCycles = Math.max(120, Number(CONFIG.maxImportCycles || 150));
+
+      for (let cycle = 1; cycle <= maxCycles; cycle += 1) {
         if (state.abortImport) break;
         if (extractExternalIdFromUrl(location.href) !== extId) {
           state.abortImport = true;
           break;
         }
-        if (scroller) {
-          scroller.scrollTop = 0;
+
+        // Re-resolver scroller dinamicamente caso o Angular tenha substituído o contentor durante a hidratação
+        if (
+          !scroller ||
+          !scroller.isConnected ||
+          scroller === document.scrollingElement ||
+          scroller === document.documentElement
+        ) {
+          scroller = findChatScrollContainer();
         }
+
+        if (scroller) {
+          // Nudge quando já está no topo (scrollTop === 0) para acordar o lazy-load do <infinite-scroller>
+          if (stableHits >= 1 && scroller.scrollTop <= 2 && scroller.scrollHeight > scroller.clientHeight + 20) {
+            scroller.scrollTop = Math.min(220, Math.round(scroller.clientHeight * 0.25) || 180);
+            await sleep(85);
+          }
+          scroller.scrollTop = 0;
+          try {
+            scroller.dispatchEvent(new Event("scroll", { bubbles: false }));
+            scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: -480, bubbles: true, cancelable: true }));
+          } catch (_e) {}
+        }
+
         state.statusNote = `A carregar histórico… ciclo ${cycle} (${prevCount} turnos)`;
         renderUI();
-        await sleep(CONFIG.importStepDelayMs);
+
+        const stepDelay = stableHits >= 1 ? 950 : Number(CONFIG.importStepDelayMs || 650);
+        await sleep(stepDelay);
 
         const curCount = document.querySelectorAll(SELECTORS.turnNodes).length;
         const curHeight = scroller ? scroller.scrollHeight : 0;
-        if (curCount === prevCount && curHeight === prevHeight) {
-          stableHits += 1;
-          if (stableHits >= 3) break;
-        } else {
+        const spinnerActive = hasVisibleHistorySpinner(scroller);
+
+        if (curCount > prevCount || Math.abs(curHeight - prevHeight) > 40) {
           stableHits = 0;
+          spinnerWaits = 0;
           prevCount = curCount;
           prevHeight = curHeight;
+        } else if (spinnerActive && spinnerWaits < 10) {
+          spinnerWaits += 1;
+          state.statusNote = `A aguardar carregamento do Gemini… (${curCount} turnos)`;
+          renderUI();
+        } else {
+          stableHits += 1;
+          if (stableHits >= 4) {
+            reachedTop = true;
+            break;
+          }
         }
       }
 
-      const completedCleanly = !state.abortImport;
+      const completedCleanly = !state.abortImport && reachedTop && prevCount > 0;
+      if (prevCount === 0) {
+        state.statusNote = "Nenhum turno detetado neste chat.";
+        renderUI();
+        return;
+      }
+
       state.statusNote = `A gravar e ordenar ${prevCount} turnos no SQLite FTS5…`;
       renderUI();
-      await syncActiveChatTurns(true, completedCleanly);
+      const saveRes = await syncActiveChatTurns(true, completedCleanly);
 
-      if (scroller && !state.abortImport) {
+      if (scroller && scroller.isConnected && !state.abortImport) {
         scroller.scrollTop = scroller.scrollHeight;
+      }
+      if (!completedCleanly && !state.abortImport && saveRes && saveRes.ok) {
+        state.statusNote = `Importação parcial gravada (${prevCount} turnos · atingiu limite de ciclos).`;
       }
       await checkBridgeHealth();
     } finally {

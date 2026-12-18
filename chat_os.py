@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v7.1 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v7.2 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "7.1"
+CHAT_OS_VERSION = "7.2"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -1314,6 +1314,7 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
     title = str(payload.get("title") or "").strip()[:240]
     url = _sanitize_http_url(payload.get("url"), _default_platform_url(plat, ext_id))
     is_complete = 1 if payload.get("is_complete_history") else 0
+    auth_seq_mode = bool(is_complete or payload.get("authoritative_seq"))
     pinned = payload.get("pinned_in_gemini")
     turns = payload.get("turns")
     if not isinstance(turns, list):
@@ -1386,7 +1387,7 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
             complete_batch: list[tuple[Any, ...]] = []
             incremental_batch: list[tuple[Any, ...]] = []
 
-            for idx, turn in enumerate(turns[:2000]):
+            for idx, turn in enumerate(turns[:5000]):
                 if not isinstance(turn, dict):
                     continue
                 role = str(turn.get("role") or "user").strip().lower()
@@ -1399,7 +1400,7 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
                     content = content[:250_000]
                 thash = compute_turn_hash(chat_id, role, content)
 
-                if is_complete:
+                if auth_seq_mode:
                     auth_seq = int(turn.get("seq_hint") if turn.get("seq_hint") is not None else idx)
                     complete_batch.append((chat_id, thash, role, auth_seq, content, len(content), now))
                     if thash in existing_hashes or thash in seen_batch_hashes:
@@ -1449,7 +1450,7 @@ def ingest_turns(payload: dict[str, Any]) -> dict[str, Any]:
             new_tail_hash = new_tail_row["turn_hash"] if new_tail_row else ""
             # Só atualizar last_activity_at se houver novo turno no fim (ou 1.ª captura),
             # não quando uma importação retroativa carrega mensagens antigas para trás!
-            is_retroactive_backfill = bool(is_complete and prev_had_turns and new_tail_hash == prev_tail_hash)
+            is_retroactive_backfill = bool(auth_seq_mode and prev_had_turns and new_tail_hash == prev_tail_hash)
 
             if inserted > 0 and not is_retroactive_backfill:
                 conn.execute(
@@ -2973,7 +2974,7 @@ def prune_unpinned_chats(include_with_turns: bool = False) -> dict[str, Any]:
     return {"ok": True, "deleted": deleted, "remaining": remaining}
 
 
-VALID_HANDOFF_KINDS = {"renew_source", "boot_new"}
+VALID_HANDOFF_KINDS = {"renew_source", "boot_new", "import_history"}
 
 
 def _iso_after_minutes(minutes: int) -> str:
@@ -3021,10 +3022,10 @@ def request_handoff(payload: dict[str, Any]) -> dict[str, Any]:
                         source_title = row["title"]
                     elif not source_title:
                         source_title = row["title"]
-                    if kind == "renew_source":
+                    if kind in ("renew_source", "import_history"):
                         open_url = _sanitize_http_url(row["url"], f"https://gemini.google.com/app/{ext_id}")
                     extra.setdefault("parent_generation", int(row["generation"] or 1))
-                elif kind == "renew_source":
+                elif kind in ("renew_source", "import_history"):
                     raise KeyError(f"Chat não encontrado: {source_chat_id}")
 
             if kind == "boot_new":
@@ -3047,10 +3048,10 @@ def request_handoff(payload: dict[str, Any]) -> dict[str, Any]:
                 conn.execute(
                     "UPDATE pending_handoffs SET status = 'superseded' WHERE kind = 'boot_new' AND status = 'pending'"
                 )
-            elif kind == "renew_source" and source_chat_id:
+            elif kind in ("renew_source", "import_history") and source_chat_id:
                 conn.execute(
-                    "UPDATE pending_handoffs SET status = 'superseded' WHERE kind = 'renew_source' AND source_chat_id = ? AND status = 'pending'",
-                    (source_chat_id,),
+                    "UPDATE pending_handoffs SET status = 'superseded' WHERE kind = ? AND source_chat_id = ? AND status = 'pending'",
+                    (kind, source_chat_id),
                 )
 
             conn.execute(
@@ -3129,7 +3130,7 @@ def get_pending_handoffs(params: dict[str, str] | None = None) -> dict[str, Any]
             rows = conn.execute(
                 """
                 SELECT * FROM pending_handoffs
-                WHERE status = 'pending' AND kind = 'renew_source' AND source_chat_id = ? AND expires_at > ?
+                WHERE status = 'pending' AND kind IN ('renew_source', 'import_history') AND source_chat_id = ? AND expires_at > ?
                 ORDER BY created_at DESC LIMIT 3
                 """,
                 (chat_id_norm, now),

@@ -1,5 +1,5 @@
 /**
- * AI Center v7.1 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.2 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -762,6 +762,16 @@ export async function requestChatRenewHandoff(chatId) {
   return fetchBridgeJson(base, "/api/chats/handoff/request", {
     method: "POST",
     body: { kind: "renew_source", chat_id: chatId },
+    timeoutMs: 5000,
+  });
+}
+
+export async function requestChatImportHandoff(chatId) {
+  const base = await resolveBridgeBase();
+  if (base === null) throw new Error("Ponte local offline.");
+  return fetchBridgeJson(base, "/api/chats/handoff/request", {
+    method: "POST",
+    body: { kind: "import_history", chat_id: chatId },
     timeoutMs: 5000,
   });
 }

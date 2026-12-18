@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v7.1)
+AI Center — Utilitário CLI Local (manage.py v7.2)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -450,7 +450,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "7.1",
+        "serverVersion": "7.2",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -935,7 +935,7 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     pass
                 self._send_json(403, {"ok": False, "error": "Forbidden"})
                 return
-            max_sz = 8 * 1024 * 1024 if raw_path == "/api/chats/ingest-turns" else 512 * 1024
+            max_sz = 16 * 1024 * 1024 if raw_path == "/api/chats/ingest-turns" else 512 * 1024
             body = self._read_json_body(max_sz)
             if body is None:
                 return
