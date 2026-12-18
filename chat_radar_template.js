@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         AI Center v7.2 — Multi-AI Radar ("All The Chats")
+// @name         AI Center — Gemini Radar ("All The Chats")
 // @namespace    https://gabri3lazevedo.github.io/ai-center/
-// @version      7.2.0
+// @version      7.3.0
 // @description  Radar multi-plataforma (Gemini Web, ChatGPT e Claude) com memória local FTS5, Protocolo Renovar Chat (v1 -> v2) e renomeação automática no Gemini.
 // @author       Gabriel Azevedo
 // @match        https://gemini.google.com/*
@@ -21,7 +21,7 @@
   "use strict";
 
   const CONFIG = {
-    version: "7.2.0",
+    version: "7.3.0",
     bridgeBase: "__BRIDGE_BASE__",
     token: "__BRIDGE_TOKEN__",
     aiCenterUrl: "https://gabri3lazevedo.github.io/ai-center/#chats",
@@ -36,6 +36,38 @@
     targetModelLabel: "Neon",
     targetEffortLabel: "Alto",
   };
+
+  // Guarda singleton partilhada via atributo DOM (impede instâncias duplicadas no mesmo separador)
+  const INSTANCE_ID = `${CONFIG.version}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  function compareSemver(a, b) {
+    const pa = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+  try {
+    const rootEl = document.documentElement;
+    if (rootEl) {
+      const prevVer = rootEl.getAttribute("data-aicenter-radar-ver") || "";
+      if (prevVer && compareSemver(prevVer, CONFIG.version) >= 0) {
+        console.warn(`[AI Center Radar] Instância duplicada ignorada (já ativa v${prevVer}).`);
+        return;
+      }
+      rootEl.setAttribute("data-aicenter-radar-ver", CONFIG.version);
+      rootEl.setAttribute("data-aicenter-radar-id", INSTANCE_ID);
+    }
+  } catch (_e) {}
+  function isActiveRadarInstance() {
+    try {
+      const cur = document.documentElement?.getAttribute("data-aicenter-radar-id");
+      return !cur || cur === INSTANCE_ID;
+    } catch (_e) {
+      return true;
+    }
+  }
 
   const RENEW_SENTINEL = "[AI CENTER · PROTOCOLO DE RENOVAÇÃO DE CHAT]";
 
@@ -837,7 +869,7 @@
       if (decs.length) summaryObj.decisions = decs;
     }
 
-    return { checkpointMd, bootPrompt, summaryObj };
+    return { checkpointMd, bootPrompt, summaryObj, hasStructuredTags: Boolean(cpMatch || bootMatch) };
   }
 
   // =========================================================================
@@ -1551,11 +1583,28 @@
       return;
     }
 
+    const rawNodeText = String(replyNode.textContent || "");
+    const wasInterrupted = /(?:você\s+interrompeu\s+a\s+resposta|you\s+stopped\s+this\s+response|response\s+stopped)/i.test(rawNodeText);
+    const parsed = parseHandoffResponse(replyTurn.content, rs.targetTitle);
+    const looksLikeRefusal =
+      !parsed.hasStructuredTags &&
+      /(?:não\s+posso\s+ajudar\s+com\s+isso|sou\s+apenas\s+um\s+modelo\s+de\s+linguagem|i\s+can['’]t\s+help\s+with\s+that|i['’]m\s+just\s+a\s+language\s+model)/i.test(
+        replyTurn.content
+      );
+
+    if (wasInterrupted || looksLikeRefusal || (!parsed.hasStructuredTags && replyTurn.content.length < 220)) {
+      state.renewState = null;
+      state.statusNote = wasInterrupted
+        ? "Renovação cancelada (resposta interrompida — nenhum novo chat foi aberto)."
+        : "Renovação abortada (o Gemini não devolveu um checkpoint válido).";
+      renderUI();
+      return;
+    }
+
     rs.phase = "saving";
     state.statusNote = "Checkpoint concluído! A guardar na base local…";
     renderUI();
 
-    const parsed = parseHandoffResponse(replyTurn.content, rs.targetTitle);
     try {
       const cpRes = await bridgeRequest("POST", "/api/chats/checkpoint", {
         platform: "gemini",
@@ -1597,7 +1646,8 @@
       rs.phase = "ready_to_open";
       rs.readyAt = Date.now();
 
-      const win = window.open("https://gemini.google.com/app", "_blank");
+      const win = rs.spawnedTab ? null : window.open("https://gemini.google.com/app", "_blank");
+      rs.spawnedTab = true;
       if (win) {
         state.statusNote = `Checkpoint guardado! Novo chat "${rs.targetTitle}" aberto (revê e prime Enter).`;
       } else {
@@ -1756,24 +1806,32 @@
         try {
           const res = await bridgeRequest(
             "GET",
-            `/api/chats/handoff/pending?chat_id=${encodeURIComponent(extId)}`,
+            `/api/chats/handoff/pending?chat_id=${encodeURIComponent(extId)}&kinds=renew_source,import_history`,
             null,
             3000
           );
           if (res && res.handoffs && res.handoffs.length) {
             const h = res.handoffs[0];
+            if (h.kind !== "import_history" && h.kind !== "renew_source") return;
+            if (h.kind === "renew_source" && !findComposerInput()) return;
+
+            // Claim atómico (compare-and-swap no SQLite): apenas 1 separador/instância ganha o handoff!
+            const claim = await bridgeRequest(
+              "POST",
+              "/api/chats/handoff/consume",
+              { handoff_id: h.id, status: "consumed" },
+              3000
+            ).catch(() => null);
+            if (!claim || Number(claim.updated || 0) <= 0) return;
+
+            state.pendingHandoffsCount = Math.max(0, state.pendingHandoffsCount - 1);
             if (h.kind === "import_history") {
-              await bridgeRequest("POST", "/api/chats/handoff/consume", {
-                handoff_id: h.id,
-                status: "consumed",
-              }).catch(() => {});
-              state.pendingHandoffsCount = Math.max(0, state.pendingHandoffsCount - 1);
               state.currentChatPinned = true;
               await importFullHistory({ autoTriggered: true });
               return;
             }
-            if (findComposerInput()) {
-              await startRenewCurrentChat(h.id, h.source_title || "");
+            if (h.kind === "renew_source") {
+              await startRenewCurrentChat(null, h.source_title || "");
             }
           }
         } catch (_e) {}
@@ -2624,6 +2682,7 @@
   }
 
   async function tick() {
+    if (!isActiveRadarInstance()) return;
     if (document.hidden || state.isImporting || state.tickBusy) return;
     state.tickBusy = true;
     try {

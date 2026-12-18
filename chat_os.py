@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v7.2 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v7.3 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "7.2"
+CHAT_OS_VERSION = "7.3"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -3127,14 +3127,24 @@ def get_pending_handoffs(params: dict[str, str] | None = None) -> dict[str, Any]
                 (now,),
             ).fetchall()
         elif chat_id_norm:
-            rows = conn.execute(
-                """
-                SELECT * FROM pending_handoffs
-                WHERE status = 'pending' AND kind IN ('renew_source', 'import_history') AND source_chat_id = ? AND expires_at > ?
-                ORDER BY created_at DESC LIMIT 3
-                """,
-                (chat_id_norm, now),
-            ).fetchall()
+            raw_kinds = (params.get("kinds") or "").strip()
+            if raw_kinds:
+                allowed = [k.strip().lower() for k in raw_kinds.split(",") if k.strip().lower() in VALID_HANDOFF_KINDS]
+            else:
+                # Retrocompatibilidade estrita: clientes antigos sem ?kinds= só recebem renew_source
+                allowed = ["renew_source"]
+            if not allowed:
+                rows = []
+            else:
+                ph = ",".join("?" for _ in allowed)
+                rows = conn.execute(
+                    f"""
+                    SELECT * FROM pending_handoffs
+                    WHERE status = 'pending' AND kind IN ({ph}) AND source_chat_id = ? AND expires_at > ?
+                    ORDER BY created_at DESC LIMIT 3
+                    """,
+                    (*allowed, chat_id_norm, now),
+                ).fetchall()
         else:
             rows = conn.execute(
                 """
@@ -3177,7 +3187,7 @@ def consume_handoff(payload: dict[str, Any]) -> dict[str, Any]:
         conn = _connect()
         try:
             cur = conn.execute(
-                "UPDATE pending_handoffs SET status = ? WHERE id = ?",
+                "UPDATE pending_handoffs SET status = ? WHERE id = ? AND status = 'pending'",
                 (new_status, hid),
             )
             conn.commit()
