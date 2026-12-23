@@ -132,7 +132,7 @@ function createIdeaCard(
       </div>
     </div>
 
-    <div class="idea-banner" data-idea-action="open" role="button" tabindex="0" title="Abrir e editar ideia: ${escapeHtml(idea.title)} (arrasta ou usa Alt+Setas para reordenar)">
+    <div class="idea-banner" data-idea-action="open" role="button" tabindex="0" title="Abrir e editar ideia: ${escapeHtml(idea.title)} (arrasta ou usa Shift+Setas para reordenar)">
       <div class="idea-banner-head" aria-hidden="true">
         <span class="idea-banner-badge">
           <svg class="icon"><use href="#i-lightbulb"></use></svg>
@@ -162,12 +162,12 @@ function createIdeaCard(
   const banner = card.querySelector("[data-idea-action='open']");
   banner.addEventListener("click", openHandler);
   banner.addEventListener("keydown", (e) => {
-    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) {
       e.preventDefault();
       if (typeof onMoveIdeaStep === "function") onMoveIdeaStep(idea.id, -1, visibleIdeaIds);
       return;
     }
-    if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
       e.preventDefault();
       if (typeof onMoveIdeaStep === "function") onMoveIdeaStep(idea.id, 1, visibleIdeaIds);
       return;
@@ -560,7 +560,7 @@ export function renderToolsView({
         <div class="projects-section-head">
           <h2 class="projects-section-title">Ideias</h2>
           <span class="projects-section-count">${filteredIdeas.length}</span>
-          ${filteredIdeas.length >= 2 ? '<span class="projects-section-hint">Arrasta ou usa Alt+Setas para reordenar</span>' : ""}
+          ${filteredIdeas.length >= 2 ? '<span class="projects-section-hint">Arrasta ou usa Shift+Setas para reordenar</span>' : ""}
         </div>
       `;
       const ideasGrid = document.createElement("div");
