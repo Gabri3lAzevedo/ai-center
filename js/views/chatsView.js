@@ -1,5 +1,5 @@
 /**
- * AI Center v7.3 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.4 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -35,7 +35,7 @@ import {
   cancelBatchSummarize,
   indexChatEmbeddingsOllama,
 } from "../chats.js";
-import { APP_VERSION, escapeHtml, foldText, debounce } from "../utils.js";
+import { APP_VERSION, escapeHtml, foldText, formatInlineMarkdownHtml, stripMarkdownInline, debounce } from "../utils.js";
 import { getPrefs } from "../prefs.js";
 import { getState } from "../state.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
@@ -970,7 +970,7 @@ export async function openChatInspector(
                     <span class="chat-read-block-label">Objetivo / Resumo</span>
                     <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
                   </div>
-                  <p class="chat-read-text${(th.summary || "").trim() ? "" : " is-empty"}">${escapeHtml((th.summary || "").trim() || "Ainda sem resumo definido.")}</p>
+                  <p class="chat-read-text${(th.summary || "").trim() ? "" : " is-empty"}">${formatInlineMarkdownHtml((th.summary || "").trim() || "Ainda sem resumo definido.")}</p>
                 </div>
 
                 <div class="chat-read-block" data-read-block="state">
@@ -978,7 +978,7 @@ export async function openChatInspector(
                     <span class="chat-read-block-label">Estado Atual</span>
                     <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
                   </div>
-                  <p class="chat-read-text${(th.current_state || "").trim() ? "" : " is-empty"}">${escapeHtml((th.current_state || "").trim() || "Sem estado atual registado.")}</p>
+                  <p class="chat-read-text${(th.current_state || "").trim() ? "" : " is-empty"}">${formatInlineMarkdownHtml((th.current_state || "").trim() || "Sem estado atual registado.")}</p>
                 </div>
               </div>
 
@@ -994,7 +994,7 @@ export async function openChatInspector(
                 ${
                   decisionsArr.length
                     ? `<ul class="chat-read-list">${decisionsArr
-                        .map((d, i) => `<li class="chat-read-decision${i >= 3 ? " is-extra" : ""}">${escapeHtml(d)}</li>`)
+                        .map((d, i) => `<li class="chat-read-decision${i >= 3 ? " is-extra" : ""}">${formatInlineMarkdownHtml(d)}</li>`)
                         .join("")}</ul>`
                     : '<p class="chat-read-text is-empty">Nenhuma decisão fechada registada.</p>'
                 }
@@ -1007,7 +1007,7 @@ export async function openChatInspector(
                          <span class="chat-read-block-label">Notas / Pendências</span>
                          <button type="button" class="chat-read-expand-btn hidden" data-read-expand>Expandir ▾</button>
                        </div>
-                       <p class="chat-read-text">${escapeHtml(th.notes.trim())}</p>
+                       <p class="chat-read-text">${formatInlineMarkdownHtml(th.notes.trim())}</p>
                      </div>`
                   : ""
               }
@@ -2345,7 +2345,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
     const summaryText = (th.summary || "").trim() || (th.current_state || "").trim() || (th.notes || "").trim();
     const bodySnippetHtml = summaryText
-      ? `<p class="chat-card-summary" title="${escapeHtml(th.current_state || summaryText)}">${escapeHtml(summaryText)}</p>`
+      ? `<p class="chat-card-summary" title="${escapeHtml(stripMarkdownInline(th.current_state || summaryText))}">${formatInlineMarkdownHtml(summaryText)}</p>`
       : `<div class="chat-card-missing-wrap">
            <p class="chat-card-placeholder">${
              hasTurns ? "Sem Ficha Viva." : "Sem histórico sincronizado."
@@ -2404,7 +2404,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
             </div>
           </div>
 
-          <div class="chat-list-summary" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText || "Sem Ficha Viva")}</div>
+          <div class="chat-list-summary" title="${escapeHtml(stripMarkdownInline(summaryText))}">${summaryText ? formatInlineMarkdownHtml(summaryText) : "Sem Ficha Viva"}</div>
 
           <div class="chat-list-meter chat-meter-minimal is-${escapeHtml(effHealth)}" title="${escapeHtml(meterTitle)}">
             <div class="chat-meter-head"><span class="chat-meter-metrics">${hasTurns ? `${th.turns_count}t · ${fmtTokens(th.est_tokens)}` : "Sem sync"}</span>${!th.is_complete_history && (th.platform || "gemini") === "gemini" ? `<button type="button" class="chat-card-import-pill" data-import-history="${escapeHtml(th.id)}" title="Abrir no Gemini e importar histórico completo automaticamente"><svg class="icon"><use href="#i-download"></use></svg><span>Importar ↗</span></button>` : ""}</div>

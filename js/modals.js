@@ -28,6 +28,8 @@ import {
   getDomain,
   resolveEffectiveLayout,
   sanitizeCssColor,
+  toggleMarkdownBoldInTextarea,
+  toggleMarkdownItalicInTextarea,
 } from "./utils.js";
 
 import { renderToolMiniLogo, bindLogoFallbacks, renderToolBannerVisual } from "./brandIcons.js";
@@ -37,7 +39,6 @@ import {
   getModelPlatformForEffort,
   hasEffortPlatformOverride,
   getLocalArtifact,
-  computeDesafio3SuggestedScores,
 } from "./ailab.js";
 import {
   IDEA_COLOR_PRESETS,
@@ -600,7 +601,10 @@ export function openToolModal(tool = null) {
               <input id="toolTags" name="tags" value="${escapeHtml((tool?.tags || []).join(", "))}" placeholder="ia, pesquisa, codigo" />
             </div>
             <div class="field">
-              <label for="toolDesc">Descrição</label>
+              <div class="field-label-row">
+                <label for="toolDesc">Descrição</label>
+                ${renderFormatMiniButtonsHtml()}
+              </div>
               <textarea id="toolDesc" name="description" rows="4" placeholder="Para que usas esta ferramenta?">${escapeHtml(tool?.description || "")}</textarea>
             </div>
           </div>
@@ -680,6 +684,7 @@ export function openToolModal(tool = null) {
   [nameInp, urlInp, protoInp, logoInp].forEach((el) => el.addEventListener("input", syncPreview));
   catSel.addEventListener("change", syncPreview);
   syncPreview();
+  wireFormatButtons(form, form.querySelector("#toolDesc"));
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -1048,7 +1053,10 @@ export function openPromptModal(prompt = null) {
           <div class="studio-panel studio-prompt-editor-panel">
             <div class="studio-section-kicker">
               <span>Texto do Prompt</span>
-              <button type="button" class="btn btn-outline btn-xs" id="prCopyRawBtn" title="Copiar texto atual do prompt">Copiar texto</button>
+              <div class="field-format-tools">
+                ${renderFormatMiniButtonsHtml()}
+                <button type="button" class="btn btn-outline btn-xs" id="prCopyRawBtn" title="Copiar texto atual do prompt">Copiar texto</button>
+              </div>
             </div>
             <textarea id="prContent" name="content" rows="12" maxlength="${MAX_PROMPT_LENGTH}" required placeholder="Ex.: Analisa o seguinte {{codigo}} e identifica bugs críticos...">${escapeHtml(prompt?.content || "")}</textarea>
           </div>
@@ -1104,6 +1112,7 @@ export function openPromptModal(prompt = null) {
   };
   contentInput.addEventListener("input", syncVarAndMetrics);
   syncVarAndMetrics();
+  wireFormatButtons(form, contentInput);
 
   form.querySelector("#prInsertVarBtn")?.addEventListener("click", () => {
     const start = contentInput.selectionStart ?? contentInput.value.length;
@@ -1259,43 +1268,164 @@ function buildUndoToastOptions(prevCatalog, restoreMessage) {
   };
 }
 
-export function confirmDeleteTool(tool) {
-  const needsConfirm = getPrefs().confirmDeletes !== false;
-  if (needsConfirm && !confirm(`Remover "${tool.name}" do catálogo?`)) return false;
-  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
-  deleteTool(tool.id);
-  showToast(
-    `"${tool.name}" removida.`,
-    "info",
-    prevCatalog ? buildUndoToastOptions(prevCatalog, `"${tool.name}" restaurada.`) : {}
-  );
-  return true;
+export function openConfirmModal({
+  title = "Confirmar ação",
+  subtitle = "",
+  message = "",
+  details = [],
+  confirmLabel = "Confirmar",
+  cancelLabel = "Cancelar",
+  danger = true,
+  onConfirm,
+  onCancel = null,
+}) {
+  const wrap = document.createElement("div");
+  wrap.className = "confirm-modal-body";
+  const detailsArr = Array.isArray(details) ? details.filter(Boolean) : [];
+  const detailsHtml = detailsArr.length
+    ? `<ul class="confirm-details-list">${detailsArr.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
+    : "";
+
+  wrap.innerHTML = `
+    ${message ? `<p class="confirm-modal-msg">${escapeHtml(message)}</p>` : ""}
+    ${detailsHtml}
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline btn-sm" id="confirmModalCancelBtn">${escapeHtml(cancelLabel)}</button>
+      <button type="button" class="btn ${danger ? "btn-danger" : "btn-primary"} btn-sm" id="confirmModalOkBtn">${escapeHtml(confirmLabel)}</button>
+    </div>
+  `;
+
+  wrap.querySelector("#confirmModalCancelBtn")?.addEventListener("click", () => {
+    if (typeof onCancel === "function") onCancel();
+    else closeEditorModal();
+  });
+
+  const okBtn = wrap.querySelector("#confirmModalOkBtn");
+  okBtn?.addEventListener("click", async () => {
+    okBtn.disabled = true;
+    try {
+      closeEditorModal();
+      await onConfirm?.();
+    } catch (err) {
+      showToast(err?.message || "Erro ao executar ação.", "error");
+    }
+  });
+
+  openEditorModal(title, wrap, { subtitle, wide: false });
+  requestAnimationFrame(() => okBtn?.focus());
 }
 
-export function confirmDeleteWorkspace(ws) {
-  const needsConfirm = getPrefs().confirmDeletes !== false;
-  if (needsConfirm && !confirm(`Remover o workspace "${ws.name}"?`)) return false;
-  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
-  deleteWorkspace(ws.id);
-  showToast(
-    `Workspace "${ws.name}" removido.`,
-    "info",
-    prevCatalog ? buildUndoToastOptions(prevCatalog, `Workspace "${ws.name}" restaurado.`) : {}
-  );
-  return true;
+function wireFormatButtons(root, textarea) {
+  if (!root || !textarea) return;
+  root.querySelectorAll("[data-md-btn]").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+    btn.addEventListener("click", () => {
+      if (btn.dataset.mdBtn === "italic") {
+        toggleMarkdownItalicInTextarea(textarea);
+      } else {
+        toggleMarkdownBoldInTextarea(textarea);
+      }
+    });
+  });
 }
 
-export function confirmDeletePrompt(prompt) {
+function renderFormatMiniButtonsHtml() {
+  return `
+    <span class="field-format-tools" role="group" aria-label="Formatação de texto">
+      <button type="button" class="btn-format-mini" data-md-btn="bold" title="Negrito (Ctrl+B)" aria-label="Aplicar negrito (Ctrl+B)">
+        <strong>B</strong><kbd>Ctrl+B</kbd>
+      </button>
+      <button type="button" class="btn-format-mini" data-md-btn="italic" title="Itálico (Ctrl+I)" aria-label="Aplicar itálico (Ctrl+I)">
+        <em>I</em><kbd>Ctrl+I</kbd>
+      </button>
+    </span>
+  `;
+}
+
+export function confirmDeleteTool(tool, { onDeleted = null, onCancel = null } = {}) {
   const needsConfirm = getPrefs().confirmDeletes !== false;
-  if (needsConfirm && !confirm(`Remover o prompt "${prompt.title}"?`)) return false;
-  const prevCatalog = !needsConfirm ? JSON.parse(exportCatalogJson()) : null;
-  deletePrompt(prompt.id);
-  showToast(
-    `Prompt "${prompt.title}" removido.`,
-    "info",
-    prevCatalog ? buildUndoToastOptions(prevCatalog, `Prompt "${prompt.title}" restaurado.`) : {}
-  );
-  return true;
+  const runDelete = (withUndo) => {
+    const prevCatalog = withUndo ? JSON.parse(exportCatalogJson()) : null;
+    deleteTool(tool.id);
+    showToast(
+      `"${tool.name}" removida.`,
+      "info",
+      prevCatalog ? buildUndoToastOptions(prevCatalog, `"${tool.name}" restaurada.`) : {}
+    );
+    onDeleted?.();
+  };
+  if (!needsConfirm) {
+    runDelete(true);
+    return true;
+  }
+  openConfirmModal({
+    title: "Remover ferramenta",
+    subtitle: tool.name,
+    message: `Remover "${tool.name}" do catálogo?`,
+    confirmLabel: "Remover",
+    danger: true,
+    onConfirm: () => runDelete(true),
+    onCancel,
+  });
+  return false;
+}
+
+export function confirmDeleteWorkspace(ws, { onDeleted = null, onCancel = null } = {}) {
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  const runDelete = (withUndo) => {
+    const prevCatalog = withUndo ? JSON.parse(exportCatalogJson()) : null;
+    deleteWorkspace(ws.id);
+    showToast(
+      `Workspace "${ws.name}" removido.`,
+      "info",
+      prevCatalog ? buildUndoToastOptions(prevCatalog, `Workspace "${ws.name}" restaurado.`) : {}
+    );
+    onDeleted?.();
+  };
+  if (!needsConfirm) {
+    runDelete(true);
+    return true;
+  }
+  openConfirmModal({
+    title: "Remover workspace",
+    subtitle: ws.name,
+    message: `Remover o workspace "${ws.name}"?`,
+    confirmLabel: "Remover",
+    danger: true,
+    onConfirm: () => runDelete(true),
+    onCancel,
+  });
+  return false;
+}
+
+export function confirmDeletePrompt(prompt, { onDeleted = null, onCancel = null } = {}) {
+  const needsConfirm = getPrefs().confirmDeletes !== false;
+  const runDelete = (withUndo) => {
+    const prevCatalog = withUndo ? JSON.parse(exportCatalogJson()) : null;
+    deletePrompt(prompt.id);
+    showToast(
+      `Prompt "${prompt.title}" removido.`,
+      "info",
+      prevCatalog ? buildUndoToastOptions(prevCatalog, `Prompt "${prompt.title}" restaurado.`) : {}
+    );
+    onDeleted?.();
+  };
+  if (!needsConfirm) {
+    runDelete(true);
+    return true;
+  }
+  openConfirmModal({
+    title: "Remover prompt",
+    subtitle: prompt.title,
+    message: `Remover o prompt "${prompt.title}"?`,
+    confirmLabel: "Remover",
+    danger: true,
+    onConfirm: () => runDelete(true),
+    onCancel,
+  });
+  return false;
 }
 
 
@@ -1314,7 +1444,10 @@ export function openBlueprintBlockModal(block, { onSave }) {
     <div class="field">
       <div class="field-label-row">
         <label for="bpBlkContent">Texto enviado para a IA</label>
-        <span class="field-hint" id="bpBlkTokHint"></span>
+        <div class="field-format-tools">
+          ${renderFormatMiniButtonsHtml()}
+          <span class="field-hint" id="bpBlkTokHint"></span>
+        </div>
       </div>
       <textarea id="bpBlkContent" name="content" rows="10" required>${escapeHtml(block?.content || "")}</textarea>
     </div>
@@ -1332,6 +1465,7 @@ export function openBlueprintBlockModal(block, { onSave }) {
   };
   contentEl.addEventListener("input", updateTok);
   updateTok();
+  wireFormatButtons(form, contentEl);
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -1488,7 +1622,10 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
               </label>
             </div>
             <div class="field">
-              <label for="labRunNotes">Observações (opcional)</label>
+              <div class="field-label-row">
+                <label for="labRunNotes">Observações (opcional)</label>
+                ${renderFormatMiniButtonsHtml()}
+              </div>
               <textarea id="labRunNotes" name="notes" rows="2" placeholder="O que impressionou ou o que falhou?">${escapeHtml(run?.notes || "")}</textarea>
             </div>
           </div>
@@ -1643,6 +1780,7 @@ export function openLabRunModal({ labState, modelId = "", challengeId = "", effo
   syncPlatHint();
   chSel.addEventListener("change", renderSliders);
   renderSliders();
+  wireFormatButtons(form, notesTa);
 
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
   form.addEventListener("submit", (e) => {
@@ -1847,27 +1985,36 @@ export function openLabModelModal({ labState, model = null, onSave, onDelete }) 
 }
 
 
-export function confirmDeleteIdea(idea) {
+export function confirmDeleteIdea(idea, { onDeleted = null, onCancel = null } = {}) {
   if (!idea) return false;
   const needsConfirm = getPrefs().confirmDeletes !== false;
-  if (needsConfirm && !confirm(`Remover a ideia "${idea.title}"?`)) return false;
-  const prevIdeas = !needsConfirm ? exportIdeasSnapshot() : null;
-  deleteIdea(idea.id);
-  showToast(
-    `Ideia "${idea.title}" removida.`,
-    "info",
-    prevIdeas
-      ? {
-          actionLabel: "Desfazer",
-          durationMs: 5200,
-          onAction: () => {
-            importIdeasSnapshot(prevIdeas);
-            showToast(`Ideia "${idea.title}" restaurada.`);
-          },
-        }
-      : {}
-  );
-  return true;
+  const runDelete = () => {
+    const prevIdeas = exportIdeasSnapshot();
+    deleteIdea(idea.id);
+    showToast(`Ideia "${idea.title}" removida.`, "info", {
+      actionLabel: "Desfazer",
+      durationMs: 5200,
+      onAction: () => {
+        importIdeasSnapshot(prevIdeas);
+        showToast(`Ideia "${idea.title}" restaurada.`);
+      },
+    });
+    onDeleted?.();
+  };
+  if (!needsConfirm) {
+    runDelete();
+    return true;
+  }
+  openConfirmModal({
+    title: "Remover ideia",
+    subtitle: idea.title,
+    message: `Remover a ideia "${idea.title}" de Meus Projetos?`,
+    confirmLabel: "Remover",
+    danger: true,
+    onConfirm: runDelete,
+    onCancel,
+  });
+  return false;
 }
 
 export function openIdeaModal(idea = null) {
@@ -1906,11 +2053,15 @@ export function openIdeaModal(idea = null) {
       <div class="field">
         <div class="field-label-row">
           <label for="ideaDesc">Descrição da Ideia</label>
-          <span class="field-hint">Aparece diretamente no interior do cartão</span>
+          <div class="field-format-tools">
+            ${renderFormatMiniButtonsHtml()}
+            <span class="field-hint">Aparece no cartão</span>
+          </div>
         </div>
         <textarea
           id="ideaDesc"
           name="description"
+          data-md-bold="on"
           rows="8"
           maxlength="8000"
           required
@@ -1966,6 +2117,7 @@ export function openIdeaModal(idea = null) {
   });
   colorInput.addEventListener("input", () => syncColorSelection(colorInput.value));
 
+  wireFormatButtons(form, form.querySelector("#ideaDesc"));
   form.querySelector("[data-cancel]").addEventListener("click", closeEditorModal);
 
   const copyBtn = form.querySelector("#ideaCopyBtn");
@@ -1985,9 +2137,10 @@ export function openIdeaModal(idea = null) {
   const delBtn = form.querySelector("#ideaDeleteBtn");
   if (delBtn && idea) {
     delBtn.addEventListener("click", () => {
-      if (confirmDeleteIdea(idea)) {
-        closeEditorModal();
-      }
+      confirmDeleteIdea(idea, {
+        onDeleted: () => closeEditorModal(),
+        onCancel: () => openIdeaModal(idea),
+      });
     });
   }
 

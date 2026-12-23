@@ -43,7 +43,7 @@ import {
   hasEffortPlatformOverride,
 } from "../ailab.js";
 import { openArenaStageModal, openArenaDuelModal, isArenaStageOpen } from "./ailabStage.js";
-import { escapeHtml, sanitizeCssColor } from "../utils.js";
+import { escapeHtml, formatInlineMarkdownHtml, sanitizeCssColor } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
 const EFFORT_COLORS = {
@@ -1154,7 +1154,7 @@ function renderExpandedModelPanel(model, lab) {
                       )
                       .join("")}
                   </div>
-                  ${run.notes ? `<p class="lab-run-notes">${escapeHtml(run.notes)}</p>` : ""}
+                  ${run.notes ? `<p class="lab-run-notes">${formatInlineMarkdownHtml(run.notes)}</p>` : ""}
                 </div>
               `;
             })

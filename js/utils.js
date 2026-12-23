@@ -3,7 +3,7 @@
  * Fonte única de verdade partilhada por todo o projeto.
  */
 
-export const APP_VERSION = "7.3";
+export const APP_VERSION = "7.4";
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_PROMPT_LENGTH = 50_000;
 
@@ -262,12 +262,193 @@ export function extractPromptVariables(content = "") {
   return unique;
 }
 
+const INLINE_BOLD_ITALIC_RE = /\*\*\*((?:[^*\n]|\*(?!\*\*))+?)\*\*\*/g;
+const INLINE_BOLD_RE = /\*\*((?:[^*\n]|\*(?!\*))+?)\*\*/g;
+const INLINE_ITALIC_RE = /(?<!\*)\*(?!\s|\*)((?:[^*\n]|(?<!\s)\*(?!\*))*?[^\s*])\*(?!\*)/g;
+
+export function stripMarkdownInline(raw = "") {
+  return String(raw ?? "")
+    .replace(INLINE_BOLD_ITALIC_RE, "$1")
+    .replace(INLINE_BOLD_RE, "$1")
+    .replace(INLINE_ITALIC_RE, "$1");
+}
+
+export function stripMarkdownBold(raw = "") {
+  return stripMarkdownInline(raw);
+}
+
+export function formatInlineMarkdownHtml(raw = "") {
+  return escapeHtml(raw)
+    .replace(INLINE_BOLD_ITALIC_RE, '<strong class="md-bold"><em class="md-italic">$1</em></strong>')
+    .replace(INLINE_BOLD_RE, '<strong class="md-bold">$1</strong>')
+    .replace(INLINE_ITALIC_RE, '<em class="md-italic">$1</em>');
+}
+
+export function formatInlineBoldHtml(raw = "") {
+  return formatInlineMarkdownHtml(raw);
+}
+
 export function formatPromptPreviewHtml(content = "") {
-  const escaped = escapeHtml(content);
-  return escaped.replace(
+  return formatInlineMarkdownHtml(content).replace(
     /\{\{\s*([^{}\n]+?)\s*\}\}/g,
     '<span class="prompt-var-chip">{{$1}}</span>'
   );
+}
+
+function replaceTextareaSlicePreservingUndo(ta, start, end, text, nextSelStart, nextSelEnd) {
+  ta.focus();
+  ta.setSelectionRange(start, end);
+  let usedExec = false;
+  try {
+    usedExec = document.execCommand("insertText", false, text);
+  } catch {
+    usedExec = false;
+  }
+  if (!usedExec) {
+    ta.setRangeText(text, start, end, "end");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  ta.setSelectionRange(nextSelStart, nextSelEnd);
+}
+
+function hasExactOuterMarker(val, start, end, marker) {
+  const mLen = marker.length;
+  if (start < mLen || val.slice(start - mLen, start) !== marker || val.slice(end, end + mLen) !== marker) {
+    return false;
+  }
+  if (marker === "*") {
+    const before2 = val.slice(start - 2, start);
+    const after2 = val.slice(end, end + 2);
+    const before3 = val.slice(start - 3, start);
+    const after3 = val.slice(end, end + 3);
+    if (before2 === "**" && after2 === "**" && !(before3 === "***" && after3 === "***")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function unwrapSingleLineMarker(core, marker) {
+  const mLen = marker.length;
+  if (!core.startsWith(marker) || !core.endsWith(marker) || core.length <= mLen * 2) return null;
+  if (marker === "*" && core.startsWith("**") && core.endsWith("**") && !(core.startsWith("***") && core.endsWith("***"))) {
+    return null;
+  }
+  return core.slice(mLen, core.length - mLen);
+}
+
+export function toggleMarkdownWrapInTextarea(ta, marker = "**") {
+  if (!ta || ta.readOnly || ta.disabled) return false;
+  const m = marker === "*" ? "*" : "**";
+  const mLen = m.length;
+  const emptyPair = m + m;
+  const val = ta.value || "";
+  let start = ta.selectionStart ?? 0;
+  let end = ta.selectionEnd ?? start;
+
+  if (start === end && hasExactOuterMarker(val, start, end, m)) {
+    replaceTextareaSlicePreservingUndo(ta, start - mLen, end + mLen, "", start - mLen, start - mLen);
+    return true;
+  }
+  if (start === end) {
+    const isWordChar = (ch) => Boolean(ch) && /[\p{L}\p{N}_-]/u.test(ch);
+    let ws = start;
+    let we = end;
+    while (ws > 0 && isWordChar(val[ws - 1])) ws -= 1;
+    while (we < val.length && isWordChar(val[we])) we += 1;
+    if (ws < we) {
+      start = ws;
+      end = we;
+    } else {
+      replaceTextareaSlicePreservingUndo(ta, start, end, emptyPair, start + mLen, start + mLen);
+      return true;
+    }
+  }
+
+  const selected = val.slice(start, end);
+  if (selected.includes("\n")) {
+    const lines = selected.split("\n");
+    const nonEmpty = lines.filter((l) => l.trim().length > 0);
+    const allWrapped =
+      nonEmpty.length > 0 &&
+      nonEmpty.every((l) => unwrapSingleLineMarker(l.trim(), m) !== null);
+    const nextBlock = lines
+      .map((line) => {
+        if (!line.trim()) return line;
+        const [, lead, core, trail] = line.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        const unwrapped = unwrapSingleLineMarker(core, m);
+        if (allWrapped) return `${lead}${unwrapped ?? core}${trail}`;
+        if (unwrapped !== null) return line;
+        return `${lead}${m}${core}${m}${trail}`;
+      })
+      .join("\n");
+    replaceTextareaSlicePreservingUndo(ta, start, end, nextBlock, start, start + nextBlock.length);
+    return true;
+  }
+
+  if (hasExactOuterMarker(val, start, end, m)) {
+    replaceTextareaSlicePreservingUndo(ta, start - mLen, end + mLen, selected, start - mLen, end - mLen);
+    return true;
+  }
+
+  const [, lead, core, trail] = selected.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  if (!core) {
+    replaceTextareaSlicePreservingUndo(ta, start, end, emptyPair, start + mLen, start + mLen);
+    return true;
+  }
+
+  const unwrapped = unwrapSingleLineMarker(core, m);
+  if (unwrapped !== null) {
+    const innerStart = start + lead.length;
+    replaceTextareaSlicePreservingUndo(
+      ta,
+      start,
+      end,
+      `${lead}${unwrapped}${trail}`,
+      innerStart,
+      innerStart + unwrapped.length
+    );
+    return true;
+  }
+
+  const innerStart = start + lead.length + mLen;
+  replaceTextareaSlicePreservingUndo(
+    ta,
+    start,
+    end,
+    `${lead}${m}${core}${m}${trail}`,
+    innerStart,
+    innerStart + core.length
+  );
+  return true;
+}
+
+export function toggleMarkdownBoldInTextarea(ta) {
+  return toggleMarkdownWrapInTextarea(ta, "**");
+}
+
+export function toggleMarkdownItalicInTextarea(ta) {
+  return toggleMarkdownWrapInTextarea(ta, "*");
+}
+
+let markdownShortcutsBound = false;
+
+export function initMarkdownFormatShortcuts() {
+  if (markdownShortcutsBound || typeof document === "undefined") return;
+  markdownShortcutsBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const key = String(e.key || "").toLowerCase();
+    if (key !== "b" && key !== "i") return;
+    if (!(e.target instanceof HTMLTextAreaElement)) return;
+    if (e.target.dataset.mdBold === "off" || e.target.dataset.mdFormat === "off") return;
+    e.preventDefault();
+    toggleMarkdownWrapInTextarea(e.target, key === "b" ? "**" : "*");
+  });
+}
+
+export function initMarkdownBoldShortcut() {
+  initMarkdownFormatShortcuts();
 }
 
 /**

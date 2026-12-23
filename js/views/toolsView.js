@@ -7,6 +7,7 @@ import { getPrefs } from "../prefs.js";
 import {
   escapeHtml,
   foldText,
+  formatInlineMarkdownHtml,
   getDomain,
   getToolShortcutByIndex,
   isLocalhostUrl,
@@ -77,19 +78,20 @@ function createEmptyState({ iconHref, title, desc, ctaLabel, onCta }) {
 
 function sortIdeasList(list, sortMode) {
   const copy = [...list];
+  if (sortMode === "pinned") {
+    return copy.sort(
+      (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || a.title.localeCompare(b.title, "pt")
+    );
+  }
   if (sortMode === "az") {
     return copy.sort((a, b) => a.title.localeCompare(b.title, "pt"));
   }
-  return copy.sort(
-    (a, b) =>
-      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-      String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))
-  );
+  return copy;
 }
 
 function createIdeaCard(
   idea,
-  { index, onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea }
+  { index, visibleIdeaIds = [], onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea, onMoveIdeaStep }
 ) {
   const card = document.createElement("article");
   card.className = `idea-card${idea.pinned ? " is-pinned" : ""}`;
@@ -130,14 +132,14 @@ function createIdeaCard(
       </div>
     </div>
 
-    <div class="idea-banner" data-idea-action="open" role="button" tabindex="0" title="Abrir e editar ideia: ${escapeHtml(idea.title)}">
+    <div class="idea-banner" data-idea-action="open" role="button" tabindex="0" title="Abrir e editar ideia: ${escapeHtml(idea.title)} (arrasta ou usa Alt+Setas para reordenar)">
       <div class="idea-banner-head" aria-hidden="true">
         <span class="idea-banner-badge">
           <svg class="icon"><use href="#i-lightbulb"></use></svg>
           <span>Ideia</span>
         </span>
       </div>
-      <p class="idea-banner-text">${escapeHtml(idea.description || "Sem descrição.")}</p>
+      <p class="idea-banner-text">${formatInlineMarkdownHtml(idea.description || "Sem descrição.")}</p>
     </div>
 
     <div class="tool-card-footer">
@@ -153,10 +155,23 @@ function createIdeaCard(
     </div>
   `;
 
-  const openHandler = () => onOpenIdea && onOpenIdea(idea);
+  const openHandler = () => {
+    if (wasRecentlyDragged()) return;
+    if (onOpenIdea) onOpenIdea(idea);
+  };
   const banner = card.querySelector("[data-idea-action='open']");
   banner.addEventListener("click", openHandler);
   banner.addEventListener("keydown", (e) => {
+    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      if (typeof onMoveIdeaStep === "function") onMoveIdeaStep(idea.id, -1, visibleIdeaIds);
+      return;
+    }
+    if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      if (typeof onMoveIdeaStep === "function") onMoveIdeaStep(idea.id, 1, visibleIdeaIds);
+      return;
+    }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openHandler();
@@ -209,7 +224,7 @@ function createToolCard(
       : "";
 
   const descHtml = prefs.showDescriptions
-    ? `<p class="tool-desc">${escapeHtml(tool.description || "Sem descrição.")}</p>`
+    ? `<p class="tool-desc">${formatInlineMarkdownHtml(tool.description || "Sem descrição.")}</p>`
     : "";
 
   const shortcutHtml = shortcutKey
@@ -495,6 +510,100 @@ export function renderToolsView({
     return;
   }
 
+  if (isProjectsView) {
+    const stack = document.createElement("div");
+    stack.className = "projects-sections-stack";
+    const cleanups = [];
+
+    if (filteredTools.length > 0) {
+      const sec = document.createElement("section");
+      sec.className = "projects-section";
+      sec.innerHTML = `
+        <div class="projects-section-head">
+          <h2 class="projects-section-title">Projetos</h2>
+          <span class="projects-section-count">${filteredTools.length}</span>
+        </div>
+      `;
+      const toolsGrid = document.createElement("div");
+      toolsGrid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
+      const tFrag = document.createDocumentFragment();
+      filteredTools.forEach((tool, idx) =>
+        tFrag.appendChild(
+          createToolCard(tool, {
+            index: idx,
+            shortcutKey: shortcutById.get(tool.id) || "",
+            isSelected: selectedIds.has(tool.id),
+            ...handlers,
+          })
+        )
+      );
+      toolsGrid.appendChild(tFrag);
+      bindLogoFallbacks(toolsGrid);
+      sec.appendChild(toolsGrid);
+      stack.appendChild(sec);
+      if (filteredTools.length >= 2) {
+        cleanups.push(
+          attachGridDragReorder(toolsGrid, {
+            cardSelector: ".tool-card",
+            idKey: "toolId",
+            liveShortcuts: false,
+            onCommitOrder: (ids) => handlers.onCommitOrder(ids),
+          })
+        );
+      }
+    }
+
+    if (filteredIdeas.length > 0) {
+      const sec = document.createElement("section");
+      sec.className = "projects-section";
+      sec.innerHTML = `
+        <div class="projects-section-head">
+          <h2 class="projects-section-title">Ideias</h2>
+          <span class="projects-section-count">${filteredIdeas.length}</span>
+          ${filteredIdeas.length >= 2 ? '<span class="projects-section-hint">Arrasta ou usa Alt+Setas para reordenar</span>' : ""}
+        </div>
+      `;
+      const ideasGrid = document.createElement("div");
+      ideasGrid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
+      ideasGrid.dataset.ideasGrid = "true";
+      const visibleIdeaIds = filteredIdeas.map((item) => item.id);
+      const iFrag = document.createDocumentFragment();
+      filteredIdeas.forEach((idea, i) =>
+        iFrag.appendChild(
+          createIdeaCard(idea, {
+            index: i,
+            visibleIdeaIds,
+            onOpenIdea: handlers.onOpenIdea,
+            onEditIdea: handlers.onEditIdea,
+            onDeleteIdea: handlers.onDeleteIdea,
+            onPinIdea: handlers.onPinIdea,
+            onMoveIdeaStep: handlers.onMoveIdeaStep,
+          })
+        )
+      );
+      ideasGrid.appendChild(iFrag);
+      sec.appendChild(ideasGrid);
+      stack.appendChild(sec);
+      if (filteredIdeas.length >= 2 && typeof handlers.onCommitIdeaOrder === "function") {
+        cleanups.push(
+          attachGridDragReorder(ideasGrid, {
+            cardSelector: ".idea-card",
+            idKey: "ideaId",
+            ignoreSelector: "button, input, label, a, select, textarea",
+            liveShortcuts: false,
+            onCommitOrder: (ids) => handlers.onCommitIdeaOrder(ids),
+          })
+        );
+      }
+    }
+
+    root.appendChild(stack);
+    activeDragCleanup = () => {
+      cleanups.forEach((fn) => fn());
+    };
+    return;
+  }
+
   const grid = document.createElement("div");
   grid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
   const frag = document.createDocumentFragment();
@@ -508,17 +617,6 @@ export function renderToolsView({
       })
     )
   );
-  filteredIdeas.forEach((idea, i) =>
-    frag.appendChild(
-      createIdeaCard(idea, {
-        index: filteredTools.length + i,
-        onOpenIdea: handlers.onOpenIdea,
-        onEditIdea: handlers.onEditIdea,
-        onDeleteIdea: handlers.onDeleteIdea,
-        onPinIdea: handlers.onPinIdea,
-      })
-    )
-  );
   grid.appendChild(frag);
   bindLogoFallbacks(grid);
   root.appendChild(grid);
@@ -527,6 +625,8 @@ export function renderToolsView({
     currentView === "all" && !q && (!categoryFilter || categoryFilter === "all") && sortMode === "default";
 
   activeDragCleanup = attachGridDragReorder(grid, {
+    cardSelector: ".tool-card",
+    idKey: "toolId",
     liveShortcuts: isLiveTopShortcuts,
     onCommitOrder: (finalOrderedIds) => handlers.onCommitOrder(finalOrderedIds),
   });

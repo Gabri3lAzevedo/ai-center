@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v7.3)
+AI Center — Utilitário CLI Local (manage.py v7.4)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -155,6 +155,80 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 """
+
+
+def get_private_ideas_path() -> Path:
+    override = os.environ.get("AI_CENTER_IDEAS_PATH", "").strip()
+    if override:
+        p = Path(override).expanduser()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+    if platform.system() == "Windows":
+        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "ai-center"
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        if platform.system() != "Windows":
+            base.chmod(0o700)
+    except OSError:
+        pass
+    return base / "project_ideas.json"
+
+
+def read_private_ideas_mirror() -> dict:
+    p = get_private_ideas_path()
+    if not p.is_file():
+        return {"ok": True, "exists": False, "updatedAt": "", "ideas": [], "path": str(p)}
+    try:
+        parsed = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(parsed, list):
+            return {"ok": True, "exists": True, "updatedAt": "", "ideas": parsed[:500], "path": str(p)}
+        if isinstance(parsed, dict) and isinstance(parsed.get("ideas"), list):
+            return {
+                "ok": True,
+                "exists": True,
+                "updatedAt": str(parsed.get("updatedAt") or ""),
+                "ideas": parsed["ideas"][:500],
+                "path": str(p),
+            }
+    except Exception:
+        pass
+    return {"ok": True, "exists": False, "updatedAt": "", "ideas": [], "path": str(p)}
+
+
+def write_private_ideas_mirror(ideas: list, updated_at: str = "") -> dict:
+    if not isinstance(ideas, list):
+        raise ValueError("Campo 'ideas' deve ser uma lista.")
+    clean_ideas = [item for item in ideas[:500] if isinstance(item, dict)]
+    ts = str(updated_at or "").strip() or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    payload = {
+        "version": "7.4",
+        "updatedAt": ts,
+        "ideas": clean_ideas,
+    }
+    p = get_private_ideas_path()
+    raw = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".ideas.", suffix=".tmp", dir=str(p.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        if platform.system() != "Windows":
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, p)
+        if platform.system() != "Windows":
+            try:
+                p.chmod(0o600)
+            except OSError:
+                pass
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return {"ok": True, "count": len(clean_ideas), "updatedAt": ts, "path": str(p)}
 
 
 def open_folder_native(target: Path) -> None:
@@ -450,7 +524,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "7.3",
+        "serverVersion": "7.4",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -820,6 +894,25 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": f"Erro interno Chat OS: {exc}"})
                 return
         # === CHAT_OS_V50_GET_END ===
+        if raw_path == "/api/ideas":
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            if (self.headers.get("X-AI-Center-Action") or "") != "ideas-api":
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+            origin = (self.headers.get("Origin") or "").strip()
+            sec_fetch = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if origin:
+                if not self._is_trusted_origin(require_origin=True):
+                    self._send_json(403, {"ok": False, "error": "Forbidden Origin"})
+                    return
+            elif sec_fetch == "cross-site" or not self._is_trusted_origin(require_origin=False):
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+            self._send_json(200, read_private_ideas_mirror())
+            return
+
         if raw_path == "/api/lab/scan":
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
@@ -1018,6 +1111,25 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         # === CHAT_OS_V50_POST_END ===
         if not self._is_valid_host() or not self._is_trusted_origin(require_origin=True):
             self.send_error(403, "Forbidden")
+            return
+
+        if raw_path == "/api/ideas":
+            if action_hdr != "ideas-api":
+                self.send_error(403, "Forbidden")
+                return
+            body = self._read_json_body(512 * 1024)
+            if body is None:
+                return
+            try:
+                res = write_private_ideas_mirror(
+                    body.get("ideas"),
+                    str(body.get("updatedAt") or ""),
+                )
+                self._send_json(200, res)
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": f"Erro ao gravar ideias: {exc}"})
             return
 
         if raw_path == "/api/open-desafios":
@@ -2198,7 +2310,7 @@ def cmd_chat_status(_args: argparse.Namespace) -> None:
         sys.exit("[ERRO] Módulo chat_os.py não encontrado.")
     health = chat_os.get_health(include_ollama=True)
     folders = chat_os.list_folders()
-    print(f"=== AI Center v5.2 'All The Chats' ({health['version']}) ===")
+    print(f"=== AI Center v{health['version']} 'All The Chats' ===")
     print(f"  DB SQLite : {health['dbPath']}")
     print(f"  Schema    : v{health['schemaVersion']} | FTS5: {'OK' if health['fts5Ready'] else 'ERRO'}")
     print(f"  Token     : {chat_os.get_token_path()} ({'presente' if health['tokenConfigured'] else 'em falta'})")
@@ -2340,7 +2452,7 @@ def cmd_chat_resummarize_all(args: argparse.Namespace) -> None:
         print("[OK] Nenhum chat elegível para resumir.")
         return
     ol = chat_os._check_ollama_quick()
-    print(f"=== A regenerar Fichas Vivas (Ollama v5.3.1 · {ol.get('chatModel') or '?'} · {ol.get('numThread') or '?'} threads) para {len(targets)} chat(s) ===")
+    print(f"=== A regenerar Fichas Vivas (Ollama · {ol.get('chatModel') or '?'} · {ol.get('numThread') or '?'} threads) para {len(targets)} chat(s) ===")
     ok_cnt = 0
     for idx, t in enumerate(targets, start=1):
         print(f"  [{idx}/{len(targets)}] {t['title']} ({t['turns_count']}t)…", flush=True)
@@ -2377,7 +2489,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v5.2)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.4)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -2439,7 +2551,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_dep.set_defaults(func=cmd_deploy)
 
     # === CHAT_OS_V50_PARSER_START ===
-    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats (v5.2)")
+    p_cs = sub.add_parser("chat-status", help="Mostra estado da base de dados local All The Chats")
     p_cs.set_defaults(func=cmd_chat_status)
 
     p_cb = sub.add_parser("chat-backup", help="Exporta backup privado atómico em JSON (fora do OneDrive/Git)")

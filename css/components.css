@@ -729,13 +729,13 @@ body.is-reordering-tools * {
   cursor: grabbing !important;
 }
 
-body.is-reordering-tools :is(.tool-card, .workspace-card, .prompt-card):hover {
+body.is-reordering-tools :is(.tool-card, .idea-card, .workspace-card, .prompt-card):hover {
   transform: none;
   border-color: var(--border-color);
   box-shadow: var(--shadow-sm);
 }
 
-:is(.tool-card, .workspace-card, .prompt-card).tool-card-placeholder {
+:is(.tool-card, .idea-card, .workspace-card, .prompt-card).tool-card-placeholder {
   border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--border-strong)) !important;
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent) !important;
@@ -743,7 +743,7 @@ body.is-reordering-tools :is(.tool-card, .workspace-card, .prompt-card):hover {
   transition: background-color var(--dur-base, 200ms) ease, border-color var(--dur-base, 200ms) ease;
 }
 
-:is(.tool-card, .workspace-card, .prompt-card).tool-card-placeholder > * {
+:is(.tool-card, .idea-card, .workspace-card, .prompt-card).tool-card-placeholder > * {
   opacity: 0 !important;
   pointer-events: none;
 }
@@ -4027,7 +4027,8 @@ html.dark-mode[data-banner-style="medallion"]:not([data-medallion-border="true"]
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-sm);
-  cursor: default;
+  cursor: grab;
+  touch-action: pan-y;
   transition:
     border-color 0.2s ease,
     box-shadow 0.24s var(--ease-spring),
@@ -5659,5 +5660,150 @@ html[data-surface-style="glass"] .modal-dialog.modal-studio .studio-footer {
 
   .studio-prompt-editor-panel textarea {
     min-height: 200px;
+  }
+}
+/* ==================== FORMATAÇÃO INLINE, SECÇÕES PROJETOS/IDEIAS & MODAL CONFIRMAÇÃO (v7.4) ==================== */
+.md-bold {
+  font-weight: 760;
+  color: var(--text-primary);
+}
+
+.md-italic {
+  font-style: italic;
+}
+
+.field-format-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-wrap: wrap;
+}
+
+.btn-format-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26rem;
+  height: 22px;
+  padding: 0 0.42rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--dur-fast, 140ms) ease, color var(--dur-fast, 140ms) ease, background-color var(--dur-fast, 140ms) ease;
+}
+
+.btn-format-mini kbd {
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-format-mini:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+}
+
+.projects-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.55rem;
+}
+
+.projects-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.projects-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
+}
+
+.projects-section-title {
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.projects-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 0.42rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.projects-section-hint {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.confirm-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.confirm-modal-msg {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.confirm-details-list {
+  margin: 0;
+  padding: 0.68rem 0.9rem 0.68rem 1.45rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover {
+    filter: brightness(1.08);
+  }
+}
+
+@media (max-width: 640px) {
+  .projects-section-hint {
+    display: none;
   }
 }

@@ -46,6 +46,8 @@ import {
   MAX_IMPORT_BYTES,
   escapeHtml,
   foldText,
+  stripMarkdownInline,
+  initMarkdownFormatShortcuts,
   debounce,
   getToolShortcutByIndex,
   extractPromptVariables,
@@ -71,14 +73,18 @@ import {
   openLabRunModal,
   openLabModelModal,
   openFullBackupImportModal,
+  openConfirmModal,
   openIdeaModal,
   confirmDeleteIdea,
 } from "./modals.js";
 import {
   loadIdeas,
+  syncIdeasFromBridge,
   getIdeas,
   subscribeIdeas,
   togglePinIdea,
+  applyVisibleIdeaOrder,
+  moveIdeaInVisibleOrder,
   exportIdeasSnapshot,
   importIdeasSnapshot,
   onIdeasStorageError,
@@ -372,6 +378,33 @@ function handleCommitToolOrder(finalOrderedIds) {
   }
 }
 
+function handleCommitIdeaOrder(finalOrderedIds) {
+  const wasSorted = sortMode !== "default";
+  if (wasSorted) {
+    sortMode = "default";
+    const sortSelect = document.getElementById("sortToolsSelect");
+    if (sortSelect) sortSelect.value = "default";
+    saveNavState();
+  }
+  if (applyVisibleIdeaOrder(finalOrderedIds)) {
+    showToast(wasSorted ? 'Ordem das ideias guardada ("Padrão").' : "Ordem das ideias atualizada.");
+  }
+}
+
+function handleMoveIdeaStep(id, delta, visibleIdeaIds) {
+  if (sortMode !== "default") {
+    sortMode = "default";
+    const sortSelect = document.getElementById("sortToolsSelect");
+    if (sortSelect) sortSelect.value = "default";
+    saveNavState();
+  }
+  if (moveIdeaInVisibleOrder(id, delta, visibleIdeaIds)) {
+    requestAnimationFrame(() => {
+      document.querySelector(`.idea-card[data-idea-id="${CSS.escape(id)}"] .idea-banner`)?.focus();
+    });
+  }
+}
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -490,15 +523,21 @@ function triggerResetCatalog() {
     showToast("Impossível repor em modo offline: catálogo do repositório indisponível.", "warn");
     return;
   }
-  if (confirm("Repor ferramentas, workspaces e prompts originais do repositório?")) {
-    if (resetToDefaults()) {
-      resetTransientFilters();
-      closeEditorModal();
-      showToast("Catálogo reposto para os valores originais.");
-    } else {
-      showToast("Catálogo original indisponível.", "warn");
-    }
-  }
+  openConfirmModal({
+    title: "Repor catálogo original",
+    subtitle: "Esta ação substitui alterações locais no catálogo.",
+    message: "Repor ferramentas, workspaces e prompts originais do repositório?",
+    confirmLabel: "Repor Catálogo",
+    danger: true,
+    onConfirm: () => {
+      if (resetToDefaults()) {
+        resetTransientFilters();
+        showToast("Catálogo reposto para os valores originais.");
+      } else {
+        showToast("Catálogo original indisponível.", "warn");
+      }
+    },
+  });
 }
 
 function renderContentOnly({ animate = false } = {}) {
@@ -792,11 +831,13 @@ function renderContentOnly({ animate = false } = {}) {
       onPin: (id) => togglePinTool(id),
       onEdit: (tool) => openToolModal(tool),
       onDelete: (tool) => {
-        if (confirmDeleteTool(tool)) {
-          selectedIds.delete(tool.id);
-          untrackToolWindow(tool.id);
-          renderSelectionBar(selectedIds);
-        }
+        confirmDeleteTool(tool, {
+          onDeleted: () => {
+            selectedIds.delete(tool.id);
+            untrackToolWindow(tool.id);
+            renderSelectionBar(selectedIds);
+          },
+        });
       },
       onToggleSelect: (id) => {
         const nowSelected = !selectedIds.has(id);
@@ -806,6 +847,8 @@ function renderContentOnly({ animate = false } = {}) {
         renderSelectionBar(selectedIds);
       },
       onCommitOrder: handleCommitToolOrder,
+      onCommitIdeaOrder: handleCommitIdeaOrder,
+      onMoveIdeaStep: handleMoveIdeaStep,
       onClearFilters: clearActiveFilters,
       onCreateNew: () => openToolModal(null),
       onGoAllTools: () => {
@@ -862,7 +905,7 @@ function buildPaletteItems(query) {
       ideaItems.push({
         type: "Ideia",
         title: idea.title,
-        subtitle: (idea.description || "").slice(0, 90),
+        subtitle: stripMarkdownInline(idea.description || "").slice(0, 90),
         run: () => {
           setCurrentView("cat:projects", { animate: false });
           openIdeaModal(idea);
@@ -1125,7 +1168,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v7.3)",
+      title: "Abrir All The Chats (v7.4)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1444,32 +1487,37 @@ function wireEvents() {
 
       const { catalog, discarded, desktopProtocols } = previewImportCatalogJson(text);
 
-      const summaryLines = [
-        `Substituir o catálogo atual por "${file.name}"?`,
-        `• ${catalog.tools.length} ferramentas, ${catalog.workspaces.length} workspaces e ${catalog.prompts.length} prompts.`,
+      const details = [
+        `${catalog.tools.length} ferramentas, ${catalog.workspaces.length} workspaces e ${catalog.prompts.length} prompts.`,
       ];
       if (discarded.total > 0) {
-        summaryLines.push(
-          `• Aviso: ${discarded.total} registo(s) inválido(s) ou duplicado(s) serão descartados (${discarded.tools} ferr., ${discarded.workspaces} ws., ${discarded.prompts} prompts).`
+        details.push(
+          `Aviso: ${discarded.total} registo(s) inválido(s) ou duplicado(s) serão descartados (${discarded.tools} ferr., ${discarded.workspaces} ws., ${discarded.prompts} prompts).`
         );
       }
       if (desktopProtocols.length > 0) {
         const listStr = desktopProtocols.map((d) => `${d.name} (${d.protocolUrl})`).join(", ");
-        summaryLines.push(`• Protocolos locais incluídos: ${listStr}`);
+        details.push(`Protocolos locais incluídos: ${listStr}`);
       }
 
-      if (!confirm(summaryLines.join("\n"))) {
-        return;
-      }
-
-      commitImportedCatalog(catalog);
-      resetTransientFilters();
-      renderAll({ animate: true });
-      if (discarded.total > 0) {
-        showToast(`Catálogo importado (${discarded.total} item(s) inválido(s) descartado(s)).`, "warn");
-      } else {
-        showToast("Catálogo importado com sucesso.");
-      }
+      openConfirmModal({
+        title: "Importar Catálogo JSON",
+        subtitle: file.name,
+        message: `Substituir o catálogo atual por "${file.name}"?`,
+        details,
+        confirmLabel: "Importar Catálogo",
+        danger: false,
+        onConfirm: () => {
+          commitImportedCatalog(catalog);
+          resetTransientFilters();
+          renderAll({ animate: true });
+          if (discarded.total > 0) {
+            showToast(`Catálogo importado (${discarded.total} item(s) inválido(s) descartado(s)).`, "warn");
+          } else {
+            showToast("Catálogo importado com sucesso.");
+          }
+        },
+      });
     } catch (err) {
       showToast(err.message || "Erro ao importar JSON.", "error");
     } finally {
@@ -1591,6 +1639,7 @@ async function bootstrap() {
   }
   wireEvents();
   initRailTooltips();
+  initMarkdownFormatShortcuts();
 
   // Restaurar valores dos controlos de pesquisa e ordenação antes do 1.º render
   const searchInput = document.getElementById("inlineSearchInput");
@@ -1635,6 +1684,13 @@ async function bootstrap() {
     renderSidebar(currentView, (nextView) => setCurrentView(nextView));
     if (currentView === "cat:projects") renderContentOnly();
   });
+  syncIdeasFromBridge()
+    .then((res) => {
+      if (res?.status === "restored" && res.count > 0) {
+        showToast(`Ideias restauradas automaticamente da cópia local (${res.count}).`);
+      }
+    })
+    .catch(() => {});
   onOfflineSyncFail(() => {
     showToast("Sem ligação ao repositório: a usar catálogo local em cache.", "warn");
   });

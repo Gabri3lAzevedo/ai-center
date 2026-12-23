@@ -13,6 +13,8 @@ const MAX_SCROLL_SPEED = 22;
 const SWAP_COOLDOWN_MS = 135;
 
 let lastDragEndTs = 0;
+let globalSettling = false;
+let activeDragOwner = null;
 
 export function wasRecentlyDragged() {
   return Date.now() - lastDragEndTs < 260;
@@ -36,7 +38,12 @@ export function attachGridDragReorder(
   let settleTimerId = null;
   let isSettling = false;
   let lastSwapTs = 0;
+  const ownerToken = Symbol("dragInstance");
   const cleanupTimers = new WeakMap();
+
+  function getScopedCards() {
+    return Array.from(grid.children).filter((el) => el.matches(cardSelector));
+  }
 
   function detachWindowListeners() {
     window.removeEventListener("pointermove", onPointerMove);
@@ -65,15 +72,20 @@ export function attachGridDragReorder(
     const s = session;
     session = null;
 
-    if (!s.active) return;
+    if (!s.active) {
+      if (activeDragOwner === ownerToken) activeDragOwner = null;
+      return;
+    }
 
     document.body.classList.remove("is-reordering-tools");
 
     if (restoreOriginal && grid.isConnected) {
-      const byId = new Map(Array.from(grid.children).map((el) => [el.dataset[idKey], el]));
+      const scoped = getScopedCards();
+      const anchor = scoped.length ? scoped[scoped.length - 1].nextSibling : null;
+      const byId = new Map(scoped.map((el) => [el.dataset[idKey], el]));
       s.initialOrder.forEach((id) => {
         const node = byId.get(id);
-        if (node) grid.appendChild(node);
+        if (node) grid.insertBefore(node, anchor);
       });
       if (liveShortcuts) refreshLiveShortcutBadges(grid, s.ghost, s.card);
     }
@@ -83,10 +95,15 @@ export function attachGridDragReorder(
       if (ghost) ghost.remove();
       s.card.classList.remove("tool-card-placeholder");
       isSettling = false;
+      if (activeDragOwner === ownerToken) {
+        globalSettling = false;
+        activeDragOwner = null;
+      }
       return;
     }
 
     isSettling = true;
+    globalSettling = true;
     const targetRect = s.card.getBoundingClientRect();
     ghost.classList.remove("is-lifted");
     ghost.classList.add("is-settling");
@@ -95,12 +112,16 @@ export function attachGridDragReorder(
     settleTimerId = setTimeout(() => {
       settleTimerId = null;
       isSettling = false;
+      if (activeDragOwner === ownerToken) {
+        globalSettling = false;
+        activeDragOwner = null;
+      }
       ghost.remove();
       s.card.classList.remove("tool-card-placeholder");
       lastDragEndTs = Date.now();
 
       if (!restoreOriginal && grid.isConnected) {
-        const finalOrder = Array.from(grid.children)
+        const finalOrder = getScopedCards()
           .map((el) => el.dataset[idKey])
           .filter(Boolean);
         const changed =
@@ -135,7 +156,7 @@ export function attachGridDragReorder(
   }
 
   function refreshLiveShortcutBadges(container, ghostEl, placeholderCard) {
-    const cards = Array.from(container.children);
+    const cards = Array.from(container.children).filter((el) => el.matches(cardSelector));
     const changedKbds = [];
 
     cards.forEach((el, idx) => {
@@ -153,7 +174,7 @@ export function attachGridDragReorder(
   }
 
   function flipMovePlaceholder(placeholder, targetCard) {
-    const children = Array.from(grid.children);
+    const children = getScopedCards();
     const fromIdx = children.indexOf(placeholder);
     const toIdx = children.indexOf(targetCard);
     if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return false;
@@ -211,7 +232,7 @@ export function attachGridDragReorder(
     const now = performance.now();
     if (now - lastSwapTs < SWAP_COOLDOWN_MS) return;
 
-    const children = Array.from(grid.children);
+    const children = getScopedCards();
     const inset = 8;
 
     for (const el of children) {
@@ -266,7 +287,7 @@ export function attachGridDragReorder(
     s.active = true;
     s.offsetX = s.startX - rect.left;
     s.offsetY = s.startY - rect.top;
-    s.initialOrder = Array.from(grid.children)
+    s.initialOrder = getScopedCards()
       .map((el) => el.dataset[idKey])
       .filter(Boolean);
 
@@ -341,12 +362,13 @@ export function attachGridDragReorder(
   }
 
   function onPointerDown(e) {
-    if (isSettling || session) return;
+    if (isSettling || globalSettling || session || activeDragOwner) return;
     if (e.button !== 0) return;
     if (ignoreSelector && e.target.closest(ignoreSelector)) return;
     const card = e.target.closest(cardSelector);
     if (!card || !grid.contains(card)) return;
 
+    activeDragOwner = ownerToken;
     session = {
       card,
       toolId: card.dataset[idKey],
@@ -380,8 +402,12 @@ export function attachGridDragReorder(
     if (session) {
       cancelSession(false, true);
     }
-    document.querySelectorAll(".tool-card-ghost").forEach((el) => el.remove());
-    document.body.classList.remove("is-reordering-tools");
+    if (activeDragOwner === ownerToken) {
+      document.querySelectorAll(".tool-card-ghost").forEach((el) => el.remove());
+      document.body.classList.remove("is-reordering-tools");
+      globalSettling = false;
+      activeDragOwner = null;
+    }
     isSettling = false;
   };
 }
