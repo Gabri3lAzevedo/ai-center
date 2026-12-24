@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.4 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.5 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3264,4 +3264,134 @@ mark.chat-turn-mark.is-current {
 
 .chat-list-meter .chat-card-import-pill {
   display: none;
+}
+/* ---------- 12. Polimento UX All The Chats (v7.5: Search, Agrupamento & Cartões Compactos) ---------- */
+.chats-dynamic-body {
+  display: contents;
+}
+
+/* Remove cruz nativa duplicada do Chrome/WebKit no input type="search" */
+.chats-search-input::-webkit-search-cancel-button,
+.chats-search-input::-webkit-search-decoration,
+.chats-search-input::-webkit-search-results-button,
+.chats-search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.chats-search-clear.hidden,
+.chats-search-kbd.hidden {
+  display: none !important;
+}
+
+/* Secções por categoria/pasta mais nítidas e organizadas */
+.chats-folder-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+}
+
+.chats-folder-group + .chats-folder-group {
+  margin-top: 0.35rem;
+}
+
+.chats-folder-group-head {
+  padding: 0.22rem 0.1rem;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Cartões ligeiramente mais compactos e respiráveis para 30+ conversas */
+.chats-grid {
+  grid-template-columns: repeat(auto-fill, minmax(242px, 1fr));
+  gap: 0.66rem;
+}
+
+.chats-grid.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+  gap: 0.56rem;
+}
+
+.chats-grid .chat-card {
+  padding: 0.72rem 0.78rem;
+  gap: 0.44rem;
+}
+
+.chats-grid .chat-card-title {
+  font-size: 0.84rem;
+  line-height: 1.28;
+}
+
+.chats-grid .chat-card-subline {
+  font-size: 0.7rem;
+}
+
+.chats-grid .chat-card-summary {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  -webkit-line-clamp: 2;
+}
+
+.chats-grid .chat-tag {
+  font-size: 0.65rem;
+  padding: 0.08rem 0.36rem;
+}
+
+.chats-grid .chat-card-footer {
+  padding-top: 0.36rem;
+  gap: 0.38rem;
+}
+
+.chats-grid .chat-card-secondary-btn,
+.chats-grid .chat-card-open-btn {
+  height: 27px;
+  min-height: 27px;
+  font-size: 0.73rem;
+}
+
+.chats-grid.is-compact .chat-card {
+  padding: 0.58rem 0.66rem;
+  gap: 0.32rem;
+}
+
+.chats-grid.is-compact .chat-card-title {
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.chats-grid.is-compact .chat-card-summary {
+  font-size: 0.72rem;
+  line-height: 1.34;
+  -webkit-line-clamp: 1;
+}
+
+.chats-grid.is-compact .chat-card-tags {
+  margin-top: 0;
+}
+
+.chats-grid.is-compact .chat-meter-minimal {
+  gap: 0.24rem;
+}
+
+.chats-grid.is-compact .chat-card-footer {
+  padding-top: 0.3rem;
+  gap: 0.32rem;
+}
+
+.chats-grid.is-compact .chat-card-secondary-btn,
+.chats-grid.is-compact .chat-card-open-btn {
+  height: 25px;
+  min-height: 25px;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .chats-grid,
+  .chats-grid.is-compact {
+    grid-template-columns: 1fr;
+  }
 }

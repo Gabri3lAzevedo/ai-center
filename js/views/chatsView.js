@@ -1,5 +1,5 @@
 /**
- * AI Center v7.4 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.5 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -232,6 +232,35 @@ function fmtRelativeDays(days) {
 export function renderChatSnippetHtml(raw) {
   const escaped = escapeHtml(raw || "");
   return escaped.split("[[").join("<mark>").split("]]").join("</mark>");
+}
+
+function renderGenBadgeHtml(title, generation) {
+  const gen = Number(generation || 1);
+  if (gen <= 1) return "";
+  const cleanTitle = String(title || "");
+  if (/(?:\(\s*v\d+\s*\)|\bv\d+\s*$)/i.test(cleanTitle)) return "";
+  return `<span class="chat-gen-badge">v${gen}</span>`;
+}
+
+let groupByFolderDefaultMigrated = false;
+function resolveEffectiveGroupByFolder(ui, folderFilter) {
+  let pref = Boolean(ui?.groupByFolder);
+  if (!groupByFolderDefaultMigrated) {
+    groupByFolderDefaultMigrated = true;
+    try {
+      const migKey = "ai_center_chats_group_v75";
+      if (localStorage.getItem(migKey) !== "1") {
+        localStorage.setItem(migKey, "1");
+        if (!pref) {
+          pref = true;
+          queueMicrotask(() => updateChatsUiPrefs({ groupByFolder: true }));
+        }
+      }
+    } catch {
+      // ignora
+    }
+  }
+  return pref && folderFilter === "all";
 }
 
 function healthLabel(h) {
@@ -1704,6 +1733,16 @@ function bindGlobalListenersOnce() {
         closeLocalOverlays();
         return;
       }
+      if (document.activeElement === input && input.value) {
+        debouncedFtsRunner?.cancel?.();
+        input.value = "";
+        document.getElementById("chatsSearchClearBtn")?.classList.add("hidden");
+        document.getElementById("chatsSearchKbd")?.classList.remove("hidden");
+        updateChatsFilters({ q: "" }, { silent: true });
+        searchChatsFts("", 0);
+        refreshChats({ includeOllama: false });
+        return;
+      }
       if (getChatsState().selectedIds.size > 0) {
         clearChatSelection();
         return;
@@ -1809,9 +1848,9 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const selEnd = keepSearchFocus ? prevActive.selectionEnd : null;
 
   const f = st.filters;
-  const ui = st.ui || { viewMode: "grid", groupByFolder: false };
+  const ui = st.ui || { viewMode: "grid", groupByFolder: true };
   const viewMode = ui.viewMode || "grid";
-  const groupByFolder = Boolean(ui.groupByFolder) && f.folder === "all";
+  const groupByFolder = resolveEffectiveGroupByFolder(ui, f.folder);
 
   titleEl.textContent = "All The Chats";
   subtitleEl.textContent =
@@ -2229,7 +2268,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
                     <div class="chats-fts-hit-main">
                       <div class="chats-fts-hit-title">
                         <span>${escapeHtml(hit.title)}</span>
-                        <span class="chat-gen-badge${hit.generation <= 1 ? " is-v1" : ""}">v${hit.generation}</span>
+                        ${renderGenBadgeHtml(hit.title, hit.generation)}
                         ${renderMatchBadge(hit)}
                         ${fld ? `<span class="chat-tag">${escapeHtml(fld.name)}</span>` : ""}
                       </div>
@@ -2393,7 +2432,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           <div class="chat-list-title-col">
             <div class="chat-list-title">
               <span class="chat-list-title-text">${escapeHtml(th.title)}</span>
-              <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
+              ${renderGenBadgeHtml(th.title, th.generation)}
             </div>
             <div class="chat-card-subline">
               ${folderInlineHtml}
@@ -2447,7 +2486,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
           </div>
 
           <div class="chat-card-head-right">
-            <span class="chat-gen-badge${th.generation <= 1 ? " is-v1" : ""}">v${th.generation}</span>
+            ${renderGenBadgeHtml(th.title, th.generation)}
             <button type="button" class="chat-card-icon-btn${th.pinned_in_hub ? ` is-pinned${isJustPinned ? " is-star-pop" : ""}` : ""}" data-pin-hub="${escapeHtml(th.id)}" data-pin-val="${th.pinned_in_hub ? "1" : "0"}" title="${th.pinned_in_hub ? "Remover destaque no AI Center" : "Destacar no topo do AI Center"}">
               <svg class="icon"><use href="${th.pinned_in_hub ? "#i-star-fill" : "#i-star"}"></use></svg>
             </button>
@@ -2562,25 +2601,72 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       `
       : "";
 
-  root.innerHTML = `
-    <div class="chats-view${selCount > 0 ? " has-selection" : ""}">
-      <section class="chats-search-bar">
-        <svg class="icon"><use href="#i-search"></use></svg>
-        <input
-          type="search"
-          id="chatsSearchInput"
-          class="chats-search-input"
-          value="${escapeHtml(f.q || "")}"
-          placeholder="Pesquisar chats por título, conceito, tag ou texto completo (FTS5 + Semântico)…"
-          autocomplete="off"
-        />
-        ${
-          f.q
-            ? '<button type="button" class="chats-search-clear" id="chatsSearchClearBtn" title="Limpar">×</button>'
-            : '<span class="chats-search-kbd" aria-hidden="true">/</span>'
-        }
-      </section>
+  if (!debouncedFtsRunner) {
+    debouncedFtsRunner = debounce((val) => {
+      refreshChats({ includeOllama: false });
+      searchChatsFts(val, 15);
+    }, 180);
+  }
 
+  let chatsShell = root.querySelector(':scope > .chats-view[data-chats-shell="1"]');
+  if (!chatsShell) {
+    root.innerHTML = `
+      <div class="chats-view" data-chats-shell="1">
+        <section class="chats-search-bar">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input
+            type="search"
+            id="chatsSearchInput"
+            class="chats-search-input"
+            value="${escapeHtml(f.q || "")}"
+            placeholder="Pesquisar chats por título, conceito, tag ou texto completo (FTS5 + Semântico)…"
+            autocomplete="off"
+          />
+          <button type="button" class="chats-search-clear${f.q ? "" : " hidden"}" id="chatsSearchClearBtn" title="Limpar" aria-label="Limpar pesquisa">×</button>
+          <span class="chats-search-kbd${f.q ? " hidden" : ""}" id="chatsSearchKbd" aria-hidden="true">/</span>
+        </section>
+        <div class="chats-dynamic-body" id="chatsDynamicBody"></div>
+      </div>
+    `;
+    chatsShell = root.querySelector(':scope > .chats-view[data-chats-shell="1"]');
+    const mountedSearch = chatsShell?.querySelector("#chatsSearchInput");
+    const mountedClear = chatsShell?.querySelector("#chatsSearchClearBtn");
+    const mountedKbd = chatsShell?.querySelector("#chatsSearchKbd");
+    const syncSearchChrome = (qVal) => {
+      const hasQ = Boolean(String(qVal || ""));
+      mountedClear?.classList.toggle("hidden", !hasQ);
+      mountedKbd?.classList.toggle("hidden", hasQ);
+    };
+    mountedSearch?.addEventListener("input", (e) => {
+      const val = e.target.value;
+      syncSearchChrome(val);
+      updateChatsFilters({ q: val }, { silent: true });
+      debouncedFtsRunner(val);
+    });
+    mountedClear?.addEventListener("click", () => {
+      debouncedFtsRunner?.cancel?.();
+      if (mountedSearch) mountedSearch.value = "";
+      syncSearchChrome("");
+      updateChatsFilters({ q: "" }, { silent: true });
+      searchChatsFts("", 0);
+      refreshChats({ includeOllama: false });
+      mountedSearch?.focus({ preventScroll: true });
+    });
+  }
+
+  chatsShell.classList.toggle("has-selection", selCount > 0);
+  const liveSearchEl = chatsShell.querySelector("#chatsSearchInput");
+  const liveClearBtn = chatsShell.querySelector("#chatsSearchClearBtn");
+  const liveKbdEl = chatsShell.querySelector("#chatsSearchKbd");
+  if (liveSearchEl && document.activeElement !== liveSearchEl && liveSearchEl.value !== (f.q || "")) {
+    liveSearchEl.value = f.q || "";
+  }
+  const effSearchVal = liveSearchEl ? liveSearchEl.value : (f.q || "");
+  liveClearBtn?.classList.toggle("hidden", !effSearchVal);
+  liveKbdEl?.classList.toggle("hidden", Boolean(effSearchVal));
+
+  const dynamicBody = chatsShell.querySelector("#chatsDynamicBody");
+  dynamicBody.innerHTML = `
       <section class="chats-filter-shelf">
         <div class="chats-folders-bar" aria-label="Pastas de chats">${folderPillsHtml}</div>
 
@@ -2621,19 +2707,15 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       ${ftsBlockHtml}
       ${contentBodyHtml}
       ${bulkBarHtml}
-    </div>
   `;
 
-  if (keepSearchFocus) {
-    const nextSearch = root.querySelector("#chatsSearchInput");
-    if (nextSearch) {
-      nextSearch.focus();
-      if (selStart !== null && selEnd !== null) {
-        try {
-          nextSearch.setSelectionRange(selStart, selEnd);
-        } catch {
-          // ignora
-        }
+  if (keepSearchFocus && liveSearchEl && document.activeElement !== liveSearchEl) {
+    liveSearchEl.focus({ preventScroll: true });
+    if (selStart !== null && selEnd !== null) {
+      try {
+        liveSearchEl.setSelectionRange(selStart, selEnd);
+      } catch {
+        // ignora
       }
     }
   }
@@ -2874,26 +2956,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     cancelBatchSummarize();
   });
 
-  // ---- Wire Search Input ----
-  if (!debouncedFtsRunner) {
-    debouncedFtsRunner = debounce((val) => {
-      refreshChats({ includeOllama: false });
-      searchChatsFts(val, 15);
-    }, 180);
-  }
-
-  const searchEl = root.querySelector("#chatsSearchInput");
-  searchEl?.addEventListener("input", (e) => {
-    const val = e.target.value;
-    updateChatsFilters({ q: val }, { silent: true });
-    debouncedFtsRunner(val);
-  });
-
-  root.querySelector("#chatsSearchClearBtn")?.addEventListener("click", () => {
-    updateChatsFilters({ q: "" }, { silent: true });
-    searchChatsFts("", 0);
-    refreshChats({ includeOllama: false });
-  });
+  // Search input é persistente na shell (#chatsSearchInput) e ligado uma única vez na montagem.
 
   // ---- Wire Cards & List Rows Interactions ----
   const INTERACTIVE_CLICK_SEL = "a, button, select, option, input, textarea, .chat-card-menu";

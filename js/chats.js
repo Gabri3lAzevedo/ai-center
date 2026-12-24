@@ -1,5 +1,5 @@
 /**
- * AI Center v7.4 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.5 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -28,7 +28,7 @@ function loadChatsUiPrefs() {
   } catch {
     // ignora
   }
-  return { viewMode: "grid", groupByFolder: false, sort: DEFAULT_CHAT_SORT };
+  return { viewMode: "grid", groupByFolder: true, sort: DEFAULT_CHAT_SORT };
 }
 
 function saveChatsUiPrefs(prefs) {

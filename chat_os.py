@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center v7.4 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
+AI Center v7.5 "All The Chats" — Motor Local de Memória, Índice FTS5 e Linhagem (chat_os.py)
 - Armazenamento estritamente privado em XDG (~/.local/share/ai-center/chat_os.db), fora do OneDrive e do Git.
 - Autenticação local por token em ~/.config/ai-center/bridge.token (chmod 600).
 - Zero dependências externas (100% stdlib Python + SQLite3 WAL + FTS5).
@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-CHAT_OS_VERSION = "7.4"
+CHAT_OS_VERSION = "7.5"
 SCHEMA_VERSION = "4"
 VALID_STATUSES = {"active", "paused", "renewed", "archived"}
 VALID_PLATFORMS = {"gemini", "claude", "chatgpt", "other"}
@@ -104,6 +104,11 @@ OLLAMA_PREF_CHAT_MODELS = (
     "qwen2.5",
     "mistral",
     "gemma",
+)
+LLAMACPP_PREF_CHAT_MODELS = (
+    "minicpm5-15b-a2.5b-abliterated",
+    "minicpm5",
+    "qwen3.6-35b-a3b",
 )
 OLLAMA_PREF_EMBED_MODELS = (
     "nomic-embed-text:latest",
@@ -880,6 +885,30 @@ def _get_ollama_base() -> str:
     return os.environ.get("AI_CENTER_OLLAMA_URL", "http://127.0.0.1:11434").strip().rstrip("/") or "http://127.0.0.1:11434"
 
 
+def _get_llamacpp_base() -> str:
+    return os.environ.get("AI_CENTER_LLAMACPP_URL", "http://127.0.0.1:8081").strip().rstrip("/") or "http://127.0.0.1:8081"
+
+
+def _probe_llamacpp_models(base: str) -> list[str]:
+    host = "127.0.0.1"
+    port = 8081
+    try:
+        u = urllib.parse.urlsplit(base)
+        host = u.hostname or "127.0.0.1"
+        port = u.port or (443 if u.scheme == "https" else 80)
+    except Exception:
+        pass
+    try:
+        with socket.create_connection((host, port), timeout=0.15):
+            pass
+        with urllib.request.urlopen(f"{base}/v1/models", timeout=0.8) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+            data = payload.get("data") or []
+            return [str(m.get("id", "")).strip() for m in data if m.get("id")]
+    except Exception:
+        return []
+
+
 def _pick_ollama_model(models: list[str], preferred: tuple[str, ...], *, for_embed: bool) -> str:
     if not models:
         return ""
@@ -943,30 +972,62 @@ def _check_ollama_quick(*, force: bool = False) -> dict[str, Any]:
         pass
 
     result: dict[str, Any]
+    llama_base = _get_llamacpp_base()
+    llama_models = _probe_llamacpp_models(llama_base)
+    env_llama_model = os.environ.get("AI_CENTER_LLAMACPP_MODEL", "").strip()
+    llama_chat = ""
+    if llama_models:
+        if env_llama_model and env_llama_model in llama_models:
+            llama_chat = env_llama_model
+        else:
+            llama_chat = _pick_ollama_model(llama_models, LLAMACPP_PREF_CHAT_MODELS, for_embed=False)
+
     try:
         with socket.create_connection((host, port), timeout=0.2):
             pass
     except OSError:
-        result = {"reachable": False, "models": [], "chatModel": "", "embedModel": ""}
+        result = {
+            "reachable": bool(llama_chat),
+            "models": list(llama_models),
+            "chatModel": llama_chat,
+            "handoffModel": llama_chat,
+            "chatBackend": "llama-cpp" if llama_chat else "",
+            "embedModel": "",
+            "numThread": _resolve_ollama_threads(),
+        }
     else:
         try:
             with urllib.request.urlopen(f"{base}/api/tags", timeout=0.9) as resp:
                 payload = json.loads(resp.read().decode("utf-8", errors="replace"))
                 names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
                 env_chat = os.environ.get("AI_CENTER_OLLAMA_MODEL", "").strip()
-                chosen_chat = env_chat if (env_chat and env_chat in names) else _pick_ollama_model(names, OLLAMA_PREF_CHAT_MODELS, for_embed=False)
+                ollama_chat = env_chat if (env_chat and env_chat in names) else _pick_ollama_model(names, OLLAMA_PREF_CHAT_MODELS, for_embed=False)
+                chosen_chat = llama_chat or ollama_chat
                 env_handoff = os.environ.get("AI_CENTER_OLLAMA_HANDOFF_MODEL", "").strip()
-                chosen_handoff = env_handoff if (env_handoff and env_handoff in names) else chosen_chat
+                chosen_handoff = (
+                    llama_chat
+                    if (llama_chat and not env_handoff)
+                    else (env_handoff if (env_handoff and env_handoff in names) else chosen_chat)
+                )
+                combined_models = list(dict.fromkeys([*llama_models, *names]))
                 result = {
                     "reachable": True,
-                    "models": names,
+                    "models": combined_models,
                     "chatModel": chosen_chat,
                     "handoffModel": chosen_handoff,
+                    "chatBackend": "llama-cpp" if (llama_chat and chosen_chat == llama_chat) else "ollama",
                     "embedModel": _pick_ollama_model(names, OLLAMA_PREF_EMBED_MODELS, for_embed=True),
                     "numThread": _resolve_ollama_threads(),
                 }
         except Exception:
-            result = {"reachable": True, "models": [], "chatModel": "", "embedModel": ""}
+            result = {
+                "reachable": True,
+                "models": list(llama_models),
+                "chatModel": llama_chat,
+                "handoffModel": llama_chat,
+                "chatBackend": "llama-cpp" if llama_chat else "",
+                "embedModel": "",
+            }
 
     with _EMBED_CACHE_LOCK:
         _OLLAMA_QUICK_CACHE["ts"] = time.monotonic()
@@ -3529,6 +3590,25 @@ def _dot_product(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
+def _llamacpp_post_json(path: str, payload: dict[str, Any], timeout: float = 180.0) -> dict[str, Any]:
+    base = _get_llamacpp_base()
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base}{path}",
+        data=body,
+        headers={"Content-Type": "application/json", "Authorization": "Bearer local"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"llama-server HTTP {exc.code}: {err_body or exc.reason}") from exc
+    except Exception as exc:
+        raise RuntimeError(f"llama-server indisponível em {base}: {exc}") from exc
+
+
 def _ollama_post_json(path: str, payload: dict[str, Any], timeout: float = 15.0) -> dict[str, Any]:
     base = _get_ollama_base()
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -4323,33 +4403,66 @@ def _summarize_chat_ollama_locked(
         f'Resume ESTRITAMENTE o chat "{row["title"]}" acima em JSON PT-PT.'
     )
 
-    req_body: dict[str, Any] = {
-        "model": chat_model,
-        "stream": False,
-        "format": json_schema,
-        "keep_alive": "10m",
-        "options": {
+    info_now = _check_ollama_quick()
+    use_llamacpp = chat_model in _probe_llamacpp_models(_get_llamacpp_base()) or (
+        info_now.get("chatBackend") == "llama-cpp" and chat_model == info_now.get("chatModel")
+    )
+    if use_llamacpp:
+        oai_body: dict[str, Any] = {
+            "model": chat_model,
+            "stream": False,
             "temperature": 0.12,
-            "num_ctx": num_ctx,
-            "num_predict": num_predict,
-            "num_thread": _resolve_ollama_threads(),
-        },
-        "messages": [
-            {"role": "system", "content": system_msg},
-            {"role": "user", "content": user_msg},
-        ],
-    }
-    try:
-        resp = _ollama_post_json("/api/chat", req_body, timeout=req_timeout)
-    except RuntimeError as exc:
-        if "HTTP 400" in str(exc):
-            req_body["format"] = "json"
+            "max_tokens": num_predict,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "reasoning_budget": 0,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "ai_center_summary", "schema": json_schema},
+            },
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": user_msg},
+            ],
+        }
+        try:
+            oai_resp = _llamacpp_post_json("/v1/chat/completions", oai_body, timeout=req_timeout)
+        except RuntimeError as exc:
+            if "HTTP 400" in str(exc):
+                oai_body["response_format"] = {"type": "json_object"}
+                oai_resp = _llamacpp_post_json("/v1/chat/completions", oai_body, timeout=req_timeout)
+            else:
+                raise
+        choices = oai_resp.get("choices") or []
+        choice0 = choices[0] if choices else {}
+        raw_content = str((choice0.get("message") or {}).get("content") or "").strip()
+        done_reason = str(choice0.get("finish_reason") or "")
+    else:
+        req_body: dict[str, Any] = {
+            "model": chat_model,
+            "stream": False,
+            "format": json_schema,
+            "keep_alive": "10m",
+            "options": {
+                "temperature": 0.12,
+                "num_ctx": num_ctx,
+                "num_predict": num_predict,
+                "num_thread": _resolve_ollama_threads(),
+            },
+            "messages": [
+                {"role": "system", "content": system_msg},
+                {"role": "user", "content": user_msg},
+            ],
+        }
+        try:
             resp = _ollama_post_json("/api/chat", req_body, timeout=req_timeout)
-        else:
-            raise
-
-    raw_content = ((resp.get("message") or {}).get("content") or resp.get("response") or "").strip()
-    done_reason = str(resp.get("done_reason") or "")
+        except RuntimeError as exc:
+            if "HTTP 400" in str(exc):
+                req_body["format"] = "json"
+                resp = _ollama_post_json("/api/chat", req_body, timeout=req_timeout)
+            else:
+                raise
+        raw_content = ((resp.get("message") or {}).get("content") or resp.get("response") or "").strip()
+        done_reason = str(resp.get("done_reason") or "")
     parsed = _extract_json_object(raw_content, done_reason=done_reason)
 
     objective = _clean_robotic_prefix(
