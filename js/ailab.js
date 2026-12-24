@@ -58,8 +58,8 @@ function inferModelLogo(name = "", provider = "") {
 
 export function isLocalArenaOrigin() {
   if (typeof window === "undefined") return false;
-  const host = window.location.hostname;
-  return host === "127.0.0.1" || host === "localhost" || host === "::1";
+  const host = window.location.hostname.toLowerCase();
+  return host === "127.0.0.1" || host === "localhost" || host === "::1" || host.endsWith(".ts.net");
 }
 
 export function makeSlotKey(challengeId, modelId, effortId) {

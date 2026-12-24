@@ -6,6 +6,10 @@
   <title>AI Center — Mission Control</title>
   <meta name="description" content="Hub pessoal para lançar e organizar ferramentas de IA e produtividade em multi-janela." />
   <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AI Center" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png?v=3" />
   <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png?v=3" />
@@ -146,7 +150,7 @@
             </div>
             <div class="brand-meta">
               <span class="brand-title">AI Center</span>
-              <span class="version-chip">v7.5</span>
+              <span class="version-chip">v7.6</span>
             </div>
           </div>
         </div>
@@ -362,6 +366,30 @@
       <div class="modal-body" id="editorModalBody"></div>
     </div>
   </div>
+
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegação móvel">
+    <button type="button" class="mobile-nav-btn active" data-mobile-view="all" aria-label="Ferramentas">
+      <svg class="icon"><use href="#i-grid"></use></svg>
+      <span>Ferramentas</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-view="chats" aria-label="All The Chats">
+      <svg class="icon"><use href="#i-message-square"></use></svg>
+      <span>Chats</span>
+      <span class="mobile-nav-badge hidden" id="mobileCountChats"></span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-view="cat:projects" aria-label="Meus Projetos">
+      <svg class="icon"><use href="#i-rocket"></use></svg>
+      <span>Projetos</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-mobile-view="prompts" aria-label="Prompts">
+      <svg class="icon"><use href="#i-terminal"></use></svg>
+      <span>Prompts</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" id="mobileBottomMenuBtn" aria-label="Mais opções e categorias">
+      <svg class="icon"><use href="#i-menu"></use></svg>
+      <span>Menu</span>
+    </button>
+  </nav>
 
   <div id="railTooltip" class="rail-tooltip" role="tooltip" aria-hidden="true"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>

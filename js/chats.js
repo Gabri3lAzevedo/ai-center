@@ -1,8 +1,16 @@
 /**
- * AI Center v7.5 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.6 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
+
+import {
+  saveOfflineChatsSnapshot,
+  loadOfflineChatsSnapshot,
+  saveOfflineChatDetail,
+  loadOfflineChatDetail,
+} from "./offlineCache.js";
+import { foldText } from "./utils.js";
 
 const BRIDGE_CANDIDATES = ["http://127.0.0.1:8090"];
 const CHATS_UI_PREFS_KEY = "ai_center_chats_ui_v54";
@@ -10,8 +18,8 @@ const VALID_CHAT_SORTS = new Set(["manual", "tokens_desc", "turns_desc", "recent
 const DEFAULT_CHAT_SORT = "recent";
 
 function isLocalOrigin() {
-  const h = window.location.hostname;
-  return h === "127.0.0.1" || h === "localhost" || h === "::1";
+  const h = window.location.hostname.toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h.endsWith(".ts.net");
 }
 
 function loadChatsUiPrefs() {
@@ -47,6 +55,8 @@ const chatsState = {
   loading: false,
   bridgeOnline: null,
   bridgeBase: null,
+  offlineSnapshot: false,
+  snapshotCachedAt: "",
   version: "",
   fts5Ready: false,
   ollama: { reachable: false, models: [], chatModel: "", embedModel: "" },
@@ -323,7 +333,53 @@ function patchThreadInState(updatedThread) {
     counts: chatsState.counts,
     ollama: chatsState.ollama,
     embeddingsCount: chatsState.embeddingsCount,
+    lifetime: chatsState.lifetime,
   });
+}
+
+function applyOfflineFiltersToSnapshot(snap) {
+  const f = chatsState.filters;
+  const q = foldText((f.q || "").trim());
+  const tagQ = foldText((f.tag || "").trim().replace(/^#/, ""));
+  let list = Array.isArray(snap.threads) ? [...snap.threads] : [];
+  if (f.folder && f.folder !== "all") list = list.filter((t) => t.folder_id === f.folder);
+  if (f.status && f.status !== "all") list = list.filter((t) => t.status === f.status);
+  if (f.health && f.health !== "all") {
+    list = f.health === "heavy"
+      ? list.filter((t) => t.context_health === "amber" || t.context_health === "red")
+      : list.filter((t) => t.context_health === f.health);
+  }
+  if (tagQ) {
+    list = list.filter((t) => (t.tags || []).some((tg) => foldText(tg) === tagQ));
+  }
+  if (q) {
+    list = list.filter((t) =>
+      foldText(t.title).includes(q) ||
+      foldText(t.summary).includes(q) ||
+      foldText(t.current_state).includes(q) ||
+      foldText(t.notes).includes(q) ||
+      (t.tags || []).some((tg) => foldText(tg).includes(q))
+    );
+  }
+  const sort = f.sort || "recent";
+  if (sort === "tokens_desc") list.sort((a, b) => (b.est_tokens || 0) - (a.est_tokens || 0));
+  else if (sort === "turns_desc") list.sort((a, b) => (b.turns_count || 0) - (a.turns_count || 0));
+  else if (sort === "az") list.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "pt"));
+  else if (sort === "recent") list.sort((a, b) => String(b.last_activity_at || "").localeCompare(String(a.last_activity_at || "")));
+  return list;
+}
+
+async function hydrateOfflineSnapshotIfAvailable() {
+  const snap = await loadOfflineChatsSnapshot();
+  if (!snap) return false;
+  chatsState.offlineSnapshot = true;
+  chatsState.snapshotCachedAt = snap.cachedAt || "";
+  chatsState.folders = Array.isArray(snap.folders) ? snap.folders : [];
+  if (snap.counts) chatsState.counts = { ...chatsState.counts, ...snap.counts };
+  if (snap.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...snap.lifetime };
+  chatsState.threads = applyOfflineFiltersToSnapshot(snap);
+  chatsState.initialized = true;
+  return true;
 }
 
 export async function probeChatsHealth({ includeOllama = false } = {}) {
@@ -359,6 +415,7 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
   }
   chatsState.bridgeOnline = false;
   chatsState.initialized = true;
+  await hydrateOfflineSnapshotIfAvailable();
   notify();
   return null;
 }
@@ -373,6 +430,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
     const wasOfflineOrUninit = !(chatsState.bridgeBase !== null && chatsState.bridgeOnline);
     const base = await resolveBridgeBase({ includeOllama: Boolean(includeOllama && wasOfflineOrUninit) });
     if (base === null) {
+      await hydrateOfflineSnapshotIfAvailable();
       chatsState.loading = false;
       chatsState.initialized = true;
       notify();
@@ -405,6 +463,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
 
     if (mySeq !== refreshSeq) return true;
     chatsState.bridgeOnline = true;
+    chatsState.offlineSnapshot = false;
     chatsState.initialized = true;
     chatsState.threads = Array.isArray(listData.threads) ? listData.threads : [];
     chatsState.folders = Array.isArray(listData.folders) ? listData.folders : [];
@@ -435,11 +494,29 @@ export async function refreshChats({ includeOllama = true } = {}) {
       lifetime: chatsState.lifetime,
     });
     chatsState.lastError = "";
+    const isUnfilteredBase =
+      (!f.folder || f.folder === "all") &&
+      (!f.q || !f.q.trim()) &&
+      (!f.tag || !f.tag.trim()) &&
+      (!f.health || f.health === "all") &&
+      (!f.activity || f.activity === "all") &&
+      (!f.memory || f.memory === "all") &&
+      f.status === "active";
+    if (isUnfilteredBase && chatsState.threads.length > 0) {
+      saveOfflineChatsSnapshot({
+        threads: chatsState.threads,
+        folders: chatsState.folders,
+        counts: chatsState.counts,
+        lifetime: chatsState.lifetime,
+        version: chatsState.version,
+      }).catch(() => {});
+    }
     return true;
   } catch (err) {
     if (mySeq !== refreshSeq) return false;
     chatsState.lastError = err.message || "Falha ao carregar chats locais.";
     chatsState.bridgeOnline = false;
+    await hydrateOfflineSnapshotIfAvailable();
     return false;
   } finally {
     if (mySeq === refreshSeq) {
@@ -517,6 +594,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
 
     lastDataSignature = nextSig;
     chatsState.bridgeOnline = true;
+    chatsState.offlineSnapshot = false;
     chatsState.initialized = true;
     chatsState.threads = nextThreads;
     chatsState.folders = nextFolders;
@@ -652,12 +730,33 @@ export async function queryChatsForPalette(query, limit = 6) {
 
 export async function getChatDetail(chatId, { limit = 80, offset = 0, order = "desc" } = {}) {
   const base = await resolveBridgeBase();
-  if (base === null) throw new Error("Ponte local offline.");
-  return fetchBridgeJson(
+  if (base === null) {
+    const cached = await loadOfflineChatDetail(chatId);
+    if (cached) return { ...cached, offlineReadOnly: true };
+    const snap = await loadOfflineChatsSnapshot();
+    const th = (snap?.threads || chatsState.threads || []).find((t) => t.id === chatId);
+    if (th) {
+      return {
+        ok: true,
+        offlineReadOnly: true,
+        thread: th,
+        lineage: Array.isArray(th.generations) ? th.generations : [th],
+        checkpoints: [],
+        turns: [],
+        pagination: { hasMore: false },
+      };
+    }
+    throw new Error("Ponte local offline.");
+  }
+  const data = await fetchBridgeJson(
     base,
     `/api/chats/detail?id=${encodeURIComponent(chatId)}&limit=${limit}&offset=${offset}&order=${encodeURIComponent(order)}`,
     { timeoutMs: 5000 }
   );
+  if (offset === 0 && data?.ok && data?.thread) {
+    saveOfflineChatDetail(chatId, data).catch(() => {});
+  }
+  return data;
 }
 
 export async function searchChatTurns(chatId, query, { limit = 120, order = "desc", signal = null } = {}) {

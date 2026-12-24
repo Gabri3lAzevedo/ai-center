@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.5 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.6 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3393,5 +3393,180 @@ mark.chat-turn-mark.is-current {
   .chats-grid,
   .chats-grid.is-compact {
     grid-template-columns: 1fr;
+  }
+}
+/* ---------- 13. Mobile PWA, Bottom Sheets & Modo Offline Snapshot (v7.6) ---------- */
+.chats-offline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--warning-fill) 42%, var(--border-color));
+  background: color-mix(in srgb, var(--warning-fill) 10%, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: 0.77rem;
+}
+
+.chats-offline-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.chats-offline-banner-copy strong {
+  color: var(--warning);
+}
+
+@media (max-width: 899.98px) {
+  .chats-view {
+    padding-bottom: 1.5rem;
+  }
+
+  .chat-card-import-pill,
+  #cdImportHistoryBtn,
+  #cdFooterImportBtn,
+  #cdOpenLinkedPathBtn,
+  .chat-select-cb,
+  .chats-search-kbd {
+    display: none !important;
+  }
+
+  .chats-search-input {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .chats-folders-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chats-folders-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chats-folder-pill {
+    flex-shrink: 0;
+    height: 36px;
+  }
+
+  .chats-controls-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .chats-controls-right .chats-select-pill {
+    flex: 1 1 130px;
+    height: 36px;
+  }
+
+  .chats-controls-right .chats-action-btn,
+  .chats-controls-right .chats-view-seg {
+    height: 36px;
+  }
+
+  .chats-grid .chat-card-secondary-btn,
+  .chats-grid .chat-card-open-btn,
+  .chats-grid.is-compact .chat-card-secondary-btn,
+  .chats-grid.is-compact .chat-card-open-btn {
+    height: 36px;
+    min-height: 36px;
+    font-size: 0.78rem;
+  }
+
+  .chat-card-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .topbar-chats-actions {
+    gap: 0.36rem;
+  }
+
+  .topbar-chats-actions #chatsMergeBtn,
+  .topbar-chats-actions #chatsAddFolderBtn {
+    height: 32px;
+    padding: 0 0.62rem;
+    font-size: 0.73rem;
+  }
+
+  .topbar-chats-actions #chatsRefreshBtn span {
+    display: none;
+  }
+
+  .topbar-chats-actions #chatsRefreshBtn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .chats-status-pill {
+    height: 32px;
+    padding: 0 0.6rem;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .chats-popover,
+  .chats-popover.is-right,
+  .chats-popover.is-flip-left,
+  .chats-popover.is-filters,
+  .chats-lifetime-popover {
+    position: fixed !important;
+    left: 0.55rem !important;
+    right: 0.55rem !important;
+    top: auto !important;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 70dvh;
+    overflow-y: auto;
+    z-index: 62;
+    border-radius: 18px;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.55);
+  }
+
+  .modal-dialog.modal-chat-inspector {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .chat-inspector-sticky-top {
+    padding: 0.65rem 0.85rem 0.6rem;
+  }
+
+  .chat-inspector-scroll {
+    padding: 0.8rem 0.85rem 1rem;
+  }
+
+  .chat-inspector-footer {
+    padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-inspector-divider {
+    display: none;
+  }
+
+  .chat-inspector-pill-btn {
+    height: 36px;
+  }
+
+  .chat-inspector-icon-btn {
+    min-width: 36px;
+    height: 36px;
   }
 }

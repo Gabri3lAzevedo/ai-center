@@ -28,8 +28,8 @@ const storageErrorListeners = new Set();
 
 function isLocalBridgeOrigin() {
   if (typeof window === "undefined") return false;
-  const h = window.location.hostname;
-  return h === "127.0.0.1" || h === "localhost" || h === "::1";
+  const h = window.location.hostname.toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h.endsWith(".ts.net");
 }
 
 function getBridgeBase() {

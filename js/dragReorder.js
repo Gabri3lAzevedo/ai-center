@@ -362,6 +362,7 @@ export function attachGridDragReorder(
   }
 
   function onPointerDown(e) {
+    if (e.pointerType === "touch") return;
     if (isSettling || globalSettling || session || activeDragOwner) return;
     if (e.button !== 0) return;
     if (ignoreSelector && e.target.closest(ignoreSelector)) return;

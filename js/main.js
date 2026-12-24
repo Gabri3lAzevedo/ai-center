@@ -157,6 +157,11 @@ import {
 } from "./chats.js";
 // === CHAT_OS_V50_MAIN_IMPORTS_END ===
 import { initShortcuts } from "./shortcuts.js";
+import {
+  initRemoteStateSync,
+  markLocalSectionUpdated,
+  isApplyingRemoteSync,
+} from "./remoteSync.js";
 
 const NAV_STORAGE_KEY = "ai_center_nav_v1";
 const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab", "chats"]);
@@ -1170,7 +1175,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v7.5)",
+      title: "Abrir All The Chats (v7.6)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1340,6 +1345,10 @@ function wireEvents() {
 
   document.getElementById("mobileMenuBtn").addEventListener("click", () => setMobileSidebar(true));
   document.getElementById("sidebarOverlay").addEventListener("click", () => setMobileSidebar(false));
+  document.querySelectorAll(".mobile-nav-btn[data-mobile-view]").forEach((btn) => {
+    btn.addEventListener("click", () => setCurrentView(btn.dataset.mobileView));
+  });
+  document.getElementById("mobileBottomMenuBtn")?.addEventListener("click", () => setMobileSidebar(true));
 
   document.querySelectorAll(".seg-btn[data-launch-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1668,6 +1677,9 @@ async function bootstrap() {
       pendingRestoreScrollY = 0;
       requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
     }
+    if (!firstRender && !isApplyingRemoteSync()) {
+      markLocalSectionUpdated("catalog");
+    }
     firstRender = false;
   });
 
@@ -1683,6 +1695,7 @@ async function bootstrap() {
   onBlueprintStorageError(handleStorageFailure);
   onIdeasStorageError(handleStorageFailure);
   subscribeIdeas(() => {
+    if (!isApplyingRemoteSync()) markLocalSectionUpdated("ideas");
     renderSidebar(currentView, (nextView) => setCurrentView(nextView));
     if (currentView === "cat:projects") renderContentOnly();
   });
@@ -1699,6 +1712,7 @@ async function bootstrap() {
 
   subscribePrefs((prefs, changedKeys) => {
     if (!changedKeys) return;
+    if (!isApplyingRemoteSync()) markLocalSectionUpdated("prefs");
     if (changedKeys.has("launchMode")) {
       syncLaunchModeButtons();
     }
@@ -1759,7 +1773,9 @@ async function bootstrap() {
     isModalOpen: () => isAnyModalOpen() || isArenaStageOpen(),
   });
 
+  let bpReadyForSync = false;
   subscribeBlueprint((bp) => {
+    if (bpReadyForSync && !isApplyingRemoteSync()) markLocalSectionUpdated("blueprint");
     const sel = bp.selection || {};
     const count = sel.mode === "update" ? (sel.updateModuleIds || []).length : (sel.moduleIds || []).length;
     syncBlueprintNavBadge(count);
@@ -1777,7 +1793,9 @@ async function bootstrap() {
     }
   });
 
+  let labReadyForSync = false;
   subscribeLab((lab) => {
+    if (labReadyForSync && !isApplyingRemoteSync()) markLocalSectionUpdated("ailab");
     syncLabNavBadge((lab.runs || []).length);
     if (currentView === "ailab") {
       if (isArenaStageOpen()) {
@@ -1811,6 +1829,50 @@ async function bootstrap() {
   try {
     await initState();
     migrateToolGlowPaletteV414();
+    bpReadyForSync = true;
+    labReadyForSync = true;
+    initRemoteStateSync({
+      read: {
+        catalog: () => exportCatalogObject(),
+        ideas: () => exportIdeasSnapshot(),
+        ailab: () => JSON.parse(exportLabJson()),
+        blueprint: () => exportBlueprintSnapshot(),
+        prefs: () => getPrefs(),
+      },
+      apply: {
+        catalog: (data) => {
+          const prev = previewImportCatalogJson(data);
+          commitImportedCatalog(prev.catalog);
+        },
+        ideas: (data) => {
+          if (Array.isArray(data)) importIdeasSnapshot(data);
+        },
+        ailab: (data) => {
+          if (data && Array.isArray(data.runs)) importLabJson(JSON.stringify(data));
+        },
+        blueprint: (data) => {
+          if (data && typeof data === "object") importBlueprintSnapshot(data);
+        },
+        prefs: (data) => {
+          if (data && typeof data === "object") {
+            const { sidebarCollapsed: _sc, ...syncable } = data;
+            updatePrefs(syncable);
+          }
+        },
+      },
+    })
+      .then((res) => {
+        if (res?.pulled?.length) {
+          renderAll({ animate: false });
+        }
+      })
+      .catch(() => {});
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" || window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+    ) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   } catch (err) {
     document.getElementById("contentRoot").innerHTML = `
       <div class="empty-state">

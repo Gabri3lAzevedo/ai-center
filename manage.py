@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v7.5)
+AI Center — Utilitário CLI Local (manage.py v7.6)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -74,11 +74,12 @@ ALLOWED_DESKTOP_PROTOCOLS = {
     "opencode",
     "freebuff",
 }
-ALLOWED_SERVE_FILES = {"/index.html", "/manifest.json"}
+ALLOWED_SERVE_FILES = {"/index.html", "/manifest.json", "/sw.js"}
 ALLOWED_SERVE_PREFIXES = ("/css/", "/js/", "/data/", "/assets/", "/desafios/")
 DEPLOY_PATHS = (
     "index.html",
     "manifest.json",
+    "sw.js",
     "manage.py",
     "chat_os.py",
     "chat_radar_template.js",
@@ -94,7 +95,10 @@ HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 SAFE_PROTOCOL_URI_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://(?:open/?)?$")
 IMAGE_EXT_RE = re.compile(r"\.(?:png|svg|webp|jpe?g|ico)$", re.IGNORECASE)
-SAFE_HOST_RE = re.compile(r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$", re.IGNORECASE)
+SAFE_HOST_RE = re.compile(
+    r"^(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.ts\.net)(?::\d{1,5})?$",
+    re.IGNORECASE,
+)
 TRUSTED_CORS_ORIGINS = {
     "https://gabri3lazevedo.github.io",
 }
@@ -155,6 +159,121 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 """
+
+
+def get_private_app_state_path() -> Path:
+    override = os.environ.get("AI_CENTER_STATE_PATH", "").strip()
+    if override:
+        p = Path(override).expanduser()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+    if platform.system() == "Windows":
+        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "ai-center"
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        if platform.system() != "Windows":
+            base.chmod(0o700)
+    except OSError:
+        pass
+    return base / "app_state.json"
+
+
+SYNC_ALLOWED_SECTIONS = ("catalog", "ideas", "ailab", "blueprint", "prefs")
+
+
+def read_private_app_state() -> dict:
+    p = get_private_app_state_path()
+    sections: dict = {}
+    updated_at = ""
+    exists = False
+    if p.is_file():
+        try:
+            parsed = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict) and isinstance(parsed.get("sections"), dict):
+                exists = True
+                updated_at = str(parsed.get("updatedAt") or "")
+                for sec in SYNC_ALLOWED_SECTIONS:
+                    entry = parsed["sections"].get(sec)
+                    if isinstance(entry, dict) and "data" in entry:
+                        sections[sec] = {
+                            "updatedAt": str(entry.get("updatedAt") or ""),
+                            "data": entry["data"],
+                        }
+        except Exception:
+            pass
+
+    ideas_mirror = read_private_ideas_mirror()
+    if ideas_mirror.get("exists") and isinstance(ideas_mirror.get("ideas"), list):
+        m_ts = str(ideas_mirror.get("updatedAt") or "")
+        cur_i = sections.get("ideas")
+        if cur_i is None or (m_ts and m_ts > str(cur_i.get("updatedAt") or "")):
+            sections["ideas"] = {"updatedAt": m_ts, "data": ideas_mirror["ideas"]}
+            exists = True
+
+    return {
+        "ok": True,
+        "exists": exists,
+        "updatedAt": updated_at,
+        "sections": sections,
+        "path": str(p),
+    }
+
+
+def merge_and_write_private_app_state(incoming_sections: dict) -> dict:
+    if not isinstance(incoming_sections, dict):
+        raise ValueError("Campo 'sections' deve ser um objeto JSON.")
+    cur = read_private_app_state()
+    merged: dict = dict(cur.get("sections") or {})
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    updated_keys: list[str] = []
+
+    for sec in SYNC_ALLOWED_SECTIONS:
+        entry = incoming_sections.get(sec)
+        if not isinstance(entry, dict) or "data" not in entry:
+            continue
+        inc_ts = str(entry.get("updatedAt") or "").strip() or now_iso
+        prev = merged.get(sec)
+        prev_ts = str(prev.get("updatedAt") or "") if isinstance(prev, dict) else ""
+        if prev is None or not prev_ts or inc_ts >= prev_ts:
+            merged[sec] = {"updatedAt": inc_ts, "data": entry["data"]}
+            updated_keys.append(sec)
+
+    payload = {
+        "version": "7.6",
+        "updatedAt": now_iso,
+        "sections": merged,
+    }
+    p = get_private_app_state_path()
+    raw = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".appstate.", suffix=".tmp", dir=str(p.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        if platform.system() != "Windows":
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, p)
+        if platform.system() != "Windows":
+            try:
+                p.chmod(0o600)
+            except OSError:
+                pass
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+    if "ideas" in updated_keys and isinstance(merged.get("ideas", {}).get("data"), list):
+        try:
+            write_private_ideas_mirror(merged["ideas"]["data"], merged["ideas"]["updatedAt"])
+        except Exception:
+            pass
+
+    return {"ok": True, "updatedAt": now_iso, "updated": updated_keys, "path": str(p)}
 
 
 def get_private_ideas_path() -> Path:
@@ -524,7 +643,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "7.5",
+        "serverVersion": "7.6",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -894,6 +1013,25 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": f"Erro interno Chat OS: {exc}"})
                 return
         # === CHAT_OS_V50_GET_END ===
+        if raw_path == "/api/sync/state":
+            if not self._is_valid_host():
+                self.send_error(403, "Forbidden Host")
+                return
+            if (self.headers.get("X-AI-Center-Action") or "") != "sync-api":
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+            origin = (self.headers.get("Origin") or "").strip()
+            sec_fetch = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if origin:
+                if not self._is_trusted_origin(require_origin=True):
+                    self._send_json(403, {"ok": False, "error": "Forbidden Origin"})
+                    return
+            elif sec_fetch == "cross-site" or not self._is_trusted_origin(require_origin=False):
+                self._send_json(403, {"ok": False, "error": "Forbidden"})
+                return
+            self._send_json(200, read_private_app_state())
+            return
+
         if raw_path == "/api/ideas":
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
@@ -1113,6 +1251,22 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.send_error(403, "Forbidden")
             return
 
+        if raw_path == "/api/sync/state":
+            if action_hdr != "sync-api":
+                self.send_error(403, "Forbidden")
+                return
+            body = self._read_json_body(4 * 1024 * 1024)
+            if body is None:
+                return
+            try:
+                res = merge_and_write_private_app_state(body.get("sections"))
+                self._send_json(200, res)
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": f"Erro ao sincronizar estado: {exc}"})
+            return
+
         if raw_path == "/api/ideas":
             if action_hdr != "ideas-api":
                 self.send_error(403, "Forbidden")
@@ -1280,6 +1434,8 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         self.send_header("X-Content-Type-Options", "nosniff")
         raw_path = urllib.parse.urlsplit(self.path).path
+        if raw_path == "/sw.js":
+            self.send_header("Service-Worker-Allowed", "/")
         if raw_path.startswith("/assets/benchmarks/") and not raw_path.endswith("/"):
             raw_fname = urllib.parse.unquote(posixpath.basename(raw_path))
             safe_fname = re.sub(r'[\x00-\x1f\x7f"\\/]+', "_", raw_fname).strip(" .") or "download"
@@ -2186,6 +2342,41 @@ def cmd_install_aicenter_uri(_args: argparse.Namespace) -> None:
 BRIDGE_SERVICE_NAME = "ai-center-bridge.service"
 
 
+def cmd_tailscale_setup(args: argparse.Namespace) -> None:
+    port = int(getattr(args, "port", 8090) or 8090)
+    ts_bin = shutil.which("tailscale")
+    if not ts_bin:
+        sys.exit("[ERRO] tailscale não encontrado. Instala com: paru -S tailscale && sudo systemctl enable --now tailscaled")
+
+    r_st = subprocess.run([ts_bin, "status", "--json"], capture_output=True, text=True, check=False)
+    if r_st.returncode != 0:
+        sys.exit(f"[ERRO] Tailscale não está ativo ou autenticado. Corre: sudo tailscale up\n{r_st.stderr.strip()}")
+
+    try:
+        st_data = json.loads(r_st.stdout)
+    except Exception as exc:
+        sys.exit(f"[ERRO] Não foi possível ler tailscale status --json: {exc}")
+
+    dns_name = str((st_data.get("Self") or {}).get("DNSName") or "").strip().rstrip(".")
+    if not dns_name:
+        sys.exit("[ERRO] DNSName (MagicDNS) não encontrado. Ativa MagicDNS + HTTPS Certificates no painel web do Tailscale.")
+
+    target_url = f"http://127.0.0.1:{port}"
+    print(f"[1/2] A configurar tailscale serve --bg {target_url} ...")
+    r_srv = subprocess.run([ts_bin, "serve", "--bg", target_url], check=False)
+    if r_srv.returncode != 0:
+        err_txt = (r_srv.stderr or r_srv.stdout or "").strip()
+        print(f"[AVISO] tailscale serve devolveu erro (pode precisar de permissões ou ativar HTTPS no painel Tailscale):\n  {err_txt}")
+        print(f"        Tenta correr manualmente: sudo tailscale serve --bg {target_url}")
+    else:
+        print(f"[2/2] Tailscale HTTPS ativo!")
+
+    https_url = f"https://{dns_name}/"
+    print(f"\n[PRONTO] Abre este endereço privado no telemóvel (com a app Tailscale ligada):")
+    print(f"         {https_url}")
+    print('         No Chrome Android: menu ⋮ -> "Adicionar ao ecrã principal" / "Instalar aplicação" para instalar como PWA!')
+
+
 def cmd_install_bridge(args: argparse.Namespace) -> None:
     port = int(getattr(args, "port", 8090) or 8090)
     if platform.system() != "Linux":
@@ -2489,7 +2680,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.4)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.6)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
@@ -2542,6 +2733,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ubr = sub.add_parser("uninstall-bridge", help="Remove o serviço silencioso da Ponte Local")
     p_ubr.set_defaults(func=cmd_uninstall_bridge)
+
+    p_ts = sub.add_parser("tailscale-setup", help="Expõe o AI Center em HTTPS privado via tailscale serve para o telemóvel")
+    p_ts.add_argument("--port", type=int, default=8090, help="Porta da ponte local (default: 8090)")
+    p_ts.set_defaults(func=cmd_tailscale_setup)
 
     p_sd = sub.add_parser("sync-desafios", help="Organiza Desafios/<Desafio X>/<Modelo>/{Low,Medium,High,Extra High} com ícones .directory")
     p_sd.set_defaults(func=cmd_sync_desafios)

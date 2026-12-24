@@ -1,5 +1,5 @@
 /**
- * AI Center v7.5 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.6 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -1852,13 +1852,20 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const viewMode = ui.viewMode || "grid";
   const groupByFolder = resolveEffectiveGroupByFolder(ui, f.folder);
 
+  const isOfflineReadOnly = Boolean(st.bridgeOnline === false && st.offlineSnapshot);
+  const snapDateLabel = st.snapshotCachedAt
+    ? new Date(st.snapshotCachedAt).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "";
+
   titleEl.textContent = "All The Chats";
   subtitleEl.textContent =
     st.bridgeOnline === true
       ? `${st.counts.pinnedInGemini} ativos · memória local privada`
-      : "Gestão local e privada dos teus chats do Gemini Web";
+      : isOfflineReadOnly
+        ? `${st.threads.length} em cache offline${snapDateLabel ? ` · snapshot ${snapDateLabel}` : ""}`
+        : "Gestão local e privada dos teus chats do Gemini Web";
 
-  if (st.bridgeOnline === false) {
+  if (st.bridgeOnline === false && !st.offlineSnapshot) {
     if (topbarSlot) {
       topbarSlot.classList.add("hidden");
       topbarSlot.innerHTML = "";
@@ -2702,6 +2709,17 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         </div>
       </section>
 
+      ${
+        isOfflineReadOnly
+          ? `<section class="chats-offline-banner" role="status">
+               <div class="chats-offline-banner-copy">
+                 <span class="chats-live-dot is-warn"></span>
+                 <span><strong>Modo Offline (PC desligado)</strong> · A consultar snapshot${snapDateLabel ? ` de ${escapeHtml(snapDateLabel)}` : ""} em modo leitura.</span>
+               </div>
+               <button type="button" class="btn btn-outline btn-xs" id="chatsOfflineReconnectBtn">Tentar ligar</button>
+             </section>`
+          : ""
+      }
       ${activeFiltersStripHtml}
       ${contextBannerHtml}
       ${ftsBlockHtml}
@@ -2775,6 +2793,18 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       }
       refreshChats({ includeOllama: false });
     });
+  });
+
+  root.querySelector("#chatsOfflineReconnectBtn")?.addEventListener("click", async (ev) => {
+    const b = ev.currentTarget;
+    b.disabled = true;
+    const ok = await refreshChats({ includeOllama: true });
+    if (!ok) {
+      onToast?.("PC ainda indisponível — a manter cache offline.", "warn");
+      if (b.isConnected) b.disabled = false;
+    } else {
+      onToast?.("Ligação ao PC restabelecida!");
+    }
   });
 
   topbarSlot?.querySelector("#chatsRefreshBtn")?.addEventListener("click", async (ev) => {
@@ -3447,6 +3477,7 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
   };
 
   const onPointerDown = (ev) => {
+    if (ev.pointerType === "touch") return;
     if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.target.closest(INTERACTIVE_SEL)) return;
     const card = ev.target.closest(".chat-card[data-chat-id]");

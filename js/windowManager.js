@@ -159,10 +159,19 @@ export function launchProtocolUri(uri) {
   return true;
 }
 
+function isMobileOrTouchViewport() {
+  if (typeof window === "undefined") return false;
+  return Boolean(
+    window.innerWidth <= 899 ||
+    window.matchMedia?.("(pointer: coarse)")?.matches
+  );
+}
+
 export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, silent = false } = {}) {
   if (!silent) pruneClosed();
+  const isMobile = isMobileOrTouchViewport();
 
-  if (!forceWeb && tool.protocolUrl) {
+  if (!forceWeb && tool.protocolUrl && !(isMobile && isSafeWebUrl(tool.url))) {
     if (!isSafeDesktopProtocol(tool.protocolUrl)) {
       return { ok: false, invalidUrl: true, protocol: tool.protocolUrl };
     }
@@ -187,11 +196,11 @@ export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, 
     return { ok: true, reused: true };
   }
 
-  const targetName = `aicenter_${tool.id}`;
+  const targetName = isMobile ? "_blank" : `aicenter_${tool.id}`;
   let winRef = null;
 
-  if (mode === "tab") {
-    winRef = window.open(targetUri, targetName);
+  if (mode === "tab" || isMobile) {
+    winRef = window.open(targetUri, targetName, isMobile ? "noopener,noreferrer" : undefined);
   } else {
     const finalRect = rect || computeRects(1)[0];
     winRef = window.open(targetUri, targetName, buildFeatures(finalRect));

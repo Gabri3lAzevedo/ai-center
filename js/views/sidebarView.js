@@ -153,8 +153,17 @@ export function syncVersionBadge(version) {
 // === CHAT_OS_V50_SB_START ===
 export function syncChatsNavBadge(count, online = true) {
   const badge = document.getElementById("countChats");
-  if (!badge) return;
-  badge.textContent = online ? String(count ?? 0) : "—";
+  const hasCount = Number(count || 0) > 0;
+  if (badge) badge.textContent = online || hasCount ? String(count ?? 0) : "—";
+  const mBadge = document.getElementById("mobileCountChats");
+  if (mBadge) {
+    if (hasCount) {
+      mBadge.textContent = count > 99 ? "99+" : String(count);
+      mBadge.classList.remove("hidden");
+    } else {
+      mBadge.classList.add("hidden");
+    }
+  }
 }
 // === CHAT_OS_V50_SB_END ===
 export function syncLabNavBadge(runsCount) {
@@ -193,6 +202,9 @@ export function renderSidebar(currentView, onSelectView) {
 
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === currentView);
+  });
+  document.querySelectorAll(".mobile-nav-btn[data-mobile-view]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.mobileView === currentView);
   });
 
   const catList = document.getElementById("categoryNavList");
