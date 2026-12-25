@@ -1,5 +1,5 @@
 /**
- * AI Center v7.12 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.13 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -1855,6 +1855,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
   const isCloudReadOnly = Boolean(st.bridgeOnline === false && st.cloudMode);
   const isOfflineReadOnly = Boolean(st.bridgeOnline === false && !st.cloudMode && st.offlineSnapshot);
+  root.dataset.chatsReadonly = isCloudReadOnly || isOfflineReadOnly ? "1" : "0";
   const snapDateLabel = st.snapshotCachedAt
     ? new Date(st.snapshotCachedAt).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
     : "";

@@ -450,3 +450,45 @@ export async function initRemoteStateSync(config) {
     pushed: Array.from(pushedSet),
   };
 }
+
+let autoPullWired = false;
+let lastAutoPullAt = 0;
+
+export function startCloudAutoPull(onPulled, { minIntervalMs = 20_000 } = {}) {
+  if (autoPullWired || typeof document === "undefined") return;
+  autoPullWired = true;
+
+  const flushNowIfDirty = () => {
+    if (dirtySections.size > 0) {
+      if (pushTimer) {
+        clearTimeout(pushTimer);
+        pushTimer = null;
+      }
+      flushDirtySections().catch(() => {});
+    }
+  };
+
+  window.addEventListener("pagehide", flushNowIfDirty);
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) {
+      flushNowIfDirty();
+      return;
+    }
+    if (!providers || isApplyingRemote || !isCloudSignedIn()) return;
+    if (Date.now() - lastAutoPullAt < minIntervalMs) return;
+    lastAutoPullAt = Date.now();
+    try {
+      const cloud = await fetchCloudStateSections();
+      if (!cloud || !cloud.sections) return;
+      const res = await mergeFromRemoteSource(cloud.sections, {
+        pushBackFn: (sections) => upsertCloudStateSections(sections),
+      });
+      if (res.pulled.length > 0) {
+        lastSyncedAt = new Date().toISOString();
+        if (typeof onPulled === "function") onPulled(res.pulled);
+      }
+    } catch {
+      // ignora falha transitória de rede
+    }
+  });
+}

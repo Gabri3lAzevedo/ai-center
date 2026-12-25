@@ -1,5 +1,5 @@
 /* AI Center v7.12 — Service Worker PWA (Atualização Rápida via ETag + Fallback Offline) */
-const CACHE_NAME = "ai-center-shell-v712";
+const CACHE_NAME = "ai-center-shell-v713";
 const CORE_SHELL = [
   "./",
   "./index.html",

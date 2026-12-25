@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.12 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.13 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3928,5 +3928,162 @@ mark.chat-turn-mark.is-current {
     padding: 0 0.6rem !important;
     border-radius: 999px !important;
     font-size: 0.71rem !important;
+  }
+}
+/* ---------- 16. Mobile 2-Colunas Compactas + Switcher Vista + Read-Only Cloud Clean (v7.13) ---------- */
+/* Esconder ações de escrita que falham em modo Cloud / Offline Read-Only */
+#contentRoot[data-chats-readonly="1"] [data-card-menu],
+#contentRoot[data-chats-readonly="1"] [data-pin-hub]:not(.is-pinned) {
+  display: none !important;
+}
+
+#contentRoot[data-chats-readonly="1"] [data-pin-hub].is-pinned,
+#contentRoot[data-chats-readonly="1"] .chat-folder-inline select {
+  pointer-events: none;
+}
+
+@media (max-width: 899.98px) {
+  /* Reativar o seletor de vista (2-colunas | 1-coluna | Lista) no telemóvel */
+  .chats-controls-right {
+    flex-wrap: wrap !important;
+    gap: 0.3rem !important;
+  }
+
+  .chats-controls-right .chats-view-seg {
+    display: inline-flex !important;
+    height: 32px !important;
+    padding: 2px !important;
+    flex-shrink: 0;
+  }
+
+  .chats-controls-right .chats-view-seg-btn {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  .chats-controls-right .chats-select-pill {
+    flex: 1 1 104px !important;
+  }
+
+  .chats-controls-right .chats-action-btn {
+    padding: 0 0.5rem !important;
+    font-size: 0.71rem !important;
+  }
+
+  /* MODO GRELHA (default no telemóvel): 2 CHATS POR LINHA (Chat Tiles Compactos) */
+  .chats-grid:not(.is-compact) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.28rem !important;
+    padding: 0.54rem 0.56rem !important;
+    border-radius: 13px !important;
+    height: 100%;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-head {
+    align-items: flex-start !important;
+    gap: 0.22rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-title {
+    font-size: 0.78rem !important;
+    line-height: 1.22 !important;
+    -webkit-line-clamp: 2 !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-subline {
+    font-size: 0.63rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-icon-btn {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-icon-btn .icon {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-body {
+    flex: 1 1 auto;
+    gap: 0.2rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-summary {
+    font-size: 0.67rem !important;
+    line-height: 1.3 !important;
+    -webkit-line-clamp: 2 !important;
+    color: var(--text-muted) !important;
+  }
+
+  /* Em 2 colunas (~175px), esconder tags para manter o cartão limpo (tags continuam no modo 1-coluna e no Inspetor) */
+  .chats-grid:not(.is-compact) .chat-card-tags,
+  .chats-grid:not(.is-compact) .chat-card-lineage-strip {
+    display: none !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-meter-minimal {
+    margin-top: auto !important;
+    padding-top: 0.16rem !important;
+    gap: 0.18rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-meter-row {
+    font-size: 0.62rem !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-footer {
+    padding-top: 0.18rem !important;
+    border-top: 0 !important;
+    justify-content: stretch !important;
+  }
+
+  .chats-grid:not(.is-compact) .chat-card-open-btn {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 0.5rem !important;
+    border-radius: 8px !important;
+    font-size: 0.69rem !important;
+  }
+
+  /* MODO COMPACTO (2.º botão): 1 CHAT POR LINHA com resumo largo + tags */
+  .chats-grid.is-compact {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.48rem !important;
+  }
+
+  /* MODO LISTA (3.º botão): LINHAS ULTRA-DENSAS (~9–10 chats por ecrã) */
+  .chats-list {
+    gap: 0.32rem !important;
+  }
+
+  .chat-list-row {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    gap: 0.48rem !important;
+    padding: 0.46rem 0.62rem !important;
+    border-radius: 11px !important;
+  }
+
+  .chat-list-title {
+    font-size: 0.8rem !important;
+  }
+
+  .chat-list-actions .chat-open-link {
+    height: 27px !important;
+    padding: 0 0.62rem !important;
+    border-radius: 999px !important;
+    font-size: 0.71rem !important;
+    background: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+    color: var(--accent-text) !important;
   }
 }

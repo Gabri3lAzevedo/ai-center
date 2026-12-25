@@ -1,5 +1,5 @@
 /**
- * AI Center v7.12 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.13 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -365,6 +365,18 @@ function applyOfflineFiltersToSnapshot(snap) {
       ? list.filter((t) => t.context_health === "amber" || t.context_health === "red")
       : list.filter((t) => t.context_health === f.health);
   }
+  if (f.activity && f.activity !== "all") {
+    if (f.activity === "today") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 1);
+    else if (f.activity === "week") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 7);
+    else if (f.activity === "active") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 14);
+    else if (f.activity === "dormant") list = list.filter((t) => Number(t.days_since_activity ?? 0) > 14);
+  }
+  if (f.memory && f.memory !== "all") {
+    if (f.memory === "has_summary") list = list.filter((t) => Boolean((t.summary || "").trim()));
+    else if (f.memory === "missing_summary") list = list.filter((t) => !(t.summary || "").trim());
+    else if (f.memory === "partial") list = list.filter((t) => !t.is_complete_history);
+    else if (f.memory === "checkpoints") list = list.filter((t) => Number(t.checkpoints_count || 0) > 0);
+  }
   if (tagQ) {
     list = list.filter((t) => (t.tags || []).some((tg) => foldText(tg) === tagQ));
   }
@@ -378,10 +390,15 @@ function applyOfflineFiltersToSnapshot(snap) {
     );
   }
   const sort = f.sort || "recent";
-  if (sort === "tokens_desc") list.sort((a, b) => (b.est_tokens || 0) - (a.est_tokens || 0));
-  else if (sort === "turns_desc") list.sort((a, b) => (b.turns_count || 0) - (a.turns_count || 0));
-  else if (sort === "az") list.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "pt"));
-  else if (sort === "recent") list.sort((a, b) => String(b.last_activity_at || "").localeCompare(String(a.last_activity_at || "")));
+  list.sort((a, b) => {
+    const pinDiff = (b.pinned_in_hub ? 1 : 0) - (a.pinned_in_hub ? 1 : 0);
+    if (pinDiff !== 0) return pinDiff;
+    if (sort === "tokens_desc") return (b.est_tokens || 0) - (a.est_tokens || 0);
+    if (sort === "turns_desc") return (b.turns_count || 0) - (a.turns_count || 0);
+    if (sort === "az") return String(a.title || "").localeCompare(String(b.title || ""), "pt");
+    if (sort === "manual") return Number(a.sort_order || 0) - Number(b.sort_order || 0);
+    return String(b.last_activity_at || "").localeCompare(String(a.last_activity_at || ""));
+  });
   return list;
 }
 
@@ -420,7 +437,7 @@ export async function syncChatsToCloudNow() {
     // Pede sempre a lista ativa completa sem filtros ativos, mesmo que o utilizador não tenha aberto All The Chats
     const listData = await fetchBridgeJson(
       base,
-      "/api/chats/list?status=active&grouped=1&pinned_only=1",
+      "/api/chats/list?status=all&grouped=1&pinned_only=1",
       { timeoutMs: 6000 }
     );
     const threads = Array.isArray(listData?.threads) ? listData.threads : [];
@@ -444,9 +461,34 @@ export async function syncChatsToCloudNow() {
   }
 }
 
-async function hydrateCloudChatsIfAvailable() {
+let cloudSnapCache = null;
+let cloudSnapFetchedAt = 0;
+const CLOUD_SNAP_TTL_MS = 60_000;
+
+async function hydrateCloudChatsIfAvailable({ force = false } = {}) {
   if (!isCloudSignedIn()) return false;
-  const snap = await fetchCloudChatsSnapshot();
+  const needFetch =
+    force ||
+    !cloudSnapCache ||
+    !Array.isArray(cloudSnapCache.threads) ||
+    cloudSnapCache.threads.length === 0 ||
+    Date.now() - cloudSnapFetchedAt > CLOUD_SNAP_TTL_MS;
+  let snap = cloudSnapCache;
+  if (needFetch) {
+    const fresh = await fetchCloudChatsSnapshot();
+    if (fresh && Array.isArray(fresh.threads) && fresh.threads.length > 0) {
+      snap = fresh;
+      cloudSnapCache = fresh;
+      cloudSnapFetchedAt = Date.now();
+      saveOfflineChatsSnapshot({
+        threads: fresh.threads,
+        folders: fresh.folders,
+        counts: fresh.counts,
+        lifetime: fresh.lifetime,
+        version: "7.13",
+      }).catch(() => {});
+    }
+  }
   if (!snap || !Array.isArray(snap.threads) || snap.threads.length === 0) return false;
   chatsState.cloudMode = true;
   chatsState.offlineSnapshot = false;
@@ -456,13 +498,6 @@ async function hydrateCloudChatsIfAvailable() {
   if (snap.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...snap.lifetime };
   chatsState.threads = applyOfflineFiltersToSnapshot(snap);
   chatsState.initialized = true;
-  saveOfflineChatsSnapshot({
-    threads: snap.threads,
-    folders: snap.folders,
-    counts: snap.counts,
-    lifetime: snap.lifetime,
-    version: "7.8",
-  }).catch(() => {});
   return true;
 }
 
@@ -539,7 +574,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
     const wasOfflineOrUninit = !(chatsState.bridgeBase !== null && chatsState.bridgeOnline);
     const base = await resolveBridgeBase({ includeOllama: Boolean(includeOllama && wasOfflineOrUninit) });
     if (base === null) {
-      const okCloud = await hydrateCloudChatsIfAvailable();
+      const okCloud = await hydrateCloudChatsIfAvailable({ force: Boolean(includeOllama) });
       if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
       chatsState.loading = false;
       chatsState.initialized = true;
@@ -648,6 +683,18 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
   try {
     const base = await resolveBridgeBase();
     if (base === null) {
+      if (isCloudSignedIn()) {
+        if (Date.now() - cloudSnapFetchedAt >= CLOUD_SNAP_TTL_MS) {
+          const prevCachedAt = chatsState.snapshotCachedAt;
+          const okCloud = await hydrateCloudChatsIfAvailable({ force: true });
+          if (okCloud && chatsState.snapshotCachedAt !== prevCachedAt) {
+            pendingSilentRender = true;
+            notify();
+            return true;
+          }
+        }
+        return false;
+      }
       silentConsecutiveFailures += 1;
       if (silentConsecutiveFailures >= 2 && chatsState.bridgeOnline !== false) {
         chatsState.bridgeOnline = false;
@@ -730,6 +777,9 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
     chatsState.lastError = "";
     pendingSilentRender = true;
     notify();
+    if (isCloudSignedIn() && !isMobileRemoteClient()) {
+      syncChatsToCloudNow().catch(() => {});
+    }
     return true;
   } catch {
     silentConsecutiveFailures += 1;
