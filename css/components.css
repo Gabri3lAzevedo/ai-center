@@ -5909,3 +5909,11 @@ html[data-surface-style="glass"] .modal-dialog.modal-studio .studio-footer {
     margin-top: 1.2rem;
   }
 }
+
+/* Fix v7.7: impedir .tool-banner svg (52px/72px) de estragar .ultra-app-badge */
+html[data-density="ultra"] .tool-card .tool-banner > .ultra-app-badge > svg.icon {
+  width: 11px !important;
+  height: 11px !important;
+  filter: none !important;
+  transform: none !important;
+}

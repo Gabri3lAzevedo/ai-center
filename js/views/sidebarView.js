@@ -6,7 +6,7 @@
 import { getState } from "../state.js";
 import { getIdeas } from "../ideas.js";
 import { getPrefs } from "../prefs.js";
-import { escapeHtml } from "../utils.js";
+import { APP_VERSION, escapeHtml } from "../utils.js";
 import { renderToolMiniLogo, bindLogoFallbacks } from "../brandIcons.js";
 
 const CATEGORY_ICON_SYMBOLS = {
@@ -186,7 +186,7 @@ export function syncLaunchModeButtons() {
 export function renderSidebar(currentView, onSelectView) {
   const { version, categories, tools, workspaces, prompts } = getState();
 
-  syncVersionBadge(version);
+  syncVersionBadge(APP_VERSION);
 
   let pinnedCount = 0;
   const catCounts = new Map();
