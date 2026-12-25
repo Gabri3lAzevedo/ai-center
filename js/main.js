@@ -1257,7 +1257,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v7.11)",
+      title: "Abrir All The Chats (v7.12)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1953,7 +1953,21 @@ async function bootstrap() {
       "serviceWorker" in navigator &&
       (window.location.protocol === "https:" || window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
     ) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      let swRefreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (swRefreshing) return;
+        swRefreshing = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) reg.update().catch(() => {});
+          });
+        })
+        .catch(() => {});
     }
   } catch (err) {
     document.getElementById("contentRoot").innerHTML = `

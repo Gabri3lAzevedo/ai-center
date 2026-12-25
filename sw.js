@@ -1,5 +1,5 @@
-/* AI Center v7.6 — Service Worker PWA (Shell Offline + Assets Cache) */
-const CACHE_NAME = "ai-center-shell-v711";
+/* AI Center v7.12 — Service Worker PWA (Atualização Rápida via ETag + Fallback Offline) */
+const CACHE_NAME = "ai-center-shell-v712";
 const CORE_SHELL = [
   "./",
   "./index.html",
@@ -18,7 +18,14 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(CORE_SHELL.map((url) => cache.add(url))))
+      .then((cache) =>
+        Promise.allSettled(
+          CORE_SHELL.map(async (url) => {
+            const res = await fetch(url, { cache: "no-cache", credentials: "same-origin" });
+            if (res && res.ok) await cache.put(url, res);
+          })
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -48,11 +55,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Logos e ícones estáticos: Cache-First com revalidação silenciosa em background
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);
-        const netPromise = fetch(req)
+        const netPromise = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
           .then((res) => {
             if (res && res.ok) cache.put(req, res.clone());
             return res;
@@ -64,10 +72,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // HTML, JS, CSS, JSON: Network-First com cache: "no-cache" (revalida sempre por ETag, ignorando max-age=600 do GitHub Pages)
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
-        const netRes = await fetch(req);
+        const netRes = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
         if (netRes && netRes.ok) {
           cache.put(req, netRes.clone());
         }
