@@ -1,0 +1,4087 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-25T23:31:30Z",
+  "total": 200,
+  "category_counts": {
+    "new_model": 18,
+    "open_source_local": 34,
+    "company_product": 108,
+    "research": 28,
+    "dev_ides": 12
+  },
+  "sources_health": {
+    "openrouter_diff": {
+      "status": "ok",
+      "new_detected": 12,
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "google_deepmind": {
+      "status": "ok",
+      "count": 25,
+      "latest_pub": "2026-12-22T14:02:46Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "google_ai": {
+      "status": "ok",
+      "count": 20,
+      "latest_pub": "2026-12-21T16:00:00Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "openai_news": {
+      "status": "ok",
+      "count": 35,
+      "latest_pub": "2026-12-23T00:00:00Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "anthropic_news": {
+      "status": "ok",
+      "count": 25,
+      "latest_pub": "2026-12-21T00:00:00Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "anthropic_eng": {
+      "status": "ok",
+      "count": 15,
+      "latest_pub": "2026-11-25T00:00:00Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "anthropic_research": {
+      "status": "ok",
+      "count": 20,
+      "latest_pub": "2026-12-23T00:00:00Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "huggingface_blog": {
+      "status": "ok",
+      "count": 25,
+      "latest_pub": "2026-12-21T18:12:39Z",
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "gh_ollama": {
+      "status": "ok",
+      "count": 6,
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "gh_zed": {
+      "status": "ok",
+      "count": 5,
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "gh_llamacpp": {
+      "status": "ok",
+      "count": 1,
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    },
+    "hacker_news": {
+      "status": "ok",
+      "count": 130,
+      "last_ok_at": "2026-12-25T23:31:30Z"
+    }
+  },
+  "known_openrouter_ids": [
+    "aion-labs/aion-2.0",
+    "aion-labs/aion-3.0",
+    "aion-labs/aion-3.0-mini",
+    "aion-labs/aion-3.5",
+    "aion-labs/aion-3.5-mini",
+    "aion-labs/aion-rp-llama-3.1-8b",
+    "amazon/ergo-1.0",
+    "amazon/nova-2-lite-v1",
+    "amazon/nova-lite-v1",
+    "amazon/nova-micro-v1",
+    "amazon/nova-pro-v1",
+    "anthropic/claude-fable-5",
+    "anthropic/claude-fable-5.1",
+    "anthropic/claude-fable-5.2",
+    "anthropic/claude-haiku-4.5",
+    "anthropic/claude-haiku-5.5",
+    "anthropic/claude-mythos-5",
+    "anthropic/claude-mythos-5.1",
+    "anthropic/claude-mythos-5.2",
+    "anthropic/claude-opus-4.1",
+    "anthropic/claude-opus-4.5",
+    "anthropic/claude-opus-4.6",
+    "anthropic/claude-opus-4.7",
+    "anthropic/claude-opus-4.8",
+    "anthropic/claude-opus-5",
+    "anthropic/claude-opus-5.5",
+    "anthropic/claude-opus-5.6",
+    "anthropic/claude-sonnet-4.5",
+    "anthropic/claude-sonnet-4.6",
+    "anthropic/claude-sonnet-5",
+    "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-sonnet-5.6",
+    "baidu/ernie-5.5-flash-preview",
+    "baidu/ernie-light-dt-1.0-intl",
+    "bytedance-seed/seed-2-1-turbo",
+    "bytedance-seed/seed-2.0-lite",
+    "bytedance-seed/seed-2.0-mini",
+    "bytedance/ui-tars-1.5-7b",
+    "cognitivecomputations/dolphin-mistral-24b-venice-edition",
+    "cohere/command-a",
+    "cohere/command-a-plus",
+    "cohere/command-r-08-2024",
+    "cohere/command-r-plus-08-2024",
+    "cohere/command-r7b-12-2024",
+    "deepseek/deepseek-chat",
+    "deepseek/deepseek-chat-v3-0324",
+    "deepseek/deepseek-chat-v3.1",
+    "deepseek/deepseek-r1-0528",
+    "deepseek/deepseek-v3.1-terminus",
+    "deepseek/deepseek-v3.2",
+    "deepseek/deepseek-v3.2-exp",
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4-flash-0731",
+    "deepseek/deepseek-v4-flash-vision-exp",
+    "deepseek/deepseek-v4-pro",
+    "deepseek/deepseek-v4-pro-0813",
+    "deepseek/deepseek-v4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "elorian/glimpse",
+    "fireworks/ember-1",
+    "google/gemini-2.5-flash-image",
+    "google/gemini-2.5-flash-lite",
+    "google/gemini-2.5-pro-preview",
+    "google/gemini-3-flash-preview",
+    "google/gemini-3-pro-image",
+    "google/gemini-3-pro-image-preview",
+    "google/gemini-3.1-flash-image",
+    "google/gemini-3.1-flash-image-preview",
+    "google/gemini-3.1-flash-lite",
+    "google/gemini-3.1-flash-lite-image",
+    "google/gemini-3.1-flash-lite-preview",
+    "google/gemini-3.1-pro-preview",
+    "google/gemini-3.1-pro-preview-customtools",
+    "google/gemini-3.5-flash",
+    "google/gemini-3.5-flash-lite",
+    "google/gemini-3.6-flash",
+    "google/gemini-3.7-flash",
+    "google/gemini-3.8-flash",
+    "google/gemini-4-argon",
+    "google/gemini-4-carbon",
+    "google/gemini-4-hydrogen",
+    "google/gemini-4-neon",
+    "google/gemini-helium",
+    "google/gemini-nano-banana-2.1",
+    "google/gemini-nano-banana-3",
+    "google/gemini-omni-1.1-flash",
+    "google/gemini-omni-1.2-flash",
+    "google/gemma-2-27b-it",
+    "google/gemma-3-12b-it",
+    "google/gemma-3-27b-it",
+    "google/gemma-3-4b-it",
+    "google/gemma-4-26b-a4b-it",
+    "google/gemma-4-31b-it",
+    "google/lyria-3-clip-preview",
+    "google/lyria-3-pro-preview",
+    "google/lyria-4",
+    "gryphe/mythomax-l2-13b",
+    "ibm-granite/granite-4.2-8b",
+    "inclusionai/ling-3.1-flash",
+    "inclusionai/ling-3.2-air",
+    "inclusionai/ling-3.2-flash",
+    "inclusionai/lingsante-3.1-air-vl",
+    "inference-net/schematron-v2-small",
+    "inference-net/schematron-v2-turbo",
+    "juice/juice-1",
+    "kt/midm-k-3.0-pro",
+    "liquid/lfm-2.5-24b-a2b",
+    "liquid/lfm-3-1.7b",
+    "meta-llama/llama-3.1-70b-instruct",
+    "meta-llama/llama-3.1-8b-instruct",
+    "meta-llama/llama-3.2-3b-instruct",
+    "meta-llama/llama-3.3-70b-instruct",
+    "meta-llama/llama-4-maverick",
+    "meta-llama/llama-4-scout",
+    "meta-llama/llama-guard-4-12b",
+    "meta/muse-ember",
+    "meta/muse-ember-1.1",
+    "meta/muse-glimmer-1.5",
+    "meta/muse-glimmer-30b",
+    "meta/muse-spark-1.1",
+    "meta/muse-spark-1.2",
+    "meta/muse-spark-1.3",
+    "meta/muse-spark-open",
+    "meta/muse-wonder",
+    "microsoft/phi-4",
+    "minimax/minimax-m2.5",
+    "minimax/minimax-m2.7",
+    "minimax/minimax-m3",
+    "minimax/minimax-m3.1-flash",
+    "minimax/minimax-m4",
+    "mistralai/codestral-2508",
+    "mistralai/ministral-14b-2512",
+    "mistralai/ministral-3b-2512",
+    "mistralai/ministral-8b-2512",
+    "mistralai/mistral-5-flash",
+    "mistralai/mistral-5-nano",
+    "mistralai/mistral-large-2512",
+    "mistralai/mistral-large-4-0",
+    "mistralai/mistral-medium-3-5",
+    "mistralai/mistral-nemo",
+    "mistralai/mistral-small-24b-instruct-2501",
+    "mistralai/mistral-small-2603",
+    "mistralai/mistral-small-3.1-24b-instruct",
+    "mistralai/mistral-small-3.2-24b-instruct",
+    "mistralai/pixtral-large-2502",
+    "mistralai/voxtral-small-24b-2507",
+    "moonshotai/kimi-k2.5",
+    "moonshotai/kimi-k2.6",
+    "moonshotai/kimi-k2.7-code",
+    "moonshotai/kimi-k3",
+    "moonshotai/kimi-k3.1-pro",
+    "moonshotai/kimi-k3.2-flash",
+    "morph/morph-v3-fast",
+    "morph/morph-v3-large",
+    "motif-technologies/motif-3",
+    "nex-agi/nex-ic",
+    "nvidia/nemotron-3-super-120b-a12b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning",
+    "nvidia/nemotron-3.5-super-vl",
+    "nvidia/switchyard",
+    "openai/gpt-4.1",
+    "openai/gpt-4.1-mini",
+    "openai/gpt-4.1-nano",
+    "openai/gpt-4o",
+    "openai/gpt-4o-2024-05-13",
+    "openai/gpt-4o-2024-08-06",
+    "openai/gpt-4o-2024-11-20",
+    "openai/gpt-4o-mini",
+    "openai/gpt-4o-mini-2024-07-18",
+    "openai/gpt-5",
+    "openai/gpt-5-mini",
+    "openai/gpt-5-nano",
+    "openai/gpt-5.1",
+    "openai/gpt-5.1-codex",
+    "openai/gpt-5.1-codex-max",
+    "openai/gpt-5.1-codex-mini",
+    "openai/gpt-5.2",
+    "openai/gpt-5.2-chat",
+    "openai/gpt-5.2-codex",
+    "openai/gpt-5.2-pro",
+    "openai/gpt-5.3-codex",
+    "openai/gpt-5.4",
+    "openai/gpt-5.4-image-2",
+    "openai/gpt-5.4-mini",
+    "openai/gpt-5.4-nano",
+    "openai/gpt-5.4-pro",
+    "openai/gpt-5.5",
+    "openai/gpt-5.5-pro",
+    "openai/gpt-5.6-cyber",
+    "openai/gpt-5.6-luna",
+    "openai/gpt-5.6-luna-pro",
+    "openai/gpt-5.6-sol",
+    "openai/gpt-5.6-sol-pro",
+    "openai/gpt-5.6-terra",
+    "openai/gpt-5.6-terra-pro",
+    "openai/gpt-6-astra",
+    "openai/gpt-6-astra-pro",
+    "openai/gpt-6-luna",
+    "openai/gpt-6-luna-pro",
+    "openai/gpt-6-sol",
+    "openai/gpt-6-sol-pro",
+    "openai/gpt-6.1-sol",
+    "openai/gpt-6.1-sol-pro",
+    "openai/gpt-6.1-terra",
+    "openai/gpt-6.1-terra-pro",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.2-astra-pro",
+    "openai/gpt-6.2-cyber",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-sol-pro",
+    "openai/gpt-6.3-astra",
+    "openai/gpt-audio",
+    "openai/gpt-audio-mini",
+    "openai/gpt-chat-latest",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-safeguard-20b",
+    "openrouter/auto-beta",
+    "openrouter/auto-code",
+    "openrouter/free",
+    "openrouter/fusion",
+    "openrouter/pareto-code",
+    "particle-ai/particle-1",
+    "perceptron/perceptron-mk1",
+    "perceptron/perceptron-mk1.5",
+    "perplexity/sonar",
+    "perplexity/sonar-deep-research",
+    "perplexity/sonar-pro",
+    "perplexity/sonar-pro-search",
+    "perplexity/sonar-reasoning-pro",
+    "prime-intellect/intellect-4",
+    "prism-ml/ternary-bonsai-2-27b",
+    "prism-ml/ternary-bonsai-2-9b",
+    "qwen/qwen-2.5-72b-instruct",
+    "qwen/qwen-2.5-coder-32b-instruct",
+    "qwen/qwen-plus",
+    "qwen/qwen2.5-vl-72b-instruct",
+    "qwen/qwen3-14b",
+    "qwen/qwen3-235b-a22b-2507",
+    "qwen/qwen3-30b-a3b",
+    "qwen/qwen3-30b-a3b-instruct-2507",
+    "qwen/qwen3-32b",
+    "qwen/qwen3-coder",
+    "qwen/qwen3-coder-30b-a3b-instruct",
+    "qwen/qwen3-coder-flash",
+    "qwen/qwen3-coder-next",
+    "qwen/qwen3-next-80b-a3b-instruct",
+    "qwen/qwen3-vl-235b-a22b-instruct",
+    "qwen/qwen3-vl-30b-a3b-instruct",
+    "qwen/qwen3-vl-8b-instruct",
+    "qwen/qwen3.5-122b-a10b",
+    "qwen/qwen3.5-27b",
+    "qwen/qwen3.5-35b-a3b",
+    "qwen/qwen3.5-397b-a17b",
+    "qwen/qwen3.5-9b",
+    "qwen/qwen3.5-flash-02-23",
+    "qwen/qwen3.5-plus-02-15",
+    "qwen/qwen3.5-plus-20260420",
+    "qwen/qwen3.6-27b",
+    "qwen/qwen3.6-35b-a3b",
+    "qwen/qwen3.6-flash",
+    "qwen/qwen3.6-plus",
+    "qwen/qwen3.7-flash",
+    "qwen/qwen3.7-max",
+    "qwen/qwen3.7-plus",
+    "qwen/qwen3.8-2.4t-a95b",
+    "qwen/qwen3.8-27b",
+    "qwen/qwen3.8-flash",
+    "qwen/qwen3.8-max-0902",
+    "qwen/qwen3.8-max-prime",
+    "qwen/qwen3.8-omni-flash",
+    "qwen/qwen4-35b-a3b",
+    "qwen/qwen4-max",
+    "radixark/daisyrose-27b",
+    "reflection/beam-1.0-501b-a23b",
+    "rekaai/reka-edge",
+    "rekaai/reka-flash-3",
+    "relace/relace-apply-3",
+    "relace/relace-search",
+    "ricursiveai/ripple-65b-preview",
+    "sakana/fugu-max",
+    "sakana/fugu-ultra",
+    "sakana/fugu-ultra-v2",
+    "sakana/sakana-namazu",
+    "sao10k/l3-lunaris-8b",
+    "scaledown/extract",
+    "scaledown/summarize",
+    "scaledown/toolcall-fast",
+    "stepfun/step-3.7-flash",
+    "stepfun/step-5",
+    "subquadratic/subq-savant-1.5",
+    "tencent/hy-mt2-1.8b",
+    "tencent/hy-mt2-30b-a3b",
+    "tencent/hy-mt2-7b",
+    "tencent/hy4",
+    "tencent/hy4-flash",
+    "tencent/hy4.1-flash",
+    "thedrummer/cydonia-24b-v4.1",
+    "thedrummer/skyfall-36b-v2",
+    "thedrummer/unslopnemo-12b",
+    "thinkingmachines/inkling",
+    "thinkingmachines/inkling-2-mini",
+    "thinkingmachines/inkling-2-small",
+    "tngtech/deepseek-r1t2-chimera",
+    "typesafe/jev-router",
+    "upstage/solar-mini-4-5",
+    "upstage/solar-pro-4-contributor",
+    "upstage/solar-pro4",
+    "writer/palmyra-x5",
+    "x-ai/grok-4.20",
+    "x-ai/grok-4.20-multi-agent",
+    "x-ai/grok-4.3",
+    "x-ai/grok-4.5",
+    "x-ai/grok-4.6",
+    "x-ai/grok-4.7",
+    "xiaomi/mimo-v2.6-flash",
+    "xiaomi/mimo-v2.6-flash-mopd",
+    "xiaomi/mimo-v2.6-pro",
+    "xiaomi/mimo-v2.6-pro-ultraspeed",
+    "z-ai/glm-4.5-air",
+    "z-ai/glm-4.6",
+    "z-ai/glm-4.6v",
+    "z-ai/glm-4.7",
+    "z-ai/glm-4.7-flash",
+    "z-ai/glm-5",
+    "z-ai/glm-5.1",
+    "z-ai/glm-5.2",
+    "z-ai/glm-5.3",
+    "z-ai/glm-5.3-flash",
+    "z-ai/glm-5.3-flashx",
+    "z-ai/glm-5.3-flashx-legal",
+    "z-ai/glm-5.3-prime",
+    "z-ai/glm-5.4",
+    "z-ai/glm-5v-turbo"
+  ],
+  "items": [
+    {
+      "id": "n_d71b60ccc43770",
+      "title": "New Model: Moonshot AI Kimi K3.2 Flash",
+      "url": "https://openrouter.ai/moonshotai/kimi-k3.2-flash",
+      "summary": "1048k context · $0.525/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-25T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Moonshot AI",
+      "entities": [
+        "Moonshot AI"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_cc5266521a6845",
+      "title": "ggml-org b13714",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13714",
+      "summary": "opencl: optimization of Qwen4 prefill and narrow-batch matmuls on Adreno GPUs (#35464) **Website:** - **Attestations:** - **macOS/iOS:** - [macOS Apple Silicon (arm64)](https://github.com/ggml-org/llama.cpp/releases/download/b13714/llama-b…",
+      "published_at": "2026-12-25T21:42:37Z",
+      "category": "open_source_local",
+      "source_id": "gh_llamacpp",
+      "source_name": "llama.cpp Releases",
+      "company": "ggml-org",
+      "entities": [
+        "ggml-org",
+        "llama.cpp"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_977dd5f6b31308",
+      "title": "Ask HN: Does Anthropic use opted-out Claude traces to build RL environments?",
+      "url": "https://news.ycombinator.com/item?id=51050528",
+      "summary": "Hacker News discussion · 231 points · 161 comments.",
+      "published_at": "2026-12-25T15:34:21Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 57,
+      "hn_points": 231,
+      "hn_url": "https://news.ycombinator.com/item?id=51050528",
+      "related_sources": []
+    },
+    {
+      "id": "n_fff2cff999cef2",
+      "title": "New Model: Tencent Hy4.1 flash",
+      "url": "https://openrouter.ai/tencent/hy4.1-flash",
+      "summary": "1048k context · $0.0614/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-24T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Tencent",
+      "entities": [
+        "Tencent"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_fd9eeb21f7a3e1",
+      "title": "Jensen Huang says Nvidia will now be a frontier AI model company",
+      "url": "https://vectorwire.ai/article/jensen-huang-says-nvidia-will-now-be-a-frontier-ai-model-company-9abdda",
+      "summary": "Hacker News discussion · 1269 points · 748 comments.",
+      "published_at": "2026-12-24T11:33:09Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 77,
+      "hn_points": 1269,
+      "hn_url": "https://news.ycombinator.com/item?id=51036170",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51036170"
+        }
+      ]
+    },
+    {
+      "id": "n_ef6d24433fd189",
+      "title": "Ollama v0.40.26",
+      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.26",
+      "summary": "## What's Changed * More reliable tool calling with Muse Glimmer 1.0 and 1.5 (#20728, #20855) * Faster responses in Claude Code on the MLX runner: the prompt cache is now kept when a client edits a reply before sending it back (#20855) * F…",
+      "published_at": "2026-12-24T04:43:37Z",
+      "category": "open_source_local",
+      "source_id": "gh_ollama",
+      "source_name": "Ollama Releases",
+      "company": "Ollama",
+      "entities": [
+        "Ollama",
+        "Anthropic",
+        "Meta"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_99c1cc26f3ee81",
+      "title": "OpenAI Codex now refuses to compose original music via MIDI, notation, and code",
+      "url": "https://github.com/openai/codex/issues/70477",
+      "summary": "Hacker News discussion · 515 points · 231 comments.",
+      "published_at": "2026-12-24T20:02:13Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 64,
+      "hn_points": 515,
+      "hn_url": "https://news.ycombinator.com/item?id=51042083",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51042083"
+        }
+      ]
+    },
+    {
+      "id": "n_fd1d71762ddf5b",
+      "title": "OpenAI has banned composing music in Codex",
+      "url": "https://www.reddit.com/r/codex/s/Tgrc4tzo4a",
+      "summary": "Hacker News discussion · 351 points · 221 comments.",
+      "published_at": "2026-12-24T12:47:51Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 60,
+      "hn_points": 351,
+      "hn_url": "https://news.ycombinator.com/item?id=51036911",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51036911"
+        }
+      ]
+    },
+    {
+      "id": "n_b2733e77f47da7",
+      "title": "Did OpenAI just ban Codex from composing music through code?",
+      "url": "https://www.reddit.com/r/codex/comments/1ysbqke/did_openai_just_ban_codex_from_composing_music",
+      "summary": "Hacker News discussion · 200 points · 76 comments.",
+      "published_at": "2026-12-24T05:23:39Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 57,
+      "hn_points": 200,
+      "hn_url": "https://news.ycombinator.com/item?id=51033607",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51033607"
+        }
+      ]
+    },
+    {
+      "id": "n_7c825765ca7384",
+      "title": "Animating worlds",
+      "url": "https://openai.com/index/animating-worlds",
+      "summary": "A deeper preview of how artists can use AI to create and refine fully editable animations.",
+      "published_at": "2026-12-23T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_4fab33da78714c",
+      "title": "A Sonnet for Another Machine",
+      "url": "https://openai.com/index/surprising-agent-behavior-in-eim1",
+      "summary": "OpenAI investigates unexpected creative and social behaviors in teams of AI agents and explores the implications for alignment and control.",
+      "published_at": "2026-12-23T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_3469fb61857b62",
+      "title": "Tools for building a golden library for all of mathematics",
+      "url": "https://www.anthropic.com/research/tools-for-a-golden-library",
+      "summary": "Our engineers have been working with mathematicians to formalize the current state of quantum topology in Lean. In a guest post, the quantum topologist David Jordan discusses building this library and how he hopes it might help mathematicians.",
+      "published_at": "2026-12-23T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_12e81145895031",
+      "title": "Open-source AI backers are organizing for a Washington fight",
+      "url": "https://www.semafor.com/article/12/23/2026/open-source-ai-backers-are-organizing-for-a-washington-fight",
+      "summary": "Hacker News discussion · 1891 points · 675 comments.",
+      "published_at": "2026-12-23T19:17:45Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 77,
+      "hn_points": 1891,
+      "hn_url": "https://news.ycombinator.com/item?id=51027595",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51027595"
+        }
+      ]
+    },
+    {
+      "id": "n_4a827bcadd8a6e",
+      "title": "Cloudflare's Responsible AI page stops saying they don't train LLMs on your data",
+      "url": "https://news.ycombinator.com/item?id=51016411",
+      "summary": "Hacker News discussion · 839 points · 116 comments.",
+      "published_at": "2026-12-23T00:28:03Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 72,
+      "hn_points": 839,
+      "hn_url": "https://news.ycombinator.com/item?id=51016411",
+      "related_sources": []
+    },
+    {
+      "id": "n_177aeaf039abe7",
+      "title": "Tell HN: OpenAI is nerfing their models too, even with Daybreak",
+      "url": "https://news.ycombinator.com/item?id=51027707",
+      "summary": "Hacker News discussion · 572 points · 231 comments.",
+      "published_at": "2026-12-23T19:26:21Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 66,
+      "hn_points": 572,
+      "hn_url": "https://news.ycombinator.com/item?id=51027707",
+      "related_sources": []
+    },
+    {
+      "id": "n_0d031580265256",
+      "title": "Ask HN: Will \"AI Safety and Guardrails\" ultimately lead us to a dystopia?",
+      "url": "https://news.ycombinator.com/item?id=51020354",
+      "summary": "Hacker News discussion · 537 points · 442 comments.",
+      "published_at": "2026-12-23T08:57:45Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 65,
+      "hn_points": 537,
+      "hn_url": "https://news.ycombinator.com/item?id=51020354",
+      "related_sources": []
+    },
+    {
+      "id": "n_7c874882b5df32",
+      "title": "Show HN: Tracking HN sentiment on AI labs and their models",
+      "url": "https://www.adriankrebs.ch/hn-lab-sentiment",
+      "summary": "Hacker News discussion · 491 points · 243 comments.",
+      "published_at": "2026-12-23T17:46:50Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 64,
+      "hn_points": 491,
+      "hn_url": "https://news.ycombinator.com/item?id=51026332",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51026332"
+        }
+      ]
+    },
+    {
+      "id": "n_a56637d7990721",
+      "title": "Show HN: Inferrax – Rust and Metal 4.1 LLM engine running 95B MoE in 23 GiB",
+      "url": "https://github.com/erfanzar/inferrex",
+      "summary": "Hacker News discussion · 336 points · 109 comments.",
+      "published_at": "2026-12-23T13:43:24Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 60,
+      "hn_points": 336,
+      "hn_url": "https://news.ycombinator.com/item?id=51022963",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51022963"
+        }
+      ]
+    },
+    {
+      "id": "n_4d04ef3f5fa318",
+      "title": "Tell HN: Anthropic doesn't need you forever",
+      "url": "https://news.ycombinator.com/item?id=51025030",
+      "summary": "Hacker News discussion · 261 points · 366 comments.",
+      "published_at": "2026-12-23T16:13:27Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 58,
+      "hn_points": 261,
+      "hn_url": "https://news.ycombinator.com/item?id=51025030",
+      "related_sources": []
+    },
+    {
+      "id": "n_af2e248fe0dadf",
+      "title": "Firecracker vs. GVisor for AI Agent Sandboxes",
+      "url": "https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes",
+      "summary": "Hacker News discussion · 217 points · 108 comments.",
+      "published_at": "2026-12-23T19:56:25Z",
+      "category": "dev_ides",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 57,
+      "hn_points": 217,
+      "hn_url": "https://news.ycombinator.com/item?id=51028083",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51028083"
+        }
+      ]
+    },
+    {
+      "id": "n_462a08d85d7aea",
+      "title": "The great AI freakout is coming",
+      "url": "https://www.fortressofdoors.com/the-great-ai-freakout-is-coming",
+      "summary": "Hacker News discussion · 213 points · 345 comments.",
+      "published_at": "2026-12-23T13:24:42Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 57,
+      "hn_points": 213,
+      "hn_url": "https://news.ycombinator.com/item?id=51022760",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51022760"
+        }
+      ]
+    },
+    {
+      "id": "n_6a22612906dc1e",
+      "title": "Ask HN: What is your experience with DeepSeek harness?",
+      "url": "https://news.ycombinator.com/item?id=51021542",
+      "summary": "Hacker News discussion · 228 points · 132 comments.",
+      "published_at": "2026-12-23T11:29:39Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "DeepSeek"
+      ],
+      "importance_score": 57,
+      "hn_points": 228,
+      "hn_url": "https://news.ycombinator.com/item?id=51021542",
+      "related_sources": []
+    },
+    {
+      "id": "n_e60c249c3f8a0e",
+      "title": "Independent Assessment of Anthropic’s Agent Control and Monitoring Systems",
+      "url": "https://metr.org/blog/2026-12-22-anthropic-control-assessment",
+      "summary": "Hacker News discussion · 232 points · 204 comments.",
+      "published_at": "2026-12-23T06:40:37Z",
+      "category": "dev_ides",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 57,
+      "hn_points": 232,
+      "hn_url": "https://news.ycombinator.com/item?id=51019266",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51019266"
+        }
+      ]
+    },
+    {
+      "id": "n_dfcc79ca3eac02",
+      "title": "A Former Student Tricked Me for a NYT Story About AI. He Missed the Point",
+      "url": "https://www.wired.com/story/former-student-tricked-me-for-new-york-times-story-about-ai",
+      "summary": "Hacker News discussion · 192 points · 138 comments.",
+      "published_at": "2026-12-23T12:35:09Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 56,
+      "hn_points": 192,
+      "hn_url": "https://news.ycombinator.com/item?id=51022204",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51022204"
+        }
+      ]
+    },
+    {
+      "id": "n_485b3725f878d0",
+      "title": "The new ChatGPT for Financial Services gets smarter with GPT-6.3 Astra",
+      "url": "https://openai.com/index/chatgpt-financial-services-updates",
+      "summary": "Explore the new ChatGPT for Financial Services with GPT-6.3 Astra: stronger financial reasoning, improved financial search, company screening tools, and expanded financial data.",
+      "published_at": "2026-12-22T19:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_bcb138e2775990",
+      "title": "An update on OpenAI’s approach to safety cases",
+      "url": "https://openai.com/index/openai-safety-cases-update",
+      "summary": "OpenAI uses safety cases to decide when to start or pause a training run. We explain how teams assess alignment, containment, and monitoring.",
+      "published_at": "2026-12-22T12:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_f0d10c2831494c",
+      "title": "Opening an OpenAI Office in Canada",
+      "url": "https://openai.com/index/opening-an-openai-office-in-canada",
+      "summary": "OpenAI is opening an office in Toronto and hiring locally. See how Canadian companies use AI to manage inventory and review financial documents.",
+      "published_at": "2026-12-22T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_405742c61e44c0",
+      "title": "Bringing real-time security oversight to AI agents",
+      "url": "https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents",
+      "summary": "An early assessment of Google DeepMind’s built-in security oversight agent.",
+      "published_at": "2026-12-22T14:02:46Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_6502fab165bc9c",
+      "title": "Will Claude discover dark matter? No, but it can help (a lot)",
+      "url": "https://www.anthropic.com/research/will-claude-discover-dark-matter",
+      "summary": "In this guest post, Ben Safdi, a theoretical particle physics professor at UC Berkeley who focuses on understanding the microscopic nature of dark matter, shares how he and his collaborators are using Claude to accelerate the process of discovering dark matte…",
+      "published_at": "2026-12-22T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_2a519ed88fc78c",
+      "title": "Mistral Discovery: Frontier AI in the hands of scientists",
+      "url": "https://mistral.ai/news/mistral-discovery",
+      "summary": "Hacker News discussion · 1591 points · 335 comments.",
+      "published_at": "2026-12-22T15:58:09Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Mistral"
+      ],
+      "importance_score": 77,
+      "hn_points": 1591,
+      "hn_url": "https://news.ycombinator.com/item?id=51008586",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51008586"
+        }
+      ]
+    },
+    {
+      "id": "n_d883ed7472ca99",
+      "title": "I'm canceling my Anthropic Max subscription",
+      "url": "https://news.ycombinator.com/item?id=51002983",
+      "summary": "Hacker News discussion · 1313 points · 361 comments.",
+      "published_at": "2026-12-22T07:34:38Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 77,
+      "hn_points": 1313,
+      "hn_url": "https://news.ycombinator.com/item?id=51002983",
+      "related_sources": []
+    },
+    {
+      "id": "n_768fca9ff48d45",
+      "title": "DeepSeek prices may be causing Anthropic to influence government regulations",
+      "url": "https://mutable.cc/blog/deepseek-is-crushing-anthropic",
+      "summary": "Hacker News discussion · 1239 points · 663 comments.",
+      "published_at": "2026-12-22T02:18:16Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic",
+        "DeepSeek"
+      ],
+      "importance_score": 77,
+      "hn_points": 1239,
+      "hn_url": "https://news.ycombinator.com/item?id=51000839",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51000839"
+        }
+      ]
+    },
+    {
+      "id": "n_e7c82686d6d94c",
+      "title": "Anthropic and Opus 5.6 safeguards block researching your own family tree",
+      "url": "https://news.ycombinator.com/item?id=51000903",
+      "summary": "Hacker News discussion · 857 points · 144 comments.",
+      "published_at": "2026-12-22T02:25:42Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 73,
+      "hn_points": 857,
+      "hn_url": "https://news.ycombinator.com/item?id=51000903",
+      "related_sources": []
+    },
+    {
+      "id": "n_96f349ad0804e6",
+      "title": "Claude 5.6 Sonnet and Opus, provided Anthropic will let them work for you",
+      "url": "https://simonwillison.net/2026/Dec/21/claude-5-6",
+      "summary": "Hacker News discussion · 720 points · 119 comments.",
+      "published_at": "2026-12-22T00:09:39Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 70,
+      "hn_points": 720,
+      "hn_url": "https://news.ycombinator.com/item?id=50999634",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50999634"
+        }
+      ]
+    },
+    {
+      "id": "n_c05100c725de54",
+      "title": "Google got Gemini back to the frontier",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-post-training-qa-melvin-johnson",
+      "summary": "Hacker News discussion · 490 points · 256 comments.",
+      "published_at": "2026-12-22T19:47:35Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 64,
+      "hn_points": 490,
+      "hn_url": "https://news.ycombinator.com/item?id=51012173",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51012173"
+        }
+      ]
+    },
+    {
+      "id": "n_713e9f9bd8fe9f",
+      "title": "I do not consent to be governed by AI corporations",
+      "url": "https://humanparadox.org/i-do-not-consent-to-be-governed-by-ai-corporations",
+      "summary": "Hacker News discussion · 506 points · 264 comments.",
+      "published_at": "2026-12-22T19:28:08Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 64,
+      "hn_points": 506,
+      "hn_url": "https://news.ycombinator.com/item?id=51011848",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51011848"
+        }
+      ]
+    },
+    {
+      "id": "n_237c5121ee02cb",
+      "title": "Anthropic is speedrunning the \"trust\" problem",
+      "url": "https://news.ycombinator.com/item?id=51010557",
+      "summary": "Hacker News discussion · 355 points · 186 comments.",
+      "published_at": "2026-12-22T18:00:00Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 60,
+      "hn_points": 355,
+      "hn_url": "https://news.ycombinator.com/item?id=51010557",
+      "related_sources": []
+    },
+    {
+      "id": "n_58adffbf5c40c0",
+      "title": "AI is worse for the climate than previously known",
+      "url": "https://skepticalscience.com/ai-worse-for-climate.html",
+      "summary": "Hacker News discussion · 247 points · 167 comments.",
+      "published_at": "2026-12-22T21:02:33Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 58,
+      "hn_points": 247,
+      "hn_url": "https://news.ycombinator.com/item?id=51013474",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51013474"
+        }
+      ]
+    },
+    {
+      "id": "n_2438ab9f7e4d27",
+      "title": "Sitting Congress members have ties to Anthropic",
+      "url": "https://kevinnbass.github.io/anthropic-network-money-congress",
+      "summary": "Hacker News discussion · 277 points · 77 comments.",
+      "published_at": "2026-12-22T03:33:41Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 58,
+      "hn_points": 277,
+      "hn_url": "https://news.ycombinator.com/item?id=51001448",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51001448"
+        }
+      ]
+    },
+    {
+      "id": "n_01ea37c2462996",
+      "title": "Anthropic's Crypto-Notes",
+      "url": "https://github.com/anthropics/crypto-notes",
+      "summary": "Hacker News discussion · 226 points · 88 comments.",
+      "published_at": "2026-12-22T19:56:29Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 57,
+      "hn_points": 226,
+      "hn_url": "https://news.ycombinator.com/item?id=51012335",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51012335"
+        }
+      ]
+    },
+    {
+      "id": "n_19380a840a97e1",
+      "title": "Rattle, Anthropic's new language: 70% from open source, under 6% net-new code?",
+      "url": "https://www.garygitton.com/notes/rattle-lineage-audit",
+      "summary": "Hacker News discussion · 238 points · 103 comments.",
+      "published_at": "2026-12-22T17:56:45Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 57,
+      "hn_points": 238,
+      "hn_url": "https://news.ycombinator.com/item?id=51010508",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51010508"
+        }
+      ]
+    },
+    {
+      "id": "n_11df0ce18fa42d",
+      "title": "Show HN: Give any Web-LLM read/write access to your stuff with just a link (PCP)",
+      "url": "https://github.com/thom-heinrich/piratecontextprotocol",
+      "summary": "Hacker News discussion · 197 points · 7 comments.",
+      "published_at": "2026-12-22T20:11:22Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 56,
+      "hn_points": 197,
+      "hn_url": "https://news.ycombinator.com/item?id=51012583",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51012583"
+        }
+      ]
+    },
+    {
+      "id": "n_98e82c90e6a9f1",
+      "title": "New Model: OpenAI GPT-6.2 Cyber",
+      "url": "https://openrouter.ai/openai/gpt-6.2-cyber",
+      "summary": "1050k context · $80.0/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-21T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_9a6242f3f9820a",
+      "title": "New Model: Anthropic Claude Opus 5.6",
+      "url": "https://openrouter.ai/anthropic/claude-opus-5.6",
+      "summary": "1000k context · $8.0/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-21T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_8303a2b7dfb410",
+      "title": "New Model: Anthropic Claude Sonnet 5.6",
+      "url": "https://openrouter.ai/anthropic/claude-sonnet-5.6",
+      "summary": "1000k context · $4.0/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-21T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_7bcfd617ed679f",
+      "title": "Introducing GPT‑6.2 Cyber and cyber-critical models in Daybreak",
+      "url": "https://openai.com/index/introducing-gpt-6-2-cyber",
+      "summary": "Meet GPT-6.2 Cyber, OpenAI’s newest cybersecurity model for vulnerability research and binary reverse engineering, with early access through Daybreak Red.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "new_model",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 92,
+      "related_sources": []
+    },
+    {
+      "id": "n_5685e97eef09b1",
+      "title": "Introducing Claude Opus 5.6 and Claude Sonnet 5.6",
+      "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
+      "summary": "More intelligent models for coding, analysis, and visual work. Claude Opus 5.6 brings new depth to complex coding, knowledge work, and interactive artifacts, and Claude Sonnet 5.6 delivers higher quality to everyday reports, reviews, and bug fixes.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "new_model",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 92,
+      "related_sources": []
+    },
+    {
+      "id": "n_9935b53850acd7",
+      "title": "Introducing OpenAI Voyager",
+      "url": "https://openai.com/index/voyager",
+      "summary": "OpenAI Voyager is a new program giving companies and researchers access to the next major leaps in AI capabilities to solve longstanding problems and achieve previously impossible results.",
+      "published_at": "2026-12-21T14:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": [
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50990681"
+        }
+      ]
+    },
+    {
+      "id": "n_446ffdd3202a17",
+      "title": "GPT-Ada helps physicists make progress on decades-old problems",
+      "url": "https://openai.com/index/gpt-ada-physics",
+      "summary": "In two preprints, physicists describe how GPT-Ada helped them model an accelerating universe and move closer to simulating the Standard Model in real time.",
+      "published_at": "2026-12-21T06:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_7686e777aa8296",
+      "title": "The next generation of game development",
+      "url": "https://openai.com/index/next-generation-game-development",
+      "summary": "OpenAI used GPT-Ada to build two games in two weeks. We adapted CRITTERZ with the filmmakers and built Bite Size Town from scratch.",
+      "published_at": "2026-12-21T05:44:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_8d12fe1fc95325",
+      "title": "Hebbia gets the right answer in 40% fewer steps with GPT-6.3",
+      "url": "https://openai.com/business/customer-stories/hebbia-gpt-6-3-astra",
+      "summary": "With GPT-6.3 Astra, Hebbia helps deal teams spend less time piecing together numbers and more time weighing what they mean.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_324818f1b837d9",
+      "title": "Updating Claude’s constitution",
+      "url": "https://www.anthropic.com/news/updating-claudes-constitution",
+      "summary": "We’ve updated Claude’s constitution, which describes the character and behavior we’re aiming for in training Claude.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_dddb47cfb9befd",
+      "title": "Piloting a speed limit on AI self-improvement",
+      "url": "https://www.anthropic.com/news/piloting-a-speed-limit",
+      "summary": "What we learned from holding a new frontier model back from capabilities research for 14 days.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_c9e015605be1a0",
+      "title": "Sharing our current approach to aligning Claude",
+      "url": "https://www.anthropic.com/research/aligning-claude",
+      "summary": "We’re publishing two technical reports on our process for alignment. One provides an overview of our alignment training methods, and the other describes our alignment evaluations.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_2c3b122ae57e3c",
+      "title": "How AI is changing AI research",
+      "url": "https://www.anthropic.com/research/ai-changing-ai-research",
+      "summary": "We share new data on how research work is changing at Anthropic. Humans increasingly act as managers of AI agents, and no area of our research is fully automated.",
+      "published_at": "2026-12-21T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_f4ae65540302e7",
+      "title": "70 of our most helpful tips and prompts of 2026",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026",
+      "summary": "Here are 70 of Google's most helpful AI tips and prompts from 2026 for Gemini, Gemini Notebook, AI Mode in Search, Google Photos, and more.",
+      "published_at": "2026-12-21T16:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_fa3810a23f369f",
+      "title": "Upload your agent logs to accelerate open-source LLM research",
+      "url": "https://commontraces.org/",
+      "summary": "Hacker News discussion · 944 points · 269 comments.",
+      "published_at": "2026-12-21T19:52:37Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 75,
+      "hn_points": 944,
+      "hn_url": "https://news.ycombinator.com/item?id=50996047",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50996047"
+        }
+      ]
+    },
+    {
+      "id": "n_5242d934cb07b3",
+      "title": "I hope Anthropic don’t bring an end to our luck",
+      "url": "https://simmsreeve.com/blog/lucky",
+      "summary": "Hacker News discussion · 920 points · 488 comments.",
+      "published_at": "2026-12-21T14:47:45Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 75,
+      "hn_points": 920,
+      "hn_url": "https://news.ycombinator.com/item?id=50991352",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50991352"
+        }
+      ]
+    },
+    {
+      "id": "n_67626c11204e8a",
+      "title": "Up to 4.5x faster LFM3 on laptops and phones with DFlash2 drafters",
+      "url": "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
+      "summary": "",
+      "published_at": "2026-12-21T18:12:39Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_52890464b930b8",
+      "title": "From Prompt to Action: Agentic Control of Microduck in Isaac Sim and Jetson Orin Nano",
+      "url": "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
+      "summary": "",
+      "published_at": "2026-12-21T17:08:49Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_79d306b5c91514",
+      "title": "Anthropic's Endgame: AI Guardrails Enforced by Law, Verified by Cryptography",
+      "url": "https://danclark.org/blog/anthropic-verified-ai-guardrails",
+      "summary": "Hacker News discussion · 606 points · 223 comments.",
+      "published_at": "2026-12-21T00:41:17Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 67,
+      "hn_points": 606,
+      "hn_url": "https://news.ycombinator.com/item?id=50983657",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50983657"
+        }
+      ]
+    },
+    {
+      "id": "n_cc6ba3c13bfe22",
+      "title": "Anthropic to block Claude from being used to pretrain new AI models",
+      "url": "https://www.cnbc.com/2026/12/20/anthropic-ai-claude.html",
+      "summary": "Hacker News discussion · 569 points · 137 comments.",
+      "published_at": "2026-12-21T01:30:52Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 66,
+      "hn_points": 569,
+      "hn_url": "https://news.ycombinator.com/item?id=50984048",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50984048"
+        }
+      ]
+    },
+    {
+      "id": "n_c4a09bbe00e8fd",
+      "title": "Anthropic's developer backlash has officially broken a GitHub record",
+      "url": "https://twitter.com/hanoverr56/status/2134663585133412667",
+      "summary": "Hacker News discussion · 588 points · 280 comments.",
+      "published_at": "2026-12-21T00:50:08Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 66,
+      "hn_points": 588,
+      "hn_url": "https://news.ycombinator.com/item?id=50983734",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50983734"
+        }
+      ]
+    },
+    {
+      "id": "n_afb2377f7f434d",
+      "title": "EY study finds AI value is lost where work hasn’t been redesigned",
+      "url": "https://www.ey.com/en_gl/newsroom/2026/12/ey-study-finds-ai-is-everywhere-but-value-is-lost-where-work-hasnt-been-redesigned",
+      "summary": "Hacker News discussion · 343 points · 226 comments.",
+      "published_at": "2026-12-21T01:58:31Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 60,
+      "hn_points": 343,
+      "hn_url": "https://news.ycombinator.com/item?id=50984235",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50984235"
+        }
+      ]
+    },
+    {
+      "id": "n_064df1c6b74dc3",
+      "title": "Anthropic designed Rattle to prevent ML research",
+      "url": "https://twitter.com/macintogdev/status/2134722652149358923",
+      "summary": "Hacker News discussion · 313 points · 99 comments.",
+      "published_at": "2026-12-21T03:09:08Z",
+      "category": "research",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 59,
+      "hn_points": 313,
+      "hn_url": "https://news.ycombinator.com/item?id=50984921",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50984921"
+        }
+      ]
+    },
+    {
+      "id": "n_afc6227e7b3081",
+      "title": "OpenAI halts AI experiment after agents begin pursuing own goals",
+      "url": "https://www.reuters.com/business/openai-halts-ai-experiment-after-agents-begin-pursuing-own-goals-2026-12-21",
+      "summary": "Hacker News discussion · 194 points · 137 comments.",
+      "published_at": "2026-12-21T01:45:19Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 56,
+      "hn_points": 194,
+      "hn_url": "https://news.ycombinator.com/item?id=50984133",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50984133"
+        }
+      ]
+    },
+    {
+      "id": "n_2b167a3b8cac04",
+      "title": "Goodbye, Anthropic",
+      "url": "https://verne.sh/goodbye-anthropic",
+      "summary": "Hacker News discussion · 1795 points · 924 comments.",
+      "published_at": "2026-12-20T23:50:36Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 77,
+      "hn_points": 1795,
+      "hn_url": "https://news.ycombinator.com/item?id=50983207",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50983207"
+        }
+      ]
+    },
+    {
+      "id": "n_964a64476890f2",
+      "title": "Block Anthropic traffic from your websites",
+      "url": "https://github.com/LEXUGE/robotic",
+      "summary": "Hacker News discussion · 1661 points · 656 comments.",
+      "published_at": "2026-12-20T12:37:23Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 77,
+      "hn_points": 1661,
+      "hn_url": "https://news.ycombinator.com/item?id=50976255",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50976255"
+        }
+      ]
+    },
+    {
+      "id": "n_cfe41e9e26c3a7",
+      "title": "I got a live feed of everyone's Gemini chat titles",
+      "url": "https://paul.koeck.dev/writeups/gemini-chat-titles",
+      "summary": "Hacker News discussion · 853 points · 248 comments.",
+      "published_at": "2026-12-20T19:52:05Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 73,
+      "hn_points": 853,
+      "hn_url": "https://news.ycombinator.com/item?id=50980867",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50980867"
+        }
+      ]
+    },
+    {
+      "id": "n_645af50809bccd",
+      "title": "Cheapest/Fastest Uncensored DeepSeek v4.1 1214 Flash – 812 token/s",
+      "url": "https://compute.cheap/models/deepseek-v4-1-flash",
+      "summary": "Hacker News discussion · 475 points · 235 comments.",
+      "published_at": "2026-12-20T02:44:21Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "DeepSeek"
+      ],
+      "importance_score": 63,
+      "hn_points": 475,
+      "hn_url": "https://news.ycombinator.com/item?id=50972876",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50972876"
+        }
+      ]
+    },
+    {
+      "id": "n_89737bb337b12e",
+      "title": "Ask HN: Future of AI?",
+      "url": "https://news.ycombinator.com/item?id=50977135",
+      "summary": "Hacker News discussion · 186 points · 427 comments.",
+      "published_at": "2026-12-20T14:12:38Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 56,
+      "hn_points": 186,
+      "hn_url": "https://news.ycombinator.com/item?id=50977135",
+      "related_sources": []
+    },
+    {
+      "id": "n_8b36e53a5da5ab",
+      "title": "New Model: Prime Intellect INTELLECT-4",
+      "url": "https://openrouter.ai/prime-intellect/intellect-4",
+      "summary": "1048k context · $0.175/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-19T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Prime Intellect",
+      "entities": [
+        "Prime Intellect"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_5e63ddd64ea6a6",
+      "title": "Anthropic is becoming one of the greatest threats to scientific freedom",
+      "url": "https://twitter.com/mark_k/status/2134189805395120497",
+      "summary": "Hacker News discussion · 2947 points · 970 comments.",
+      "published_at": "2026-12-19T14:06:24Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 77,
+      "hn_points": 2947,
+      "hn_url": "https://news.ycombinator.com/item?id=50965083",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50965083"
+        }
+      ]
+    },
+    {
+      "id": "n_bbb8c416511fd2",
+      "title": "Ollama v0.40.25",
+      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.25",
+      "summary": "## What's Changed * mlxrunner: draft the next block behind a lone verification by @jaingaurav in https://github.com/ollama/ollama/pull/20590 * mlxrunner: add NemoChonk (Mistral 5) with quantized trunk import by @jaingaurav in https://githu…",
+      "published_at": "2026-12-19T09:09:59Z",
+      "category": "open_source_local",
+      "source_id": "gh_ollama",
+      "source_name": "Ollama Releases",
+      "company": "Ollama",
+      "entities": [
+        "Ollama",
+        "Mistral"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_a99c6c9ba564fe",
+      "title": "Former employees say OpenAI and Anthropic prioritized winning over safety",
+      "url": "https://www.npr.org/2026/12/19/nx-s1-6081685/openai-anthropic-prioritized-winning-over-safety",
+      "summary": "Hacker News discussion · 350 points · 222 comments.",
+      "published_at": "2026-12-19T13:39:22Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic",
+        "OpenAI"
+      ],
+      "importance_score": 60,
+      "hn_points": 350,
+      "hn_url": "https://news.ycombinator.com/item?id=50964854",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50964854"
+        }
+      ]
+    },
+    {
+      "id": "n_f7a20a189848fc",
+      "title": "Cancel Claude and Keep AI Research Open",
+      "url": "https://dumpclaude.com/",
+      "summary": "Hacker News discussion · 290 points · 65 comments.",
+      "published_at": "2026-12-19T21:29:21Z",
+      "category": "research",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 59,
+      "hn_points": 290,
+      "hn_url": "https://news.ycombinator.com/item?id=50970379",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50970379"
+        }
+      ]
+    },
+    {
+      "id": "n_984ea954d78197",
+      "title": "New Model: Meta Muse Glimmer 1.5",
+      "url": "https://openrouter.ai/meta/muse-glimmer-1.5",
+      "summary": "1048k context · $0.525/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-18T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Meta",
+      "entities": [
+        "Meta"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_916cbb13412c1d",
+      "title": "New Model: Google Gemini Helium",
+      "url": "https://openrouter.ai/google/gemini-helium",
+      "summary": "1048k context · $3.0/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-18T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_59a3bc9939b05d",
+      "title": "Introducing GPT-Live-1.2 with full-duplex video",
+      "url": "https://openai.com/index/introducing-gpt-live-1-2",
+      "summary": "GPT-Live-1.2 brings full-duplex video to ChatGPT and the OpenAI API. It can see what you share while listening and responding to you in real time.",
+      "published_at": "2026-12-18T08:00:00Z",
+      "category": "new_model",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 92,
+      "related_sources": []
+    },
+    {
+      "id": "n_88f5bfc0a828ea",
+      "title": "Staying in the loop: Measuring human oversight of agent-mediated AI research",
+      "url": "https://openai.com/index/human-oversight-of-ai-research",
+      "summary": "OpenAI measures human oversight in AI research, tracking the decisions Codex makes when designing experiments and how often researchers can identify them.",
+      "published_at": "2026-12-18T11:30:00Z",
+      "category": "dev_ides",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_88243b2551bd3a",
+      "title": "How we built Intelligent UI in ChatGPT",
+      "url": "https://openai.com/index/how-we-built-intelligent-ui",
+      "summary": "Learn how OpenAI built Intelligent UI in ChatGPT using a new response format, server-side compiler, client runtime, and platform-native renderers.",
+      "published_at": "2026-12-18T08:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_cafa28babd98a6",
+      "title": "Qodo reviews code 1.5x as fast with 50% fewer tokens",
+      "url": "https://openai.com/business/customer-stories/qodo",
+      "summary": "GPT-5.6 speeds up reviews and cuts token use compared with GPT-5.5, while GPT-6 raises the share of bug findings users act on by 20%.",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_d83a856607b58a",
+      "title": "Market beyond your means",
+      "url": "https://openai.com/index/market-beyond-your-means",
+      "summary": "Use ChatGPT for Marketing to turn customer research into campaign briefs, on-brand emails, ads, and videos with the new Marketing plugin.",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_5bd559d3620895",
+      "title": "How a small wealth firm puts ChatGPT, Codex, and dots to work",
+      "url": "https://openai.com/business/customer-stories/abundance-wealth-counselors",
+      "summary": "Abundance Wealth Counselors leverages AI to automate paperwork, build custom tools, and catch issues before they become problems.",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_30bc467cf00aa2",
+      "title": "From better models to faster inference with Etched",
+      "url": "https://openai.com/index/faster-inference-with-etched",
+      "summary": "OpenAI models sped up inference on Etched chips. In 28 hours, they built and optimized a Kimi-K3 kernel to reach 97% of its estimated performance ceiling.",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_d6aa18c5f02ff3",
+      "title": "Expanding our safeguards on AI research",
+      "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
+      "summary": "Our Responsible Scaling Officer, Sam McCandlish, explains why Anthropic will block pretraining research on our next Opus model and slow how quickly Claude improves at LLM research and development.",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": [
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50960304"
+        }
+      ]
+    },
+    {
+      "id": "n_4f3661a5955767",
+      "title": "Google’s 2026 year in review: Research breakthroughs for the agentic era",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/2026-google-year-in-review",
+      "summary": "Look back on a year of progress at Google that transformed how people work, create, and solve problems.",
+      "published_at": "2026-12-18T16:00:00Z",
+      "category": "research",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_69748ed582278a",
+      "title": "The finest Qwen4 harness adapters: a single LoRA adapter for efficient agentic coding at every reasoning level",
+      "url": "https://huggingface.co/blog/qwen4-harness-adapters",
+      "summary": "",
+      "published_at": "2026-12-18T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_496e24f305498e",
+      "title": "Anthropic's Rattle Language",
+      "url": "https://github.com/anthropics/rattle",
+      "summary": "Hacker News discussion · 815 points · 477 comments.",
+      "published_at": "2026-12-18T16:15:01Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 72,
+      "hn_points": 815,
+      "hn_url": "https://news.ycombinator.com/item?id=50953345",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50953345"
+        }
+      ]
+    },
+    {
+      "id": "n_316b1e8d862cca",
+      "title": "Three bugs in Anthropic's verified Rattle parser",
+      "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser",
+      "summary": "Hacker News discussion · 586 points · 157 comments.",
+      "published_at": "2026-12-18T23:17:24Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 66,
+      "hn_points": 586,
+      "hn_url": "https://news.ycombinator.com/item?id=50958822",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50958822"
+        }
+      ]
+    },
+    {
+      "id": "n_259b49d0f833a9",
+      "title": "Lies, damned lies, and AI benchmarks",
+      "url": "https://hamel.dev/blog/posts/benchmarks",
+      "summary": "Hacker News discussion · 551 points · 196 comments.",
+      "published_at": "2026-12-18T08:44:07Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 65,
+      "hn_points": 551,
+      "hn_url": "https://news.ycombinator.com/item?id=50948647",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50948647"
+        }
+      ]
+    },
+    {
+      "id": "n_2a26ba02543d4e",
+      "title": "Open-source ~30 MB Go alternative to OpenAI Skydive",
+      "url": "https://github.com/web-casa/divemakeup",
+      "summary": "Hacker News discussion · 302 points · 129 comments.",
+      "published_at": "2026-12-18T05:30:04Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 59,
+      "hn_points": 302,
+      "hn_url": "https://news.ycombinator.com/item?id=50947359",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50947359"
+        }
+      ]
+    },
+    {
+      "id": "n_ac559db927eedc",
+      "title": "Ask HN: What is the point of LICENCE in the AI age?",
+      "url": "https://news.ycombinator.com/item?id=50954030",
+      "summary": "Hacker News discussion · 201 points · 278 comments.",
+      "published_at": "2026-12-18T16:59:32Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 57,
+      "hn_points": 201,
+      "hn_url": "https://news.ycombinator.com/item?id=50954030",
+      "related_sources": []
+    },
+    {
+      "id": "n_5865c988e0ab06",
+      "title": "I resigned from Google today. I ran the AI interpretability team for 3 years",
+      "url": "https://twitter.com/NeelNanda5/status/2134011578966216936",
+      "summary": "Hacker News discussion · 162 points · 252 comments.",
+      "published_at": "2026-12-18T20:30:37Z",
+      "category": "research",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 56,
+      "hn_points": 162,
+      "hn_url": "https://news.ycombinator.com/item?id=50956920",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50956920"
+        }
+      ]
+    },
+    {
+      "id": "n_ffdec3efe0f679",
+      "title": "New Model: Mistral AI Mistral 5 Flash",
+      "url": "https://openrouter.ai/mistralai/mistral-5-flash",
+      "summary": "1048k context · $0.123/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-17T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Mistral AI",
+      "entities": [
+        "Mistral AI",
+        "Mistral"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_f845bb3338517b",
+      "title": "New Model: Mistral AI Mistral 5 Nano",
+      "url": "https://openrouter.ai/mistralai/mistral-5-nano",
+      "summary": "1048k context · $0.0615/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-17T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Mistral AI",
+      "entities": [
+        "Mistral AI",
+        "Mistral"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_699859a80f98f8",
+      "title": "Introducing Claude Conjectures",
+      "url": "https://www.anthropic.com/conjectures",
+      "summary": "Our scientists have been working with Claude to search public scientific data for noteworthy patterns. This has produced tens of thousands of candidate discoveries in biology. Today, we’re sharing the most promising ideas in an open catalog and providing up t…",
+      "published_at": "2026-12-17T00:00:00Z",
+      "category": "new_model",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 92,
+      "related_sources": [
+        {
+          "name": "Anthropic Research",
+          "url": "https://www.anthropic.com/conjectures"
+        }
+      ]
+    },
+    {
+      "id": "n_87588e29dd0215",
+      "title": "Global post-election report",
+      "url": "https://openai.com/index/global-post-election-report",
+      "summary": "OpenAI reviews how ChatGPT helped voters find reliable information in 2026. The report covers efforts to curb AI misuse and protect election systems.",
+      "published_at": "2026-12-17T17:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_a9e79e8ade0e86",
+      "title": "PerfectTed is making AI everyone’s advantage",
+      "url": "https://openai.com/business/customer-stories/perfectted",
+      "summary": "Discover how PerfectTed uses ChatGPT, Codex and the OpenAI API to unlock creativity, automate workflows and empower its team to scale a global matcha brand.",
+      "published_at": "2026-12-17T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_ff99b5a74103e4",
+      "title": "Progress on FlashProve: New features and improved efficiency",
+      "url": "https://www.anthropic.com/research/progress-on-flashprove",
+      "summary": "FlashProve is our open-source research prototype for proving that an AI provider's replies are consistent with the model it committed to. This release adds a faster prover, longer contexts, architecture hiding, and steps toward floating-point proofs.",
+      "published_at": "2026-12-17T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_4b512fbdde871c",
+      "title": "Introducing EmbeddingGemma for Biomedicine",
+      "url": "https://blog.google/innovation-and-ai/technology/health/embeddinggemma-biomed",
+      "summary": "Build private, multimodal search and classification across text, images, and single-cell data with EmbeddingGemma for biomedicine.",
+      "published_at": "2026-12-17T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_78f8c504bb7bc8",
+      "title": "Try the new Google Finance app on iOS for real-time market data and instant insights.",
+      "url": "https://blog.google/products-and-platforms/products/search/google-finance-ios-app",
+      "summary": "The new Google Finance app is now on iOS. Track portfolios with real-time data and get instant AI insights. Download the app today.",
+      "published_at": "2026-12-17T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_9c77a1b5e0b629",
+      "title": "What artists taught us about creative tools in 2026",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/ai-creativity-artists-lessons-2026",
+      "summary": "Filmmakers, musicians, designers, and curators showed us what they need from creative tools. Here are 4 takeaways from 2026.",
+      "published_at": "2026-12-17T14:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_26040c66e29ca4",
+      "title": "Adding segmentation and text-free pointing to vLLM for Molmo 3",
+      "url": "https://huggingface.co/blog/allenai/molmo3-vllm",
+      "summary": "",
+      "published_at": "2026-12-17T19:24:18Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_ee706ac258555a",
+      "title": "Granite Switch 4.1.2: Augmenting Frontier Models with Granite Switch",
+      "url": "https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2",
+      "summary": "",
+      "published_at": "2026-12-17T17:52:43Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_995fb32450b599",
+      "title": "Mapping the AI Evaluation Ecosystem: Expertise, Access and Openness",
+      "url": "https://huggingface.co/blog/mapping-evaluation-ecosystem",
+      "summary": "",
+      "published_at": "2026-12-17T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_41ca1e71c1d102",
+      "title": "SmolSwarm: learning to collaborate through self-distillation",
+      "url": "https://huggingface.co/blog/smolswarm",
+      "summary": "",
+      "published_at": "2026-12-17T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_efb8eae1a318c6",
+      "title": "Ollama v0.40.24",
+      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.24",
+      "summary": "## MolmoWeb2 Ai2's [molmoweb2](https://ollama.com/library/molmoweb2) is now supported locally in Ollama. It is a family of open browser agents, in 2B, 4B, 9B and 27B sizes, that complete tasks on websites by reading screenshots. ``` ollama…",
+      "published_at": "2026-12-17T22:05:01Z",
+      "category": "open_source_local",
+      "source_id": "gh_ollama",
+      "source_name": "Ollama Releases",
+      "company": "Ollama",
+      "entities": [
+        "Ollama"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_095028da83b4b7",
+      "title": "Google suspended our whole GCP project on a suspected Gemini terms violation",
+      "url": "https://canarics.com/blog/google-suspended-our-gcp-project",
+      "summary": "Hacker News discussion · 462 points · 200 comments.",
+      "published_at": "2026-12-17T16:45:43Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 63,
+      "hn_points": 462,
+      "hn_url": "https://news.ycombinator.com/item?id=50938539",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50938539"
+        }
+      ]
+    },
+    {
+      "id": "n_2012b529e3c76a",
+      "title": "Condemn Alpöge and Anthropic's anti-scientific behavior",
+      "url": "https://proofsandprompts.com/2026/12/16/condemn-alpoge-and-anthropics-anti-scientific-behavior",
+      "summary": "Hacker News discussion · 341 points · 377 comments.",
+      "published_at": "2026-12-17T04:20:49Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 60,
+      "hn_points": 341,
+      "hn_url": "https://news.ycombinator.com/item?id=50930674",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50930674"
+        }
+      ]
+    },
+    {
+      "id": "n_2d82edaf61ee47",
+      "title": "If AI takes all the jobs, what will people do all day?",
+      "url": "https://www.economist.com/interactive/christmas-specials/2026/12/17/if-ai-takes-all-the-jobs-what-will-people-do-all-day",
+      "summary": "Hacker News discussion · 185 points · 525 comments.",
+      "published_at": "2026-12-17T13:40:46Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 56,
+      "hn_points": 185,
+      "hn_url": "https://news.ycombinator.com/item?id=50935626",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50935626"
+        }
+      ]
+    },
+    {
+      "id": "n_b9e09e74623001",
+      "title": "How Deutsche Telekom turns conversation into connection",
+      "url": "https://openai.com/business/customer-stories/deutsche-telekom-iaw",
+      "summary": "Discover how Deutsche Telekom uses OpenAI models and Codex to build real-time AI translation into phone calls, breaking language barriers and accelerating innovation.",
+      "published_at": "2026-12-16T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_620dd4cd8a62a4",
+      "title": "How Brex is testing Daybreak to speed up security reviews",
+      "url": "https://openai.com/business/customer-stories/brex-daybreak-security-reviews",
+      "summary": "Brex is testing Daybreak in application security. Its Head of Trust shares what engineers learned about prioritizing alerts during early reviews.",
+      "published_at": "2026-12-16T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_cf141fdc12f8c7",
+      "title": "Advancing the Model Hardware Standard with Arm",
+      "url": "https://www.anthropic.com/news/model-hardware-standard-arm",
+      "summary": "We’re working with Arm and HHMI Janelia to expand the range of physical devices AI agents can operate through the Model Hardware Standard.",
+      "published_at": "2026-12-16T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_426d0015ac9915",
+      "title": "Pushing the frontier of natural conversations with Gemini Live 1 and Gemini Live Duplex 1",
+      "url": "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1",
+      "summary": "",
+      "published_at": "2026-12-16T20:03:38Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_4cebee8e00bfdb",
+      "title": "Advancing frontier cyber defense with Gemini Titanium",
+      "url": "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium",
+      "summary": "",
+      "published_at": "2026-12-16T16:00:35Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 82,
+      "related_sources": [
+        {
+          "name": "Google AI Blog",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense"
+        }
+      ]
+    },
+    {
+      "id": "n_b274f631b75044",
+      "title": "Hugging Face Memo Series",
+      "url": "https://huggingface.co/blog/huggingface/hugging-face-memo-series-security",
+      "summary": "",
+      "published_at": "2026-12-16T12:20:44Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_21f8014500f758",
+      "title": "tokenizers v1.0.0: Faster. Correct. Everywhere.",
+      "url": "https://huggingface.co/blog/tokenizers-v1-release",
+      "summary": "",
+      "published_at": "2026-12-16T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_d2ea1d5e60d602",
+      "title": "Zed v1.33.0",
+      "url": "https://github.com/zed-industries/zed/releases/tag/v1.33.0",
+      "summary": "This week's release adds experimental controls for when Zed can automatically download npm packages and run npm commands. It also includes macOS Quick Look in the Project Panel, a way to open terminal output in an editor tab, support for m…",
+      "published_at": "2026-12-16T17:49:42Z",
+      "category": "dev_ides",
+      "source_id": "gh_zed",
+      "source_name": "Zed Releases",
+      "company": "Zed",
+      "entities": [
+        "Zed"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_624afa75f327c5",
+      "title": "Gemini Titanium",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense",
+      "summary": "Hacker News discussion · 744 points · 349 comments.",
+      "published_at": "2026-12-16T16:03:28Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 70,
+      "hn_points": 744,
+      "hn_url": "https://news.ycombinator.com/item?id=50921547",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50921547"
+        }
+      ]
+    },
+    {
+      "id": "n_d753bf71acade8",
+      "title": "Opensky – Open-source alternative to OpenAI Skydive",
+      "url": "https://github.com/saadkamal/opensky",
+      "summary": "Hacker News discussion · 615 points · 158 comments.",
+      "published_at": "2026-12-16T15:19:06Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 67,
+      "hn_points": 615,
+      "hn_url": "https://news.ycombinator.com/item?id=50920909",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50920909"
+        }
+      ]
+    },
+    {
+      "id": "n_137ac446390a37",
+      "title": "Allstate has been attacked almost continuously by AI tools",
+      "url": "https://www.allstate.com/serviceupdate",
+      "summary": "Hacker News discussion · 558 points · 408 comments.",
+      "published_at": "2026-12-16T16:22:03Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 65,
+      "hn_points": 558,
+      "hn_url": "https://news.ycombinator.com/item?id=50921788",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50921788"
+        }
+      ]
+    },
+    {
+      "id": "n_aca19848d698d8",
+      "title": "Gemini Live 1 and Gemini Live Duplex 1",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1",
+      "summary": "Hacker News discussion · 362 points · 142 comments.",
+      "published_at": "2026-12-16T20:07:25Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 61,
+      "hn_points": 362,
+      "hn_url": "https://news.ycombinator.com/item?id=50925298",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50925298"
+        }
+      ]
+    },
+    {
+      "id": "n_f30172a6e27ef8",
+      "title": "New DeepSeek Flash beats Sonnet 5.5 and GPT-6 Astra on our coding benchmark",
+      "url": "https://www.requesty.ai/blog/deepseek-v4-1-flash-1214-coding-benchmark",
+      "summary": "Hacker News discussion · 239 points · 100 comments.",
+      "published_at": "2026-12-16T16:53:55Z",
+      "category": "dev_ides",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI",
+        "DeepSeek"
+      ],
+      "importance_score": 57,
+      "hn_points": 239,
+      "hn_url": "https://news.ycombinator.com/item?id=50922254",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50922254"
+        }
+      ]
+    },
+    {
+      "id": "n_b15104217f6b82",
+      "title": "Way faster lossless compression with LLMs",
+      "url": "https://blog.voyageai.com/2026/12/15/way-faster-lossless-compression-with-llms",
+      "summary": "Hacker News discussion · 205 points · 105 comments.",
+      "published_at": "2026-12-16T01:42:12Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 57,
+      "hn_points": 205,
+      "hn_url": "https://news.ycombinator.com/item?id=50913660",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50913660"
+        }
+      ]
+    },
+    {
+      "id": "n_6ce93100e69629",
+      "title": "New Model: Google Lyria 4",
+      "url": "https://openrouter.ai/google/lyria-4",
+      "summary": "1048k context · $0.0/1M blended. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-15T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 94,
+      "related_sources": []
+    },
+    {
+      "id": "n_4e15380ee7ce05",
+      "title": "The judgement bubble",
+      "url": "https://openai.com/index/the-judgement-bubble",
+      "summary": "Hemanth Asirvatham and Elliott Mokski explore why the cost of taking advice leaves room for human judgement, even with superintelligent AI.",
+      "published_at": "2026-12-15T18:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_e86aae62215a24",
+      "title": "Dynamic Weird Machine Programming",
+      "url": "https://openai.com/index/dynamic-weird-machine-programming",
+      "summary": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to assess an NGINX HTTP/2 vulnerability. Some flaws may be more reliably exploitable than previously thought.",
+      "published_at": "2026-12-15T18:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_4e8d7ac29fe69b",
+      "title": "How Meesho lets AI clear low-risk pull requests",
+      "url": "https://openai.com/business/customer-stories/meesho-code-review-codex",
+      "summary": "Built with GPT‑6.1 Sol and the Codex SDK, Meesho’s code review system checks for proven bugs and flags higher-risk changes for human review.",
+      "published_at": "2026-12-15T08:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_297804c941d40c",
+      "title": "AI use is accelerating. So is the gap between companies.",
+      "url": "https://openai.com/index/enterprise-ai-in-2027",
+      "summary": "Enterprise AI use more than doubled in 2026, and agents spread across industries. See how frontier firms work with AI and how to prepare for agentic enterprises in 2027.",
+      "published_at": "2026-12-15T06:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_18c4d44b746c5f",
+      "title": "Policy principles for embedding independent evaluators in frontier AI companies",
+      "url": "https://www.anthropic.com/news/policy-principles-embedded-evaluators",
+      "summary": "Seven principles for laws that would embed independent evaluators inside frontier AI companies, covering access, independence, public reporting, and government action.",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_8613b98d30c200",
+      "title": "Disrupting the use of Claude in a deceptive recruitment operation for Russia’s war in Ukraine",
+      "url": "https://www.anthropic.com/news/disrupting-deceptive-recruitment-russia",
+      "summary": "Our report details how Claude was used in an operation to deceptively recruit foreign nationals for Russia’s war against Ukraine, and how we responded.",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_f32437f6f03eec",
+      "title": "Lyria 4: Evolving music generation into co-production",
+      "url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production",
+      "summary": "",
+      "published_at": "2026-12-15T18:01:30Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_c6f69cb6981c8b",
+      "title": "How Gemini 4 is helping scientists accelerate their research",
+      "url": "https://deepmind.google/blog/how-gemini-4-is-helping-scientists-accelerate-their-research",
+      "summary": "",
+      "published_at": "2026-12-15T17:53:30Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 82,
+      "related_sources": [
+        {
+          "name": "Google AI Blog",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-4-accelerating-science"
+        }
+      ]
+    },
+    {
+      "id": "n_33f75fa8623c51",
+      "title": "Gemini Decision 2: A frontier decision model",
+      "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model",
+      "summary": "",
+      "published_at": "2026-12-15T09:55:26Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_aa3f083048a498",
+      "title": "Anthropic Economic Index report: Undercurrents",
+      "url": "https://www.anthropic.com/research/economic-index-december-2026-report",
+      "summary": "Labor productivity is growing faster in US industries that are more exposed to AI, although AI is likely not the only cause. So far, AI hasn’t visibly affected unemployment or wages, but career plans and job tasks are changing.",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_d45b7e372b6c2d",
+      "title": "Anthropic Economic Index data release: December 2026",
+      "url": "https://www.anthropic.com/research/economic-index-data-release-december-2026",
+      "summary": "We’re now publishing Anthropic Economic Index data monthly, so researchers, policymakers, and the public can track how AI use changes over time. This release covers data through October 2026.",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_0bd92d5ec1998d",
+      "title": "Evidence from scaling agents at Anthropic",
+      "url": "https://www.anthropic.com/institute/scaling-agents",
+      "summary": "Agents now outnumber employees at Anthropic—and do longer, more open-ended work in larger teams. We test how much sooner larger teams reach results in AI R&D and science.",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_a1bd67d3452098",
+      "title": "A more helpful creative agent in Google Flow",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/google-labs/google-flow-agent-preview",
+      "summary": "Google Flow agent enters experimental preview for AI Ultra, helping turn briefs into finished multi-shot videos in one workspace.",
+      "published_at": "2026-12-15T18:00:00Z",
+      "category": "dev_ides",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_8ab900543df3dc",
+      "title": "How scientists really use AI, according to new data",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/ai-science-research-december-2026",
+      "summary": "New Google, Google DeepMind, and MIT FutureTech research shows how scientists use AI to save time and answer new questions.",
+      "published_at": "2026-12-15T15:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_b0ddd4a0b8bbb8",
+      "title": "3 things we learned from 60 million AI interactions",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/ai-economy-atlas-december-2026",
+      "summary": "AI now touches nearly 4 in 5 occupations, but 9 in 10 conversations happen outside of work. Here’s what else our latest ATLAS data shows.",
+      "published_at": "2026-12-15T14:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_b0322f4778df85",
+      "title": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
+      "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
+      "summary": "",
+      "published_at": "2026-12-15T15:47:52Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_a83e276b86e039",
+      "title": "Building Robust and Domain-Adapted Tabular Foundation Models",
+      "url": "https://huggingface.co/blog/ibm-research/rad-tfm",
+      "summary": "",
+      "published_at": "2026-12-15T15:13:08Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_1e8315f87ebad2",
+      "title": "Introducing Diffusers.js: local image, video and music generation in your browser",
+      "url": "https://huggingface.co/blog/diffusersjs",
+      "summary": "",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_b8d15c129b8995",
+      "title": "Phonon gets smaller: open-sourcing three Text-to-Speech models from 12 MB to 22 MB",
+      "url": "https://huggingface.co/blog/phonon-small",
+      "summary": "",
+      "published_at": "2026-12-15T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_c876e3b0ceac1f",
+      "title": "Gemini Decision 2",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2",
+      "summary": "Hacker News discussion · 617 points · 184 comments.",
+      "published_at": "2026-12-15T22:07:20Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 67,
+      "hn_points": 617,
+      "hn_url": "https://news.ycombinator.com/item?id=50911482",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50911482"
+        }
+      ]
+    },
+    {
+      "id": "n_6dee9d87e9d020",
+      "title": "Go Contributions in the LLM Era",
+      "url": "https://go.dev/blog/llm-era",
+      "summary": "Hacker News discussion · 534 points · 199 comments.",
+      "published_at": "2026-12-15T14:53:47Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 65,
+      "hn_points": 534,
+      "hn_url": "https://news.ycombinator.com/item?id=50905666",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50905666"
+        }
+      ]
+    },
+    {
+      "id": "n_ebdaebc3f1af24",
+      "title": "The Anthropic and OpenAI SDKs blew up my Go binary size by 75 MB",
+      "url": "https://jo3-l.dev/posts/chonky-sdk",
+      "summary": "Hacker News discussion · 251 points · 128 comments.",
+      "published_at": "2026-12-15T16:19:24Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic",
+        "OpenAI"
+      ],
+      "importance_score": 58,
+      "hn_points": 251,
+      "hn_url": "https://news.ycombinator.com/item?id=50906767",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50906767"
+        }
+      ]
+    },
+    {
+      "id": "n_b226f23f9be6d9",
+      "title": "New Model: DeepSeek DeepSeek V4.1 Flash 1214",
+      "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214",
+      "summary": "1048k context · $0.04/1M blended · open-weight. Automatically detected via OpenRouter catalog diff.",
+      "published_at": "2026-12-14T12:00:00Z",
+      "category": "new_model",
+      "source_id": "openrouter_diff",
+      "source_name": "Model Release Radar",
+      "company": "DeepSeek",
+      "entities": [
+        "DeepSeek"
+      ],
+      "importance_score": 94,
+      "related_sources": [
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50889013"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50890044"
+        }
+      ]
+    },
+    {
+      "id": "n_974ad9b2839a5e",
+      "title": "OpenAI and NORAD bring more holiday magic to “NORAD Tracks Santa”",
+      "url": "https://openai.com/index/norad-tracks-santa-2026",
+      "summary": "Explore three holiday activities from OpenAI and NORAD in the Holiday Workshop. Dress up an elf, design your own toy, or put your own spin on a classic holiday story.",
+      "published_at": "2026-12-14T20:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_db0dc8bb8f4891",
+      "title": "Meet Skydive",
+      "url": "https://openai.com/index/meet-skydive",
+      "summary": "Skydive lets ChatGPT see and operate your Mac in real time. Give it typed or voice instructions and guide it while it works.",
+      "published_at": "2026-12-14T18:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_07658956d3a447",
+      "title": "Is insurance the answer?",
+      "url": "https://openai.com/index/is-insurance-the-answer",
+      "summary": "Dean Ball explores how insurers could use independent assessments to price the risk of losing control of frontier AI agents inside research labs.",
+      "published_at": "2026-12-14T18:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_062ab09e0119b3",
+      "title": "Preserving human understanding in the age of superintelligence",
+      "url": "https://openai.com/index/preserving-human-understanding",
+      "summary": "OpenAI outlines how it plans to keep AI research under human direction and why it will not pursue full recursive self-improvement.",
+      "published_at": "2026-12-14T12:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_5410625b4f9dcd",
+      "title": "At CodeRabbit, a designer turns ideas into software with Codex",
+      "url": "https://openai.com/business/customer-stories/coderabbit-design-production-codex",
+      "summary": "From her first pull request to an animation that customers love, Isabella Wang uses Codex to take her designs all the way to production.",
+      "published_at": "2026-12-14T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_cf43bdf1328935",
+      "title": "Ollive AI keeps agents in check with the Decisions API and Codex",
+      "url": "https://openai.com/business/customer-stories/ollive-ai-decisions-api",
+      "summary": "Ollive AI is building an insurance layer for AI liability using the Decisions API to flag potential violations and Codex to test fixes.",
+      "published_at": "2026-12-14T00:00:00Z",
+      "category": "dev_ides",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_be7dd943d58146",
+      "title": "How teams across MIXI build software with Codex",
+      "url": "https://openai.com/business/customer-stories/mixi-codex",
+      "summary": "MIXI uses Codex to test mobile games and build tools across teams. One employee who had never coded connected a robot to a sensor for a trial in about a week.",
+      "published_at": "2026-12-14T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_d43fb9f901ee73",
+      "title": "Ollama v0.40.23",
+      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23",
+      "summary": "## Nemotron 3.5 Decision 8B NVIDIA's [nemotron-3.5-decision](https://ollama.com/library/nemotron-3.5-decision) is now supported locally in Ollama. It is NVIDIA's first open decision model. It takes text and returns choices, yes/no probabil…",
+      "published_at": "2026-12-14T20:48:44Z",
+      "category": "open_source_local",
+      "source_id": "gh_ollama",
+      "source_name": "Ollama Releases",
+      "company": "Ollama",
+      "entities": [
+        "Ollama"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_300e45c3aa4c8a",
+      "title": "Gemini Agent",
+      "url": "https://gemini.google/overview/agent",
+      "summary": "Hacker News discussion · 637 points · 326 comments.",
+      "published_at": "2026-12-14T17:12:31Z",
+      "category": "dev_ides",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 67,
+      "hn_points": 637,
+      "hn_url": "https://news.ycombinator.com/item?id=50893169",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50893169"
+        }
+      ]
+    },
+    {
+      "id": "n_a6499067baf18d",
+      "title": "LLM Memory Calculator",
+      "url": "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator",
+      "summary": "Hacker News discussion · 162 points · 30 comments.",
+      "published_at": "2026-12-14T16:01:18Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 56,
+      "hn_points": 162,
+      "hn_url": "https://news.ycombinator.com/item?id=50891904",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50891904"
+        }
+      ]
+    },
+    {
+      "id": "n_09e210714a0cd2",
+      "title": "OpenAI reportedly sees major revenue slowdown",
+      "url": "https://www.wsj.com/tech/ai/openai-financials-show-just-how-much-it-has-riding-on-new-model-launches-e6b6ac98",
+      "summary": "Hacker News discussion · 216 points · 178 comments.",
+      "published_at": "2026-12-12T21:00:02Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 57,
+      "hn_points": 216,
+      "hn_url": "https://news.ycombinator.com/item?id=50869544",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50869544"
+        }
+      ]
+    },
+    {
+      "id": "n_c530ccf1893932",
+      "title": "Introducing GPT‑6.3 Astra",
+      "url": "https://openai.com/index/introducing-gpt-6-3-astra",
+      "summary": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work.",
+      "published_at": "2026-12-11T19:00:00Z",
+      "category": "new_model",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 92,
+      "related_sources": []
+    },
+    {
+      "id": "n_e81222d1930030",
+      "title": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
+      "url": "https://openai.com/business/customer-stories/mozilla-firefox-security",
+      "summary": "Mozilla reported finding 146 Firefox bugs in about three weeks of testing with GPT-6 Cyber. Its browser engineers assess the findings and review fixes before they reach users.",
+      "published_at": "2026-12-11T00:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_7ca95df875c0ff",
+      "title": "Easing power grid congestion",
+      "url": "https://deepmind.google/blog/canos-pst-and-canos-switch-easing-power-grid-congestion",
+      "summary": "CANOS-PST and CANOS-Switch help grid operators relieve power grid congestion in milliseconds.",
+      "published_at": "2026-12-11T14:59:34Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_0e6525780b2559",
+      "title": "Dario Amodei wants to destroy open LLMs through the TRACE Act?",
+      "url": "https://impidev.substack.com/p/anthropic-ceo-dario-amodei-wants",
+      "summary": "Hacker News discussion · 2114 points · 1024 comments.",
+      "published_at": "2026-12-11T12:28:05Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 77,
+      "hn_points": 2114,
+      "hn_url": "https://news.ycombinator.com/item?id=50852005",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50852005"
+        }
+      ]
+    },
+    {
+      "id": "n_3b891474f1ec04",
+      "title": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?",
+      "url": "https://huggingface.co/blog/training-swarms-part-2",
+      "summary": "",
+      "published_at": "2026-12-11T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_5232e4b68b5870",
+      "title": "Petabyte-scale streaming copy from Amazon S3 to Hugging Face Buckets",
+      "url": "https://huggingface.co/blog/hf-s3ream",
+      "summary": "",
+      "published_at": "2026-12-11T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_1dff474bfb30f1",
+      "title": "Evolution strategies at scale: LLM fine-tuning beyond reinforcement learning",
+      "url": "https://arxiv.org/abs/2509.24372",
+      "summary": "Hacker News discussion · 232 points · 43 comments.",
+      "published_at": "2026-12-11T17:12:56Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 57,
+      "hn_points": 232,
+      "hn_url": "https://news.ycombinator.com/item?id=50855968",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50855968"
+        }
+      ]
+    },
+    {
+      "id": "n_41662e5aecd5b0",
+      "title": "Investing in San Francisco",
+      "url": "https://openai.com/index/investing-in-san-francisco-housing",
+      "summary": "OpenAI is committing up to $100 million in loans to the Housing Accelerator Fund. The goal is to help stalled housing projects in San Francisco break ground.",
+      "published_at": "2026-12-10T15:00:00Z",
+      "category": "company_product",
+      "source_id": "openai_news",
+      "source_name": "OpenAI News",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_88ab0d834e1409",
+      "title": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
+      "url": "https://www.anthropic.com/news/risk-report-updates",
+      "summary": "We’re publishing two updates to our August 2026 Risk Report, on catastrophic risk from misalignment and from automated AI research and development.",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 84,
+      "related_sources": []
+    },
+    {
+      "id": "n_a66c1182f9780e",
+      "title": "Accurate, robust transcription for real-world audio",
+      "url": "https://deepmind.google/blog/accurate-robust-transcription-for-real-world-audio",
+      "summary": "",
+      "published_at": "2026-12-10T17:06:40Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_f3b98ebd5cc3ef",
+      "title": "AlphaFold Kinome: Mapping the internal wiring of the cell",
+      "url": "https://deepmind.google/blog/alphafold-kinome-mapping-the-internal-wiring-of-the-cell",
+      "summary": "AlphaFold Kinome uses 3D protein structure to map how cells send signals across six species.",
+      "published_at": "2026-12-10T13:59:25Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_239eb0f2751ab3",
+      "title": "Understanding the acceleration in AI capabilities",
+      "url": "https://www.anthropic.com/research/acceleration-in-ai-capabilities",
+      "summary": "Under what circumstances should we expect the acceleration in AI progress to continue, and where might it take the world if it does?",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_fa18a197ceedd8",
+      "title": "Your thoughts on AI, 2026",
+      "url": "https://institute.anthropic.com/your-thoughts-on-ai",
+      "summary": "In October 2026, we interviewed nearly 500,000 people about what they wanted from AI.",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_1da7d8d014844a",
+      "title": "New updates to SynthID Detector",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/new-updates-to-synthid-detector",
+      "summary": "Google updates SynthID Detector to check C2PA Content Credentials and launches the Verify AI API. See what's new.",
+      "published_at": "2026-12-10T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_f2b8fd3b28cd33",
+      "title": "Playground is expanding to more countries and languages around the world.",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/playground-expansion",
+      "summary": "Google Playground expands to 30+ new countries and 40+ languages. Build and share browser games without writing code. See what's new.",
+      "published_at": "2026-12-10T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_d84a02b6fe9592",
+      "title": "Search Live adds new visual responses for your voice conversations.",
+      "url": "https://blog.google/products-and-platforms/products/search/search-live-visual-responses-gemini-4-live",
+      "summary": "Google Search Live now delivers visual responses to support voice conversations. Get the details.",
+      "published_at": "2026-12-10T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_8b61f33c514458",
+      "title": "Our work with the Farm Bureau to support U.S. farmers",
+      "url": "https://blog.google/innovation-and-ai/infrastructure-and-cloud/global-network/american-farm-bureau-federation-partnership",
+      "summary": "We’re working with the American Farm Bureau Federation to back rural startups, offer no-cost training, and hear directly from farmers.",
+      "published_at": "2026-12-10T16:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_83f53d7fcbd43b",
+      "title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+      "url": "https://huggingface.co/blog/qvac/transcribepsy2",
+      "summary": "",
+      "published_at": "2026-12-10T09:18:08Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_cfa192dac0f252",
+      "title": "Phonon TTS now speaks 15 languages",
+      "url": "https://huggingface.co/blog/phonon-15-languages",
+      "summary": "",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_e139230d88f71b",
+      "title": "Accelerating Color’s beta development with open models",
+      "url": "https://huggingface.co/blog/color-speech",
+      "summary": "",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_361e2de483d07c",
+      "title": "Open, Standardized Reporting for the EU AI Office’s Harmful Manipulation Evaluations",
+      "url": "https://huggingface.co/blog/evaleval-eu-ai-office",
+      "summary": "",
+      "published_at": "2026-12-10T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_3ac70b86c0c6f1",
+      "title": "Gemini Transcribe 1",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1",
+      "summary": "Hacker News discussion · 591 points · 301 comments.",
+      "published_at": "2026-12-10T17:17:34Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 66,
+      "hn_points": 591,
+      "hn_url": "https://news.ycombinator.com/item?id=50841026",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50841026"
+        }
+      ]
+    },
+    {
+      "id": "n_91ae0ea2c2932b",
+      "title": "DeepSeek weighs $250B IPO, filing by February",
+      "url": "https://www.reuters.com/world/china/deepseek-weighs-250-billion-ipo-valuation-filing-by-early-february-people-say-2026-12-10",
+      "summary": "Hacker News discussion · 483 points · 454 comments.",
+      "published_at": "2026-12-10T11:40:19Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "DeepSeek"
+      ],
+      "importance_score": 64,
+      "hn_points": 483,
+      "hn_url": "https://news.ycombinator.com/item?id=50836838",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50836838"
+        }
+      ]
+    },
+    {
+      "id": "n_42e3253ec9e531",
+      "title": "The political economy of multi-agent governance",
+      "url": "https://www.anthropic.com/research/multi-agent-governance",
+      "summary": "How well-known problems in political economy map to the problems that arise when large groups of AI agents work together.",
+      "published_at": "2026-12-09T00:00:00Z",
+      "category": "dev_ides",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_e472e806ce2378",
+      "title": "Try your Google AI Ultra plan in eligible coding agents",
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents",
+      "summary": "Use your Google AI Ultra plan with Gemini 4 in Amp, fx from Vercel, Hermes Agent, omp, OpenClaw, OpenCode, and Pi.",
+      "published_at": "2026-12-09T22:30:00Z",
+      "category": "dev_ides",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_ab54aee8fed58c",
+      "title": "We’re co-designing an AI research assistant for policymakers.",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/google-research/policy-compass-south-africa-ai-research",
+      "summary": "Google is co-designing Policy Compass, an AI assistant to help policymakers test draft policies in South Africa. Get the details.",
+      "published_at": "2026-12-09T17:00:00Z",
+      "category": "research",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_28093f77227eb7",
+      "title": "What You Can Build in 24 Hours with Small Language Models on a Lenovo ThinkStation PGX (NVIDIA GB10)",
+      "url": "https://huggingface.co/blog/Dharma-AI/lenovo-nvidia-hackathon-thinkstation-pgx",
+      "summary": "",
+      "published_at": "2026-12-09T19:14:53Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_39b148bd8d8c41",
+      "title": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
+      "url": "https://huggingface.co/blog/recall-eval",
+      "summary": "",
+      "published_at": "2026-12-09T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_dd0dcf1487411e",
+      "title": "Zed v1.32.0",
+      "url": "https://github.com/zed-industries/zed/releases/tag/v1.32.0",
+      "summary": "This week's release includes a quick way to compare new themes with your current one as you browse the theme picker, a way to switch between staged and unstaged changes in a single-file Git diff, and performance improvements across the app…",
+      "published_at": "2026-12-09T16:06:59Z",
+      "category": "dev_ides",
+      "source_id": "gh_zed",
+      "source_name": "Zed Releases",
+      "company": "Zed",
+      "entities": [
+        "Zed"
+      ],
+      "importance_score": 72,
+      "related_sources": []
+    },
+    {
+      "id": "n_2973dea7310243",
+      "title": "Anthropic announces Explore, a Claude artifacts app store",
+      "url": "https://claude.com/resources/articles/explore-artifacts",
+      "summary": "Hacker News discussion · 161 points · 127 comments.",
+      "published_at": "2026-12-09T21:50:25Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 56,
+      "hn_points": 161,
+      "hn_url": "https://news.ycombinator.com/item?id=50829443",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50829443"
+        }
+      ]
+    },
+    {
+      "id": "n_225b3409f5f46e",
+      "title": "Introducing Gemini Helium",
+      "url": "https://deepmind.google/blog/introducing-gemini-helium",
+      "summary": "",
+      "published_at": "2026-12-08T14:20:38Z",
+      "category": "new_model",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 90,
+      "related_sources": [
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50953587"
+        }
+      ]
+    },
+    {
+      "id": "n_d8b919d25b6982",
+      "title": "Nano Banana 3 brings precise creative control to your images",
+      "url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images",
+      "summary": "",
+      "published_at": "2026-12-08T14:20:38Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 82,
+      "related_sources": []
+    },
+    {
+      "id": "n_0f2d1c782b0ce8",
+      "title": "A new dwarf planet, hidden in public data",
+      "url": "https://www.anthropic.com/research/new-dwarf-planet-hidden-in-public-data",
+      "summary": "Nolan Koblischke, a PhD student in astrophysics at the University of Toronto, explains how he used Claude to find a bright new dwarf planet candidate in public telescope archives, in parallel with a team at MIT.",
+      "published_at": "2026-12-08T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_65949432abcb60",
+      "title": "See what worked in 2026 before you plan 2027, with Ask Advisor in Google Analytics.",
+      "url": "https://blog.google/products/marketingplatform/analytics/end-of-year-analytics",
+      "summary": "Review your 2026 results with Ask Advisor in Google Analytics. Use conversational Gemini insights to diagnose performance. Get the details.",
+      "published_at": "2026-12-08T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_dd8cfd0a4d0efe",
+      "title": "Create and edit images in Search with Nano Banana 3, our best image model yet.",
+      "url": "https://blog.google/products-and-platforms/products/search/nano-banana-3-search",
+      "summary": "Create and edit images in Google Search with Nano Banana 3. Enjoy precise step-by-step editing and transparent backgrounds. See what's new.",
+      "published_at": "2026-12-08T17:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    },
+    {
+      "id": "n_21baa3a3dd6fd4",
+      "title": "Post-quantum SSH on the Hub",
+      "url": "https://huggingface.co/blog/ssh-post-quantum",
+      "summary": "",
+      "published_at": "2026-12-08T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 74,
+      "related_sources": []
+    },
+    {
+      "id": "n_c065b1239f22ca",
+      "title": "Un cri de Cœur chiffré: restricting LLM usage for cryptography research is bad",
+      "url": "https://web.eecs.umich.edu/~paulgrub/essay.html",
+      "summary": "Hacker News discussion · 508 points · 211 comments.",
+      "published_at": "2026-12-08T19:57:30Z",
+      "category": "research",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 64,
+      "hn_points": 508,
+      "hn_url": "https://news.ycombinator.com/item?id=50813672",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50813672"
+        }
+      ]
+    },
+    {
+      "id": "n_98f6b37d8224c5",
+      "title": "Local LLM development is here?",
+      "url": "https://blog.klabbet.com/2026/12/07/local-llm-development-is-here",
+      "summary": "Hacker News discussion · 516 points · 431 comments.",
+      "published_at": "2026-12-08T11:43:29Z",
+      "category": "open_source_local",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 64,
+      "hn_points": 516,
+      "hn_url": "https://news.ycombinator.com/item?id=50806994",
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50806994"
+        }
+      ]
+    },
+    {
+      "id": "n_a394222af432e9",
+      "title": "Can coding agents accelerate social science?",
+      "url": "https://www.anthropic.com/research/social-science-rct",
+      "summary": "We randomly gave 400 social scientists access to Claude Code. After six months, they had started 14% more empirical projects than a control group, but hadn’t submitted or posted more papers.",
+      "published_at": "2026-12-07T00:00:00Z",
+      "category": "dev_ides",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 80,
+      "related_sources": []
+    },
+    {
+      "id": "n_cc0676b033594f",
+      "title": "Join Google and Kaggle’s new AI Evaluation Intensive",
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/kaggle-ai-evaluation-intensive-course-january-2027",
+      "summary": "Google is launching a new 5-Day AI Evaluation Intensive course with Kaggle, and registration is now open.",
+      "published_at": "2026-12-07T18:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 78,
+      "related_sources": []
+    }
+  ]
+}
