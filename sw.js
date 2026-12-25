@@ -1,5 +1,5 @@
 /* AI Center v7.6 — Service Worker PWA (Shell Offline + Assets Cache) */
-const CACHE_NAME = "ai-center-shell-v76";
+const CACHE_NAME = "ai-center-shell-v77";
 const CORE_SHELL = [
   "./",
   "./index.html",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v7.6)
+AI Center — Utilitário CLI Local (manage.py v7.7)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -246,6 +246,18 @@ def merge_and_write_private_app_state(incoming_sections: dict) -> dict:
         "sections": merged,
     }
     p = get_private_app_state_path()
+    if p.is_file():
+        try:
+            bdir = p.parent / "backups"
+            bdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            bfile = bdir / f"app_state_prev_{time.strftime('%Y%m%d_%H%M%S', time.gmtime())}.json"
+            shutil.copy2(p, bfile)
+            if platform.system() != "Windows":
+                bfile.chmod(0o600)
+            for old_b in sorted(bdir.glob("app_state_prev_*.json"), key=lambda x: x.stat().st_mtime, reverse=True)[10:]:
+                old_b.unlink(missing_ok=True)
+        except OSError:
+            pass
     raw = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".appstate.", suffix=".tmp", dir=str(p.parent))
@@ -643,7 +655,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "7.6",
+        "serverVersion": "7.7",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -2680,7 +2692,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.6)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.7)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")
