@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """
-AI Center v7.15 — Coletor 24/7 de Novidades de IA (scripts/fetch_news.py)
+AI Center v8.1 — Coletor 24/7 de Novidades de IA com Imagens & Resumos Limpos (scripts/fetch_news.py)
 Recolhe em inglês original (zero API keys pagas, stdlib Python 3):
-  1. Detetor automático de novos modelos via diff do catálogo OpenRouter (benchmarks_live.json)
+  1. Detetor automático de novos modelos via diff do catálogo OpenRouter (com timestamp ISO exato e specs)
   2. Feeds RSS oficiais: Google DeepMind, Google AI, OpenAI, Hugging Face + espelhos Olshansk Anthropic
-  3. GitHub Releases: ollama/ollama, zed-industries/zed, ggml-org/llama.cpp (API c/ GITHUB_TOKEN ou Atom fallback)
-  4. Hacker News Algolia (queries focadas + filtro regex estrito anti-falsos-positivos como "AirDrop")
-Deduplicação por URL canónico + Jaccard de títulos, retenção 45 dias, máx. 200 itens (< 180 KB) e circuit-breaker.
+     (extrai media:thumbnail, media:content, enclosure, og e <img> diretamente do XML)
+  3. GitHub Releases: ollama/ollama, zed-industries/zed, ggml-org/llama.cpp (API c/ GITHUB_TOKEN ou Atom)
+  4. Hacker News Algolia (tolerância a falhas por query + regex estrita anti-falsos-positivos e anti-"non-AI")
+  5. Enriquecimento concorrente de og:image / twitter:image (com cache do snapshot anterior em live-data)
+  6. Limpeza de Markdown/HTML nos resumos e ordenação ESTRITAMENTE cronológica por published_at desc.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import email.utils
 import hashlib
 import html
@@ -19,6 +22,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,6 +34,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from ai_intel_common import (  # noqa: E402
     DEFAULT_REGISTRY_PATH,
+    USER_AGENT,
     atomic_write_json,
     http_get_bytes,
     http_get_json,
@@ -40,6 +45,7 @@ from ai_intel_common import (  # noqa: E402
 
 RETENTION_DAYS = 45
 MAX_NEWS_ITEMS = 200
+MAX_OG_PROBES_PER_RUN = 45
 
 RSS_FEEDS: list[dict[str, Any]] = [
     {
@@ -149,6 +155,7 @@ HN_STRICT_CI_RE = re.compile(
     r"\b(?:GPT-?\d|Claude|Gemini|DeepSeek|Qwen|Llama|OpenAI|Anthropic|Mistral|xAI|Grok|Ollama|vLLM|Diffusion|Hugging\s*Face|OpenRouter|llama\.cpp)\b",
     re.IGNORECASE,
 )
+HN_META_EXCLUDE_RE = re.compile(r"\bnon[-\s]?ai\b", re.IGNORECASE)
 
 NEW_MODEL_TITLE_RE = re.compile(
     r"\b(?:introducing|announcing|releasing|launch(?:es|ing)?|new\s+model|open[- ]weights?)\b.*\b(?:gpt|claude|gemini|deepseek|qwen|llama|mistral|grok|kimi|glm|minimax|model|v\d)\b",
@@ -177,17 +184,76 @@ STOPWORDS = {
     "the", "a", "an", "and", "or", "for", "of", "to", "in", "on", "with", "at", "by", "from", "is", "are", "how", "new", "its",
 }
 
+BAD_IMAGE_PATTERNS = (
+    "favicon",
+    "1x1",
+    "pixel",
+    "doubleclick",
+    "gravatar.com",
+    "news.ycombinator.com",
+    "shields.io",
+    "badge",
+    "emoji",
+    "data:image",
+)
 
-def strip_html_text(raw: str | None, max_len: int = 260) -> str:
+IMG_SRC_RE = re.compile(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', re.IGNORECASE)
+META_OG_IMAGE_RE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\'][^>]+content=["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+META_OG_IMAGE_REV_RE = re.compile(
+    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\']',
+    re.IGNORECASE,
+)
+
+
+def sanitize_image_url(raw_url: str | None, base_url: str = "") -> str:
+    s = html.unescape(str(raw_url or "")).strip()
+    if not s:
+        return ""
+    if s.startswith("//"):
+        s = "https:" + s
+    elif base_url and s.startswith("/"):
+        s = urllib.parse.urljoin(base_url, s)
+    try:
+        u = urllib.parse.urlsplit(s)
+        if u.scheme.lower() != "https" or not u.netloc:
+            return ""
+    except Exception:
+        return ""
+    low = s.lower()
+    if any(bad in low for bad in BAD_IMAGE_PATTERNS):
+        return ""
+    if low.endswith(".ico"):
+        return ""
+    return s[:600]
+
+
+def strip_html_text(raw: str | None, max_len: int = 240) -> str:
+    """Remove HTML e sintaxe Markdown crua (##, ***, [txt](url), URLs crus) para resumos legíveis."""
     if not raw:
         return ""
     txt = html.unescape(str(raw))
     txt = re.sub(r"<script[\s\S]*?</script>", " ", txt, flags=re.IGNORECASE)
     txt = re.sub(r"<style[\s\S]*?</style>", " ", txt, flags=re.IGNORECASE)
     txt = re.sub(r"<[^>]+>", " ", txt)
-    txt = re.sub(r"\s+", " ", txt).strip()
+    # Limpeza Markdown (especialmente GitHub Releases como Ollama e llama.cpp)
+    txt = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", txt)
+    txt = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", txt)
+    txt = re.sub(r"https?://\S+", "", txt)
+    txt = re.sub(r"(?:^|\s)#{1,6}\s*(?:what['’]s\s+changed|new\s+features?|changelog|full\s+changelog|assets|websites|attestations)\b[:\s]*", " ", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"(?:^|\s)#{1,6}\s+", " ", txt)
+    txt = re.sub(r"(?:^|\n)\s*[-*•]\s+", " · ", txt)
+    txt = re.sub(r"\*{1,3}([^*]+)\*{1,3}", r"\1", txt)
+    txt = re.sub(r"\*{2,}", "", txt)
+    txt = re.sub(r"`([^`]+)`", r"\1", txt)
+    txt = re.sub(r"\(\s*#\d+\s*\)", "", txt)
+    txt = re.sub(r"^\s*·\s*", "", txt)
+    txt = re.sub(r"\s*·\s*·\s*", " · ", txt)
+    txt = re.sub(r"\s+", " ", txt).strip(" ·-:")
     if len(txt) > max_len:
-        txt = txt[: max_len - 1].rstrip() + "…"
+        txt = txt[: max_len - 1].rstrip(" ·-,:") + "…"
     return txt
 
 
@@ -253,9 +319,6 @@ def title_jaccard(a: str, b: str) -> float:
     return len(ta & tb) / len(ta | tb)
 
 
-HN_META_EXCLUDE_RE = re.compile(r"\bnon[-\s]?ai\b", re.IGNORECASE)
-
-
 def is_valid_hn_ai_title(title: str) -> bool:
     t = str(title or "").strip()
     if not t or HN_META_EXCLUDE_RE.search(t):
@@ -297,13 +360,113 @@ def _local_tag(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower() if "}" in tag else tag.lower()
 
 
+def extract_image_from_xml_node(node: ET.Element, desc_html: str, page_url: str) -> str:
+    """Extrai imagem de media:thumbnail, media:content, enclosure, og ou <img> no HTML do feed."""
+    for child in node.iter():
+        lt = _local_tag(child.tag)
+        if lt in ("thumbnail", "content", "enclosure"):
+            url_attr = child.attrib.get("url") or child.attrib.get("href") or ""
+            mtype = (child.attrib.get("type") or "").lower()
+            medium = (child.attrib.get("medium") or "").lower()
+            if url_attr and (
+                lt == "thumbnail"
+                or medium == "image"
+                or mtype.startswith("image/")
+                or re.search(r"\.(?:png|jpe?g|webp|avif)(?:\?|$)", url_attr, re.IGNORECASE)
+            ):
+                clean = sanitize_image_url(url_attr, page_url)
+                if clean:
+                    return clean
+        elif lt == "og":
+            cand = child.attrib.get("image") or child.attrib.get("url") or (child.text or "")
+            clean = sanitize_image_url(cand, page_url)
+            if clean:
+                return clean
+    if desc_html:
+        m = IMG_SRC_RE.search(desc_html)
+        if m:
+            clean = sanitize_image_url(m.group(1), page_url)
+            if clean:
+                return clean
+    return ""
+
+
+def probe_og_image(url: str, timeout: float = 4.5) -> str:
+    """Lê apenas os primeiros 48 KB de uma página HTML para extrair og:image / twitter:image."""
+    if not url or not url.startswith("https://"):
+        return ""
+    low = url.lower()
+    if any(x in low for x in ("news.ycombinator.com", "github.com/", "openrouter.ai/", ".pdf", "arxiv.org/pdf")):
+        return ""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+            "Accept-Encoding": "identity",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "text/html" not in ctype and "xhtml" not in ctype:
+                return ""
+            chunk = resp.read(49152).decode("utf-8", errors="ignore")
+    except Exception:
+        return ""
+
+    m = META_OG_IMAGE_RE.search(chunk) or META_OG_IMAGE_REV_RE.search(chunk)
+    if not m:
+        return ""
+    return sanitize_image_url(m.group(1), url)
+
+
+def enrich_missing_og_images(
+    items: list[dict[str, Any]],
+    prev_image_map: dict[str, str],
+    *,
+    max_probes: int = MAX_OG_PROBES_PER_RUN,
+    timeout: float = 4.5,
+) -> int:
+    # 1. Reaproveitar cache de imagens já recolhidas no snapshot anterior
+    to_probe: list[dict[str, Any]] = []
+    for it in items:
+        if it.get("image_url"):
+            continue
+        cached = prev_image_map.get(it["id"])
+        if cached:
+            it["image_url"] = cached
+            continue
+        if it.get("source_id") in ("openrouter_diff", "gh_ollama", "gh_zed", "gh_llamacpp"):
+            continue
+        if len(to_probe) < max_probes:
+            to_probe.append(it)
+
+    if not to_probe:
+        return 0
+
+    found = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        fut_map = {pool.submit(probe_og_image, it["url"], timeout): it for it in to_probe}
+        for fut in concurrent.futures.as_completed(fut_map):
+            it = fut_map[fut]
+            try:
+                img = fut.result()
+                if img:
+                    it["image_url"] = img
+                    found += 1
+            except Exception:
+                pass
+    return found
+
+
 def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     root = ET.fromstring(xml_bytes)
     items: list[dict[str, Any]] = []
     tag_name = _local_tag(root.tag)
 
     if tag_name == "feed":
-        # Atom
         for entry in root.findall("{*}entry")[: cfg["max_items"]]:
             title = (entry.findtext("{*}title") or "").strip()
             link = ""
@@ -319,11 +482,13 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
             if not title or not url or dt is None:
                 continue
             summary = strip_html_text(desc_raw)
+            image_url = extract_image_from_xml_node(entry, desc_raw, url)
             cat = classify_category(title, summary, cfg["default_category"])
             items.append({
                 "id": make_item_id(url, title),
                 "title": title[:220],
                 "url": url,
+                "image_url": image_url,
                 "summary": summary,
                 "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                 "category": cat,
@@ -335,7 +500,6 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
                 "related_sources": [],
             })
     else:
-        # RSS 2.0
         channel = root.find("channel")
         nodes = channel.findall("item") if channel is not None else root.findall(".//item")
         for node in nodes[: cfg["max_items"]]:
@@ -343,16 +507,19 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
             link = (node.findtext("link") or node.findtext("guid") or "").strip()
             pub_raw = node.findtext("pubDate") or node.findtext("{*}date") or ""
             desc_raw = node.findtext("description") or node.findtext("{*}encoded") or ""
+            content_raw = node.findtext("{*}encoded") or ""
             dt = parse_any_date(pub_raw)
             url = canonicalize_url(link)
             if not title or not url or dt is None:
                 continue
             summary = strip_html_text(desc_raw)
+            image_url = extract_image_from_xml_node(node, f"{desc_raw} {content_raw}", url)
             cat = classify_category(title, summary, cfg["default_category"])
             items.append({
                 "id": make_item_id(url, title),
                 "title": title[:220],
                 "url": url,
+                "image_url": image_url,
                 "summary": summary,
                 "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                 "category": cat,
@@ -395,12 +562,13 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
             if not link or dt is None:
                 continue
             title = f"{cfg['company']} {name}" if cfg["company"].lower() not in name.lower() else name
-            summary = strip_html_text(rel.get("body") or "", max_len=240)
+            summary = strip_html_text(rel.get("body") or "", max_len=210)
             items.append({
                 "id": make_item_id(link, title),
                 "title": title[:220],
                 "url": link,
-                "summary": summary,
+                "image_url": "",
+                "summary": summary or f"New release {tag} published on GitHub ({repo}).",
                 "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                 "category": cfg["category"],
                 "source_id": cfg["id"],
@@ -408,6 +576,7 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
                 "company": cfg["company"],
                 "entities": extract_entities(f"{title} {summary}", cfg["company"]),
                 "importance_score": 72,
+                "meta": {"tag": tag or name, "repo": repo},
                 "related_sources": [],
             })
     else:
@@ -428,11 +597,13 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
             low_t = it["title"].lower()
             if cfg["skip_prerelease"] and any(x in low_t for x in ("nightly", "collab-staging", "-rc", "alpha", "beta")):
                 continue
+            tag = it["title"].strip()
             if cfg["company"].lower() not in low_t:
                 it["title"] = f"{cfg['company']} {it['title']}"
+            it["image_url"] = ""
+            it["meta"] = {"tag": tag, "repo": repo}
             items.append(it)
 
-    # Throttle (ex.: llama.cpp 1 build por 48h, máx. 3 recentes)
     items.sort(key=lambda x: x["published_at"], reverse=True)
     throttle_h = int(cfg.get("throttle_hours") or 0)
     if throttle_h > 0:
@@ -452,10 +623,12 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
 
 
 def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
+    """Executa cada query de forma isolada para que um timeout numa query não descarte as restantes."""
     seen_oids: set[str] = set()
     items: list[dict[str, Any]] = []
     ok_queries = 0
     last_err: Exception | None = None
+
     for q in HN_QUERIES:
         url = (
             "https://hn.algolia.com/api/v1/search_by_date?"
@@ -473,6 +646,7 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
         except Exception as exc:
             last_err = exc
             continue
+
         for hit in (data.get("hits") if isinstance(data, dict) else []) or []:
             oid = str(hit.get("objectID") or "").strip()
             if not oid or oid in seen_oids:
@@ -490,11 +664,13 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
             cmts = int(hit.get("num_comments") or 0)
             imp = min(78, 52 + int(min(pts, 1000) / 40))
             cat = classify_category(title, "", "company_product")
+            host = urllib.parse.urlsplit(target_url).netloc.replace("www.", "")
             items.append({
                 "id": make_item_id(target_url, title),
                 "title": title[:220],
                 "url": target_url,
-                "summary": f"Hacker News discussion · {pts} points · {cmts} comments.",
+                "image_url": "",
+                "summary": f"Trending on Hacker News ({host}) with {pts} upvotes and {cmts} comments.",
                 "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                 "category": cat,
                 "source_id": "hacker_news",
@@ -503,9 +679,12 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
                 "entities": extract_entities(title),
                 "importance_score": imp,
                 "hn_points": pts,
+                "hn_comments": cmts,
                 "hn_url": hn_url,
+                "meta": {"points": pts, "comments": cmts, "domain": host},
                 "related_sources": [{"name": "HN Thread", "url": hn_url}] if target_url != hn_url else [],
             })
+
     if ok_queries == 0 and last_err is not None:
         raise last_err
     return items
@@ -536,6 +715,7 @@ def detect_new_models(
         mid = str(m.get("id") or "")
         prov = str(m.get("provider") or "other")
         rdate = str(m.get("release_date") or "")
+        created_iso = str(m.get("created_iso") or "").strip()
         if prov not in frontier_providers:
             continue
         if is_cold_start:
@@ -545,33 +725,46 @@ def detect_new_models(
             if mid in prev_known:
                 continue
 
-        prov_name = (providers_cfg.get(prov) or {}).get("name") or prov.title()
+        prov_info = providers_cfg.get(prov) or {}
+        prov_name = prov_info.get("name") or prov.title()
         ctx_len = m.get("context_length")
         blended = (m.get("pricing") or {}).get("blended_per_1m")
+        is_ow = bool(m.get("is_open_weight"))
         bits = []
         if ctx_len:
-            bits.append(f"{int(ctx_len) // 1000}k context")
+            ctx_lbl = f"{int(ctx_len) // 1_000_000}M" if int(ctx_len) >= 1_000_000 else f"{int(ctx_len) // 1000}k"
+            bits.append(f"{ctx_lbl} context window")
         if blended is not None:
             bits.append(f"${blended}/1M blended")
-        if m.get("is_open_weight"):
-            bits.append("open-weight")
-        detail = " · ".join(bits) if bits else "Newly listed on OpenRouter"
+        if is_ow:
+            bits.append("Open-Weight")
+        detail = " · ".join(bits) if bits else "Frontier model newly listed on OpenRouter"
         url = f"https://openrouter.ai/{mid}"
-        title = f"New Model: {prov_name} {m.get('name') or mid}"
-        pub_iso = f"{rdate}T12:00:00Z" if rdate else utc_now_iso()
+        model_name = str(m.get("name") or mid)
+        title = f"{prov_name} releases {model_name}" if prov_name.lower() not in model_name.lower() else f"New Release: {model_name}"
+        pub_iso = created_iso or (f"{rdate}T12:00:00Z" if rdate else utc_now_iso())
 
         items.append({
             "id": make_item_id(url, title),
             "title": title[:220],
             "url": url,
-            "summary": f"{detail}. Automatically detected via OpenRouter catalog diff.",
+            "image_url": "",
+            "summary": f"{detail}. Now available for testing and API integration.",
             "published_at": pub_iso,
             "category": "new_model",
             "source_id": "openrouter_diff",
             "source_name": "Model Release Radar",
             "company": prov_name,
-            "entities": extract_entities(f"{prov_name} {m.get('name') or ''}", prov_name),
+            "entities": extract_entities(f"{prov_name} {model_name}", prov_name),
             "importance_score": 94,
+            "meta": {
+                "provider": prov,
+                "color": prov_info.get("color") or "#facc15",
+                "logo": prov_info.get("logo"),
+                "context_length": ctx_len,
+                "blended_per_1m": blended,
+                "is_open_weight": is_ow,
+            },
             "related_sources": [],
         })
         if is_cold_start and len(items) >= 12:
@@ -583,23 +776,25 @@ def detect_new_models(
 
 def deduplicate_and_rank_news(items: list[dict[str, Any]], *, retention_days: int = RETENTION_DAYS) -> list[dict[str, Any]]:
     cutoff_dt = datetime.now(timezone.utc) - timedelta(days=retention_days)
-    recent: list[dict[str, Any]] = []
+    recent: list[tuple[float, dict[str, Any]]] = []
     for it in items:
         dt = parse_any_date(it.get("published_at"))
         if dt is None or dt < cutoff_dt:
             continue
-        recent.append(it)
+        recent.append((dt.timestamp(), it))
 
-    # Ordenar por importância e frescura antes de deduplicar (para manter sempre a fonte primária)
-    recent.sort(key=lambda x: (int(x.get("importance_score") or 0), str(x.get("published_at") or "")), reverse=True)
+    # Deduplicar dando prioridade à fonte mais autoritativa (maior importance_score)
+    recent.sort(key=lambda pair: (int(pair[1].get("importance_score") or 0), pair[0]), reverse=True)
 
-    deduped: list[dict[str, Any]] = []
+    deduped: list[tuple[float, dict[str, Any]]] = []
     by_url: dict[str, dict[str, Any]] = {}
 
-    for it in recent:
+    for ts, it in recent:
         u = it.get("url") or ""
         if u and u in by_url:
             parent = by_url[u]
+            if not parent.get("image_url") and it.get("image_url"):
+                parent["image_url"] = it["image_url"]
             if it["source_name"] != parent["source_name"]:
                 rel = parent.setdefault("related_sources", [])
                 if len(rel) < 4 and not any(r.get("url") == u and r.get("name") == it["source_name"] for r in rel):
@@ -607,12 +802,14 @@ def deduplicate_and_rank_news(items: list[dict[str, Any]], *, retention_days: in
             continue
 
         dup_target = None
-        for existing in deduped:
+        for _ets, existing in deduped:
             if title_jaccard(it["title"], existing["title"]) >= 0.65:
                 dup_target = existing
                 break
 
         if dup_target is not None:
+            if not dup_target.get("image_url") and it.get("image_url"):
+                dup_target["image_url"] = it["image_url"]
             rel = dup_target.setdefault("related_sources", [])
             alt_url = it.get("hn_url") or u
             if len(rel) < 4 and alt_url and not any(r.get("url") == alt_url for r in rel):
@@ -621,12 +818,13 @@ def deduplicate_and_rank_news(items: list[dict[str, Any]], *, retention_days: in
 
         copy_it = dict(it)
         copy_it["related_sources"] = list(it.get("related_sources") or [])
-        deduped.append(copy_it)
+        deduped.append((ts, copy_it))
         if u:
             by_url[u] = copy_it
 
-    deduped.sort(key=lambda x: (str(x.get("published_at") or "")[:10], int(x.get("importance_score") or 0), str(x.get("published_at") or "")), reverse=True)
-    return deduped[:MAX_NEWS_ITEMS]
+    # Ordenação FINAL ESTRITAMENTE CRONOLÓGICA (mais recente primeiro!)
+    deduped.sort(key=lambda pair: (pair[0], int(pair[1].get("importance_score") or 0)), reverse=True)
+    return [pair[1] for pair in deduped[:MAX_NEWS_ITEMS]]
 
 
 def run_fetch_news(
@@ -636,6 +834,7 @@ def run_fetch_news(
     benchmarks_json: Path | None = None,
     registry_path: Path | None = None,
     timeout: float = 12.0,
+    skip_og_probe: bool = False,
 ) -> dict[str, Any]:
     registry = load_registry(registry_path)
     prev_news = load_json_safe(prev_dir / "news_feed.json") if prev_dir else None
@@ -643,9 +842,13 @@ def run_fetch_news(
     benchmarks_live = load_json_safe(bm_path)
 
     prev_items_by_source: dict[str, list[dict[str, Any]]] = {}
+    prev_image_map: dict[str, str] = {}
     for it in (prev_news or {}).get("items") or []:
-        if isinstance(it, dict) and it.get("source_id"):
-            prev_items_by_source.setdefault(it["source_id"], []).append(it)
+        if isinstance(it, dict):
+            if it.get("source_id"):
+                prev_items_by_source.setdefault(it["source_id"], []).append(it)
+            if it.get("id") and it.get("image_url"):
+                prev_image_map[it["id"]] = str(it["image_url"])
 
     all_items: list[dict[str, Any]] = []
     sources_health: dict[str, Any] = {}
@@ -653,7 +856,6 @@ def run_fetch_news(
 
     # 1. Novos modelos via OpenRouter diff
     new_model_items, known_or_ids = detect_new_models(benchmarks_live, prev_news, registry)
-    # Preservar itens new_model anteriores ainda dentro da janela de 45 dias
     all_items.extend(prev_items_by_source.get("openrouter_diff", []))
     all_items.extend(new_model_items)
     sources_health["openrouter_diff"] = {
@@ -721,15 +923,24 @@ def run_fetch_news(
         }
 
     final_items = deduplicate_and_rank_news(all_items)
+
+    # 5. Enriquecer imagens reais via og:image para artigos recentes sem thumbnail no RSS
+    if not skip_og_probe:
+        enrich_missing_og_images(final_items, prev_image_map, max_probes=MAX_OG_PROBES_PER_RUN, timeout=4.5)
+
     category_counts: dict[str, int] = {}
+    with_images = 0
     for it in final_items:
         cat = it.get("category") or "company_product"
         category_counts[cat] = category_counts.get(cat, 0) + 1
+        if it.get("image_url"):
+            with_images += 1
 
     feed_payload = {
         "schema_version": 1,
         "generated_at": now_iso,
         "total": len(final_items),
+        "with_images": with_images,
         "category_counts": category_counts,
         "sources_health": sources_health,
         "known_openrouter_ids": known_or_ids,
@@ -748,6 +959,7 @@ def main() -> None:
     parser.add_argument("--benchmarks-json", type=Path, default=None, help="Caminho para benchmarks_live.json gerado antes")
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY_PATH, help="Caminho para data/model_registry.json")
     parser.add_argument("--timeout", type=float, default=12.0, help="Timeout HTTP em segundos (default: 12)")
+    parser.add_argument("--skip-og-probe", action="store_true", help="Não sondar og:image externo")
     args = parser.parse_args()
 
     feed = run_fetch_news(
@@ -756,8 +968,9 @@ def main() -> None:
         benchmarks_json=args.benchmarks_json.resolve() if args.benchmarks_json else None,
         registry_path=args.registry.resolve(),
         timeout=args.timeout,
+        skip_og_probe=args.skip_og_probe,
     )
-    print(f"[OK] news_feed.json: {feed['total']} novidades | categorias: {feed['category_counts']}")
+    print(f"[OK] news_feed.json: {feed['total']} novidades ({feed.get('with_images', 0)} com imagem real) | {feed['category_counts']}")
 
 
 if __name__ == "__main__":

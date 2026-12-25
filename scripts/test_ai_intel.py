@@ -156,6 +156,22 @@ class TestNewsFilteringAndDedup(unittest.TestCase):
         self.assertEqual(len(deduped[0]["related_sources"]), 1)
         self.assertEqual(deduped[0]["related_sources"][0]["name"], "Hacker News")
 
+    def test_markdown_cleaning_and_strict_chronological_sort(self) -> None:
+        cleaned = fn.strip_html_text("## What's Changed\n* **Fast** [macOS](https://example.com) (#123)")
+        self.assertNotIn("##", cleaned)
+        self.assertNotIn("**", cleaned)
+        self.assertNotIn("https://", cleaned)
+        self.assertIn("Fast", cleaned)
+        self.assertEqual(fn.sanitize_image_url("https://cdn.example.com/hero.jpg"), "https://cdn.example.com/hero.jpg")
+        self.assertEqual(fn.sanitize_image_url("https://example.com/favicon.ico"), "")
+        t_old = "2026-12-24T12:00:00Z"
+        t_new = "2026-12-25T20:00:00Z"
+        ranked = fn.deduplicate_and_rank_news([
+            {"id": "a", "title": "Older high importance launch", "url": "https://a.test/1", "published_at": t_old, "importance_score": 95, "source_name": "A", "related_sources": []},
+            {"id": "b", "title": "Newer release two hours ago", "url": "https://b.test/2", "published_at": t_new, "importance_score": 65, "source_name": "B", "related_sources": []},
+        ])
+        self.assertEqual([x["id"] for x in ranked], ["b", "a"])
+
 
 if __name__ == "__main__":
     unittest.main()

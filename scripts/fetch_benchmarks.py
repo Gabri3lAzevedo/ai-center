@@ -183,12 +183,14 @@ def fetch_openrouter_source(registry: dict[str, Any], timeout: float) -> dict[st
             slug_index[name_slug] = canonical_id
 
         if created_ts and created_ts >= cutoff_ts and provider in frontier_providers:
+            created_iso = datetime.fromtimestamp(created_ts, timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
             recent_frontier.append({
                 "id": raw_id,
                 "canonical_id": canonical_id,
                 "name": display_name,
                 "provider": provider,
                 "release_date": release_date,
+                "created_iso": created_iso,
                 "context_length": ctx_len,
                 "is_open_weight": is_open,
                 "pricing": pricing,
