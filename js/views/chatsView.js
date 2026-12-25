@@ -1,5 +1,5 @@
 /**
- * AI Center v7.7 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.8 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -1852,7 +1852,8 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   const viewMode = ui.viewMode || "grid";
   const groupByFolder = resolveEffectiveGroupByFolder(ui, f.folder);
 
-  const isOfflineReadOnly = Boolean(st.bridgeOnline === false && st.offlineSnapshot);
+  const isCloudReadOnly = Boolean(st.bridgeOnline === false && st.cloudMode);
+  const isOfflineReadOnly = Boolean(st.bridgeOnline === false && !st.cloudMode && st.offlineSnapshot);
   const snapDateLabel = st.snapshotCachedAt
     ? new Date(st.snapshotCachedAt).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
     : "";
@@ -1861,11 +1862,13 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   subtitleEl.textContent =
     st.bridgeOnline === true
       ? `${st.counts.pinnedInGemini} ativos · memória local privada`
-      : isOfflineReadOnly
-        ? `${st.threads.length} em cache offline${snapDateLabel ? ` · snapshot ${snapDateLabel}` : ""}`
-        : "Gestão local e privada dos teus chats do Gemini Web";
+      : isCloudReadOnly
+        ? `${st.threads.length} sincronizados · Cloud 24/7${snapDateLabel ? ` (${snapDateLabel})` : ""}`
+        : isOfflineReadOnly
+          ? `${st.threads.length} em cache offline${snapDateLabel ? ` · snapshot ${snapDateLabel}` : ""}`
+          : "Gestão local e privada dos teus chats do Gemini Web";
 
-  if (st.bridgeOnline === false && !st.offlineSnapshot) {
+  if (st.bridgeOnline === false && !st.cloudMode && !st.offlineSnapshot) {
     if (topbarSlot) {
       topbarSlot.classList.add("hidden");
       topbarSlot.innerHTML = "";
@@ -2522,7 +2525,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
         <div class="chat-card-footer">
           ${
-            th.status === "active"
+            th.status === "active" && st.bridgeOnline === true
               ? `<button type="button" class="chat-card-secondary-btn${isCritical ? " is-urgent" : ""}" data-renew-id="${escapeHtml(th.id)}" data-renew-title="${escapeHtml(th.title)}" title="Renovar chat em Neon Alto (Checkpoint -> v${th.generation + 1})">Renovar</button>`
               : ""
           }
@@ -2710,15 +2713,23 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       </section>
 
       ${
-        isOfflineReadOnly
-          ? `<section class="chats-offline-banner" role="status">
-               <div class="chats-offline-banner-copy">
-                 <span class="chats-live-dot is-warn"></span>
-                 <span><strong>Modo Offline (PC desligado)</strong> · A consultar snapshot${snapDateLabel ? ` de ${escapeHtml(snapDateLabel)}` : ""} em modo leitura.</span>
+        isCloudReadOnly
+          ? `<section class="chats-cloud-banner" role="status">
+               <div class="chats-cloud-banner-copy">
+                 <span class="chats-live-dot is-online"></span>
+                 <span><strong>Cloud 24/7</strong> · Sem VPN${snapDateLabel ? ` · sync ${escapeHtml(snapDateLabel)}` : ""}</span>
                </div>
-               <button type="button" class="btn btn-outline btn-xs" id="chatsOfflineReconnectBtn">Tentar ligar</button>
+               <button type="button" class="btn btn-outline btn-xs" id="chatsOfflineReconnectBtn">Atualizar</button>
              </section>`
-          : ""
+          : isOfflineReadOnly
+            ? `<section class="chats-offline-banner" role="status">
+                 <div class="chats-offline-banner-copy">
+                   <span class="chats-live-dot is-warn"></span>
+                   <span><strong>Modo Offline</strong> · Snapshot${snapDateLabel ? ` de ${escapeHtml(snapDateLabel)}` : ""} em leitura.</span>
+                 </div>
+                 <button type="button" class="btn btn-outline btn-xs" id="chatsOfflineReconnectBtn">Tentar ligar</button>
+               </section>`
+            : ""
       }
       ${activeFiltersStripHtml}
       ${contextBannerHtml}

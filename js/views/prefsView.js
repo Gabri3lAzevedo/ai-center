@@ -572,7 +572,7 @@ function renderShortcutsPane(prefs) {
   `;
 }
 
-function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImportFullBackup }) {
+function renderDataPane({ stats, labStats, storageKb, cloudStatus, onExportFullBackup, onImportFullBackup }) {
   return `
     <div class="settings-stats-grid">
       <div class="settings-stat-box">
@@ -591,6 +591,60 @@ function renderDataPane({ stats, labStats, storageKb, onExportFullBackup, onImpo
         <strong>${storageKb} KB</strong>
         <span>Cache Local</span>
       </div>
+    </div>
+
+    <div class="settings-card-group is-featured" id="prefsCloudSyncCard">
+      <div class="settings-card-head">
+        <div>
+          <strong>Cloud Sync 24/7 (Supabase · Sem VPN)</strong>
+          <small>${
+            cloudStatus?.signedIn
+              ? `Ligado como <strong>${escapeHtml(cloudStatus.email || "utilizador")}</strong>${cloudStatus.lastSyncedAt ? ` · último sync ${escapeHtml(new Date(cloudStatus.lastSyncedAt).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }))}` : ""}`
+              : "Sincroniza Catálogo, Ideias, Prompts, AI Lab, Temas e All The Chats entre PC e telemóvel 24/7 sem precisar de VPN."
+          }</small>
+        </div>
+        <span class="cloud-status-pill${cloudStatus?.signedIn ? " is-online" : ""}">
+          <span class="cloud-status-dot"></span>
+          <span>${cloudStatus?.signedIn ? "Ligado" : "Desligado"}</span>
+        </span>
+      </div>
+      ${
+        cloudStatus?.signedIn
+          ? `<div class="prefs-actions-row">
+               <button type="button" class="btn btn-primary btn-xs" id="prefsCloudPushBtn" title="Enviar estado atual deste dispositivo + chats para a Supabase">
+                 <svg class="icon"><use href="#i-upload"></use></svg>
+                 <span>Enviar Tudo → Cloud</span>
+               </button>
+               <button type="button" class="btn btn-secondary btn-xs" id="prefsCloudPullBtn" title="Descarregar estado da Cloud (cria snapshot de segurança antes)">
+                 <svg class="icon"><use href="#i-download"></use></svg>
+                 <span>Puxar da Cloud</span>
+               </button>
+               <button type="button" class="btn btn-outline btn-xs" id="prefsCloudCopyCfgBtn" title="Copiar URL, Anon Key e E-mail (sem password) para colar no telemóvel">
+                 <svg class="icon"><use href="#i-copy"></use></svg>
+                 <span>Copiar Config</span>
+               </button>
+               <button type="button" class="btn btn-danger-ghost btn-xs" id="prefsCloudSignOutBtn">Sair</button>
+             </div>`
+          : `<div class="cloud-sync-form">
+               <input type="url" class="cloud-sync-input" id="cloudUrlInp" placeholder="https://<projeto>.supabase.co" value="${escapeHtml(cloudStatus?.url || "")}" autocomplete="off" />
+               <input type="text" class="cloud-sync-input" id="cloudKeyInp" placeholder="Supabase Publishable / Anon Key" value="${escapeHtml(cloudStatus?.anonKey || "")}" autocomplete="off" />
+               <div class="cloud-sync-grid-2">
+                 <input type="email" class="cloud-sync-input" id="cloudEmailInp" placeholder="E-mail da conta Supabase" value="${escapeHtml(cloudStatus?.email || "")}" autocomplete="email" />
+                 <input type="password" class="cloud-sync-input" id="cloudPassInp" placeholder="Palavra-passe" autocomplete="current-password" />
+               </div>
+               <div class="prefs-actions-row">
+                 <button type="button" class="btn btn-primary btn-xs" id="prefsCloudSignInBtn">
+                   <svg class="icon"><use href="#i-zap"></use></svg>
+                   <span>Ligar Cloud 24/7</span>
+                 </button>
+                 <button type="button" class="btn btn-outline btn-xs" id="prefsCloudPasteCfgBtn" title="Colar configuração copiada do PC">
+                   <svg class="icon"><use href="#i-clipboard"></use></svg>
+                   <span>Colar Config do PC</span>
+                 </button>
+               </div>
+             </div>`
+      }
+      ${cloudStatus?.lastError ? `<span class="field-hint" style="color:var(--danger)">Último erro: ${escapeHtml(cloudStatus.lastError)}</span>` : ""}
     </div>
 
     ${
@@ -832,6 +886,7 @@ export function renderPrefsContent(
     onResetCatalog,
     onExportFullBackup,
     onImportFullBackup,
+    cloudHandlers = null,
     onClose,
     onToast,
   }
@@ -1105,6 +1160,7 @@ export function renderPrefsContent(
         stats,
         labStats,
         storageKb: estimateLocalStorageKb(),
+        cloudStatus: cloudHandlers?.getStatus ? cloudHandlers.getStatus() : null,
         onExportFullBackup,
         onImportFullBackup,
       });
@@ -1195,6 +1251,55 @@ export function renderPrefsContent(
       });
       syncActivePaneDom();
       if (onToast) onToast("Funcionalidades repostas para o padrão.");
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudSignInBtn") && cloudHandlers?.onSignIn) {
+      const btn = e.target.closest("#prefsCloudSignInBtn");
+      const url = bodyEl.querySelector("#cloudUrlInp")?.value || "";
+      const anonKey = bodyEl.querySelector("#cloudKeyInp")?.value || "";
+      const email = bodyEl.querySelector("#cloudEmailInp")?.value || "";
+      const password = bodyEl.querySelector("#cloudPassInp")?.value || "";
+      btn.disabled = true;
+      Promise.resolve(cloudHandlers.onSignIn({ url, anonKey, email, password }))
+        .then(() => renderActivePane({ preserveScroll: true }))
+        .catch(() => { if (btn.isConnected) btn.disabled = false; });
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudPasteCfgBtn") && cloudHandlers?.onPasteConfig) {
+      Promise.resolve(cloudHandlers.onPasteConfig())
+        .then((res) => {
+          if (res) renderActivePane({ preserveScroll: true });
+        })
+        .catch(() => {});
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudCopyCfgBtn") && cloudHandlers?.onCopyConfig) {
+      cloudHandlers.onCopyConfig();
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudPushBtn") && cloudHandlers?.onPushNow) {
+      const btn = e.target.closest("#prefsCloudPushBtn");
+      btn.disabled = true;
+      Promise.resolve(cloudHandlers.onPushNow())
+        .finally(() => renderActivePane({ preserveScroll: true }));
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudPullBtn") && cloudHandlers?.onPullNow) {
+      const btn = e.target.closest("#prefsCloudPullBtn");
+      btn.disabled = true;
+      Promise.resolve(cloudHandlers.onPullNow())
+        .finally(() => renderActivePane({ preserveScroll: true }));
+      return;
+    }
+
+    if (e.target.closest("#prefsCloudSignOutBtn") && cloudHandlers?.onSignOut) {
+      cloudHandlers.onSignOut();
+      renderActivePane({ preserveScroll: true });
       return;
     }
 

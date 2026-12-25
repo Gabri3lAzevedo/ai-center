@@ -5917,3 +5917,223 @@ html[data-density="ultra"] .tool-card .tool-banner > .ultra-app-badge > svg.icon
   filter: none !important;
   transform: none !important;
 }
+/* ==================== MOBILE UI FIXES & CLOUD SYNC CARD v7.8 ==================== */
+.cloud-sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.25rem;
+}
+
+.cloud-sync-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.cloud-sync-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 0.65rem;
+  border-radius: var(--ui-control-radius, 8px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  outline: none;
+}
+
+.cloud-sync-input:focus {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.cloud-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cloud-status-pill.is-online {
+  border-color: color-mix(in srgb, var(--success-fill) 45%, transparent);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.cloud-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+@media (max-width: 640px) {
+  .cloud-sync-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 899.98px) {
+  /* Barra de filtros organizada: pesquisa 100% + selects 50/50 */
+  .filter-bar {
+    gap: 0.45rem;
+  }
+
+  .search-input-wrap {
+    flex: 1 1 100%;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .search-input-wrap input {
+    font-size: 16px;
+  }
+
+  .filter-controls {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.42rem;
+    width: 100%;
+  }
+
+  .filter-controls .control-select {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    font-size: 0.78rem;
+  }
+
+  .filter-controls .control-select.hidden {
+    display: none !important;
+  }
+
+  /* Corrigir cartões em modo Ultra/Medallion no telemóvel (zero deformação e zero sobreposição) */
+  html[data-density="ultra"] .tool-card,
+  .tool-card {
+    padding: 0.55rem 0.55rem 0.6rem !important;
+    gap: 0.4rem !important;
+    border-radius: 14px !important;
+  }
+
+  html[data-density="ultra"] .tool-card .tool-banner,
+  .tool-card .tool-banner {
+    aspect-ratio: auto !important;
+    height: 76px !important;
+    min-height: 76px !important;
+    max-height: 76px !important;
+    border-radius: 10px !important;
+  }
+
+  html.dark-mode[data-banner-style="medallion"] .tool-card .tool-banner::before {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 13px !important;
+  }
+
+  html[data-density="ultra"] .tool-card .banner-logo-img,
+  .tool-card .banner-logo-img {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  html[data-density="ultra"] .tool-card .tool-banner > svg {
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  /* Em Ultra mobile, esconder overlay de botões sobre o logo (evita cobrir o cartão todo) */
+  html[data-density="ultra"] .tool-card .tool-card-footer,
+  html[data-density="ultra"] .tool-card .card-btn-group {
+    display: none !important;
+  }
+
+  html[data-density="ultra"] .tool-card .tool-name {
+    font-size: 0.8rem !important;
+    text-align: center;
+  }
+
+  /* Ideias a 1 coluna limpa e legível no telemóvel (anula aspect-ratio quadrado do modo Ultra) */
+  html[data-density="ultra"] .idea-card,
+  .idea-card {
+    padding: 0.72rem 0.78rem !important;
+    gap: 0.45rem !important;
+    border-radius: 14px !important;
+  }
+
+  html[data-density="ultra"] .idea-card .tool-card-top {
+    position: static !important;
+    order: 1 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.45rem !important;
+  }
+
+  html[data-density="ultra"] .idea-card .tool-title-wrap {
+    flex: 1 !important;
+    min-width: 0 !important;
+    text-align: left !important;
+  }
+
+  html[data-density="ultra"] .idea-card .tool-name {
+    text-align: left !important;
+    font-size: 0.88rem !important;
+  }
+
+  html[data-density="ultra"] .idea-card .tool-top-actions {
+    position: static !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+  }
+
+  html[data-density="ultra"] .idea-card .idea-banner,
+  .idea-card .idea-banner {
+    order: 2 !important;
+    aspect-ratio: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0.65rem 0.72rem !important;
+  }
+
+  html[data-density="ultra"] .idea-card .idea-banner-text,
+  .idea-card .idea-banner-text {
+    font-size: 0.78rem !important;
+    line-height: 1.44 !important;
+    -webkit-line-clamp: 4 !important;
+  }
+
+  html[data-density="ultra"] .idea-card .tool-card-footer {
+    position: static !important;
+    order: 3 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding-top: 0.4rem !important;
+  }
+
+  html[data-density="ultra"] .idea-card .idea-date-foot,
+  html[data-density="ultra"] .idea-card [data-idea-action="open-btn"] {
+    display: inline-flex !important;
+  }
+
+  html[data-density="ultra"] .idea-card .card-btn-group {
+    position: static !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+  }
+}

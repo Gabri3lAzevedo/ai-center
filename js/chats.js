@@ -1,5 +1,5 @@
 /**
- * AI Center v7.7 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.8 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -11,6 +11,11 @@ import {
   loadOfflineChatDetail,
 } from "./offlineCache.js";
 import { foldText } from "./utils.js";
+import {
+  isCloudSignedIn,
+  pushCloudChatsSnapshot,
+  fetchCloudChatsSnapshot,
+} from "./cloudSync.js";
 
 const BRIDGE_CANDIDATES = ["http://127.0.0.1:8090"];
 const CHATS_UI_PREFS_KEY = "ai_center_chats_ui_v54";
@@ -20,6 +25,11 @@ const DEFAULT_CHAT_SORT = "recent";
 function isLocalOrigin() {
   const h = window.location.hostname.toLowerCase();
   return h === "127.0.0.1" || h === "localhost" || h === "::1" || h.endsWith(".ts.net");
+}
+
+function isMobileRemoteClient() {
+  if (typeof window === "undefined" || isLocalOrigin()) return false;
+  return Boolean(window.innerWidth <= 899 || window.matchMedia?.("(pointer: coarse)")?.matches);
 }
 
 function loadChatsUiPrefs() {
@@ -56,6 +66,7 @@ const chatsState = {
   bridgeOnline: null,
   bridgeBase: null,
   offlineSnapshot: false,
+  cloudMode: false,
   snapshotCachedAt: "",
   version: "",
   fts5Ready: false,
@@ -280,6 +291,11 @@ async function resolveBridgeBase({ includeOllama = false } = {}) {
   if (chatsState.bridgeBase !== null && chatsState.bridgeOnline) {
     return chatsState.bridgeBase;
   }
+  if (isMobileRemoteClient()) {
+    chatsState.bridgeOnline = false;
+    chatsState.bridgeBase = null;
+    return null;
+  }
   const candidates = isLocalOrigin() ? [""] : BRIDGE_CANDIDATES;
   const qs = includeOllama ? "?ollama=1" : "?ollama=0";
   for (const base of candidates) {
@@ -369,6 +385,64 @@ function applyOfflineFiltersToSnapshot(snap) {
   return list;
 }
 
+let lastCloudChatsSig = "";
+let lastCloudChatsPushAt = 0;
+
+async function mirrorLiveChatsToCloud({ force = false } = {}) {
+  if (!isCloudSignedIn() || !chatsState.bridgeOnline) return false;
+  if (!Array.isArray(chatsState.threads) || !chatsState.threads.length) return false;
+  const sig = lastDataSignature || `${chatsState.threads.length}:${chatsState.counts?.total || 0}`;
+  if (!force && sig === lastCloudChatsSig && Date.now() - lastCloudChatsPushAt < 45_000) {
+    return false;
+  }
+  try {
+    const ok = await pushCloudChatsSnapshot({
+      threads: chatsState.threads,
+      folders: chatsState.folders,
+      counts: chatsState.counts,
+      lifetime: chatsState.lifetime,
+    });
+    if (ok) {
+      lastCloudChatsSig = sig;
+      lastCloudChatsPushAt = Date.now();
+    }
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncChatsToCloudNow() {
+  if (!isCloudSignedIn()) return false;
+  if (!chatsState.bridgeOnline) {
+    await refreshChats({ includeOllama: false });
+  }
+  if (!chatsState.bridgeOnline) return false;
+  return mirrorLiveChatsToCloud({ force: true });
+}
+
+async function hydrateCloudChatsIfAvailable() {
+  if (!isCloudSignedIn()) return false;
+  const snap = await fetchCloudChatsSnapshot();
+  if (!snap || !Array.isArray(snap.threads) || snap.threads.length === 0) return false;
+  chatsState.cloudMode = true;
+  chatsState.offlineSnapshot = false;
+  chatsState.snapshotCachedAt = snap.cachedAt || "";
+  chatsState.folders = Array.isArray(snap.folders) ? snap.folders : [];
+  if (snap.counts) chatsState.counts = { ...chatsState.counts, ...snap.counts };
+  if (snap.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...snap.lifetime };
+  chatsState.threads = applyOfflineFiltersToSnapshot(snap);
+  chatsState.initialized = true;
+  saveOfflineChatsSnapshot({
+    threads: snap.threads,
+    folders: snap.folders,
+    counts: snap.counts,
+    lifetime: snap.lifetime,
+    version: "7.8",
+  }).catch(() => {});
+  return true;
+}
+
 async function hydrateOfflineSnapshotIfAvailable() {
   const snap = await loadOfflineChatsSnapshot();
   if (!snap) return false;
@@ -383,6 +457,14 @@ async function hydrateOfflineSnapshotIfAvailable() {
 }
 
 export async function probeChatsHealth({ includeOllama = false } = {}) {
+  if (isMobileRemoteClient()) {
+    chatsState.bridgeOnline = false;
+    chatsState.initialized = true;
+    const okCloud = await hydrateCloudChatsIfAvailable();
+    if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
+    notify();
+    return null;
+  }
   const candidates = isLocalOrigin() ? [""] : BRIDGE_CANDIDATES;
   for (const base of candidates) {
     try {
@@ -415,7 +497,8 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
   }
   chatsState.bridgeOnline = false;
   chatsState.initialized = true;
-  await hydrateOfflineSnapshotIfAvailable();
+  const okCloud = await hydrateCloudChatsIfAvailable();
+  if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
   notify();
   return null;
 }
@@ -430,11 +513,12 @@ export async function refreshChats({ includeOllama = true } = {}) {
     const wasOfflineOrUninit = !(chatsState.bridgeBase !== null && chatsState.bridgeOnline);
     const base = await resolveBridgeBase({ includeOllama: Boolean(includeOllama && wasOfflineOrUninit) });
     if (base === null) {
-      await hydrateOfflineSnapshotIfAvailable();
+      const okCloud = await hydrateCloudChatsIfAvailable();
+      if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
       chatsState.loading = false;
       chatsState.initialized = true;
       notify();
-      return false;
+      return okCloud;
     }
 
     const f = chatsState.filters;
@@ -463,6 +547,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
 
     if (mySeq !== refreshSeq) return true;
     chatsState.bridgeOnline = true;
+    chatsState.cloudMode = false;
     chatsState.offlineSnapshot = false;
     chatsState.initialized = true;
     chatsState.threads = Array.isArray(listData.threads) ? listData.threads : [];
@@ -510,14 +595,16 @@ export async function refreshChats({ includeOllama = true } = {}) {
         lifetime: chatsState.lifetime,
         version: chatsState.version,
       }).catch(() => {});
+      mirrorLiveChatsToCloud({ force: false }).catch(() => {});
     }
     return true;
   } catch (err) {
     if (mySeq !== refreshSeq) return false;
     chatsState.lastError = err.message || "Falha ao carregar chats locais.";
     chatsState.bridgeOnline = false;
-    await hydrateOfflineSnapshotIfAvailable();
-    return false;
+    const okCloud = await hydrateCloudChatsIfAvailable();
+    if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
+    return okCloud;
   } finally {
     if (mySeq === refreshSeq) {
       chatsState.loading = false;
@@ -594,6 +681,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
 
     lastDataSignature = nextSig;
     chatsState.bridgeOnline = true;
+    chatsState.cloudMode = false;
     chatsState.offlineSnapshot = false;
     chatsState.initialized = true;
     chatsState.threads = nextThreads;

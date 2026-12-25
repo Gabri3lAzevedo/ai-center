@@ -327,6 +327,7 @@ export function openPrefsModal({
   onResetCatalog,
   onExportFullBackup,
   onImportFullBackup,
+  cloudHandlers = null,
 }) {
   const { tools, workspaces, prompts } = getState();
   const wrap = document.createElement("div");
@@ -345,6 +346,7 @@ export function openPrefsModal({
     onResetCatalog,
     onExportFullBackup,
     onImportFullBackup,
+    cloudHandlers,
     onClose: closeEditorModal,
     onToast: showToast,
   });

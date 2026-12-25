@@ -153,6 +153,7 @@ import {
   subscribeChats,
   getChatsState,
   refreshChats,
+  syncChatsToCloudNow,
   queryChatsForPalette,
 } from "./chats.js";
 // === CHAT_OS_V50_MAIN_IMPORTS_END ===
@@ -161,7 +162,16 @@ import {
   initRemoteStateSync,
   markLocalSectionUpdated,
   isApplyingRemoteSync,
+  pushAllLocalSectionsNow,
+  pullAllFromCloudNow,
 } from "./remoteSync.js";
+import {
+  getCloudStatus,
+  signInCloud,
+  signOutCloud,
+  exportCloudPairingPayload,
+  parseCloudPairingPayload,
+} from "./cloudSync.js";
 
 const NAV_STORAGE_KEY = "ai_center_nav_v1";
 const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab", "chats"]);
@@ -501,6 +511,77 @@ function openSettingsDialog(initialCategory = null) {
     onResetCatalog: triggerResetCatalog,
     onExportFullBackup: triggerExportFullBackup,
     onImportFullBackup: triggerImport,
+    cloudHandlers: {
+      getStatus: () => getCloudStatus(),
+      onSignIn: async ({ url, anonKey, email, password }) => {
+        try {
+          await signInCloud({ url, anonKey, email, password });
+          const isMob = window.innerWidth <= 899 || window.matchMedia?.("(pointer: coarse)")?.matches;
+          if (isMob) {
+            const res = await pullAllFromCloudNow();
+            await refreshChats({ includeOllama: false });
+            if (res.pulled?.length) renderAll({ animate: false });
+            showToast("Cloud ligada! Dados e chats sincronizados no telemóvel.");
+          } else {
+            showToast("Cloud Supabase ligada! Clica em \"Enviar Tudo → Cloud\" para publicar o estado do PC.");
+          }
+        } catch (err) {
+          showToast(err.message || "Falha no login Supabase.", "error");
+          throw err;
+        }
+      },
+      onPushNow: async () => {
+        try {
+          const okState = await pushAllLocalSectionsNow({ toCloud: true, toLocal: true });
+          const okChats = await syncChatsToCloudNow().catch(() => false);
+          showToast(
+            okState
+              ? `Tudo enviado para a Cloud 24/7${okChats ? " (+ All The Chats)" : ""}!`
+              : "Falha ao enviar para a Cloud.",
+            okState ? "info" : "error"
+          );
+        } catch (err) {
+          showToast(err.message || "Erro ao enviar para a Cloud.", "error");
+        }
+      },
+      onPullNow: async () => {
+        try {
+          const res = await pullAllFromCloudNow();
+          await refreshChats({ includeOllama: false });
+          if (res.ok) {
+            renderAll({ animate: false });
+            showToast(`Estado puxado da Cloud (${res.pulled.length} secções).`);
+          } else {
+            showToast("Sem dados na Cloud ainda.", "warn");
+          }
+        } catch (err) {
+          showToast(err.message || "Erro ao puxar da Cloud.", "error");
+        }
+      },
+      onCopyConfig: async () => {
+        try {
+          const ok = await copyText(exportCloudPairingPayload());
+          showToast(ok ? "Config Supabase copiada (sem password) — cola no telemóvel!" : "Falha ao copiar.", ok ? "info" : "error");
+        } catch (err) {
+          showToast(err.message || "Configura primeiro o Supabase.", "warn");
+        }
+      },
+      onPasteConfig: async () => {
+        try {
+          const txt = await navigator.clipboard.readText();
+          const parsed = parseCloudPairingPayload(txt);
+          showToast(`Config Supabase colada (${parsed.email || parsed.url}) — introduz a palavra-passe.`);
+          return parsed;
+        } catch (err) {
+          showToast(err.message || "Copia primeiro a Config no PC (ou cola os campos manualmente).", "warn");
+          return null;
+        }
+      },
+      onSignOut: () => {
+        signOutCloud();
+        showToast("Sessão Cloud terminada (os teus dados locais permanecem intactos).");
+      },
+    },
   });
 }
 
@@ -1175,7 +1256,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v7.7)",
+      title: "Abrir All The Chats (v7.8)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });

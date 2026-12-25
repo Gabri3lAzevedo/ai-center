@@ -707,3 +707,69 @@ html[data-density="ultra"] .cards-grid {
     gap: 0.52rem;
   }
 }
+/* ==================== MOBILE LAYOUT FIXES v7.8 ==================== */
+@media (max-width: 899.98px) {
+  .main-content {
+    padding: 0.78rem 0.75rem calc(5.2rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.75rem;
+  }
+
+  .topbar {
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-left {
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar-left > div {
+    min-width: 0;
+  }
+
+  .page-title {
+    font-size: 1.2rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-subtitle {
+    font-size: 0.71rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+
+  .topbar-actions .btn {
+    padding-inline: 0.65rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  /* Ferramentas: 2 colunas equilibradas · Ideias: 1 coluna legível */
+  .cards-grid,
+  html[data-density="compact"] .cards-grid,
+  html[data-density="ultra"] .cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.58rem !important;
+  }
+
+  .cards-grid[data-ideas-grid="true"],
+  html[data-density="compact"] .cards-grid[data-ideas-grid="true"],
+  html[data-density="ultra"] .cards-grid[data-ideas-grid="true"] {
+    grid-template-columns: 1fr !important;
+    gap: 0.62rem !important;
+  }
+}

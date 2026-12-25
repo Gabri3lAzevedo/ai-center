@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.7 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.8 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3568,5 +3568,98 @@ mark.chat-turn-mark.is-current {
   .chat-inspector-icon-btn {
     min-width: 36px;
     height: 36px;
+  }
+}
+/* ---------- 14. Cloud 24/7 Banner & Mobile Topbar/Controls Limpos (v7.8) ---------- */
+.chats-cloud-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.78rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--accent-border) 75%, var(--border-color));
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.chats-cloud-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.chats-cloud-banner-copy strong {
+  color: var(--accent-text);
+}
+
+@media (max-width: 899.98px) {
+  .topbar:has(.topbar-chats-actions:not(.hidden)) {
+    flex-wrap: wrap;
+  }
+
+  .topbar-chats-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .topbar-chats-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Esconder ações desktop-only na topbar mobile de All The Chats */
+  .topbar-chats-actions #chatsMergeBtn,
+  .topbar-chats-actions #chatsAddFolderBtn,
+  .topbar-chats-actions .chats-topbar-divider {
+    display: none !important;
+  }
+
+  .chats-lifetime-strip {
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 0.55rem;
+    border-color: var(--border-color);
+    background: var(--bg-surface);
+  }
+
+  .chats-lifetime-lbl {
+    display: none;
+  }
+
+  .chats-status-pill {
+    flex-shrink: 0;
+  }
+
+  .chats-controls-right {
+    flex-wrap: nowrap;
+    gap: 0.34rem;
+  }
+
+  .chats-controls-right .chats-select-pill {
+    min-width: 0;
+    flex: 1 1 auto;
+    padding-right: 1.5rem;
+    font-size: 0.74rem;
+  }
+
+  .chats-controls-right .chats-action-btn {
+    padding: 0 0.62rem;
+    font-size: 0.73rem;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Em ecrã de telemóvel os chats são sempre 1 coluna — esconde o switcher redundante */
+  .chats-controls-right .chats-view-seg {
+    display: none !important;
   }
 }

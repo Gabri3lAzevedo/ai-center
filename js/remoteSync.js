@@ -1,18 +1,37 @@
 /**
- * AI Center v7.7 — Motor de Sincronização Segura PC <-> Telemóvel (/api/sync/state)
- * Regras anti-perda de dados:
- *  1. Nunca sobrescreve dados locais pré-existentes no 1.º sync de um origin (!locTs).
- *  2. Só faz auto-pull no 1.º sync se o browser estiver realmente vazio (ex.: telemóvel novo).
- *  3. Só faz auto-push no boot se a secção existir efetivamente em localStorage (nunca empurra
- *     defaults de fábrica de um separador vazio como 127.0.0.1:8090).
- *  4. Guarda sempre um snapshot local de emergência (ai_center_presync_backup_v1) antes de aplicar
- *     qualquer alteração remota.
+ * AI Center v7.8 — Motor Unificado de Sincronização Segura (Ponte Local + Supabase Cloud 24/7)
+ * Regras estritas anti-perda de dados e isolamento por dispositivo:
+ *  1. Nunca sobrescreve dados locais pré-existentes no 1.º sync de um origin (!locTs && hasLocal).
+ *  2. Guarda sempre um snapshot local de emergência (ai_center_presync_backup_v1) antes de aplicar
+ *     qualquer dado remoto.
+ *  3. Preferências de layout específicas do ecrã (density, uiDensity, gridColumns, contentWidth,
+ *     fontScale, sidebarCollapsed, launchMode, defaultLayout) são SEMPRE locais por dispositivo —
+ *     o PC mantém Ultra/8 colunas e o telemóvel mantém o layout mobile sem desformatação!
+ *  4. Quando ligado à Supabase Cloud, cada edição grava localmente + na Ponte Local (se ativa) +
+ *     na Cloud 24/7 com debounce seguro.
  */
+
+import {
+  isCloudSignedIn,
+  fetchCloudStateSections,
+  upsertCloudStateSections,
+} from "./cloudSync.js";
 
 const SYNC_META_KEY = "ai_center_remote_sync_meta_v1";
 const PRESYNC_BACKUP_KEY = "ai_center_presync_backup_v1";
 const BRIDGE_FALLBACK_BASE = "http://127.0.0.1:8090";
 const ALL_SECTIONS = ["catalog", "ideas", "ailab", "blueprint", "prefs"];
+
+export const DEVICE_LOCAL_PREF_KEYS = new Set([
+  "density",
+  "uiDensity",
+  "gridColumns",
+  "contentWidth",
+  "fontScale",
+  "sidebarCollapsed",
+  "launchMode",
+  "defaultLayout",
+]);
 
 let isApplyingRemote = false;
 let syncOnline = null;
@@ -27,8 +46,31 @@ export function isBridgeSameOriginHost() {
   return h === "127.0.0.1" || h === "localhost" || h === "::1" || h.endsWith(".ts.net");
 }
 
+function isMobileViewport() {
+  if (typeof window === "undefined") return false;
+  return Boolean(
+    window.innerWidth <= 899 || window.matchMedia?.("(pointer: coarse)")?.matches
+  );
+}
+
+function shouldAttemptLocalBridge() {
+  if (isBridgeSameOriginHost()) return true;
+  // No telemóvel em github.io nunca existe 127.0.0.1:8090 — evita timeouts inúteis
+  if (isMobileViewport()) return false;
+  return true;
+}
+
 function getSyncBridgeBase() {
   return isBridgeSameOriginHost() ? "" : BRIDGE_FALLBACK_BASE;
+}
+
+export function stripDeviceLocalPrefs(rawPrefs) {
+  if (!rawPrefs || typeof rawPrefs !== "object") return {};
+  const clean = {};
+  for (const [k, v] of Object.entries(rawPrefs)) {
+    if (!DEVICE_LOCAL_PREF_KEYS.has(k)) clean[k] = v;
+  }
+  return clean;
 }
 
 function readSectionTimestamps() {
@@ -94,7 +136,8 @@ function isBrowserFreshProfile() {
         k !== PRESYNC_BACKUP_KEY &&
         k !== "ai_center_nav_v1" &&
         k !== "ai_center_glow_palette_v414" &&
-        k !== "ai_center_chats_group_v75"
+        k !== "ai_center_chats_group_v75" &&
+        !k.startsWith("ai_center_cloud_")
       ) {
         dataKeys += 1;
       }
@@ -110,7 +153,7 @@ function savePreSyncSafetySnapshot() {
   try {
     const snap = { savedAt: new Date().toISOString(), sections: {} };
     for (const sec of ALL_SECTIONS) {
-      const val = collectSectionData(sec);
+      const val = collectSectionData(sec, { rawPrefs: true });
       if (val !== null && val !== undefined) snap.sections[sec] = val;
     }
     localStorage.setItem(PRESYNC_BACKUP_KEY, JSON.stringify(snap));
@@ -133,10 +176,11 @@ export function isApplyingRemoteSync() {
 }
 
 export function getRemoteSyncStatus() {
-  return { online: syncOnline, lastSyncedAt };
+  return { online: syncOnline, lastSyncedAt, cloud: isCloudSignedIn() };
 }
 
-async function fetchSyncJson(path, { method = "GET", body = null, timeoutMs = 3500 } = {}) {
+async function fetchLocalBridgeJson(path, { method = "GET", body = null, timeoutMs = 2800 } = {}) {
+  if (!shouldAttemptLocalBridge()) return null;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -157,10 +201,14 @@ async function fetchSyncJson(path, { method = "GET", body = null, timeoutMs = 35
   }
 }
 
-function collectSectionData(sec) {
+function collectSectionData(sec, { rawPrefs = false } = {}) {
   if (!providers || typeof providers.read?.[sec] !== "function") return null;
   try {
-    return providers.read[sec]();
+    const val = providers.read[sec]();
+    if (sec === "prefs" && !rawPrefs) {
+      return stripDeviceLocalPrefs(val);
+    }
+    return val;
   } catch {
     return null;
   }
@@ -171,7 +219,7 @@ function schedulePush() {
   pushTimer = setTimeout(() => {
     pushTimer = null;
     flushDirtySections().catch(() => {});
-  }, 750);
+  }, 850);
 }
 
 export async function flushDirtySections() {
@@ -189,65 +237,116 @@ export async function flushDirtySections() {
     dirtySections.clear();
     return false;
   }
-  const res = await fetchSyncJson("/api/sync/state", {
-    method: "POST",
-    body: { sections: payloadSections },
-    timeoutMs: 5000,
-  });
-  if (res) {
+
+  let anyOk = false;
+  const jobs = [];
+  if (shouldAttemptLocalBridge()) {
+    jobs.push(
+      fetchLocalBridgeJson("/api/sync/state", {
+        method: "POST",
+        body: { sections: payloadSections },
+        timeoutMs: 4500,
+      }).then((r) => {
+        if (r) anyOk = true;
+      })
+    );
+  }
+  if (isCloudSignedIn()) {
+    jobs.push(
+      upsertCloudStateSections(payloadSections)
+        .then((ok) => {
+          if (ok) anyOk = true;
+        })
+        .catch(() => {})
+    );
+  }
+  await Promise.all(jobs);
+
+  if (anyOk) {
     for (const sec of toFlush) dirtySections.delete(sec);
     syncOnline = true;
-    lastSyncedAt = res.updatedAt || new Date().toISOString();
+    lastSyncedAt = new Date().toISOString();
     return true;
   }
   syncOnline = false;
   return false;
 }
 
-export async function pushAllLocalSectionsNow() {
+export async function pushAllLocalSectionsNow({ toCloud = true, toLocal = true } = {}) {
   if (!providers) return false;
   const nowIso = new Date().toISOString();
   const stamps = readSectionTimestamps();
   const payloadSections = {};
   for (const sec of ALL_SECTIONS) {
     const data = collectSectionData(sec);
-    if (data !== null && data !== undefined) {
-      stamps[sec] = nowIso;
-      payloadSections[sec] = { updatedAt: nowIso, data };
-    }
+    if (data === null || data === undefined) continue;
+    stamps[sec] = nowIso;
+    payloadSections[sec] = { updatedAt: nowIso, data };
   }
   writeSectionTimestamps(stamps);
-  const res = await fetchSyncJson("/api/sync/state", {
-    method: "POST",
-    body: { sections: payloadSections },
-    timeoutMs: 6000,
-  });
-  if (res) {
+
+  let okCloud = false;
+  let okLocal = false;
+  if (toCloud && isCloudSignedIn()) {
+    okCloud = await upsertCloudStateSections(payloadSections);
+  }
+  if (toLocal && shouldAttemptLocalBridge()) {
+    const res = await fetchLocalBridgeJson("/api/sync/state", {
+      method: "POST",
+      body: { sections: payloadSections },
+      timeoutMs: 5000,
+    });
+    okLocal = Boolean(res);
+  }
+  if (okCloud || okLocal) {
+    dirtySections.clear();
     syncOnline = true;
-    lastSyncedAt = res.updatedAt || nowIso;
+    lastSyncedAt = nowIso;
     return true;
   }
   return false;
 }
 
-export async function initRemoteStateSync(config) {
-  providers = config;
-  const remote = await fetchSyncJson("/api/sync/state", { method: "GET", timeoutMs: 2800 });
-  if (!remote) {
-    syncOnline = false;
-    return { status: "offline", pulled: [], pushed: [] };
+export async function pullAllFromCloudNow() {
+  if (!providers || !isCloudSignedIn()) return { ok: false, pulled: [] };
+  const remote = await fetchCloudStateSections();
+  if (!remote || !remote.sections) return { ok: false, pulled: [] };
+
+  savePreSyncSafetySnapshot();
+  const localStamps = readSectionTimestamps();
+  const nowIso = new Date().toISOString();
+  const pulled = [];
+
+  isApplyingRemote = true;
+  try {
+    for (const sec of ALL_SECTIONS) {
+      const rem = remote.sections[sec];
+      if (!rem || rem.data === undefined || rem.data === null) continue;
+      if (typeof providers.apply?.[sec] === "function") {
+        const val = sec === "prefs" ? stripDeviceLocalPrefs(rem.data) : rem.data;
+        providers.apply[sec](val);
+        localStamps[sec] = rem.updatedAt || nowIso;
+        pulled.push(sec);
+      }
+    }
+    writeSectionTimestamps(localStamps);
+  } finally {
+    isApplyingRemote = false;
   }
 
+  lastSyncedAt = nowIso;
   syncOnline = true;
-  const remoteSections = remote.sections && typeof remote.sections === "object" ? remote.sections : {};
+  return { ok: true, pulled };
+}
+
+async function mergeFromRemoteSource(remoteSections, { pushBackFn }) {
   const localStamps = readSectionTimestamps();
   const freshProfile = isBrowserFreshProfile();
   const pulled = [];
   const toPush = {};
   const nowIso = new Date().toISOString();
-
-  // Verifica primeiro se alguma secção vai ser puxada para guardar snapshot de segurança
   const sectionsToPull = [];
+
   for (const sec of ALL_SECTIONS) {
     const rem = remoteSections[sec];
     const remTs = typeof rem?.updatedAt === "string" ? rem.updatedAt : "";
@@ -257,15 +356,16 @@ export async function initRemoteStateSync(config) {
 
     if (hasRemData) {
       if (locTs && remTs && remTs > locTs) {
-        // Este browser já participou no sync e o servidor tem uma versão comprovadamente mais recente
         sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
       } else if (!locTs && (freshProfile || !hasLocal)) {
-        // 1.º sync num browser/telemóvel verdadeiramente vazio -> seguro puxar do servidor
         sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
+      } else if (locTs && (!remTs || locTs > remTs)) {
+        const localData = collectSectionData(sec);
+        if (localData !== null && localData !== undefined) {
+          toPush[sec] = { updatedAt: locTs, data: localData };
+        }
       }
-      // Se !locTs && hasLocal: NUNCA sobrescreve dados locais pré-existentes!
     } else if (hasLocal) {
-      // Servidor ainda não tem esta secção e este browser tem dados reais guardados -> espelhar para servidor
       const localData = collectSectionData(sec);
       if (localData !== null && localData !== undefined) {
         const ts = locTs || nowIso;
@@ -282,7 +382,8 @@ export async function initRemoteStateSync(config) {
       for (const item of sectionsToPull) {
         if (typeof providers.apply?.[item.sec] === "function") {
           try {
-            providers.apply[item.sec](item.data);
+            const val = item.sec === "prefs" ? stripDeviceLocalPrefs(item.data) : item.data;
+            providers.apply[item.sec](val);
             localStamps[item.sec] = item.ts;
             pulled.push(item.sec);
           } catch (err) {
@@ -298,14 +399,54 @@ export async function initRemoteStateSync(config) {
   writeSectionTimestamps(localStamps);
 
   const pushed = Object.keys(toPush);
-  if (pushed.length > 0) {
-    await fetchSyncJson("/api/sync/state", {
-      method: "POST",
-      body: { sections: toPush },
-      timeoutMs: 5000,
-    });
+  if (pushed.length > 0 && typeof pushBackFn === "function") {
+    await pushBackFn(toPush).catch(() => {});
+  }
+  return { pulled, pushed };
+}
+
+export async function initRemoteStateSync(config) {
+  providers = config;
+  const pulledSet = new Set();
+  const pushedSet = new Set();
+  let anyOnline = false;
+
+  // 1. Supabase Cloud 24/7 (prioritário se o utilizador tiver sessão iniciada)
+  if (isCloudSignedIn()) {
+    const cloud = await fetchCloudStateSections();
+    if (cloud && cloud.sections) {
+      anyOnline = true;
+      const res = await mergeFromRemoteSource(cloud.sections, {
+        pushBackFn: (sections) => upsertCloudStateSections(sections),
+      });
+      res.pulled.forEach((s) => pulledSet.add(s));
+      res.pushed.forEach((s) => pushedSet.add(s));
+    }
   }
 
-  lastSyncedAt = new Date().toISOString();
-  return { status: "synced", pulled, pushed };
+  // 2. Ponte Local 127.0.0.1:8090 (desktop)
+  if (shouldAttemptLocalBridge()) {
+    const local = await fetchLocalBridgeJson("/api/sync/state", { method: "GET", timeoutMs: 2200 });
+    if (local && local.sections) {
+      anyOnline = true;
+      const res = await mergeFromRemoteSource(local.sections, {
+        pushBackFn: (sections) =>
+          fetchLocalBridgeJson("/api/sync/state", {
+            method: "POST",
+            body: { sections },
+            timeoutMs: 4500,
+          }),
+      });
+      res.pulled.forEach((s) => pulledSet.add(s));
+      res.pushed.forEach((s) => pushedSet.add(s));
+    }
+  }
+
+  syncOnline = anyOnline;
+  if (anyOnline) lastSyncedAt = new Date().toISOString();
+  return {
+    status: anyOnline ? "synced" : "offline",
+    pulled: Array.from(pulledSet),
+    pushed: Array.from(pushedSet),
+  };
 }
