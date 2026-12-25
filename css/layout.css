@@ -879,3 +879,19 @@ html[data-density="ultra"] .cards-grid {
     font-size: 0.65rem;
   }
 }
+/* ==================== ZERO HORIZONTAL OVERFLOW MOBILE GUARD v7.11 ==================== */
+@media (max-width: 899.98px) {
+  html,
+  body,
+  .app-shell,
+  .main-wrapper {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .main-content,
+  .content-root {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

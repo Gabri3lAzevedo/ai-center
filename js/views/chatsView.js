@@ -1,5 +1,5 @@
 /**
- * AI Center v7.10 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.11 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -1864,7 +1864,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     st.bridgeOnline === true
       ? `${st.counts.pinnedInGemini} ativos · memória local privada`
       : isCloudReadOnly
-        ? `${st.threads.length} sincronizados · Cloud 24/7${snapDateLabel ? ` (${snapDateLabel})` : ""}`
+        ? `${st.threads.length} chats · Cloud 24/7${snapDateLabel ? ` · ${snapDateLabel}` : ""}`
         : isOfflineReadOnly
           ? `${st.threads.length} em cache offline${snapDateLabel ? ` · snapshot ${snapDateLabel}` : ""}`
           : "Gestão local e privada dos teus chats do Gemini Web";

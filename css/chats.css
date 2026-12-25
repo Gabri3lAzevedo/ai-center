@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AI Center v7.10 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
+   AI Center v7.11 "All The Chats" — Mission Control Pro (AMOLED + 9 Temas)
    - Comandos integrados na .topbar global (Status Pill + ações rápidas)
    - Camadas alinhadas aos tokens (--z-modal: 70, --z-toast: 90), Bulk Bar
      centrada na área de conteúdo sem deformação oval e selects estilizados
@@ -3661,5 +3661,272 @@ mark.chat-turn-mark.is-current {
   /* Em ecrã de telemóvel os chats são sempre 1 coluna — esconde o switcher redundante */
   .chats-controls-right .chats-view-seg {
     display: none !important;
+  }
+}
+/* ---------- 15. Fix Overflow Horizontal & Redesign Compacto Mobile All The Chats (v7.11) ---------- */
+@media (max-width: 899.98px) {
+  /* 1. FIX CRÍTICO OVERFLOW HORIZONTAL: travar CSS Grid/Flex a minmax(0, 1fr) */
+  .chats-view,
+  .chats-filter-shelf,
+  .chats-folder-group,
+  .chats-folder-group-body,
+  .chats-folder-group-inner,
+  .chats-grid,
+  .chats-grid.is-compact,
+  .chat-card,
+  .chat-card-head,
+  .chat-card-title-block,
+  .chat-card-body,
+  .chat-card-tags,
+  .chat-card-tags-track,
+  .chat-meter-minimal,
+  .chats-search-bar {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .chats-view {
+    gap: 0.48rem !important;
+    padding-bottom: 1rem !important;
+  }
+
+  .chats-grid,
+  .chats-grid.is-compact {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.5rem !important;
+    padding-top: 2px !important;
+  }
+
+  /* 2. TOPBAR NUMA SÓ LINHA LIMPA (remove "Local · Ollama offline" + banner redundante Cloud 24/7) */
+  .topbar:has(.topbar-chats-actions:not(.hidden)) {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+  }
+
+  .topbar-chats-actions {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    justify-content: flex-end !important;
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+    gap: 0.34rem !important;
+  }
+
+  /* Esconder pílula "Local · Ollama offline" no telemóvel e banner redundante Cloud 24/7 */
+  .topbar-chats-actions .chats-popover-anchor:has(.chats-status-pill),
+  .topbar-chats-actions .chats-status-pill,
+  .chats-cloud-banner {
+    display: none !important;
+  }
+
+  /* Pílula Top 5 compacta (apenas tokens ~18.99M) + ícone Atualizar ao lado do título */
+  .chats-lifetime-strip {
+    height: 30px !important;
+    padding: 0 0.5rem !important;
+    gap: 0.25rem !important;
+    border-radius: 999px !important;
+  }
+
+  .chats-lifetime-chip:not(.is-tokens),
+  .chats-lifetime-sep {
+    display: none !important;
+  }
+
+  .chats-lifetime-val {
+    font-size: 0.71rem !important;
+  }
+
+  .topbar-chats-actions #chatsRefreshBtn {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 999px !important;
+  }
+
+  /* 3. BARRA DE PESQUISA, PASTAS & CONTROLOS COMPACTOS */
+  .chats-search-bar .icon {
+    left: 0.78rem;
+    width: 14px;
+    height: 14px;
+  }
+
+  .chats-search-input {
+    height: 38px !important;
+    padding: 0 2.1rem 0 2.25rem !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+  }
+
+  .chats-filter-shelf {
+    gap: 0.42rem !important;
+  }
+
+  .chats-folders-bar {
+    gap: 0.32rem !important;
+    padding-bottom: 1px !important;
+  }
+
+  .chats-folder-pill {
+    height: 30px !important;
+    padding: 0 0.62rem !important;
+    font-size: 0.74rem !important;
+    gap: 0.32rem !important;
+  }
+
+  .chats-folder-count {
+    font-size: 0.65rem !important;
+    padding: 0.02rem 0.32rem !important;
+  }
+
+  .chats-controls-right {
+    gap: 0.32rem !important;
+  }
+
+  .chats-controls-right .chats-select-pill {
+    height: 32px !important;
+    font-size: 0.74rem !important;
+    padding: 0 1.55rem 0 0.62rem !important;
+  }
+
+  .chats-controls-right .chats-action-btn {
+    height: 32px !important;
+    padding: 0 0.58rem !important;
+    font-size: 0.73rem !important;
+  }
+
+  .chats-folder-group {
+    gap: 0.4rem !important;
+  }
+
+  .chats-folder-group + .chats-folder-group {
+    margin-top: 0.25rem !important;
+  }
+
+  .chats-folder-group-head {
+    font-size: 0.72rem !important;
+    padding: 0.14rem 0.05rem !important;
+  }
+
+  /* 4. CARTÕES COMPACTOS (4+ visíveis no ecrã, 0 corte lateral, barra + Abrir ↗ na mesma linha) */
+  .chats-grid .chat-card,
+  .chats-grid.is-compact .chat-card {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    row-gap: 0.34rem !important;
+    column-gap: 0.65rem !important;
+    padding: 0.62rem 0.72rem !important;
+    border-radius: 13px !important;
+    width: 100% !important;
+  }
+
+  .chats-grid .chat-card-head,
+  .chats-grid .chat-card-body {
+    grid-column: 1 / -1 !important;
+  }
+
+  .chats-grid .chat-card-head {
+    align-items: center !important;
+    gap: 0.35rem !important;
+  }
+
+  .chats-grid .chat-card-title-block {
+    gap: 0.14rem !important;
+  }
+
+  .chats-grid .chat-card-title {
+    font-size: 0.87rem !important;
+    line-height: 1.24 !important;
+    -webkit-line-clamp: 1 !important;
+  }
+
+  .chats-grid .chat-card-subline {
+    font-size: 0.68rem !important;
+    gap: 0.26rem !important;
+  }
+
+  /* Quando já está agrupado por pasta, esconde o nome repetido da pasta em cada cartão */
+  .chats-folder-group .chat-card-subline .chat-folder-inline,
+  .chats-folder-group .chat-card-subline .chat-folder-inline + .chat-sub-dot {
+    display: none !important;
+  }
+
+  .chats-grid .chat-card-icon-btn {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .chats-grid .chat-card-body {
+    gap: 0.32rem !important;
+    overflow: hidden;
+  }
+
+  .chats-grid .chat-card-summary {
+    font-size: 0.74rem !important;
+    line-height: 1.34 !important;
+    -webkit-line-clamp: 2 !important;
+  }
+
+  .chats-grid .chat-card-tags {
+    overflow: hidden;
+    gap: 0.22rem !important;
+  }
+
+  .chats-grid .chat-card-tags-track {
+    gap: 0.22rem !important;
+  }
+
+  .chats-grid .chat-tag {
+    font-size: 0.63rem !important;
+    padding: 0.06rem 0.38rem !important;
+    min-width: 0 !important;
+    max-width: 104px !important;
+  }
+
+  /* Rodapé em 2 colunas na mesma linha: medidor de tokens à esquerda · pílula Abrir ↗ à direita */
+  .chats-grid .chat-meter-minimal {
+    grid-column: 1 !important;
+    margin-top: 0 !important;
+    padding-top: 0.12rem !important;
+    gap: 0.2rem !important;
+  }
+
+  .chats-grid .chat-meter-row {
+    font-size: 0.68rem !important;
+  }
+
+  .chats-grid .chat-meter-track {
+    height: 3px !important;
+  }
+
+  .chats-grid .chat-card-footer {
+    grid-column: 2 !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
+    gap: 0.32rem !important;
+    justify-content: flex-end !important;
+  }
+
+  .chats-grid .chat-card-open-btn,
+  .chats-grid.is-compact .chat-card-open-btn {
+    flex: 0 0 auto !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 0.78rem !important;
+    border-radius: 999px !important;
+    font-size: 0.74rem !important;
+    background: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+    color: var(--accent-text) !important;
+  }
+
+  .chats-grid .chat-card-secondary-btn,
+  .chats-grid.is-compact .chat-card-secondary-btn {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 0.6rem !important;
+    border-radius: 999px !important;
+    font-size: 0.71rem !important;
   }
 }
