@@ -99,6 +99,7 @@ import {
   syncLaunchModeButtons,
   syncBlueprintNavBadge,
   syncLabNavBadge,
+  syncNewsNavBadge,
   syncChatsNavBadge,
 } from "./views/sidebarView.js";
 
@@ -114,6 +115,15 @@ import { renderPromptsView, cleanupPromptsView, clearExpandedPrompts } from "./v
 import { renderBlueprintView, cleanupBlueprintView } from "./views/blueprintView.js";
 import { SETTINGS_CATEGORIES } from "./views/prefsView.js";
 import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
+import { renderAiIntelView, cleanupAiIntelView } from "./views/aiIntelView.js";
+import { renderNewsView, cleanupNewsView } from "./views/newsView.js";
+import {
+  initAiIntel,
+  subscribeAiIntel,
+  getAiIntelState,
+  setLabMode,
+  getUnreadNewsCount,
+} from "./aiIntel.js";
 import { isArenaStageOpen, closeArenaStage } from "./views/ailabStage.js";
 import {
   initLab,
@@ -175,7 +185,7 @@ import {
 } from "./cloudSync.js";
 
 const NAV_STORAGE_KEY = "ai_center_nav_v1";
-const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab", "chats"]);
+const STATIC_VIEWS = new Set(["all", "pinned", "workspaces", "prompts", "blueprint", "ailab", "news", "chats"]);
 
 function isValidViewName(view) {
   return typeof view === "string" && (STATIC_VIEWS.has(view) || (view.startsWith("cat:") && view.length > 4));
@@ -643,6 +653,8 @@ function renderContentOnly({ animate = false } = {}) {
   cleanupWorkspacesView();
   cleanupPromptsView();
   cleanupAiLabView();
+  cleanupAiIntelView();
+  cleanupNewsView();
   if (currentView !== "chats") cleanupChatsView();
   if (currentView !== "blueprint") cleanupBlueprintView();
 
@@ -663,8 +675,9 @@ function renderContentOnly({ animate = false } = {}) {
 
   const isBlueprintView = currentView === "blueprint";
   const isAiLabView = currentView === "ailab";
+  const isNewsView = currentView === "news";
   const filterBar = document.getElementById("filterBar");
-  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView || isAiLabView || currentView === "chats");
+  if (filterBar) filterBar.classList.toggle("hidden", isBlueprintView || isAiLabView || isNewsView || currentView === "chats");
 
   const isToolView = currentView === "all" || currentView === "pinned" || currentView.startsWith("cat:");
   toolsFilterControls.classList.toggle("hidden", !isToolView);
@@ -727,9 +740,44 @@ function renderContentOnly({ animate = false } = {}) {
     return;
   }
 
-  if (isAiLabView) {
-    renderAiLabView({
+  if (isNewsView) {
+    renderNewsView({
       root,
+      titleEl,
+      subtitleEl,
+      handlers: {
+        onToast: (msg, type = "info") => showToast(msg, type),
+      },
+    });
+    return;
+  }
+
+  if (isAiLabView) {
+    if (getAiIntelState().user?.labMode !== "classic") {
+      renderAiIntelView({
+        root,
+        titleEl,
+        subtitleEl,
+        handlers: {
+          onOpenNews: () => setCurrentView("news"),
+          onToast: (msg, type = "info") => showToast(msg, type),
+        },
+      });
+      return;
+    }
+    const classicWrap = document.createElement("div");
+    classicWrap.innerHTML = `
+      <div class="intel-classic-return-bar">
+        <span><strong>AI Lab · Arquivo Clássico</strong> — Os teus 4 desafios e artefactos locais continuam preservados aqui.</span>
+        <button type="button" class="btn btn-primary btn-xs" id="intelBackToLiveBtn">← Voltar ao AI Lab Live (v8.0)</button>
+      </div>
+      <div id="classicAiLabHost"></div>
+    `;
+    root.appendChild(classicWrap);
+    classicWrap.querySelector("#intelBackToLiveBtn")?.addEventListener("click", () => setLabMode("live"));
+    const classicHost = classicWrap.querySelector("#classicAiLabHost");
+    renderAiLabView({
+      root: classicHost,
       titleEl,
       subtitleEl,
       tools,
@@ -1089,6 +1137,21 @@ function buildPaletteItems(query) {
       },
     },
     {
+      title: "Abrir Novidades IA (Lançamentos & Notícias)",
+      subtitle: "Ver novos modelos detetados, blogs oficiais e releases dev",
+      search: "novidades ia news lancamentos modelos openai anthropic google ollama",
+      run: () => setCurrentView("news"),
+    },
+    {
+      title: "Abrir AI Lab (Líder & Gráficos Live)",
+      subtitle: "Ver The One in the Lead, Leaderboard, Pareto, Evolução e Radar",
+      search: "ai lab live lider graficos pareto benchmarks",
+      run: () => {
+        setLabMode("live");
+        setCurrentView("ailab");
+      },
+    },
+    {
       title: "Abrir AI Lab (Rankings)",
       subtitle: "Ver rankings global e por desafio dos modelos testados",
       search: "ai lab benchmark ranking neon hydrogen carbon claude opus sonnet",
@@ -1258,7 +1321,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v7.14)",
+      title: "Abrir All The Chats (v8.0)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1879,8 +1942,10 @@ async function bootstrap() {
   let labReadyForSync = false;
   subscribeLab((lab) => {
     if (labReadyForSync && !isApplyingRemoteSync()) markLocalSectionUpdated("ailab");
-    syncLabNavBadge((lab.runs || []).length);
-    if (currentView === "ailab") {
+    if (getAiIntelState().user?.labMode === "classic") {
+      syncLabNavBadge((lab.runs || []).length);
+    }
+    if (currentView === "ailab" && getAiIntelState().user?.labMode === "classic") {
       if (isArenaStageOpen()) {
         pendingLabRerender = true;
         return;
@@ -1894,6 +1959,19 @@ async function bootstrap() {
     }
   });
   initLab().catch(() => {});
+  subscribeAiIntel((intel) => {
+    const liveCount = (intel.benchmarks?.models || []).length;
+    if (intel.user?.labMode !== "classic") {
+      syncLabNavBadge(liveCount || "Live");
+    } else {
+      syncLabNavBadge((getLabState().runs || []).length);
+    }
+    syncNewsNavBadge(getUnreadNewsCount());
+    if (currentView === "ailab" || currentView === "news") {
+      renderContentOnly();
+    }
+  });
+  initAiIntel().catch(() => {});
   // === CHAT_OS_V50_BOOT_START ===
   subscribeChats((cs) => {
     syncChatsNavBadge(cs.counts?.pinnedInGemini ?? cs.counts?.total ?? 0, cs.bridgeOnline !== false);

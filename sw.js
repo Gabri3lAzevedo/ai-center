@@ -1,5 +1,5 @@
-/* AI Center v7.14 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v714";
+/* AI Center v8.0 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
+const CACHE_NAME = "ai-center-shell-v80";
 const CORE_SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const CORE_SHELL = [
   "./css/layout.css",
   "./css/components.css",
   "./css/ailab.css",
+  "./css/aiintel.css",
   "./css/chats.css",
   "./js/main.js",
   "./js/utils.js",
@@ -23,7 +24,11 @@ const CORE_SHELL = [
   "./js/modals.js",
   "./js/shortcuts.js",
   "./js/ailab.js",
+  "./js/aiIntel.js",
   "./js/blueprint.js",
+  "./js/brandIcons.js",
+  "./js/dragReorder.js",
+  "./js/localFsBridge.js",
   "./js/views/sidebarView.js",
   "./js/views/toolsView.js",
   "./js/views/chatsView.js",
@@ -31,6 +36,9 @@ const CORE_SHELL = [
   "./js/views/workspacesView.js",
   "./js/views/prefsView.js",
   "./js/views/ailabView.js",
+  "./js/views/ailabStage.js",
+  "./js/views/aiIntelView.js",
+  "./js/views/newsView.js",
   "./js/views/blueprintView.js",
   "./assets/favicon.svg",
   "./assets/icon-192.png",

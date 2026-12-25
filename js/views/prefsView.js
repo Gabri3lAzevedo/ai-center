@@ -401,6 +401,7 @@ function renderLauncherPane(prefs) {
     ["prompts", "Biblioteca de Prompts"],
     ["blueprint", "Blueprint"],
     ["ailab", "AI Lab"],
+    ["news", "Novidades IA"],
   ]
     .map(
       ([val, label]) =>

@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Testes unitários do backend AI Intel (scripts/test_ai_intel.py) — 100% offline/determinísticos."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import ai_intel_common as common  # noqa: E402
+import fetch_benchmarks as fb  # noqa: E402
+import fetch_news as fn  # noqa: E402
+
+
+class TestModelNormalizationAndScoring(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.registry = common.load_registry()
+
+    def test_effort_extraction_and_canonical_matching(self) -> None:
+        cid1, eff1 = common.canonicalize_model_name("Claude Opus 5.6 (Medium)", self.registry, organization="Anthropic")
+        cid2, eff2 = common.canonicalize_model_name("claude-opus-5.6", self.registry)
+        cid3, eff3 = common.canonicalize_model_name("anthropic/claude-opus-5.6", self.registry)
+        self.assertEqual(cid1, "anthropic/claude-opus-5.6")
+        self.assertEqual(eff1, "Medium")
+        self.assertEqual(cid1, cid2)
+        self.assertEqual(cid2, cid3)
+        self.assertIsNone(eff2)
+        self.assertIsNone(eff3)
+
+        cid_g, eff_g = common.canonicalize_model_name("Gemini 4 Neon (xHigh)", self.registry, organization="Google")
+        self.assertEqual(cid_g, "google/gemini-4-neon")
+        self.assertEqual(eff_g, "xHigh")
+
+        cid_m, _ = common.canonicalize_model_name("muse-wonder-1.0", self.registry)
+        self.assertEqual(cid_m, "meta/muse-wonder")
+
+    def test_openrouter_pricing_and_pareto_frontier(self) -> None:
+        p = fb.parse_openrouter_pricing({"prompt": "0.000002", "completion": "0.000010"})
+        self.assertEqual(p["input_per_1m"], 2.0)
+        self.assertEqual(p["output_per_1m"], 10.0)
+        self.assertEqual(p["blended_per_1m"], 4.0)
+
+        models = [
+            {"canonical_id": "a/cheap-good", "composite_score": 80.0, "pricing": {"blended_per_1m": 1.0}},
+            {"canonical_id": "b/dominated", "composite_score": 78.0, "pricing": {"blended_per_1m": 2.0}},
+            {"canonical_id": "c/top", "composite_score": 95.0, "pricing": {"blended_per_1m": 5.0}},
+            {"canonical_id": "d/overpriced", "composite_score": 92.0, "pricing": {"blended_per_1m": 8.0}},
+        ]
+        self.assertEqual(fb.compute_pareto_frontier(models), ["a/cheap-good", "c/top"])
+
+    def test_circuit_breaker_preserves_prev_data_on_source_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            prev_dir = Path(tmp) / "prev"
+            out_dir = Path(tmp) / "out"
+            prev_dir.mkdir()
+            prev_live = {
+                "schema_version": 1,
+                "sources_health": {
+                    "livebench": {"status": "ok", "release_date": "20261216", "last_ok_at": "2026-12-24T00:00:00Z"},
+                    "lmarena": {"status": "ok", "last_ok_at": "2026-12-24T00:00:00Z"},
+                },
+                "models": [
+                    {
+                        "canonical_id": "openai/gpt-6.3-astra",
+                        "name": "GPT-6.3 Astra",
+                        "provider": "openai",
+                        "openrouter_id": "openai/gpt-6.3-astra",
+                        "is_open_weight": False,
+                        "pricing": {"input_per_1m": 5.0, "output_per_1m": 15.0, "blended_per_1m": 7.5},
+                        "benchmarks": {
+                            "artificial_analysis": {"intelligence_index": 61.0, "coding_agent_index": 55.0},
+                            "livebench": {"overall": 74.0, "coding": 78.0, "long_agentic": 72.0, "reasoning": 76.0, "design": 70.0},
+                            "lmarena": {"text_elo": 1547.5, "webdev_elo": 1520.0, "agent_score": 81.0},
+                        },
+                    }
+                ],
+                "openrouter_catalog_meta": {"known_ids": ["openai/gpt-6.3-astra"]},
+            }
+            (prev_dir / "benchmarks_live.json").write_text(json.dumps(prev_live), encoding="utf-8")
+
+            with (
+                mock.patch.object(fb, "fetch_openrouter_source", side_effect=RuntimeError("OR down")),
+                mock.patch.object(fb, "fetch_livebench_source", side_effect=RuntimeError("LB down")),
+                mock.patch.object(fb, "fetch_lmarena_source", side_effect=RuntimeError("LM down")),
+            ):
+                live, hist = fb.run_fetch_benchmarks(out_dir=out_dir, prev_dir=prev_dir)
+
+            self.assertEqual(live["sources_health"]["openrouter_aa"]["status"], "stale")
+            self.assertEqual(live["sources_health"]["livebench"]["status"], "stale")
+            self.assertEqual(live["sources_health"]["lmarena"]["status"], "stale")
+            self.assertEqual(len(live["models"]), 1)
+            self.assertEqual(live["leaders"]["overall"]["canonical_id"], "openai/gpt-6.3-astra")
+            self.assertEqual(len(hist["snapshots"]), 1)
+
+
+class TestNewsFilteringAndDedup(unittest.TestCase):
+    def test_hn_strict_word_boundary_regex(self) -> None:
+        self.assertFalse(fn.is_valid_hn_ai_title("Apple updates AirDrop security on macOS"))
+        self.assertFalse(fn.is_valid_hn_ai_title("Air Force completes aircraft software test"))
+        self.assertFalse(fn.is_valid_hn_ai_title("Daily train schedule improvements"))
+        self.assertFalse(fn.is_valid_hn_ai_title("Ask HN: Any way we could have an additional, non-AI frontpage?"))
+        self.assertEqual(fb._extract_numeric_score([{"elo": 1200}, {"elo": 1300}]), 1250.0)
+        self.assertTrue(fn.is_valid_hn_ai_title("OpenAI releases GPT-6.3 Astra with new coding mode"))
+        self.assertTrue(fn.is_valid_hn_ai_title("How we benchmark local LLMs on Linux"))
+        self.assertTrue(fn.is_valid_hn_ai_title("Anthropic publishes Claude Opus 5.6 system card"))
+        self.assertTrue(fn.is_valid_hn_ai_title("New AI agents framework for terminal workflows"))
+
+    def test_canonical_url_and_jaccard_dedup(self) -> None:
+        u1 = fn.canonicalize_url("https://openai.com/news/gpt-63/?utm_source=hn&ref=home")
+        u2 = fn.canonicalize_url("https://openai.com/news/gpt-63/")
+        self.assertEqual(u1, u2)
+
+        now_iso = common.utc_now_iso()
+        items = [
+            {
+                "id": "n1",
+                "title": "Anthropic launches Claude Opus 5.6 for coding agents",
+                "url": "https://anthropic.com/news/opus-5-6",
+                "summary": "Official release.",
+                "published_at": now_iso,
+                "category": "new_model",
+                "source_id": "anthropic_news",
+                "source_name": "Anthropic News",
+                "company": "Anthropic",
+                "entities": ["Anthropic"],
+                "importance_score": 92,
+                "related_sources": [],
+            },
+            {
+                "id": "n2",
+                "title": "Anthropic launches Claude Opus 5.6 for coding agents today",
+                "url": "https://example.com/opus-5-6-review",
+                "summary": "HN discussion.",
+                "published_at": now_iso,
+                "category": "new_model",
+                "source_id": "hacker_news",
+                "source_name": "Hacker News",
+                "company": "Community",
+                "entities": ["Anthropic"],
+                "importance_score": 68,
+                "hn_url": "https://news.ycombinator.com/item?id=999",
+                "related_sources": [],
+            },
+        ]
+        deduped = fn.deduplicate_and_rank_news(items)
+        self.assertEqual(len(deduped), 1)
+        self.assertEqual(deduped[0]["source_id"], "anthropic_news")
+        self.assertEqual(len(deduped[0]["related_sources"]), 1)
+        self.assertEqual(deduped[0]["related_sources"][0]["name"], "Hacker News")
+
+
+if __name__ == "__main__":
+    unittest.main()

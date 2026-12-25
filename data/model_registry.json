@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "description": "Mapa canónico de fornecedores, aliases de modelos e pesos do índice composto do AI Center.",
+  "providers": {
+    "google": {
+      "name": "Google",
+      "color": "#4285f4",
+      "logo": "assets/logos/gemini.png",
+      "org_aliases": [
+        "google",
+        "google deepmind",
+        "deepmind"
+      ]
+    },
+    "anthropic": {
+      "name": "Anthropic",
+      "color": "#d97757",
+      "logo": "assets/logos/claude.png",
+      "org_aliases": [
+        "anthropic"
+      ]
+    },
+    "openai": {
+      "name": "OpenAI",
+      "color": "#10a37f",
+      "logo": "assets/logos/chatgpt.png",
+      "org_aliases": [
+        "openai"
+      ]
+    },
+    "deepseek": {
+      "name": "DeepSeek",
+      "color": "#4d6bfe",
+      "logo": "assets/logos/deepseek.png",
+      "org_aliases": [
+        "deepseek",
+        "deepseek ai"
+      ]
+    },
+    "xai": {
+      "name": "xAI",
+      "color": "#e2e8f0",
+      "logo": "assets/logos/grok.png",
+      "org_aliases": [
+        "xai",
+        "x.ai"
+      ]
+    },
+    "meta": {
+      "name": "Meta",
+      "color": "#0668e1",
+      "logo": null,
+      "org_aliases": [
+        "meta",
+        "meta ai"
+      ]
+    },
+    "mistralai": {
+      "name": "Mistral AI",
+      "color": "#f97316",
+      "logo": null,
+      "org_aliases": [
+        "mistral",
+        "mistral ai",
+        "mistralai"
+      ]
+    },
+    "qwen": {
+      "name": "Qwen",
+      "color": "#7c3aed",
+      "logo": null,
+      "org_aliases": [
+        "qwen",
+        "alibaba",
+        "alibaba cloud"
+      ]
+    },
+    "moonshotai": {
+      "name": "Moonshot AI",
+      "color": "#06b6d4",
+      "logo": null,
+      "org_aliases": [
+        "moonshot",
+        "moonshotai",
+        "moonshot ai"
+      ]
+    },
+    "z-ai": {
+      "name": "Z.ai",
+      "color": "#22c55e",
+      "logo": null,
+      "org_aliases": [
+        "z.ai",
+        "z-ai",
+        "zhipu",
+        "zhipu ai"
+      ]
+    },
+    "minimax": {
+      "name": "MiniMax",
+      "color": "#ec4899",
+      "logo": null,
+      "org_aliases": [
+        "minimax"
+      ]
+    },
+    "xiaomi": {
+      "name": "Xiaomi",
+      "color": "#ff6900",
+      "logo": null,
+      "org_aliases": [
+        "xiaomi"
+      ]
+    },
+    "tencent": {
+      "name": "Tencent",
+      "color": "#38bdf8",
+      "logo": null,
+      "org_aliases": [
+        "tencent"
+      ]
+    },
+    "prime-intellect": {
+      "name": "Prime Intellect",
+      "color": "#a855f7",
+      "logo": null,
+      "org_aliases": [
+        "prime intellect",
+        "prime-intellect"
+      ]
+    },
+    "other": {
+      "name": "Other",
+      "color": "#94a3b8",
+      "logo": null,
+      "org_aliases": []
+    }
+  },
+  "frontier_providers": [
+    "google",
+    "anthropic",
+    "openai",
+    "deepseek",
+    "xai",
+    "meta",
+    "mistralai",
+    "qwen",
+    "moonshotai",
+    "z-ai",
+    "minimax",
+    "xiaomi",
+    "tencent",
+    "prime-intellect"
+  ],
+  "aliases": {
+    "claude-opus-5.6": "anthropic/claude-opus-5.6",
+    "claude-sonnet-5.6": "anthropic/claude-sonnet-5.6",
+    "claude-fable-5.2": "anthropic/claude-fable-5.2",
+    "claude-opus-5.5": "anthropic/claude-opus-5.5",
+    "claude-sonnet-5.5": "anthropic/claude-sonnet-5.5",
+    "claude-haiku-5.5": "anthropic/claude-haiku-5.5",
+    "gpt-6.3-astra": "openai/gpt-6.3-astra",
+    "gpt-6.2-sol": "openai/gpt-6.2-sol",
+    "gpt-6.2-cyber": "openai/gpt-6.2-cyber",
+    "gemini-helium": "google/gemini-helium",
+    "gemini-4-neon": "google/gemini-4-neon",
+    "gemini-4-carbon": "google/gemini-4-carbon",
+    "gemini-4-argon": "google/gemini-4-argon",
+    "gemini-4-hydrogen": "google/gemini-4-hydrogen",
+    "gemini-3.8-flash": "google/gemini-3.8-flash",
+    "muse-wonder": "meta/muse-wonder",
+    "muse-wonder-1.0": "meta/muse-wonder",
+    "muse-glimmer-1.5": "meta/muse-glimmer-1.5",
+    "mistral-5-flash": "mistralai/mistral-5-flash",
+    "deepseek-v4.1-flash-1214": "deepseek/deepseek-v4.1-flash-1214",
+    "deepseek-v4-pro": "deepseek/deepseek-v4-pro",
+    "deepseek-v4-pro-high-20260813": "deepseek/deepseek-v4-pro-0813",
+    "deepseek-v4-flash": "deepseek/deepseek-v4-flash",
+    "kimi-k3.2-flash": "moonshotai/kimi-k3.2-flash",
+    "minimax-m4": "minimax/minimax-m4",
+    "glm-5.4": "z-ai/glm-5.4",
+    "mimo-v2.6-pro": "xiaomi/mimo-v2.6-pro",
+    "qwen4-max": "qwen/qwen4-max",
+    "hy4.1-flash": "tencent/hy4.1-flash",
+    "intellect-4": "prime-intellect/intellect-4"
+  },
+  "scoring_weights": {
+    "axes": {
+      "coding": 0.3,
+      "overall_arena": 0.25,
+      "agentic": 0.2,
+      "reasoning": 0.15,
+      "design_ui": 0.1
+    },
+    "min_sources_for_leader": 2,
+    "max_models_output": 80
+  }
+}

@@ -1,0 +1,136 @@
+name: Update AI Center Live Intel (Benchmarks & News)
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-center-live-data
+  cancel-in-progress: false
+
+jobs:
+  update-live-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (scripts & registry)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch previous live-data branch (if exists)
+        run: |
+          mkdir -p _prev_live _out_live
+          if git ls-remote --exit-code --heads origin live-data >/dev/null 2>&1; then
+            git fetch origin live-data --depth=1
+            git archive origin/live-data | tar -x -C _prev_live
+            echo "[OK] Snapshot anterior carregado de origin/live-data"
+          else
+            echo "[INFO] Branch live-data ainda não existe — arranque inicial."
+          fi
+
+      - name: Run unit tests
+        run: python3 -m unittest scripts/test_ai_intel.py -v
+
+      - name: Collect Benchmarks & News
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/fetch_benchmarks.py --out-dir _out_live --prev-dir _prev_live --timeout 18
+          python3 scripts/fetch_news.py --out-dir _out_live --prev-dir _prev_live --benchmarks-json _out_live/benchmarks_live.json --timeout 15
+
+      - name: Validate generated JSON payloads
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          out = Path("_out_live")
+          bm = json.loads((out / "benchmarks_live.json").read_text(encoding="utf-8"))
+          hist = json.loads((out / "benchmarks_history.json").read_text(encoding="utf-8"))
+          news = json.loads((out / "news_feed.json").read_text(encoding="utf-8"))
+
+          assert bm.get("schema_version") == 1 and len(bm.get("models") or []) >= 15, "benchmarks_live.json inválido"
+          assert bm.get("leaders", {}).get("overall"), "Sem líder global calculado"
+          assert hist.get("schema_version") == 1 and len(hist.get("snapshots") or []) >= 1, "benchmarks_history.json vazio"
+          assert news.get("schema_version") == 1 and len(news.get("items") or []) >= 5, "news_feed.json vazio"
+          print("[OK] Validação JSON concluída:", len(bm["models"]), "modelos,", len(news["items"]), "notícias")
+          PY
+
+      - name: Publish to orphan branch live-data
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil, subprocess
+          from pathlib import Path
+
+          prev_dir = Path("_prev_live")
+          out_dir = Path("_out_live")
+
+          def strip_volatile(obj):
+              if isinstance(obj, dict):
+                  return {k: strip_volatile(v) for k, v in obj.items() if k not in ("generated_at", "updated_at", "last_ok_at")}
+              if isinstance(obj, list):
+                  return [strip_volatile(x) for x in obj]
+              return obj
+
+          changed = False
+          for fn in ("benchmarks_live.json", "benchmarks_history.json", "news_feed.json"):
+              p_old = prev_dir / fn
+              p_new = out_dir / fn
+              if not p_old.is_file():
+                  changed = True
+                  break
+              if strip_volatile(json.loads(p_old.read_text(encoding="utf-8"))) != strip_volatile(json.loads(p_new.read_text(encoding="utf-8"))):
+                  changed = True
+                  break
+
+          if not changed:
+              print("[INFO] Sem alterações materiais nos dados — skip push.")
+              raise SystemExit(0)
+
+          work = Path("_live_git")
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir(parents=True)
+
+          def run(cmd, cwd=work):
+              subprocess.run(cmd, cwd=str(cwd), check=True)
+
+          origin_url = subprocess.check_output(["git", "remote", "get-url", "origin"], text=True).strip()
+          run(["git", "init"])
+          run(["git", "config", "user.name", "github-actions[bot]"])
+          run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
+          run(["git", "remote", "add", "origin", origin_url])
+
+          has_remote = subprocess.run(
+              ["git", "ls-remote", "--exit-code", "--heads", "origin", "live-data"],
+              cwd=str(work),
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+          ).returncode == 0
+
+          if has_remote:
+              run(["git", "fetch", "origin", "live-data", "--depth=1"])
+              run(["git", "checkout", "-B", "live-data", "origin/live-data"])
+          else:
+              run(["git", "checkout", "--orphan", "live-data"])
+
+          for fn in ("benchmarks_live.json", "benchmarks_history.json", "news_feed.json"):
+              shutil.copy2(out_dir / fn, work / fn)
+
+          run(["git", "add", "benchmarks_live.json", "benchmarks_history.json", "news_feed.json"])
+          status = subprocess.check_output(["git", "status", "--porcelain"], cwd=str(work), text=True).strip()
+          if status:
+              run(["git", "commit", "-m", "chore(live-data): update benchmarks & AI news"])
+              run(["git", "push", "origin", "live-data"])
+              print("[OK] Branch live-data atualizada com sucesso.")
+          PY
