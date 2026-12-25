@@ -1,5 +1,5 @@
 /**
- * AI Center v7.8 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
+ * AI Center v7.9 "All The Chats" — Mission Control Pro (Vista Principal & Inspetor)
  */
 
 import {
@@ -37,6 +37,7 @@ import {
 } from "../chats.js";
 import { APP_VERSION, escapeHtml, foldText, formatInlineMarkdownHtml, stripMarkdownInline, debounce } from "../utils.js";
 import { getPrefs } from "../prefs.js";
+import { isCloudSignedIn } from "../cloudSync.js";
 import { getState } from "../state.js";
 import { showModalBackdrop, hideModalBackdrop } from "../modals.js";
 
@@ -1839,7 +1840,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
   });
 
   const st = getChatsState();
-  const { onOpenUrl, onOpenTool, onToast } = handlers || {};
+  const { onOpenUrl, onOpenTool, onOpenSettings, onToast } = handlers || {};
   const topbarSlot = ensureTopbarChatsSlot();
 
   const prevActive = document.activeElement;
@@ -1873,6 +1874,51 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
       topbarSlot.classList.add("hidden");
       topbarSlot.innerHTML = "";
     }
+    const isMobileClient =
+      window.innerWidth <= 899 || window.matchMedia?.("(pointer: coarse)")?.matches;
+    const cloudReady = isCloudSignedIn();
+    if (isMobileClient) {
+      root.innerHTML = cloudReady
+        ? `
+          <div class="chats-offline-card">
+            <div class="chats-offline-head">
+              <h2 class="chats-offline-title">Cloud Ligada · Sem Chats Ainda</h2>
+              <span class="cloud-status-pill is-online"><span class="cloud-status-dot"></span>Cloud 24/7</span>
+            </div>
+            <p class="chats-offline-desc">
+              A tua conta Supabase já está ligada. No PC, abre <strong>Definições → Dados &amp; Backup</strong> e clica em
+              <strong>"Enviar Tudo → Cloud"</strong> para publicar a lista dos teus chats.
+            </p>
+            <div class="chats-offline-actions">
+              <button type="button" class="btn btn-primary btn-sm chat-btn-pill" id="chatsRetryBridgeBtn">Atualizar da Cloud</button>
+              <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="chatsOpenCloudCfgBtn">Definições Cloud</button>
+            </div>
+          </div>
+        `
+        : `
+          <div class="chats-offline-card">
+            <div class="chats-offline-head">
+              <h2 class="chats-offline-title">Ligar Cloud Sync 24/7</h2>
+              <span class="cloud-status-pill"><span class="cloud-status-dot"></span>Sem VPN</span>
+            </div>
+            <p class="chats-offline-desc">
+              Para veres todos os teus chats, ideias, prompts e tema do PC aqui no telemóvel 24/7 sem VPN,
+              liga a tua conta privada Supabase em 1 passo.
+            </p>
+            <div class="chats-offline-actions">
+              <button type="button" class="btn btn-primary btn-sm chat-btn-pill" id="chatsOpenCloudCfgBtn">Configurar Cloud Sync →</button>
+            </div>
+          </div>
+        `;
+      root.querySelector("#chatsOpenCloudCfgBtn")?.addEventListener("click", () => {
+        onOpenSettings?.("data");
+      });
+      root.querySelector("#chatsRetryBridgeBtn")?.addEventListener("click", async () => {
+        const ok = await refreshChats({ includeOllama: false });
+        if (!ok) onToast?.("Ainda sem chats na Cloud — envia primeiro a partir do PC.", "warn");
+      });
+      return;
+    }
     root.innerHTML = `
       <div class="chats-offline-card">
         <div class="chats-offline-head">
@@ -1889,9 +1935,13 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         </p>
         <div class="chats-offline-actions">
           <button type="button" class="btn btn-primary btn-sm chat-btn-pill" id="chatsRetryBridgeBtn">Tentar ligar novamente</button>
+          <button type="button" class="btn btn-secondary btn-sm chat-btn-pill" id="chatsOpenCloudCfgBtn">Configurar Cloud 24/7</button>
         </div>
       </div>
     `;
+    root.querySelector("#chatsOpenCloudCfgBtn")?.addEventListener("click", () => {
+      onOpenSettings?.("data");
+    });
     root.querySelector("#chatsRetryBridgeBtn")?.addEventListener("click", async () => {
       const ok = await refreshChats({ includeOllama: true });
       if (!ok) onToast?.("Ponte local ainda não responde em 127.0.0.1:8090.", "warn");

@@ -773,3 +773,109 @@ html[data-density="ultra"] .cards-grid {
     gap: 0.62rem !important;
   }
 }
+/* ==================== MOBILE UI POLISH & Z-INDEX FIXES v7.9 ==================== */
+@media (max-width: 899.98px) {
+  /* Sidebar SEMPRE acima da barra inferior (z-index 42) para mostrar Definições no rodapé */
+  .sidebar-overlay {
+    z-index: 60 !important;
+  }
+
+  .sidebar {
+    z-index: 65 !important;
+    width: min(296px, 84vw);
+  }
+
+  .sidebar-scroll {
+    padding: 0.9rem 0.75rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sidebar-footer {
+    padding-top: 0.65rem;
+    padding-bottom: 0.2rem;
+  }
+
+  .sidebar-footer-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .sidebar-footer-row #openPrefsBtn {
+    width: 100%;
+    gap: 0.4rem;
+    padding: 0 0.75rem;
+    justify-content: center;
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+  }
+
+  .sidebar-footer-row #openPrefsBtn::after {
+    content: "Definições";
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  /* Ocultar botão hamburger redundante no topo (Menu já está na bottom bar) */
+  #mobileMenuBtn {
+    display: none !important;
+  }
+
+  .main-content {
+    padding: 0.85rem 0.8rem calc(5.2rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.8rem;
+  }
+
+  /* Cabeçalho nativo mobile: 1 linha limpa sem nunca sobrepor título */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: nowrap;
+    min-height: 40px;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .topbar-left > div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .page-title {
+    font-size: 1.32rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .page-subtitle {
+    margin-top: 0.14rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Barra inferior limpa */
+  .mobile-bottom-nav {
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 85%, transparent);
+    background: color-mix(in srgb, var(--bg-page) 92%, var(--bg-surface));
+    padding: 0.28rem 0.35rem calc(0.32rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-nav-btn {
+    min-height: 48px;
+    border-radius: 12px;
+    font-size: 0.65rem;
+  }
+}

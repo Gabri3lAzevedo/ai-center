@@ -6137,3 +6137,251 @@ html[data-density="ultra"] .tool-card .tool-banner > .ultra-app-badge > svg.icon
     gap: 0.35rem !important;
   }
 }
+/* ==================== MOBILE APP-TILE REDESIGN & OVERLAP FIXES v7.9 ==================== */
+@media (max-width: 899.98px) {
+  /* 1. FIX CRÍTICO: anular @media (max-width: 600px) { .topbar-actions { width: 100%; } } */
+  .topbar-actions {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 0.38rem !important;
+  }
+
+  .topbar-actions .btn,
+  .topbar-actions .btn-sm {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 34px;
+    padding: 0 0.78rem !important;
+    font-size: 0.76rem !important;
+    font-weight: 700;
+    border-radius: 999px !important;
+    white-space: nowrap;
+  }
+
+  /* 2. FIX CRÍTICO: respeitar .hidden em Prompts/Workspaces e preencher 100% quando só há 1 select */
+  .filter-controls.hidden {
+    display: none !important;
+  }
+
+  .filter-controls:not(.hidden) {
+    display: flex !important;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .filter-controls .control-select:not(.hidden) {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+  }
+
+  .search-input-wrap {
+    height: 40px;
+    min-height: 40px;
+    border-radius: 12px;
+    padding: 0 0.8rem;
+  }
+
+  /* 3. REDESIGN MOBILE: Cartões de Ferramentas como App Tiles AMOLED limpos (2 colunas) */
+  .tool-card,
+  html[data-density="compact"] .tool-card,
+  html[data-density="ultra"] .tool-card {
+    position: relative;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 0.52rem 0.52rem 0.62rem !important;
+    gap: 0.46rem !important;
+    border-radius: 16px !important;
+    background: var(--bg-surface) !important;
+    cursor: pointer !important;
+  }
+
+  .tool-card .tool-banner,
+  html[data-density="compact"] .tool-card .tool-banner,
+  html[data-density="ultra"] .tool-card .tool-banner {
+    order: 1 !important;
+    aspect-ratio: auto !important;
+    height: 78px !important;
+    min-height: 78px !important;
+    max-height: 78px !important;
+    border-radius: 12px !important;
+  }
+
+  html.dark-mode[data-banner-style="medallion"] .tool-card .tool-banner::before {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 14px !important;
+  }
+
+  .tool-card .banner-logo-img,
+  html[data-density="compact"] .tool-card .banner-logo-img,
+  html[data-density="ultra"] .tool-card .banner-logo-img {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .tool-card .tool-banner > svg:not(.icon),
+  html[data-density="ultra"] .tool-card .tool-banner > svg:not(.icon) {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .tool-card .tool-card-top,
+  html[data-density="ultra"] .tool-card .tool-card-top {
+    order: 2 !important;
+    position: static !important;
+    padding: 0 0.18rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+  }
+
+  .tool-card .tool-title-wrap {
+    width: 100%;
+    text-align: center;
+  }
+
+  .tool-card .tool-name-row {
+    justify-content: center !important;
+  }
+
+  .tool-card .tool-name,
+  html[data-density="ultra"] .tool-card .tool-name {
+    font-size: 0.81rem !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tool-card .tool-top-actions,
+  html[data-density="ultra"] .tool-card .tool-top-actions {
+    position: absolute !important;
+    top: 0.62rem !important;
+    right: 0.62rem !important;
+    z-index: 4 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 0.2rem;
+  }
+
+  .tool-card .tool-top-actions [data-action="pin"] {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--bg-page) 68%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent) !important;
+    backdrop-filter: blur(6px);
+    opacity: 0.55;
+  }
+
+  .tool-card .tool-top-actions [data-action="pin"].pinned {
+    opacity: 1 !important;
+    background: color-mix(in srgb, var(--bg-page) 82%, transparent) !important;
+  }
+
+  .tool-card .tool-domain,
+  .tool-card .desktop-pill,
+  .tool-card .tool-desc,
+  .tool-card .tool-tags,
+  .tool-card .select-toggle,
+  .tool-card [data-action="open"],
+  .tool-card [data-action="open-web"],
+  .tool-card [data-action="delete"] {
+    display: none !important;
+  }
+
+  .tool-card .tool-card-footer,
+  html[data-density="ultra"] .tool-card .tool-card-footer {
+    position: absolute !important;
+    top: 0.62rem !important;
+    left: 0.62rem !important;
+    z-index: 4 !important;
+    display: flex !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    width: auto !important;
+    pointer-events: auto !important;
+  }
+
+  .tool-card .tool-card-footer .card-btn-group,
+  html[data-density="ultra"] .tool-card .tool-card-footer .card-btn-group {
+    display: flex !important;
+    position: static !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .tool-card [data-action="edit"] {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--bg-page) 62%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent) !important;
+    backdrop-filter: blur(6px);
+    opacity: 0.48 !important;
+  }
+
+  .tool-card [data-action="edit"] .icon,
+  .tool-card [data-action="pin"] .icon {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  /* 4. Prompts Mobile: meta alinhado em linha + botões confortáveis */
+  .prompt-card {
+    padding: 0.85rem !important;
+    gap: 0.6rem !important;
+    border-radius: 16px !important;
+  }
+
+  .prompt-card .prompt-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    font-size: 0.73rem;
+  }
+
+  .prompt-card .prompt-footer .btn {
+    height: 36px;
+    padding: 0 0.85rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 720px) {
+  #settingsPreviewToggleBtn {
+    display: none !important;
+  }
+
+  .settings-nav-body {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .settings-nav-body::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav-btn {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .settings-main-body {
+    padding: 0.85rem 0.9rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

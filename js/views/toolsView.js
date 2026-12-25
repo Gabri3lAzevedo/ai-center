@@ -343,6 +343,14 @@ function createToolCard(
     });
   }
 
+  // Em telemóvel (App Tile), tocar em qualquer parte não-botão do cartão abre logo a ferramenta
+  card.addEventListener("click", (e) => {
+    if (window.innerWidth > 899) return;
+    if (e.target.closest("a, button, input, label")) return;
+    if (wasRecentlyDragged()) return;
+    onOpen(tool);
+  });
+
   // Middle-click (scroll) em qualquer outra zona do cartão (título/margem) abre também em novo separador
   if (safeHref) {
     card.addEventListener("mousedown", (e) => {
