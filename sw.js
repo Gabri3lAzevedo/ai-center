@@ -1,5 +1,5 @@
-/* AI Center v7.12 — Service Worker PWA (Atualização Rápida via ETag + Fallback Offline) */
-const CACHE_NAME = "ai-center-shell-v713";
+/* AI Center v7.14 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
+const CACHE_NAME = "ai-center-shell-v714";
 const CORE_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,29 @@ const CORE_SHELL = [
   "./css/components.css",
   "./css/ailab.css",
   "./css/chats.css",
+  "./js/main.js",
+  "./js/utils.js",
+  "./js/env.js",
+  "./js/state.js",
+  "./js/prefs.js",
+  "./js/ideas.js",
+  "./js/chats.js",
+  "./js/cloudSync.js",
+  "./js/remoteSync.js",
+  "./js/offlineCache.js",
+  "./js/windowManager.js",
+  "./js/modals.js",
+  "./js/shortcuts.js",
+  "./js/ailab.js",
+  "./js/blueprint.js",
+  "./js/views/sidebarView.js",
+  "./js/views/toolsView.js",
+  "./js/views/chatsView.js",
+  "./js/views/promptsView.js",
+  "./js/views/workspacesView.js",
+  "./js/views/prefsView.js",
+  "./js/views/ailabView.js",
+  "./js/views/blueprintView.js",
   "./assets/favicon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -55,24 +78,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Logos e ícones estáticos: Cache-First com revalidação silenciosa em background
+  // Logos e ícones estáticos: Cache-First puro (renova automaticamente quando CACHE_NAME muda de versão)
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);
-        const netPromise = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
-          .then((res) => {
-            if (res && res.ok) cache.put(req, res.clone());
-            return res;
-          })
-          .catch(() => null);
-        return cached || (await netPromise) || Response.error();
+        if (cached) return cached;
+        try {
+          const res = await fetch(req);
+          if (res && res.ok) cache.put(req, res.clone());
+          return res;
+        } catch {
+          return Response.error();
+        }
       })
     );
     return;
   }
 
-  // HTML, JS, CSS, JSON: Network-First com cache: "no-cache" (revalida sempre por ETag, ignorando max-age=600 do GitHub Pages)
+  // HTML, JS, CSS, JSON: Network-First com cache: "no-cache" (revalidação ETag imediata)
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {

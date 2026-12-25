@@ -1,13 +1,16 @@
 /**
- * AI Center v7.8 — Cliente Supabase REST Puro (Cloud Sync 24/7 Sem VPN)
- * - Zero bibliotecas externas / zero CDN (usa apenas fetch() nativo contra GoTrue + PostgREST).
- * - Zero segredos no código-fonte: URL, Anon Key e sessão JWT ficam apenas no localStorage do utilizador.
- * - Suporta refresh automático do token JWT, pairing por JSON sem password e espelho leve de All The Chats.
+ * AI Center v7.14 — Cliente Supabase REST Puro (Cloud Sync 24/7 Sem VPN)
+ * Melhorias v7.14 (P0 + P1):
+ *  - Web Locks API (navigator.locks) na rotação de refresh_token para impedir corrida multi-tab.
+ *  - signOutCloud() revoga a sessão no GoTrue (/auth/v1/logout) em best-effort com keepalive.
+ *  - Suporte a keepalive: true em upserts de saída (< 58 KB) para pagehide fiável.
+ *  - Eliminação de N+1 DELETEs em pushCloudChatsSnapshot() usando batch DELETE (?chat_id=in.(...)).
  */
 
 const CLOUD_CFG_KEY = "ai_center_cloud_cfg_v1";
 const CLOUD_AUTH_KEY = "ai_center_cloud_auth_v1";
 const CLOUD_STATUS_KEY = "ai_center_cloud_status_v1";
+const REFRESH_LOCK_NAME = "ai_center_cloud_refresh_v1";
 
 let refreshInFlight = null;
 
@@ -133,6 +136,9 @@ export function parseCloudPairingPayload(rawText) {
 }
 
 async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000) {
+  if (opts.keepalive) {
+    return fetch(url, opts);
+  }
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -182,52 +188,89 @@ export async function signInCloud({ url, anonKey, email, password }) {
 }
 
 export function signOutCloud() {
+  const cfg = getCloudConfig();
+  const sess = getAuthSession();
   saveAuthSession(null);
   recordCloudStatus({ lastError: "" });
+  if (cfg.url && cfg.anonKey && sess?.access_token) {
+    fetch(`${cfg.url}/auth/v1/logout`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${sess.access_token}`,
+      },
+      keepalive: true,
+    }).catch(() => {});
+  }
 }
 
-async function refreshSessionToken() {
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    const cfg = getCloudConfig();
-    const sess = getAuthSession();
-    if (!cfg.url || !cfg.anonKey || !sess?.refresh_token) return null;
-    try {
-      const res = await fetchWithTimeout(
-        `${cfg.url}/auth/v1/token?grant_type=refresh_token`,
-        {
-          method: "POST",
-          headers: {
-            apikey: cfg.anonKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ refresh_token: sess.refresh_token }),
+async function performRefreshLocked(staleAccessToken = "") {
+  const cfg = getCloudConfig();
+  const sess = getAuthSession();
+  if (!cfg.url || !cfg.anonKey || !sess?.refresh_token) return null;
+
+  if (
+    sess.access_token &&
+    sess.access_token !== staleAccessToken &&
+    Number(sess.expires_at || 0) - Date.now() >= 90_000
+  ) {
+    return sess;
+  }
+
+  try {
+    const res = await fetchWithTimeout(
+      `${cfg.url}/auth/v1/token?grant_type=refresh_token`,
+      {
+        method: "POST",
+        headers: {
+          apikey: cfg.anonKey,
+          "Content-Type": "application/json",
         },
-        8000
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.access_token) {
-        if (res.status === 400 || res.status === 401) {
-          saveAuthSession(null);
-          recordCloudStatus({ lastError: "Sessão expirada — inicia sessão novamente." });
-        }
-        return null;
+        body: JSON.stringify({ refresh_token: sess.refresh_token }),
+      },
+      8000
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+      const latest = getAuthSession();
+      if (
+        latest?.access_token &&
+        latest.access_token !== sess.access_token &&
+        Number(latest.expires_at || 0) > Date.now()
+      ) {
+        return latest;
       }
-      const expiresIn = Number(data.expires_in || 3600);
-      const updated = {
-        access_token: data.access_token,
-        refresh_token: data.refresh_token || sess.refresh_token,
-        expires_at: Date.now() + expiresIn * 1000,
-        user_id: data.user?.id || sess.user_id,
-        email: data.user?.email || sess.email,
-      };
-      saveAuthSession(updated);
-      recordCloudStatus({ lastError: "" });
-      return updated;
-    } catch {
+      if (res.status === 400 || res.status === 401) {
+        saveAuthSession(null);
+        recordCloudStatus({ lastError: "Sessão expirada — inicia sessão novamente." });
+      }
       return null;
     }
-  })().finally(() => {
+    const expiresIn = Number(data.expires_in || 3600);
+    const updated = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token || sess.refresh_token,
+      expires_at: Date.now() + expiresIn * 1000,
+      user_id: data.user?.id || sess.user_id,
+      email: data.user?.email || sess.email,
+    };
+    saveAuthSession(updated);
+    recordCloudStatus({ lastError: "" });
+    return updated;
+  } catch {
+    return null;
+  }
+}
+
+async function refreshSessionToken(staleAccessToken = "") {
+  if (refreshInFlight) return refreshInFlight;
+  const run = async () => {
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      return navigator.locks.request(REFRESH_LOCK_NAME, () => performRefreshLocked(staleAccessToken));
+    }
+    return performRefreshLocked(staleAccessToken);
+  };
+  refreshInFlight = run().finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
@@ -238,14 +281,17 @@ async function getValidAuth() {
   let sess = getAuthSession();
   if (!cfg.url || !cfg.anonKey || !sess?.access_token || !sess?.user_id) return null;
   if (Number(sess.expires_at || 0) - Date.now() < 90_000) {
-    const refreshed = await refreshSessionToken();
+    const refreshed = await refreshSessionToken(sess.access_token);
     if (refreshed) sess = refreshed;
     else if (Number(sess.expires_at || 0) <= Date.now()) return null;
   }
   return { cfg, sess };
 }
 
-async function restRequest(path, { method = "GET", body = null, prefer = "", timeoutMs = 8000 } = {}) {
+async function restRequest(
+  path,
+  { method = "GET", body = null, prefer = "", timeoutMs = 8000, keepalive = false } = {}
+) {
   const auth = await getValidAuth();
   if (!auth) return null;
   const { cfg, sess } = auth;
@@ -253,8 +299,14 @@ async function restRequest(path, { method = "GET", body = null, prefer = "", tim
     apikey: cfg.anonKey,
     Authorization: `Bearer ${sess.access_token}`,
   };
-  if (body !== null) headers["Content-Type"] = "application/json";
+  let serialized = undefined;
+  if (body !== null) {
+    headers["Content-Type"] = "application/json";
+    serialized = JSON.stringify(body);
+  }
   if (prefer) headers.Prefer = prefer;
+
+  const safeKeepalive = Boolean(keepalive && (!serialized || serialized.length < 58_000));
 
   let res = await fetchWithTimeout(
     `${cfg.url}/rest/v1${path}`,
@@ -262,14 +314,14 @@ async function restRequest(path, { method = "GET", body = null, prefer = "", tim
       method,
       headers,
       cache: "no-cache",
-      body: body !== null ? JSON.stringify(body) : undefined,
+      body: serialized,
+      keepalive: safeKeepalive,
     },
     timeoutMs
   );
 
-  // Retry 1x se o JWT tiver acabado de expirar
-  if (res.status === 401 && sess.refresh_token) {
-    const renewed = await refreshSessionToken();
+  if (res.status === 401 && sess.refresh_token && !safeKeepalive) {
+    const renewed = await refreshSessionToken(sess.access_token);
     if (!renewed) return null;
     headers.Authorization = `Bearer ${renewed.access_token}`;
     res = await fetchWithTimeout(
@@ -278,7 +330,7 @@ async function restRequest(path, { method = "GET", body = null, prefer = "", tim
         method,
         headers,
         cache: "no-cache",
-        body: body !== null ? JSON.stringify(body) : undefined,
+        body: serialized,
       },
       timeoutMs
     );
@@ -319,7 +371,7 @@ export async function fetchCloudStateSections() {
   }
 }
 
-export async function upsertCloudStateSections(sectionsMap) {
+export async function upsertCloudStateSections(sectionsMap, { keepalive = false } = {}) {
   const auth = await getValidAuth();
   if (!auth || !sectionsMap || typeof sectionsMap !== "object") return false;
   const userId = auth.sess.user_id;
@@ -339,6 +391,7 @@ export async function upsertCloudStateSections(sectionsMap) {
     body: rows,
     prefer: "resolution=merge-duplicates,return=minimal",
     timeoutMs: 9000,
+    keepalive,
   });
   const nowIso = new Date().toISOString();
   recordCloudStatus({ lastSyncedAt: nowIso, lastError: "" });
@@ -410,7 +463,6 @@ export async function pushCloudChatsSnapshot({ threads = [], folders = [], count
       updated_at: nowIso,
     }));
 
-  // Batch upsert (máximo 50 por pedido)
   for (let i = 0; i < cleanRows.length; i += 50) {
     await restRequest("/ai_center_chats_snapshot?on_conflict=user_id,chat_id", {
       method: "POST",
@@ -420,7 +472,7 @@ export async function pushCloudChatsSnapshot({ threads = [], folders = [], count
     });
   }
 
-  // Remover da cloud chats já apagados/desafixados que não constam no snapshot atual
+  // Batch DELETE (1 pedido HTTP por cada 40 IDs obsoletos em vez de N+1 pedidos sequenciais)
   try {
     const existing = await restRequest("/ai_center_chats_snapshot?select=chat_id", {
       method: "GET",
@@ -429,10 +481,14 @@ export async function pushCloudChatsSnapshot({ threads = [], folders = [], count
     if (Array.isArray(existing) && cleanRows.length > 0) {
       const keepSet = new Set(cleanRows.map((r) => r.chat_id));
       const staleIds = existing.map((r) => r.chat_id).filter((id) => id && !keepSet.has(id));
-      for (const sid of staleIds.slice(0, 40)) {
-        await restRequest(`/ai_center_chats_snapshot?chat_id=eq.${encodeURIComponent(sid)}`, {
+      for (let i = 0; i < staleIds.length; i += 40) {
+        const batch = staleIds.slice(i, i + 40);
+        const inExpr = batch
+          .map((id) => `"${String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`)
+          .join(",");
+        await restRequest(`/ai_center_chats_snapshot?chat_id=in.(${encodeURIComponent(inExpr)})`, {
           method: "DELETE",
-          timeoutMs: 4000,
+          timeoutMs: 6000,
         }).catch(() => {});
       }
     }

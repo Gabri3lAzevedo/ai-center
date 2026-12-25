@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v7.13)
+AI Center — Utilitário CLI Local (manage.py v7.14)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -95,8 +95,11 @@ HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 SAFE_PROTOCOL_URI_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://(?:open/?)?$")
 IMAGE_EXT_RE = re.compile(r"\.(?:png|svg|webp|jpe?g|ico)$", re.IGNORECASE)
+_ALLOW_TS_HOST = os.environ.get("AI_CENTER_ALLOW_TS_HOST", "").strip() == "1"
 SAFE_HOST_RE = re.compile(
-    r"^(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.ts\.net)(?::\d{1,5})?$",
+    r"^(?:localhost|127\.0\.0\.1|\[::1\]|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.ts\.net)(?::\d{1,5})?$"
+    if _ALLOW_TS_HOST
+    else r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$",
     re.IGNORECASE,
 )
 TRUSTED_CORS_ORIGINS = {
@@ -181,9 +184,27 @@ def get_private_app_state_path() -> Path:
 
 
 SYNC_ALLOWED_SECTIONS = ("catalog", "ideas", "ailab", "blueprint", "prefs")
+import threading as _aic_threading
+from datetime import datetime as _aic_dt
+APP_STATE_LOCK = _aic_threading.RLock()
+
+
+def _iso_to_epoch(ts: str) -> float:
+    s = str(ts or "").strip()
+    if not s:
+        return 0.0
+    try:
+        return _aic_dt.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
 
 
 def read_private_app_state() -> dict:
+    with APP_STATE_LOCK:
+        return _read_private_app_state_unlocked()
+
+
+def _read_private_app_state_unlocked() -> dict:
     p = get_private_app_state_path()
     sections: dict = {}
     updated_at = ""
@@ -208,7 +229,7 @@ def read_private_app_state() -> dict:
     if ideas_mirror.get("exists") and isinstance(ideas_mirror.get("ideas"), list):
         m_ts = str(ideas_mirror.get("updatedAt") or "")
         cur_i = sections.get("ideas")
-        if cur_i is None or (m_ts and m_ts > str(cur_i.get("updatedAt") or "")):
+        if cur_i is None or (_iso_to_epoch(m_ts) > _iso_to_epoch(str(cur_i.get("updatedAt") or ""))):
             sections["ideas"] = {"updatedAt": m_ts, "data": ideas_mirror["ideas"]}
             exists = True
 
@@ -224,7 +245,12 @@ def read_private_app_state() -> dict:
 def merge_and_write_private_app_state(incoming_sections: dict) -> dict:
     if not isinstance(incoming_sections, dict):
         raise ValueError("Campo 'sections' deve ser um objeto JSON.")
-    cur = read_private_app_state()
+    with APP_STATE_LOCK:
+        return _merge_and_write_private_app_state_unlocked(incoming_sections)
+
+
+def _merge_and_write_private_app_state_unlocked(incoming_sections: dict) -> dict:
+    cur = _read_private_app_state_unlocked()
     merged: dict = dict(cur.get("sections") or {})
     now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     updated_keys: list[str] = []
@@ -236,7 +262,7 @@ def merge_and_write_private_app_state(incoming_sections: dict) -> dict:
         inc_ts = str(entry.get("updatedAt") or "").strip() or now_iso
         prev = merged.get(sec)
         prev_ts = str(prev.get("updatedAt") or "") if isinstance(prev, dict) else ""
-        if prev is None or not prev_ts or inc_ts >= prev_ts:
+        if prev is None or not prev_ts or _iso_to_epoch(inc_ts) >= _iso_to_epoch(prev_ts):
             merged[sec] = {"updatedAt": inc_ts, "data": entry["data"]}
             updated_keys.append(sec)
 
@@ -655,7 +681,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "7.13",
+        "serverVersion": "7.14",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -2692,7 +2718,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.13)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v7.14)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

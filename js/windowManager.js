@@ -3,6 +3,7 @@ import {
   isSafeDesktopProtocol,
   resolveEffectiveLayout,
 } from "./utils.js";
+import { isMobileViewport as isMobileOrTouchViewport } from "./env.js";
 
 const activeWindows = new Map();
 const changeListeners = new Set();
@@ -159,14 +160,7 @@ export function launchProtocolUri(uri) {
   return true;
 }
 
-function isMobileOrTouchViewport() {
-  if (typeof window === "undefined") return false;
-  return Boolean(
-    window.innerWidth <= 899 ||
-    window.matchMedia?.("(pointer: coarse)")?.matches
-  );
-}
-
+// Helper isMobileOrTouchViewport importado de ./env.js
 export function openTool(tool, { mode = "popup", rect = null, forceWeb = false, silent = false } = {}) {
   if (!silent) pruneClosed();
   const isMobile = isMobileOrTouchViewport();
