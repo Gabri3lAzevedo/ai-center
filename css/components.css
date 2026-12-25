@@ -6385,3 +6385,113 @@ html[data-density="ultra"] .tool-card .tool-banner > .ultra-app-badge > svg.icon
     padding: 0.85rem 0.9rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+/* ==================== MOBILE FINAL POLISH v7.10 (TOPBAR, IDEIAS & DEFINIÇÕES) ==================== */
+@media (max-width: 899.98px) {
+  /* 1. FIX CRÍTICO: respeitar .hidden em .topbar-actions (esconde + Ferramenta em All The Chats, AI Lab e Blueprint) */
+  .topbar-actions.hidden {
+    display: none !important;
+  }
+
+  /* 2. FIX CRÍTICO: ordem e limpeza visual de cartões de Ideias em QUALQUER densidade mobile */
+  .idea-card,
+  html[data-density="compact"] .idea-card,
+  html[data-density="ultra"] .idea-card {
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0.78rem 0.82rem !important;
+    gap: 0.5rem !important;
+    border-radius: 16px !important;
+  }
+
+  .idea-card .tool-card-top,
+  html[data-density="compact"] .idea-card .tool-card-top,
+  html[data-density="ultra"] .idea-card .tool-card-top {
+    order: 1 !important;
+    position: static !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
+  }
+
+  .idea-card .idea-banner,
+  html[data-density="compact"] .idea-card .idea-banner,
+  html[data-density="ultra"] .idea-card .idea-banner {
+    order: 2 !important;
+    aspect-ratio: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0.68rem 0.76rem !important;
+    border-radius: 12px !important;
+  }
+
+  .idea-card .tool-card-footer,
+  html[data-density="compact"] .idea-card .tool-card-footer,
+  html[data-density="ultra"] .idea-card .tool-card-footer {
+    order: 3 !important;
+    position: static !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding-top: 0.48rem !important;
+    margin-top: 0 !important;
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent) !important;
+  }
+
+  /* Remover duplicações visuais dentro dos cartões de Ideias no telemóvel */
+  .idea-card .idea-banner-head,
+  .idea-card .tool-domain,
+  .idea-card [data-idea-action="edit"] {
+    display: none !important;
+  }
+
+  .idea-card .idea-pill {
+    display: inline-flex !important;
+  }
+
+  .idea-card .idea-date-foot {
+    display: inline-flex !important;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .idea-card [data-idea-action="open-btn"] {
+    display: inline-flex !important;
+    height: 32px;
+    padding: 0 0.78rem;
+    border-radius: 999px;
+    font-weight: 650;
+  }
+}
+
+@media (max-width: 720px) {
+  /* 3. FIX DEFINIÇÕES: manter switches alinhados à direita numa só linha (como Android nativo) */
+  label.settings-row {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.75rem !important;
+  }
+
+  label.settings-row .settings-row-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  label.settings-row .settings-row-control {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  /* Compactar cabeçalho das Definições em mobile */
+  .settings-nav-head {
+    display: none !important;
+  }
+
+  .settings-main-head {
+    padding: 0.65rem 0.9rem !important;
+    min-height: 48px;
+  }
+}

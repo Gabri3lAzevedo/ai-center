@@ -1,5 +1,5 @@
 /**
- * AI Center v7.9 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v7.10 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -414,11 +414,34 @@ async function mirrorLiveChatsToCloud({ force = false } = {}) {
 
 export async function syncChatsToCloudNow() {
   if (!isCloudSignedIn()) return false;
-  if (!chatsState.bridgeOnline) {
-    await refreshChats({ includeOllama: false });
+  const base = await resolveBridgeBase({ includeOllama: false });
+  if (base === null) return false;
+  try {
+    // Pede sempre a lista ativa completa sem filtros ativos, mesmo que o utilizador não tenha aberto All The Chats
+    const listData = await fetchBridgeJson(
+      base,
+      "/api/chats/list?status=active&grouped=1&pinned_only=1",
+      { timeoutMs: 6000 }
+    );
+    const threads = Array.isArray(listData?.threads) ? listData.threads : [];
+    const folders = Array.isArray(listData?.folders) ? listData.folders : chatsState.folders;
+    const counts = listData?.counts ? { ...chatsState.counts, ...listData.counts } : chatsState.counts;
+    const lifetime = listData?.lifetime ? { ...chatsState.lifetime, ...listData.lifetime } : chatsState.lifetime;
+    if (!threads.length) return false;
+    const ok = await pushCloudChatsSnapshot({ threads, folders, counts, lifetime });
+    if (ok) {
+      lastCloudChatsPushAt = Date.now();
+      if (!chatsState.threads.length) {
+        chatsState.threads = threads;
+        chatsState.folders = folders;
+        chatsState.counts = counts;
+        chatsState.lifetime = lifetime;
+      }
+    }
+    return ok;
+  } catch {
+    return false;
   }
-  if (!chatsState.bridgeOnline) return false;
-  return mirrorLiveChatsToCloud({ force: true });
 }
 
 async function hydrateCloudChatsIfAvailable() {
@@ -489,6 +512,9 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
         }
         chatsState.lastError = "";
         notify();
+        if (isCloudSignedIn() && !isMobileRemoteClient()) {
+          syncChatsToCloudNow().catch(() => {});
+        }
         return health;
       }
     } catch {
