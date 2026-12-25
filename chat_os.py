@@ -1228,17 +1228,18 @@ def get_health(include_ollama: bool = True) -> dict[str, Any]:
     return out
 
 
-def list_folders(conn: sqlite3.Connection | None = None, pinned_only: bool = True) -> list[dict[str, Any]]:
+def list_folders(conn: sqlite3.Connection | None = None, pinned_only: bool = True, grouped: bool = True) -> list[dict[str, Any]]:
     close_after = conn is None
     if conn is None:
         init_db()
         conn = _connect()
     try:
         pin_clause = "AND (t.pinned_in_gemini = 1 OR t.pinned_in_hub = 1 OR t.parent_chat_id IS NOT NULL)" if pinned_only else ""
+        count_expr = "COUNT(DISTINCT COALESCE(NULLIF(t.lineage_root_id, ''), t.id))" if grouped else "COUNT(*)"
         rows = conn.execute(
             f"""
             SELECT f.id, f.name, f.icon, f.color, f.sort_order,
-                   (SELECT COUNT(*) FROM chat_threads t
+                   (SELECT {count_expr} FROM chat_threads t
                     WHERE t.folder_id = f.id AND t.status = 'active' {pin_clause}) AS count
             FROM folders f
             ORDER BY f.sort_order ASC, f.name ASC
@@ -1764,7 +1765,7 @@ def list_chats(params: dict[str, str] | None = None) -> dict[str, Any]:
             ORDER BY CASE WHEN t.sort_order > 0 THEN 0 ELSE 1 END ASC, t.sort_order ASC, t.pinned_in_hub DESC, t.last_activity_at DESC
             """
         ).fetchall()
-        folders = list_folders(conn, pinned_only=pinned_only)
+        folders = list_folders(conn, pinned_only=pinned_only, grouped=grouped)
         lifetime = get_lifetime_stats(conn, platform="gemini")
     finally:
         conn.close()
