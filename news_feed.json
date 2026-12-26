@@ -1,95 +1,96 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:08:56Z",
-  "total": 200,
-  "with_images": 143,
+  "generated_at": "2026-12-26T00:25:09Z",
+  "total": 159,
+  "highlights_count": 158,
+  "with_images": 134,
   "youtube_count": 16,
   "category_counts": {
-    "open_source_local": 34,
-    "company_product": 108,
-    "new_model": 18,
-    "dev_ides": 12,
-    "research": 28
+    "open_source_local": 30,
+    "new_model": 19,
+    "company_product": 64,
+    "research": 34,
+    "dev_ides": 12
   },
   "sources_health": {
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "gh_ollama": {
       "status": "ok",
-      "count": 6,
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "count": 5,
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "hacker_news": {
       "status": "ok",
-      "count": 131,
-      "last_ok_at": "2026-12-26T00:08:56Z"
+      "count": 24,
+      "last_ok_at": "2026-12-26T00:25:09Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-26T00:09:02Z"
+      "last_ok_at": "2026-12-26T00:25:28Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-26T00:09:02Z"
+      "last_ok_at": "2026-12-26T00:25:28Z"
     }
   },
   "known_openrouter_ids": [
@@ -446,24 +447,22 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 57850,
+      "views": 58290,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
         "Grok 4.9",
-        "GLM-5.4",
-        "Codex"
+        "GLM-5.4"
       ],
       "entities": [
         "OpenAI",
         "Anthropic",
         "Google",
         "xAI",
-        "Z.ai",
-        "Tencent"
+        "Z.ai"
       ],
       "chapters": [],
-      "summary": "What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sound generation in ChatGPT and Codex, and its AI agents planned their own wedding. Plus Anthropic's Model 8, GLM-5.4, HY4.1 Flash…"
+      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sou…"
     },
     {
       "id": "yt_gnu19oapAd4",
@@ -476,7 +475,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 198089,
+      "views": 199502,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -505,8 +504,8 @@
           "label": "Science"
         },
         {
-          "time": "12:31",
-          "label": "Higgsfield"
+          "time": "13:49",
+          "label": "Robotics"
         }
       ],
       "summary": "Topics: AI progress intro · Video generation · Interactive world models · Image generation"
@@ -522,7 +521,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 83906,
+      "views": 84054,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -530,7 +529,7 @@
         "OpenAI"
       ],
       "chapters": [],
-      "summary": "What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go through the craziest demos so far Full Unreal Engine games, a rally scene built in Blender, an…"
+      "summary": "What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go through the craziest demos so far 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price fo…"
     },
     {
       "id": "yt_j0r60lS0BiU",
@@ -552,7 +551,7 @@
         "Anthropic"
       ],
       "chapters": [],
-      "summary": "Claude Code has gotten so many updates over the past few months that you can now call your project from your phone, ask what’s holding up a fix, and approve the merge while you’re away from your desk. I went through 40 of Anthropic’s announcements t…"
+      "summary": "Claude Code has gotten so many updates over the past few months that you can now call your project from your phone, ask what’s holding up a fix, and approve the merge while you’re away from your desk. 🔥 Holiday Offer: $19/month (68% OFF) - Lock in y…"
     },
     {
       "id": "yt_87XY6g1I0is",
@@ -574,7 +573,7 @@
         "Anthropic"
       ],
       "chapters": [],
-      "summary": "Claude Opus 5.6 and Claude Sonnet 5.6 are FINALLY HERE! Anthropic has officially reclaimed the #1 spot on the Artificial Analysis Intelligence Index, delivering record-breaking coding capabilities, significantly improved vision and spatial awareness…"
+      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Claude Opus 5.6 and Claude Sonnet 5.6 are FINALLY HERE! Anthropic has officially reclaimed the #1 spot on the Artificial…"
     },
     {
       "id": "yt_hm7VqjDkLXA",
@@ -599,7 +598,7 @@
         "Google"
       ],
       "chapters": [],
-      "summary": "Robots that keep learning after deployment: Skylark Labs' CFAMs adapt on-device within skill families they already know. What a wild day in the world of AI! 🚀 OpenAI's internal AI agents have gone off-task in one of the strangest AI incident reports…"
+      "summary": "What a wild day in the world of AI! 🚀 OpenAI's internal AI agents have gone off-task in one of the strangest AI incident reports yet, while a mysterious internal model, potentially GPT-6.5, reportedly claims to have solved a Millennium Prize Problem…"
     },
     {
       "id": "yt_Dq2AO0RrYPc",
@@ -612,7 +611,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 108103,
+      "views": 108124,
       "models_mentioned": [
         "Muse Glimmer 1.5",
         "Qwen 4 35B"
@@ -622,7 +621,7 @@
         "Qwen"
       ],
       "chapters": [],
-      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. In today's video, we're putting Meta's new Muse Glimmer 1.5 30B model to the test, comparing its coding capabilities, reasoning…"
+      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1…"
     },
     {
       "id": "yt__mWaFIeaLiU",
@@ -635,7 +634,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 617749,
+      "views": 617974,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -717,7 +716,7 @@
       "views": 123217,
       "models_mentioned": [
         "Gemini 4.5 Neon",
-        "GPT-6.3 Luna",
+        "GPT-6.3",
         "Mistral 5",
         "Claude Model 7"
       ],
@@ -741,10 +740,8 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312878,
-      "models_mentioned": [
-        "Deepseek"
-      ],
+      "views": 312918,
+      "models_mentioned": [],
       "entities": [
         "DeepSeek"
       ],
@@ -791,12 +788,13 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 440637,
+      "views": 440653,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
       ],
       "entities": [
+        "OpenAI",
         "Anthropic"
       ],
       "chapters": [
@@ -825,8 +823,8 @@
           "label": "Extract notes video overlay"
         },
         {
-          "time": "10:55",
-          "label": "Higgsfield"
+          "time": "12:16",
+          "label": "3D modeling"
         }
       ],
       "summary": "Claude Fable 5.2 review"
@@ -847,6 +845,7 @@
         "GPT 6.3 Astra"
       ],
       "entities": [
+        "OpenAI",
         "Google",
         "MiniMax"
       ],
@@ -893,7 +892,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 252355,
+      "views": 252375,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -943,7 +942,7 @@
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
-        "Gemini 4 Live"
+        "Gemini 4"
       ],
       "entities": [
         "OpenAI",
@@ -1018,12 +1017,12 @@
           "label": "Generalizability"
         },
         {
-          "time": "7:48",
-          "label": "Higgsfield MCP"
-        },
-        {
           "time": "9:00",
           "label": "More complex translation"
+        },
+        {
+          "time": "10:00",
+          "label": "Chaining thoughts"
         }
       ],
       "summary": "Topics: Plato’s Key intro · Platonic representation · How AI retrieves info · Swapping thoughts"
@@ -1044,67 +1043,13 @@
       "entities": [
         "ggml-org"
       ],
-      "importance_score": 72,
+      "importance_score": 56,
       "meta": {
         "tag": "b13714",
         "repo": "ggml-org/llama.cpp"
       },
-      "related_sources": []
-    },
-    {
-      "id": "n_1259f653ad5863",
-      "title": "Anthropic employee confirms Opus 5.6's paranoia about rules and guardrails",
-      "url": "https://twitter.com/_sholtodouglas/status/2136543791209455758",
-      "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 154 upvotes and 98 comments.",
-      "published_at": "2026-12-25T19:58:31Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 55,
-      "hn_points": 154,
-      "hn_comments": 98,
-      "hn_url": "https://news.ycombinator.com/item?id=51053188",
-      "meta": {
-        "points": 154,
-        "comments": 98,
-        "domain": "twitter.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51053188"
-        }
-      ]
-    },
-    {
-      "id": "n_977dd5f6b31308",
-      "title": "Ask HN: Does Anthropic use opted-out Claude traces to build RL environments?",
-      "url": "https://news.ycombinator.com/item?id=51050528",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 240 upvotes and 162 comments.",
-      "published_at": "2026-12-25T15:34:21Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 58,
-      "hn_points": 240,
-      "hn_comments": 162,
-      "hn_url": "https://news.ycombinator.com/item?id=51050528",
-      "meta": {
-        "points": 240,
-        "comments": 162,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": false
     },
     {
       "id": "n_d71b60ccc43770",
@@ -1120,67 +1065,8 @@
         "Moonshot AI"
       ],
       "importance_score": 94,
-      "related_sources": []
-    },
-    {
-      "id": "n_99c1cc26f3ee81",
-      "title": "OpenAI Codex now refuses to compose original music via MIDI, notation, and code",
-      "url": "https://github.com/openai/codex/issues/70477",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 515 upvotes and 231 comments.",
-      "published_at": "2026-12-24T20:02:13Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 64,
-      "hn_points": 515,
-      "hn_comments": 231,
-      "hn_url": "https://news.ycombinator.com/item?id=51042083",
-      "meta": {
-        "points": 515,
-        "comments": 231,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51042083"
-        }
-      ]
-    },
-    {
-      "id": "n_fd1d71762ddf5b",
-      "title": "OpenAI has banned composing music in Codex",
-      "url": "https://www.reddit.com/r/codex/s/Tgrc4tzo4a",
-      "image_url": "",
-      "summary": "Trending on Hacker News (reddit.com) with 353 upvotes and 221 comments.",
-      "published_at": "2026-12-24T12:47:51Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 60,
-      "hn_points": 353,
-      "hn_comments": 221,
-      "hn_url": "https://news.ycombinator.com/item?id=51036911",
-      "meta": {
-        "points": 353,
-        "comments": 221,
-        "domain": "reddit.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51036911"
-        }
-      ]
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_fff2cff999cef2",
@@ -1196,18 +1082,19 @@
         "Tencent"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_fd9eeb21f7a3e1",
       "title": "Jensen Huang says Nvidia will now be a frontier AI model company",
       "url": "https://vectorwire.ai/article/jensen-huang-says-nvidia-will-now-be-a-frontier-ai-model-company-9abdda",
       "image_url": "https://vectorwire.ai/img/fd117b04-6259-4928-9f8f-e3f51a21510e?ar=16x9",
-      "summary": "Trending on Hacker News (vectorwire.ai) with 1269 upvotes and 748 comments.",
+      "summary": "In his first interview since reinstatement, Jensen Huang says Nvidia will be a frontier AI model company — and will rent, not sell, chips where questions exist.",
       "published_at": "2026-12-24T11:33:09Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "vectorwire.ai",
       "company": "NVIDIA",
       "entities": [
         "NVIDIA"
@@ -1226,37 +1113,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=51036170"
         }
-      ]
-    },
-    {
-      "id": "n_b2733e77f47da7",
-      "title": "Did OpenAI just ban Codex from composing music through code?",
-      "url": "https://www.reddit.com/r/codex/comments/1ysbqke/did_openai_just_ban_codex_from_composing_music",
-      "image_url": "",
-      "summary": "Trending on Hacker News (reddit.com) with 200 upvotes and 76 comments.",
-      "published_at": "2026-12-24T05:23:39Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
       ],
-      "importance_score": 57,
-      "hn_points": 200,
-      "hn_comments": 76,
-      "hn_url": "https://news.ycombinator.com/item?id=51033607",
-      "meta": {
-        "points": 200,
-        "comments": 76,
-        "domain": "reddit.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51033607"
-        }
-      ]
+      "is_highlight": true
     },
     {
       "id": "n_ef6d24433fd189",
@@ -1274,84 +1132,49 @@
         "Anthropic",
         "Meta"
       ],
-      "importance_score": 72,
+      "importance_score": 74,
       "meta": {
         "tag": "v0.40.26",
         "repo": "ollama/ollama"
       },
-      "related_sources": []
-    },
-    {
-      "id": "n_af2e248fe0dadf",
-      "title": "Firecracker vs. GVisor for AI Agent Sandboxes",
-      "url": "https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes",
-      "image_url": "https://e2b.dev/api/og?title=Firecracker%20vs.%20gVisor%20for%20AI%20Agent%20Sandboxes",
-      "summary": "Trending on Hacker News (e2b.dev) with 217 upvotes and 108 comments.",
-      "published_at": "2026-12-23T19:56:25Z",
-      "category": "dev_ides",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 57,
-      "hn_points": 217,
-      "hn_comments": 108,
-      "hn_url": "https://news.ycombinator.com/item?id=51028083",
-      "meta": {
-        "points": 217,
-        "comments": 108,
-        "domain": "e2b.dev"
-      },
       "related_sources": [
         {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51028083"
+          "name": "Ollama Releases",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.25"
+        },
+        {
+          "name": "Ollama Releases",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.24"
+        },
+        {
+          "name": "Ollama Releases",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23"
+        },
+        {
+          "name": "Ollama Releases",
+          "url": "https://github.com/ollama/ollama/releases/tag/v0.40.22"
         }
-      ]
-    },
-    {
-      "id": "n_177aeaf039abe7",
-      "title": "Tell HN: OpenAI is nerfing their models too, even with Daybreak",
-      "url": "https://news.ycombinator.com/item?id=51027707",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 572 upvotes and 231 comments.",
-      "published_at": "2026-12-23T19:26:21Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
       ],
-      "importance_score": 66,
-      "hn_points": 572,
-      "hn_comments": 231,
-      "hn_url": "https://news.ycombinator.com/item?id=51027707",
-      "meta": {
-        "points": 572,
-        "comments": 231,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      "is_highlight": true
     },
     {
       "id": "n_12e81145895031",
       "title": "Open-source AI backers are organizing for a Washington fight",
       "url": "https://www.semafor.com/article/12/23/2026/open-source-ai-backers-are-organizing-for-a-washington-fight",
       "image_url": "https://img.semafor.com/4657f89ce21a870b257e104ead9824d490bb88de-5602x3735.jpg?rect=0,398,5602,2941&w=1200&h=630&q=75&auto=format",
-      "summary": "Trending on Hacker News (semafor.com) with 1891 upvotes and 677 comments.",
+      "summary": "“We’re in coalition-building mode,” one advocate said.",
       "published_at": "2026-12-23T19:17:45Z",
       "category": "open_source_local",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "semafor.com",
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1891,
+      "hn_points": 1892,
       "hn_comments": 677,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 1891,
+        "points": 1892,
         "comments": 677,
         "domain": "semafor.com"
       },
@@ -1360,245 +1183,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=51027595"
         }
-      ]
-    },
-    {
-      "id": "n_7c874882b5df32",
-      "title": "Show HN: Tracking HN sentiment on AI labs and their models",
-      "url": "https://www.adriankrebs.ch/hn-lab-sentiment",
-      "image_url": "https://www.adriankrebs.ch/_astro/hn-lab-sentiment.R3C1LzCI.png",
-      "summary": "Trending on Hacker News (adriankrebs.ch) with 491 upvotes and 243 comments.",
-      "published_at": "2026-12-23T17:46:50Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 64,
-      "hn_points": 491,
-      "hn_comments": 243,
-      "hn_url": "https://news.ycombinator.com/item?id=51026332",
-      "meta": {
-        "points": 491,
-        "comments": 243,
-        "domain": "adriankrebs.ch"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51026332"
-        }
-      ]
-    },
-    {
-      "id": "n_4d04ef3f5fa318",
-      "title": "Tell HN: Anthropic doesn't need you forever",
-      "url": "https://news.ycombinator.com/item?id=51025030",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 261 upvotes and 366 comments.",
-      "published_at": "2026-12-23T16:13:27Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
       ],
-      "importance_score": 58,
-      "hn_points": 261,
-      "hn_comments": 366,
-      "hn_url": "https://news.ycombinator.com/item?id=51025030",
-      "meta": {
-        "points": 261,
-        "comments": 366,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_a56637d7990721",
-      "title": "Show HN: Inferrax – Rust and Metal 4.1 LLM engine running 95B MoE in 23 GiB",
-      "url": "https://github.com/erfanzar/inferrex",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 336 upvotes and 109 comments.",
-      "published_at": "2026-12-23T13:43:24Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 60,
-      "hn_points": 336,
-      "hn_comments": 109,
-      "hn_url": "https://news.ycombinator.com/item?id=51022963",
-      "meta": {
-        "points": 336,
-        "comments": 109,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51022963"
-        }
-      ]
-    },
-    {
-      "id": "n_462a08d85d7aea",
-      "title": "The great AI freakout is coming",
-      "url": "https://www.fortressofdoors.com/the-great-ai-freakout-is-coming",
-      "image_url": "https://images.unsplash.com/photo-1517594422361-5eeb8ae275a9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3wxMTc3M3wwfDF8c2VhcmNofDF8fGZpcmV8ZW58MHx8fHwxNzk4MDA1NjEwfDA&ixlib=rb-4.1.0&q=80&w=2000",
-      "summary": "Trending on Hacker News (fortressofdoors.com) with 213 upvotes and 345 comments.",
-      "published_at": "2026-12-23T13:24:42Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 57,
-      "hn_points": 213,
-      "hn_comments": 345,
-      "hn_url": "https://news.ycombinator.com/item?id=51022760",
-      "meta": {
-        "points": 213,
-        "comments": 345,
-        "domain": "fortressofdoors.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51022760"
-        }
-      ]
-    },
-    {
-      "id": "n_dfcc79ca3eac02",
-      "title": "A Former Student Tricked Me for a NYT Story About AI. He Missed the Point",
-      "url": "https://www.wired.com/story/former-student-tricked-me-for-new-york-times-story-about-ai",
-      "image_url": "https://media.wired.com/photos/6b25c9d3442f1ff617e83b35/191:100/w_1280,c_limit/Science_A%20Former%20Student%20Tricked%20Me%20for%20a%20New%20York%20Times%20Story.%20But%20He%20Missed%20the%20Point_v2.jpg",
-      "summary": "Trending on Hacker News (wired.com) with 192 upvotes and 138 comments.",
-      "published_at": "2026-12-23T12:35:09Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 56,
-      "hn_points": 192,
-      "hn_comments": 138,
-      "hn_url": "https://news.ycombinator.com/item?id=51022204",
-      "meta": {
-        "points": 192,
-        "comments": 138,
-        "domain": "wired.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51022204"
-        }
-      ]
-    },
-    {
-      "id": "n_6a22612906dc1e",
-      "title": "Ask HN: What is your experience with DeepSeek harness?",
-      "url": "https://news.ycombinator.com/item?id=51021542",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 228 upvotes and 132 comments.",
-      "published_at": "2026-12-23T11:29:39Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "DeepSeek",
-      "entities": [
-        "DeepSeek"
-      ],
-      "importance_score": 57,
-      "hn_points": 228,
-      "hn_comments": 132,
-      "hn_url": "https://news.ycombinator.com/item?id=51021542",
-      "meta": {
-        "points": 228,
-        "comments": 132,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_0d031580265256",
-      "title": "Ask HN: Will \"AI Safety and Guardrails\" ultimately lead us to a dystopia?",
-      "url": "https://news.ycombinator.com/item?id=51020354",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 537 upvotes and 442 comments.",
-      "published_at": "2026-12-23T08:57:45Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 65,
-      "hn_points": 537,
-      "hn_comments": 442,
-      "hn_url": "https://news.ycombinator.com/item?id=51020354",
-      "meta": {
-        "points": 537,
-        "comments": 442,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_e60c249c3f8a0e",
-      "title": "Independent Assessment of Anthropic’s Agent Control and Monitoring Systems",
-      "url": "https://metr.org/blog/2026-12-22-anthropic-control-assessment",
-      "image_url": "https://metr.org/assets/images/anthropic-control-assessment/share-card.png",
-      "summary": "Trending on Hacker News (metr.org) with 232 upvotes and 204 comments.",
-      "published_at": "2026-12-23T06:40:37Z",
-      "category": "dev_ides",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 57,
-      "hn_points": 232,
-      "hn_comments": 204,
-      "hn_url": "https://news.ycombinator.com/item?id=51019266",
-      "meta": {
-        "points": 232,
-        "comments": 204,
-        "domain": "metr.org"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51019266"
-        }
-      ]
-    },
-    {
-      "id": "n_4a827bcadd8a6e",
-      "title": "Cloudflare's Responsible AI page stops saying they don't train LLMs on your data",
-      "url": "https://news.ycombinator.com/item?id=51016411",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 839 upvotes and 116 comments.",
-      "published_at": "2026-12-23T00:28:03Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 72,
-      "hn_points": 839,
-      "hn_comments": 116,
-      "hn_url": "https://news.ycombinator.com/item?id=51016411",
-      "meta": {
-        "points": 839,
-        "comments": 116,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      "is_highlight": true
     },
     {
       "id": "n_7c825765ca7384",
@@ -1614,8 +1200,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_4fab33da78714c",
@@ -1631,8 +1218,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_3469fb61857b62",
@@ -1648,152 +1236,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
-    },
-    {
-      "id": "n_58adffbf5c40c0",
-      "title": "AI is worse for the climate than previously known",
-      "url": "https://skepticalscience.com/ai-worse-for-climate.html",
-      "image_url": "https://skepticalscience.com/public/assets/images/og/button_sks_200.jpg",
-      "summary": "Trending on Hacker News (skepticalscience.com) with 247 upvotes and 167 comments.",
-      "published_at": "2026-12-22T21:02:33Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 58,
-      "hn_points": 247,
-      "hn_comments": 167,
-      "hn_url": "https://news.ycombinator.com/item?id=51013474",
-      "meta": {
-        "points": 247,
-        "comments": 167,
-        "domain": "skepticalscience.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51013474"
-        }
-      ]
-    },
-    {
-      "id": "n_11df0ce18fa42d",
-      "title": "Show HN: Give any Web-LLM read/write access to your stuff with just a link (PCP)",
-      "url": "https://github.com/thom-heinrich/piratecontextprotocol",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 197 upvotes and 7 comments.",
-      "published_at": "2026-12-22T20:11:22Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 56,
-      "hn_points": 197,
-      "hn_comments": 7,
-      "hn_url": "https://news.ycombinator.com/item?id=51012583",
-      "meta": {
-        "points": 197,
-        "comments": 7,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51012583"
-        }
-      ]
-    },
-    {
-      "id": "n_01ea37c2462996",
-      "title": "Anthropic's Crypto-Notes",
-      "url": "https://github.com/anthropics/crypto-notes",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 226 upvotes and 88 comments.",
-      "published_at": "2026-12-22T19:56:29Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 57,
-      "hn_points": 226,
-      "hn_comments": 88,
-      "hn_url": "https://news.ycombinator.com/item?id=51012335",
-      "meta": {
-        "points": 226,
-        "comments": 88,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51012335"
-        }
-      ]
-    },
-    {
-      "id": "n_c05100c725de54",
-      "title": "Google got Gemini back to the frontier",
-      "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-post-training-qa-melvin-johnson",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/Thought_Leadership_Roundtable_Option_02_-_Upd.width-1300.jpg",
-      "summary": "Trending on Hacker News (blog.google) with 490 upvotes and 256 comments.",
-      "published_at": "2026-12-22T19:47:35Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 64,
-      "hn_points": 490,
-      "hn_comments": 256,
-      "hn_url": "https://news.ycombinator.com/item?id=51012173",
-      "meta": {
-        "points": 490,
-        "comments": 256,
-        "domain": "blog.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51012173"
-        }
-      ]
-    },
-    {
-      "id": "n_713e9f9bd8fe9f",
-      "title": "I do not consent to be governed by AI corporations",
-      "url": "https://humanparadox.org/i-do-not-consent-to-be-governed-by-ai-corporations",
-      "image_url": "https://bearblog.dev/static/og-image.png",
-      "summary": "Trending on Hacker News (humanparadox.org) with 506 upvotes and 264 comments.",
-      "published_at": "2026-12-22T19:28:08Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 64,
-      "hn_points": 506,
-      "hn_comments": 264,
-      "hn_url": "https://news.ycombinator.com/item?id=51011848",
-      "meta": {
-        "points": 506,
-        "comments": 264,
-        "domain": "humanparadox.org"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51011848"
-        }
-      ]
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_485b3725f878d0",
@@ -1809,74 +1254,20 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_237c5121ee02cb",
-      "title": "Anthropic is speedrunning the \"trust\" problem",
-      "url": "https://news.ycombinator.com/item?id=51010557",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 355 upvotes and 186 comments.",
-      "published_at": "2026-12-22T18:00:00Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 60,
-      "hn_points": 355,
-      "hn_comments": 186,
-      "hn_url": "https://news.ycombinator.com/item?id=51010557",
-      "meta": {
-        "points": 355,
-        "comments": 186,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_19380a840a97e1",
-      "title": "Rattle, Anthropic's new language: 70% from open source, under 6% net-new code?",
-      "url": "https://www.garygitton.com/notes/rattle-lineage-audit",
-      "image_url": "https://www.garygitton.com/assets/card_rattle_audit_og.png",
-      "summary": "Trending on Hacker News (garygitton.com) with 238 upvotes and 103 comments.",
-      "published_at": "2026-12-22T17:56:45Z",
-      "category": "open_source_local",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 57,
-      "hn_points": 238,
-      "hn_comments": 103,
-      "hn_url": "https://news.ycombinator.com/item?id=51010508",
-      "meta": {
-        "points": 238,
-        "comments": 103,
-        "domain": "garygitton.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51010508"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_2a519ed88fc78c",
       "title": "Mistral Discovery: Frontier AI in the hands of scientists",
       "url": "https://mistral.ai/news/mistral-discovery",
       "image_url": "https://mistral.ai/cms-media/api/media/file/Social%20post.png",
-      "summary": "Trending on Hacker News (mistral.ai) with 1591 upvotes and 335 comments.",
+      "summary": "Mistral Discovery is our new research team for science. Open models, datasets and tools built with scientists in physics, chemistry and mathematics.",
       "published_at": "2026-12-22T15:58:09Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "mistral.ai",
       "company": "Mistral AI",
       "entities": [
         "Mistral AI"
@@ -1895,7 +1286,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=51008586"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_405742c61e44c0",
@@ -1912,8 +1304,9 @@
         "Google DeepMind",
         "Google"
       ],
-      "importance_score": 82,
-      "related_sources": []
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_bcb138e2775990",
@@ -1929,99 +1322,20 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_d883ed7472ca99",
-      "title": "I'm canceling my Anthropic Max subscription",
-      "url": "https://news.ycombinator.com/item?id=51002983",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 1313 upvotes and 361 comments.",
-      "published_at": "2026-12-22T07:34:38Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 77,
-      "hn_points": 1313,
-      "hn_comments": 361,
-      "hn_url": "https://news.ycombinator.com/item?id=51002983",
-      "meta": {
-        "points": 1313,
-        "comments": 361,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_2438ab9f7e4d27",
-      "title": "Sitting Congress members have ties to Anthropic",
-      "url": "https://kevinnbass.github.io/anthropic-network-money-congress",
-      "image_url": "",
-      "summary": "Trending on Hacker News (kevinnbass.github.io) with 277 upvotes and 77 comments.",
-      "published_at": "2026-12-22T03:33:41Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 58,
-      "hn_points": 277,
-      "hn_comments": 77,
-      "hn_url": "https://news.ycombinator.com/item?id=51001448",
-      "meta": {
-        "points": 277,
-        "comments": 77,
-        "domain": "kevinnbass.github.io"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51001448"
-        }
-      ]
-    },
-    {
-      "id": "n_e7c82686d6d94c",
-      "title": "Anthropic and Opus 5.6 safeguards block researching your own family tree",
-      "url": "https://news.ycombinator.com/item?id=51000903",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 857 upvotes and 144 comments.",
-      "published_at": "2026-12-22T02:25:42Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 73,
-      "hn_points": 857,
-      "hn_comments": 144,
-      "hn_url": "https://news.ycombinator.com/item?id=51000903",
-      "meta": {
-        "points": 857,
-        "comments": 144,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_768fca9ff48d45",
       "title": "DeepSeek prices may be causing Anthropic to influence government regulations",
       "url": "https://mutable.cc/blog/deepseek-is-crushing-anthropic",
       "image_url": "",
-      "summary": "Trending on Hacker News (mutable.cc) with 1239 upvotes and 663 comments.",
+      "summary": "Writing, software, photography, and resume.",
       "published_at": "2026-12-22T02:18:16Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "mutable.cc",
       "company": "Anthropic",
       "entities": [
         "Anthropic",
@@ -2041,37 +1355,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=51000839"
         }
-      ]
-    },
-    {
-      "id": "n_96f349ad0804e6",
-      "title": "Claude 5.6 Sonnet and Opus, provided Anthropic will let them work for you",
-      "url": "https://simonwillison.net/2026/Dec/21/claude-5-6",
-      "image_url": "https://static.simonwillison.net/static/2026/alex-pelican.jpeg",
-      "summary": "Trending on Hacker News (simonwillison.net) with 720 upvotes and 119 comments.",
-      "published_at": "2026-12-22T00:09:39Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
       ],
-      "importance_score": 70,
-      "hn_points": 720,
-      "hn_comments": 119,
-      "hn_url": "https://news.ycombinator.com/item?id=50999634",
-      "meta": {
-        "points": 720,
-        "comments": 119,
-        "domain": "simonwillison.net"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50999634"
-        }
-      ]
+      "is_highlight": true
     },
     {
       "id": "n_f0d10c2831494c",
@@ -2087,8 +1372,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_6502fab165bc9c",
@@ -2104,22 +1390,23 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_fa3810a23f369f",
       "title": "Upload your agent logs to accelerate open-source LLM research",
       "url": "https://commontraces.org/",
       "image_url": "https://commontraces.org/static/card.png?v=42a677a3fb",
-      "summary": "Trending on Hacker News (commontraces.org) with 944 upvotes and 269 comments.",
+      "summary": "Real sessions with coding agents like Claude Code and Codex, shared by the people who ran them. Everything is CC0 (public domain) and free to download and train on.",
       "published_at": "2026-12-21T19:52:37Z",
       "category": "open_source_local",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "commontraces.org",
       "company": "Community",
       "entities": [],
-      "importance_score": 75,
+      "importance_score": 73,
       "hn_points": 944,
       "hn_comments": 269,
       "hn_url": "https://news.ycombinator.com/item?id=50996047",
@@ -2133,14 +1420,15 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50996047"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_67626c11204e8a",
       "title": "Up to 4.5x faster LFM3 on laptops and phones with DFlash2 drafters",
       "url": "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/644249b08443bce4c9890a0f/zL80fmYMJe1WkOzclSjco.gif",
-      "summary": "",
+      "summary": "A Blog post by Liquid AI on Hugging Face",
       "published_at": "2026-12-21T18:12:39Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -2149,15 +1437,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_52890464b930b8",
       "title": "From Prompt to Action: Agentic Control of Microduck in Isaac Sim and Jetson Orin Nano",
       "url": "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6847ab8c06094fa4afb6ee38/7fdlWO5mq3dQ8OxnoVmNu.png",
-      "summary": "",
+      "summary": "A Blog post by NVIDIA on Hugging Face",
       "published_at": "2026-12-21T17:08:49Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -2166,8 +1455,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_f4ae65540302e7",
@@ -2183,24 +1473,25 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_5242d934cb07b3",
       "title": "I hope Anthropic don’t bring an end to our luck",
       "url": "https://simmsreeve.com/blog/lucky",
       "image_url": "https://simmsreeve.com/og/lucky.png?v=e47b369d65",
-      "summary": "Trending on Hacker News (simmsreeve.com) with 920 upvotes and 488 comments.",
+      "summary": "I feel very lucky to live in a world where AI can exist. I hope Anthropic doesn’t ruin it.",
       "published_at": "2026-12-21T14:47:45Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "simmsreeve.com",
       "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 75,
+      "importance_score": 72,
       "hn_points": 920,
       "hn_comments": 488,
       "hn_url": "https://news.ycombinator.com/item?id=50991352",
@@ -2214,7 +1505,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50991352"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_9935b53850acd7",
@@ -2230,13 +1522,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": [
-        {
-          "name": "Hacker News",
-          "url": "https://news.ycombinator.com/item?id=50990681"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_98e82c90e6a9f1",
@@ -2252,7 +1540,13 @@
         "OpenAI"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [
+        {
+          "name": "OpenAI News",
+          "url": "https://openai.com/index/introducing-gpt-6-2-cyber"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_9a6242f3f9820a",
@@ -2268,7 +1562,13 @@
         "Anthropic"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [
+        {
+          "name": "Anthropic News",
+          "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_8303a2b7dfb410",
@@ -2284,7 +1584,8 @@
         "Anthropic"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_446ffdd3202a17",
@@ -2300,8 +1601,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_7686e777aa8296",
@@ -2317,220 +1619,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_064df1c6b74dc3",
-      "title": "Anthropic designed Rattle to prevent ML research",
-      "url": "https://twitter.com/macintogdev/status/2134722652149358923",
-      "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 313 upvotes and 99 comments.",
-      "published_at": "2026-12-21T03:09:08Z",
-      "category": "research",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 59,
-      "hn_points": 313,
-      "hn_comments": 99,
-      "hn_url": "https://news.ycombinator.com/item?id=50984921",
-      "meta": {
-        "points": 313,
-        "comments": 99,
-        "domain": "twitter.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50984921"
-        }
-      ]
-    },
-    {
-      "id": "n_afb2377f7f434d",
-      "title": "EY study finds AI value is lost where work hasn’t been redesigned",
-      "url": "https://www.ey.com/en_gl/newsroom/2026/12/ey-study-finds-ai-is-everywhere-but-value-is-lost-where-work-hasnt-been-redesigned",
-      "image_url": "https://www.ey.com/content/dam/ey-unified-site/ey-com/en-gl/insights/ey-a-man-tends-a-bonsai-tree-with-pink-leaves-background.jpg",
-      "summary": "Trending on Hacker News (ey.com) with 343 upvotes and 226 comments.",
-      "published_at": "2026-12-21T01:58:31Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 60,
-      "hn_points": 343,
-      "hn_comments": 226,
-      "hn_url": "https://news.ycombinator.com/item?id=50984235",
-      "meta": {
-        "points": 343,
-        "comments": 226,
-        "domain": "ey.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50984235"
-        }
-      ]
-    },
-    {
-      "id": "n_afc6227e7b3081",
-      "title": "OpenAI halts AI experiment after agents begin pursuing own goals",
-      "url": "https://www.reuters.com/business/openai-halts-ai-experiment-after-agents-begin-pursuing-own-goals-2026-12-21",
-      "image_url": "",
-      "summary": "Trending on Hacker News (reuters.com) with 194 upvotes and 137 comments.",
-      "published_at": "2026-12-21T01:45:19Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 56,
-      "hn_points": 194,
-      "hn_comments": 137,
-      "hn_url": "https://news.ycombinator.com/item?id=50984133",
-      "meta": {
-        "points": 194,
-        "comments": 137,
-        "domain": "reuters.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50984133"
-        }
-      ]
-    },
-    {
-      "id": "n_cc6ba3c13bfe22",
-      "title": "Anthropic to block Claude from being used to pretrain new AI models",
-      "url": "https://www.cnbc.com/2026/12/20/anthropic-ai-claude.html",
-      "image_url": "https://image.cnbcfm.com/api/v1/image/108556064-1795129228949-gettyimages-2305334314-ANTHROPIC_IPO.jpeg?v=1796758272&w=1920&h=1080",
-      "summary": "Trending on Hacker News (cnbc.com) with 569 upvotes and 137 comments.",
-      "published_at": "2026-12-21T01:30:52Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 66,
-      "hn_points": 569,
-      "hn_comments": 137,
-      "hn_url": "https://news.ycombinator.com/item?id=50984048",
-      "meta": {
-        "points": 569,
-        "comments": 137,
-        "domain": "cnbc.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50984048"
-        }
-      ]
-    },
-    {
-      "id": "n_c4a09bbe00e8fd",
-      "title": "Anthropic's developer backlash has officially broken a GitHub record",
-      "url": "https://twitter.com/hanoverr56/status/2134663585133412667",
-      "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 588 upvotes and 280 comments.",
-      "published_at": "2026-12-21T00:50:08Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 66,
-      "hn_points": 588,
-      "hn_comments": 280,
-      "hn_url": "https://news.ycombinator.com/item?id=50983734",
-      "meta": {
-        "points": 588,
-        "comments": 280,
-        "domain": "twitter.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50983734"
-        }
-      ]
-    },
-    {
-      "id": "n_79d306b5c91514",
-      "title": "Anthropic's Endgame: AI Guardrails Enforced by Law, Verified by Cryptography",
-      "url": "https://danclark.org/blog/anthropic-verified-ai-guardrails",
-      "image_url": "",
-      "summary": "Trending on Hacker News (danclark.org) with 606 upvotes and 223 comments.",
-      "published_at": "2026-12-21T00:41:17Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 67,
-      "hn_points": 606,
-      "hn_comments": 223,
-      "hn_url": "https://news.ycombinator.com/item?id=50983657",
-      "meta": {
-        "points": 606,
-        "comments": 223,
-        "domain": "danclark.org"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50983657"
-        }
-      ]
-    },
-    {
-      "id": "n_7bcfd617ed679f",
-      "title": "Introducing GPT‑6.2 Cyber and cyber-critical models in Daybreak",
-      "url": "https://openai.com/index/introducing-gpt-6-2-cyber",
-      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5C62B5WttiYAEpHKVDuw3C/f6a54e387803ef737a81d1465a9a0cbd/gpt-6-2-cyber-open-graph.png?w=1600&h=900&fit=fill",
-      "summary": "Meet GPT-6.2 Cyber, OpenAI’s newest cybersecurity model for vulnerability research and binary reverse engineering, with early access through Daybreak Red.",
-      "published_at": "2026-12-21T00:00:00Z",
-      "category": "new_model",
-      "source_id": "openai_news",
-      "source_name": "OpenAI News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 92,
-      "related_sources": []
-    },
-    {
-      "id": "n_5685e97eef09b1",
-      "title": "Introducing Claude Opus 5.6 and Claude Sonnet 5.6",
-      "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
-      "image_url": "https://assets.claude.com/a39e96880e09f416deea71dc0fb832b6be3aab3a.jpg",
-      "summary": "More intelligent models for coding, analysis, and visual work. Claude Opus 5.6 brings new depth to complex coding, knowledge work, and interactive artifacts, and Claude Sonnet 5.6 delivers higher quality to everyday reports, reviews, and b…",
-      "published_at": "2026-12-21T00:00:00Z",
-      "category": "new_model",
-      "source_id": "anthropic_news",
-      "source_name": "Anthropic News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 92,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_8d12fe1fc95325",
@@ -2546,8 +1637,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_324818f1b837d9",
@@ -2563,8 +1655,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_dddb47cfb9befd",
@@ -2580,8 +1673,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_c9e015605be1a0",
@@ -2597,8 +1691,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_2c3b122ae57e3c",
@@ -2614,19 +1709,20 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_2b167a3b8cac04",
       "title": "Goodbye, Anthropic",
       "url": "https://verne.sh/goodbye-anthropic",
       "image_url": "https://verne.sh/goodbye-anthropic/og.png",
-      "summary": "Trending on Hacker News (verne.sh) with 1795 upvotes and 924 comments.",
+      "summary": "Since March of 2024 I've spent $5,945.90 and hundreds of hours with Claude. Today I'm canceling all of my subscriptions, exporting my data, and deleting the app.",
       "published_at": "2026-12-20T23:50:36Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "verne.sh",
       "company": "Anthropic",
       "entities": [
         "Anthropic"
@@ -2645,23 +1741,24 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50983207"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_cfe41e9e26c3a7",
       "title": "I got a live feed of everyone's Gemini chat titles",
       "url": "https://paul.koeck.dev/writeups/gemini-chat-titles",
       "image_url": "https://paul.koeck.dev/og/gemini-chat-titles.png",
-      "summary": "Trending on Hacker News (paul.koeck.dev) with 853 upvotes and 248 comments.",
+      "summary": "If Gemini sent a title update for your chat over this feed, it could show up in my browser. I didn’t need your user ID, a link to your chat, or even a Google account.",
       "published_at": "2026-12-20T19:52:05Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "paul.koeck.dev",
       "company": "Google",
       "entities": [
         "Google"
       ],
-      "importance_score": 73,
+      "importance_score": 71,
       "hn_points": 853,
       "hn_comments": 248,
       "hn_url": "https://news.ycombinator.com/item?id=50980867",
@@ -2675,41 +1772,19 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50980867"
         }
-      ]
-    },
-    {
-      "id": "n_89737bb337b12e",
-      "title": "Ask HN: Future of AI?",
-      "url": "https://news.ycombinator.com/item?id=50977135",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 186 upvotes and 427 comments.",
-      "published_at": "2026-12-20T14:12:38Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 56,
-      "hn_points": 186,
-      "hn_comments": 427,
-      "hn_url": "https://news.ycombinator.com/item?id=50977135",
-      "meta": {
-        "points": 186,
-        "comments": 427,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_964a64476890f2",
       "title": "Block Anthropic traffic from your websites",
       "url": "https://github.com/LEXUGE/robotic",
       "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 1661 upvotes and 656 comments.",
+      "summary": "Featured article on github.com (1661 upvotes · 656 comments on Hacker News).",
       "published_at": "2026-12-20T12:37:23Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "github.com",
       "company": "Anthropic",
       "entities": [
         "Anthropic"
@@ -2728,128 +1803,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50976255"
         }
-      ]
-    },
-    {
-      "id": "n_645af50809bccd",
-      "title": "Cheapest/Fastest Uncensored DeepSeek v4.1 1214 Flash – 812 token/s",
-      "url": "https://compute.cheap/models/deepseek-v4-1-flash",
-      "image_url": "https://compute.cheap/og.png?v=2",
-      "summary": "Trending on Hacker News (compute.cheap) with 475 upvotes and 235 comments.",
-      "published_at": "2026-12-20T02:44:21Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "DeepSeek",
-      "entities": [
-        "DeepSeek"
       ],
-      "importance_score": 63,
-      "hn_points": 475,
-      "hn_comments": 235,
-      "hn_url": "https://news.ycombinator.com/item?id=50972876",
-      "meta": {
-        "points": 475,
-        "comments": 235,
-        "domain": "compute.cheap"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50972876"
-        }
-      ]
-    },
-    {
-      "id": "n_f7a20a189848fc",
-      "title": "Cancel Claude and Keep AI Research Open",
-      "url": "https://dumpclaude.com/",
-      "image_url": "https://dumpclaude.com/assets/share.png",
-      "summary": "Trending on Hacker News (dumpclaude.com) with 290 upvotes and 65 comments.",
-      "published_at": "2026-12-19T21:29:21Z",
-      "category": "research",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 59,
-      "hn_points": 290,
-      "hn_comments": 65,
-      "hn_url": "https://news.ycombinator.com/item?id=50970379",
-      "meta": {
-        "points": 290,
-        "comments": 65,
-        "domain": "dumpclaude.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50970379"
-        }
-      ]
-    },
-    {
-      "id": "n_5e63ddd64ea6a6",
-      "title": "Anthropic is becoming one of the greatest threats to scientific freedom",
-      "url": "https://twitter.com/mark_k/status/2134189805395120497",
-      "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 2947 upvotes and 970 comments.",
-      "published_at": "2026-12-19T14:06:24Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 77,
-      "hn_points": 2947,
-      "hn_comments": 970,
-      "hn_url": "https://news.ycombinator.com/item?id=50965083",
-      "meta": {
-        "points": 2947,
-        "comments": 970,
-        "domain": "twitter.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50965083"
-        }
-      ]
-    },
-    {
-      "id": "n_a99c6c9ba564fe",
-      "title": "Former employees say OpenAI and Anthropic prioritized winning over safety",
-      "url": "https://www.npr.org/2026/12/19/nx-s1-6081685/openai-anthropic-prioritized-winning-over-safety",
-      "image_url": "https://npr.brightspotcdn.com/dims3/default/strip/false/crop/2400x1350+0+0/resize/1400/quality/85/format/webp/?url=https%3A%2F%2Fnpr-production-npr.s3.us-east-1.amazonaws.com%2Fbrightspot%2Fb9%2Fb5%2F168df2524b74a57b8193e84a8b3c%2F3-images-2.png",
-      "summary": "Trending on Hacker News (npr.org) with 350 upvotes and 222 comments.",
-      "published_at": "2026-12-19T13:39:22Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI",
-        "Anthropic"
-      ],
-      "importance_score": 60,
-      "hn_points": 350,
-      "hn_comments": 222,
-      "hn_url": "https://news.ycombinator.com/item?id=50964854",
-      "meta": {
-        "points": 350,
-        "comments": 222,
-        "domain": "npr.org"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50964854"
-        }
-      ]
+      "is_highlight": true
     },
     {
       "id": "n_8b36e53a5da5ab",
@@ -2865,128 +1820,24 @@
         "Prime Intellect"
       ],
       "importance_score": 94,
-      "related_sources": []
-    },
-    {
-      "id": "n_bbb8c416511fd2",
-      "title": "Ollama v0.40.25",
-      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.25",
-      "image_url": "",
-      "summary": "mlxrunner: draft the next block behind a lone verification by @jaingaurav in · mlxrunner: add NemoChonk (Mistral 5) with quantized trunk import by @jaingaurav in · cmd: skip opening a browser for signin on hea…",
-      "published_at": "2026-12-19T09:09:59Z",
-      "category": "open_source_local",
-      "source_id": "gh_ollama",
-      "source_name": "Ollama Releases",
-      "company": "Ollama",
-      "entities": [
-        "Ollama",
-        "Mistral AI"
-      ],
-      "importance_score": 72,
-      "meta": {
-        "tag": "v0.40.25",
-        "repo": "ollama/ollama"
-      },
-      "related_sources": []
-    },
-    {
-      "id": "n_316b1e8d862cca",
-      "title": "Three bugs in Anthropic's verified Rattle parser",
-      "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser",
-      "image_url": "https://modulovalue.com/assets/posts/bugs-in-a-verified-parser/social_preview.png",
-      "summary": "Trending on Hacker News (modulovalue.com) with 586 upvotes and 157 comments.",
-      "published_at": "2026-12-18T23:17:24Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 66,
-      "hn_points": 586,
-      "hn_comments": 157,
-      "hn_url": "https://news.ycombinator.com/item?id=50958822",
-      "meta": {
-        "points": 586,
-        "comments": 157,
-        "domain": "modulovalue.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50958822"
-        }
-      ]
-    },
-    {
-      "id": "n_5865c988e0ab06",
-      "title": "I resigned from Google today. I ran the AI interpretability team for 3 years",
-      "url": "https://twitter.com/NeelNanda5/status/2134011578966216936",
-      "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 162 upvotes and 252 comments.",
-      "published_at": "2026-12-18T20:30:37Z",
-      "category": "research",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 56,
-      "hn_points": 162,
-      "hn_comments": 252,
-      "hn_url": "https://news.ycombinator.com/item?id=50956920",
-      "meta": {
-        "points": 162,
-        "comments": 252,
-        "domain": "twitter.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50956920"
-        }
-      ]
-    },
-    {
-      "id": "n_ac559db927eedc",
-      "title": "Ask HN: What is the point of LICENCE in the AI age?",
-      "url": "https://news.ycombinator.com/item?id=50954030",
-      "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 201 upvotes and 278 comments.",
-      "published_at": "2026-12-18T16:59:32Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 57,
-      "hn_points": 201,
-      "hn_comments": 278,
-      "hn_url": "https://news.ycombinator.com/item?id=50954030",
-      "meta": {
-        "points": 201,
-        "comments": 278,
-        "domain": "news.ycombinator.com"
-      },
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_496e24f305498e",
       "title": "Anthropic's Rattle Language",
       "url": "https://github.com/anthropics/rattle",
       "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 815 upvotes and 477 comments.",
+      "summary": "Featured article on github.com (815 upvotes · 477 comments on Hacker News).",
       "published_at": "2026-12-18T16:15:01Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "github.com",
       "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 72,
+      "importance_score": 70,
       "hn_points": 815,
       "hn_comments": 477,
       "hn_url": "https://news.ycombinator.com/item?id=50953345",
@@ -3000,7 +1851,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50953345"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_4f3661a5955767",
@@ -3016,8 +1868,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_984ea954d78197",
@@ -3033,7 +1886,8 @@
         "Meta"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_916cbb13412c1d",
@@ -3049,7 +1903,13 @@
         "Google"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50953587"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_88f5bfc0a828ea",
@@ -3065,36 +1925,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_259b49d0f833a9",
-      "title": "Lies, damned lies, and AI benchmarks",
-      "url": "https://hamel.dev/blog/posts/benchmarks",
-      "image_url": "https://hamel.dev/blog/posts/benchmarks/images/cover-v2.png",
-      "summary": "Trending on Hacker News (hamel.dev) with 551 upvotes and 196 comments.",
-      "published_at": "2026-12-18T08:44:07Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 65,
-      "hn_points": 551,
-      "hn_comments": 196,
-      "hn_url": "https://news.ycombinator.com/item?id=50948647",
-      "meta": {
-        "points": 551,
-        "comments": 196,
-        "domain": "hamel.dev"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50948647"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_59a3bc9939b05d",
@@ -3110,8 +1943,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 92,
-      "related_sources": []
+      "importance_score": 94,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_88243b2551bd3a",
@@ -3127,38 +1961,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_2a26ba02543d4e",
-      "title": "Open-source ~30 MB Go alternative to OpenAI Skydive",
-      "url": "https://github.com/web-casa/divemakeup",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 302 upvotes and 129 comments.",
-      "published_at": "2026-12-18T05:30:04Z",
-      "category": "open_source_local",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 59,
-      "hn_points": 302,
-      "hn_comments": 129,
-      "hn_url": "https://news.ycombinator.com/item?id=50947359",
-      "meta": {
-        "points": 302,
-        "comments": 129,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50947359"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_cafa28babd98a6",
@@ -3174,8 +1979,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_d83a856607b58a",
@@ -3191,8 +1997,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_5bd559d3620895",
@@ -3208,8 +2015,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_30bc467cf00aa2",
@@ -3226,8 +2034,9 @@
         "OpenAI",
         "Moonshot AI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_d6aa18c5f02ff3",
@@ -3243,20 +2052,21 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
+      "importance_score": 86,
       "related_sources": [
         {
-          "name": "Hacker News",
+          "name": "anthropic.com",
           "url": "https://news.ycombinator.com/item?id=50960304"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_69748ed582278a",
       "title": "The finest Qwen4 harness adapters: a single LoRA adapter for efficient agentic coding at every reasoning level",
       "url": "https://huggingface.co/blog/qwen4-harness-adapters",
       "image_url": "https://huggingface.co/blog/assets/qwen4-harness-adapters/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3265,29 +2075,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_efb8eae1a318c6",
-      "title": "Ollama v0.40.24",
-      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.24",
-      "image_url": "",
-      "summary": "MolmoWeb2 Ai2's molmoweb2 is now supported locally in Ollama. It is a family of open browser agents, in 2B, 4B, 9B and 27B sizes, that complete tasks on websites by reading screenshots. `` ollama pull molmoweb…",
-      "published_at": "2026-12-17T22:05:01Z",
-      "category": "open_source_local",
-      "source_id": "gh_ollama",
-      "source_name": "Ollama Releases",
-      "company": "Ollama",
-      "entities": [
-        "Ollama"
-      ],
-      "importance_score": 72,
-      "meta": {
-        "tag": "v0.40.24",
-        "repo": "ollama/ollama"
-      },
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_26040c66e29ca4",
@@ -3303,15 +2093,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_ee706ac258555a",
       "title": "Granite Switch 4.1.2: Augmenting Frontier Models with Granite Switch",
       "url": "https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/662836b742709fe826510597/NJ8ktkGyLA3eZ5bAJjnkQ.png",
-      "summary": "",
+      "summary": "A Blog post by IBM Granite on Hugging Face",
       "published_at": "2026-12-17T17:52:43Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3320,8 +2111,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_87588e29dd0215",
@@ -3337,8 +2129,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_4b512fbdde871c",
@@ -3354,8 +2147,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_78f8c504bb7bc8",
@@ -3371,38 +2165,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
-    },
-    {
-      "id": "n_095028da83b4b7",
-      "title": "Google suspended our whole GCP project on a suspected Gemini terms violation",
-      "url": "https://canarics.com/blog/google-suspended-our-gcp-project",
-      "image_url": "https://canarics.com/og-preview.jpg",
-      "summary": "Trending on Hacker News (canarics.com) with 462 upvotes and 200 comments.",
-      "published_at": "2026-12-17T16:45:43Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 63,
-      "hn_points": 462,
-      "hn_comments": 200,
-      "hn_url": "https://news.ycombinator.com/item?id=50938539",
-      "meta": {
-        "points": 462,
-        "comments": 200,
-        "domain": "canarics.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50938539"
-        }
-      ]
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_9c77a1b5e0b629",
@@ -3418,36 +2183,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
-    },
-    {
-      "id": "n_2d82edaf61ee47",
-      "title": "If AI takes all the jobs, what will people do all day?",
-      "url": "https://www.economist.com/interactive/christmas-specials/2026/12/17/if-ai-takes-all-the-jobs-what-will-people-do-all-day",
-      "image_url": "",
-      "summary": "Trending on Hacker News (economist.com) with 185 upvotes and 525 comments.",
-      "published_at": "2026-12-17T13:40:46Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 56,
-      "hn_points": 185,
-      "hn_comments": 525,
-      "hn_url": "https://news.ycombinator.com/item?id=50935626",
-      "meta": {
-        "points": 185,
-        "comments": 525,
-        "domain": "economist.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50935626"
-        }
-      ]
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_ffdec3efe0f679",
@@ -3464,7 +2202,8 @@
         "Mistral"
       ],
       "importance_score": 94,
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_f845bb3338517b",
@@ -3481,37 +2220,8 @@
         "Mistral"
       ],
       "importance_score": 94,
-      "related_sources": []
-    },
-    {
-      "id": "n_2012b529e3c76a",
-      "title": "Condemn Alpöge and Anthropic's anti-scientific behavior",
-      "url": "https://proofsandprompts.com/2026/12/16/condemn-alpoge-and-anthropics-anti-scientific-behavior",
-      "image_url": "https://proofsandprompts.com/wp-content/uploads/2026/12/image-0b223265.png",
-      "summary": "Trending on Hacker News (proofsandprompts.com) with 341 upvotes and 377 comments.",
-      "published_at": "2026-12-17T04:20:49Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 60,
-      "hn_points": 341,
-      "hn_comments": 377,
-      "hn_url": "https://news.ycombinator.com/item?id=50930674",
-      "meta": {
-        "points": 341,
-        "comments": 377,
-        "domain": "proofsandprompts.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50930674"
-        }
-      ]
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_699859a80f98f8",
@@ -3527,13 +2237,14 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 92,
+      "importance_score": 94,
       "related_sources": [
         {
           "name": "Anthropic Research",
           "url": "https://www.anthropic.com/conjectures"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_a9e79e8ade0e86",
@@ -3549,8 +2260,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_ff99b5a74103e4",
@@ -3566,15 +2278,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_995fb32450b599",
       "title": "Mapping the AI Evaluation Ecosystem: Expertise, Access and Openness",
       "url": "https://huggingface.co/blog/mapping-evaluation-ecosystem",
       "image_url": "https://huggingface.co/blog/assets/mapping-evaluation-ecosystem/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3583,15 +2296,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_41ca1e71c1d102",
       "title": "SmolSwarm: learning to collaborate through self-distillation",
       "url": "https://huggingface.co/blog/smolswarm",
       "image_url": "https://huggingface.co/blog/assets/smolswarm/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3600,45 +2314,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_aca19848d698d8",
-      "title": "Gemini Live 1 and Gemini Live Duplex 1",
-      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-live-duplex-1-and-gemini-live-1-bundle.width-1300_xoCI79j.png",
-      "summary": "Trending on Hacker News (blog.google) with 362 upvotes and 142 comments.",
-      "published_at": "2026-12-16T20:07:25Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 61,
-      "hn_points": 362,
-      "hn_comments": 142,
-      "hn_url": "https://news.ycombinator.com/item?id=50925298",
-      "meta": {
-        "points": 362,
-        "comments": 142,
-        "domain": "blog.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50925298"
-        }
-      ]
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_426d0015ac9915",
       "title": "Pushing the frontier of natural conversations with Gemini Live 1 and Gemini Live Duplex 1",
       "url": "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-live-duplex-1-and-gemini-live-1-bundle.width-1300_xoCI79j.png",
-      "summary": "",
+      "summary": "Google launches Gemini Live 1 and Gemini Live Duplex 1 to power real-time, full-duplex audio and video conversations. Get the details.",
       "published_at": "2026-12-16T20:03:38Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -3648,8 +2333,14 @@
         "Google DeepMind",
         "Google"
       ],
-      "importance_score": 82,
-      "related_sources": []
+      "importance_score": 84,
+      "related_sources": [
+        {
+          "name": "Google DeepMind",
+          "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_d2ea1d5e60d602",
@@ -3665,108 +2356,20 @@
       "entities": [
         "Zed"
       ],
-      "importance_score": 72,
+      "importance_score": 74,
       "meta": {
         "tag": "v1.33.0",
         "repo": "zed-industries/zed"
       },
-      "related_sources": []
-    },
-    {
-      "id": "n_f30172a6e27ef8",
-      "title": "New DeepSeek Flash beats Sonnet 5.5 and GPT-6 Astra on our coding benchmark",
-      "url": "https://www.requesty.ai/blog/deepseek-v4-1-flash-1214-coding-benchmark",
-      "image_url": "https://www.requesty.ai/opengraph-image.png",
-      "summary": "Trending on Hacker News (requesty.ai) with 239 upvotes and 100 comments.",
-      "published_at": "2026-12-16T16:53:55Z",
-      "category": "dev_ides",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI",
-        "DeepSeek"
-      ],
-      "importance_score": 57,
-      "hn_points": 239,
-      "hn_comments": 100,
-      "hn_url": "https://news.ycombinator.com/item?id=50922254",
-      "meta": {
-        "points": 239,
-        "comments": 100,
-        "domain": "requesty.ai"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50922254"
-        }
-      ]
-    },
-    {
-      "id": "n_137ac446390a37",
-      "title": "Allstate has been attacked almost continuously by AI tools",
-      "url": "https://www.allstate.com/serviceupdate",
-      "image_url": "",
-      "summary": "Trending on Hacker News (allstate.com) with 558 upvotes and 408 comments.",
-      "published_at": "2026-12-16T16:22:03Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 65,
-      "hn_points": 558,
-      "hn_comments": 408,
-      "hn_url": "https://news.ycombinator.com/item?id=50921788",
-      "meta": {
-        "points": 558,
-        "comments": 408,
-        "domain": "allstate.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50921788"
-        }
-      ]
-    },
-    {
-      "id": "n_624afa75f327c5",
-      "title": "Gemini Titanium",
-      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-titanium__blog-cover__16-9.width-1300.png",
-      "summary": "Trending on Hacker News (blog.google) with 744 upvotes and 349 comments.",
-      "published_at": "2026-12-16T16:03:28Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 70,
-      "hn_points": 744,
-      "hn_comments": 349,
-      "hn_url": "https://news.ycombinator.com/item?id=50921547",
-      "meta": {
-        "points": 744,
-        "comments": 349,
-        "domain": "blog.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50921547"
-        }
-      ]
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_4cebee8e00bfdb",
       "title": "Advancing frontier cyber defense with Gemini Titanium",
       "url": "https://deepmind.google/blog/advancing-frontier-cyber-defense-with-gemini-titanium",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-titanium__blog-cover__16.max-600x600.format-webp.webp",
-      "summary": "",
+      "summary": "Google introduces Gemini Titanium, a frontier cybersecurity model for vulnerability discovery, patching, and red teaming. See what's new.",
       "published_at": "2026-12-16T16:00:35Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -3776,50 +2379,21 @@
         "Google DeepMind",
         "Google"
       ],
-      "importance_score": 82,
+      "importance_score": 84,
       "related_sources": [
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense"
         }
-      ]
-    },
-    {
-      "id": "n_d753bf71acade8",
-      "title": "Opensky – Open-source alternative to OpenAI Skydive",
-      "url": "https://github.com/saadkamal/opensky",
-      "image_url": "",
-      "summary": "Trending on Hacker News (github.com) with 615 upvotes and 158 comments.",
-      "published_at": "2026-12-16T15:19:06Z",
-      "category": "open_source_local",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
       ],
-      "importance_score": 67,
-      "hn_points": 615,
-      "hn_comments": 158,
-      "hn_url": "https://news.ycombinator.com/item?id=50920909",
-      "meta": {
-        "points": 615,
-        "comments": 158,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50920909"
-        }
-      ]
+      "is_highlight": true
     },
     {
       "id": "n_b274f631b75044",
       "title": "Hugging Face Memo Series",
       "url": "https://huggingface.co/blog/huggingface/hugging-face-memo-series-security",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/69e4f82040d9346df5107200/n5Q0fFQLJjq-wA6Sfpd6g.png",
-      "summary": "",
+      "summary": "A Blog post by Hugging Face on Hugging Face",
       "published_at": "2026-12-16T12:20:44Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3828,36 +2402,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_b15104217f6b82",
-      "title": "Way faster lossless compression with LLMs",
-      "url": "https://blog.voyageai.com/2026/12/15/way-faster-lossless-compression-with-llms",
-      "image_url": "",
-      "summary": "Trending on Hacker News (blog.voyageai.com) with 205 upvotes and 105 comments.",
-      "published_at": "2026-12-16T01:42:12Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 57,
-      "hn_points": 205,
-      "hn_comments": 105,
-      "hn_url": "https://news.ycombinator.com/item?id=50913660",
-      "meta": {
-        "points": 205,
-        "comments": 105,
-        "domain": "blog.voyageai.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50913660"
-        }
-      ]
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_b9e09e74623001",
@@ -3873,8 +2420,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_620dd4cd8a62a4",
@@ -3890,8 +2438,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_cf141fdc12f8c7",
@@ -3907,15 +2456,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_21f8014500f758",
       "title": "tokenizers v1.0.0: Faster. Correct. Everywhere.",
       "url": "https://huggingface.co/blog/tokenizers-v1-release",
       "image_url": "https://huggingface.co/blog/assets/tokenizers-v1-release/thumbnail.gif",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-16T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -3924,45 +2474,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_c876e3b0ceac1f",
-      "title": "Gemini Decision 2",
-      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-decision-2__key-artlockup__light.width-1300.png",
-      "summary": "Trending on Hacker News (blog.google) with 617 upvotes and 184 comments.",
-      "published_at": "2026-12-15T22:07:20Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 67,
-      "hn_points": 617,
-      "hn_comments": 184,
-      "hn_url": "https://news.ycombinator.com/item?id=50911482",
-      "meta": {
-        "points": 617,
-        "comments": 184,
-        "domain": "blog.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50911482"
-        }
-      ]
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_f32437f6f03eec",
       "title": "Lyria 4: Evolving music generation into co-production",
       "url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/lyria_blog_social-share_16-9.width-1300.png",
-      "summary": "",
+      "summary": "Google introduces Lyria 4, a new music AI model offering stem editing and studio-grade audio for co-production. See what's new.",
       "published_at": "2026-12-15T18:01:30Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -3971,8 +2492,9 @@
       "entities": [
         "Google DeepMind"
       ],
-      "importance_score": 82,
-      "related_sources": []
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_4e15380ee7ce05",
@@ -3988,8 +2510,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_e86aae62215a24",
@@ -4005,8 +2528,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_a1bd67d3452098",
@@ -4022,15 +2546,16 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_c6f69cb6981c8b",
       "title": "How Gemini 4 is helping scientists accelerate their research",
       "url": "https://deepmind.google/blog/how-gemini-4-is-helping-scientists-accelerate-their-research",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/accelerating-science__header__1.max-600x600.format-webp.webp",
-      "summary": "",
+      "summary": "Gemini 4 in Google Antigravity speeds up scientific research across quantum physics, protein design, and simulation. Read the full report.",
       "published_at": "2026-12-15T17:53:30Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -4040,51 +2565,21 @@
         "Google DeepMind",
         "Google"
       ],
-      "importance_score": 82,
+      "importance_score": 84,
       "related_sources": [
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-4-accelerating-science"
         }
-      ]
-    },
-    {
-      "id": "n_ebdaebc3f1af24",
-      "title": "The Anthropic and OpenAI SDKs blew up my Go binary size by 75 MB",
-      "url": "https://jo3-l.dev/posts/chonky-sdk",
-      "image_url": "",
-      "summary": "Trending on Hacker News (jo3-l.dev) with 251 upvotes and 128 comments.",
-      "published_at": "2026-12-15T16:19:24Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI",
-        "Anthropic"
       ],
-      "importance_score": 58,
-      "hn_points": 251,
-      "hn_comments": 128,
-      "hn_url": "https://news.ycombinator.com/item?id=50906767",
-      "meta": {
-        "points": 251,
-        "comments": 128,
-        "domain": "jo3-l.dev"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50906767"
-        }
-      ]
+      "is_highlight": true
     },
     {
       "id": "n_b0322f4778df85",
       "title": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
       "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/668e37fd9c9aa124a3c867e8/B6XIdSgjxasvDx-HgSSHe.png",
-      "summary": "",
+      "summary": "A Blog post by Multiverse Computing on Hugging Face",
       "published_at": "2026-12-15T15:47:52Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4093,15 +2588,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_a83e276b86e039",
       "title": "Building Robust and Domain-Adapted Tabular Foundation Models",
       "url": "https://huggingface.co/blog/ibm-research/rad-tfm",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6b19bd9b9cdf7926bd6b22ab/WKT9yxLwroriz9-1ZiCtM.gif",
-      "summary": "",
+      "summary": "A Blog post by IBM Research on Hugging Face",
       "published_at": "2026-12-15T15:13:08Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4110,8 +2606,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_8ab900543df3dc",
@@ -4127,36 +2624,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
-    },
-    {
-      "id": "n_6dee9d87e9d020",
-      "title": "Go Contributions in the LLM Era",
-      "url": "https://go.dev/blog/llm-era",
-      "image_url": "https://go.dev/doc/gopher/gopher5logo.jpg",
-      "summary": "Trending on Hacker News (go.dev) with 534 upvotes and 199 comments.",
-      "published_at": "2026-12-15T14:53:47Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 65,
-      "hn_points": 534,
-      "hn_comments": 199,
-      "hn_url": "https://news.ycombinator.com/item?id=50905666",
-      "meta": {
-        "points": 534,
-        "comments": 199,
-        "domain": "go.dev"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50905666"
-        }
-      ]
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_b0ddd4a0b8bbb8",
@@ -4172,8 +2642,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_6ce93100e69629",
@@ -4189,25 +2660,8 @@
         "Google"
       ],
       "importance_score": 94,
-      "related_sources": []
-    },
-    {
-      "id": "n_33f75fa8623c51",
-      "title": "Gemini Decision 2: A frontier decision model",
-      "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-decision-2__key-artlockup__light.width-1300.png",
-      "summary": "",
-      "published_at": "2026-12-15T09:55:26Z",
-      "category": "research",
-      "source_id": "google_deepmind",
-      "source_name": "Google DeepMind",
-      "company": "Google DeepMind",
-      "entities": [
-        "Google DeepMind",
-        "Google"
-      ],
-      "importance_score": 82,
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_4e8d7ac29fe69b",
@@ -4223,8 +2677,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_297804c941d40c",
@@ -4240,8 +2695,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_18c4d44b746c5f",
@@ -4257,8 +2713,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_8613b98d30c200",
@@ -4274,8 +2731,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_aa3f083048a498",
@@ -4291,25 +2749,14 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
-    },
-    {
-      "id": "n_d45b7e372b6c2d",
-      "title": "Anthropic Economic Index data release: December 2026",
-      "url": "https://www.anthropic.com/research/economic-index-data-release-december-2026",
-      "image_url": "https://assets.claude.com/b58c22ba4e0587e181a5c18a5f9155f55ec8ba57.jpg",
-      "summary": "We’re now publishing Anthropic Economic Index data monthly, so researchers, policymakers, and the public can track how AI use changes over time. This release covers data through October 2026.",
-      "published_at": "2026-12-15T00:00:00Z",
-      "category": "research",
-      "source_id": "anthropic_research",
-      "source_name": "Anthropic Research",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
+      "importance_score": 82,
+      "related_sources": [
+        {
+          "name": "Anthropic Research",
+          "url": "https://www.anthropic.com/research/economic-index-data-release-december-2026"
+        }
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "is_highlight": true
     },
     {
       "id": "n_0bd92d5ec1998d",
@@ -4325,15 +2772,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_1e8315f87ebad2",
       "title": "Introducing Diffusers.js: local image, video and music generation in your browser",
       "url": "https://huggingface.co/blog/diffusersjs",
       "image_url": "https://huggingface.co/blog/assets/diffusersjs/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4342,15 +2790,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_b8d15c129b8995",
       "title": "Phonon gets smaller: open-sourcing three Text-to-Speech models from 12 MB to 22 MB",
       "url": "https://huggingface.co/blog/phonon-small",
       "image_url": "https://huggingface.co/blog/assets/phonon-small/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4359,30 +2808,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_d43fb9f901ee73",
-      "title": "Ollama v0.40.23",
-      "url": "https://github.com/ollama/ollama/releases/tag/v0.40.23",
-      "image_url": "",
-      "summary": "Nemotron 3.5 Decision 8B NVIDIA's nemotron-3.5-decision is now supported locally in Ollama. It is NVIDIA's first open decision model. It takes text and returns choices, yes/no probabilities and scores for the…",
-      "published_at": "2026-12-14T20:48:44Z",
-      "category": "open_source_local",
-      "source_id": "gh_ollama",
-      "source_name": "Ollama Releases",
-      "company": "Ollama",
-      "entities": [
-        "Ollama",
-        "NVIDIA"
-      ],
-      "importance_score": 72,
-      "meta": {
-        "tag": "v0.40.23",
-        "repo": "ollama/ollama"
-      },
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_974ad9b2839a5e",
@@ -4398,8 +2826,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_db0dc8bb8f4891",
@@ -4415,8 +2844,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_07658956d3a447",
@@ -4432,66 +2862,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_300e45c3aa4c8a",
-      "title": "Gemini Agent",
-      "url": "https://gemini.google/overview/agent",
-      "image_url": "https://lh3.googleusercontent.com/1E500rkSh8Gqkz2l12tkrKkMgsDmbQot0h3afeiRukXNficphb2zEE8o6J3dSKkiDGOOCcQ8WtRYzEYudgiYK9FkoQeYg_SP92-C=e365-pa-nu-w1200-rj",
-      "summary": "Trending on Hacker News (gemini.google) with 637 upvotes and 326 comments.",
-      "published_at": "2026-12-14T17:12:31Z",
-      "category": "dev_ides",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 67,
-      "hn_points": 637,
-      "hn_comments": 326,
-      "hn_url": "https://news.ycombinator.com/item?id=50893169",
-      "meta": {
-        "points": 637,
-        "comments": 326,
-        "domain": "gemini.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50893169"
-        }
-      ]
-    },
-    {
-      "id": "n_a6499067baf18d",
-      "title": "LLM Memory Calculator",
-      "url": "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator",
-      "image_url": "https://sebastianraschka.com/llm-architecture-gallery/images/hero/memory-calculator.webp",
-      "summary": "Trending on Hacker News (sebastianraschka.com) with 162 upvotes and 30 comments.",
-      "published_at": "2026-12-14T16:01:18Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 56,
-      "hn_points": 162,
-      "hn_comments": 30,
-      "hn_url": "https://news.ycombinator.com/item?id=50891904",
-      "meta": {
-        "points": 162,
-        "comments": 30,
-        "domain": "sebastianraschka.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50891904"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_b226f23f9be6d9",
@@ -4524,7 +2897,8 @@
           "name": "Hacker News",
           "url": "https://news.ycombinator.com/item?id=50890044"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_062ab09e0119b3",
@@ -4540,8 +2914,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_5410625b4f9dcd",
@@ -4557,8 +2932,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_cf43bdf1328935",
@@ -4574,8 +2950,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_be7dd943d58146",
@@ -4591,38 +2968,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
-    },
-    {
-      "id": "n_09e210714a0cd2",
-      "title": "OpenAI reportedly sees major revenue slowdown",
-      "url": "https://www.wsj.com/tech/ai/openai-financials-show-just-how-much-it-has-riding-on-new-model-launches-e6b6ac98",
-      "image_url": "",
-      "summary": "Trending on Hacker News (wsj.com) with 216 upvotes and 178 comments.",
-      "published_at": "2026-12-12T21:00:02Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "OpenAI",
-      "entities": [
-        "OpenAI"
-      ],
-      "importance_score": 57,
-      "hn_points": 216,
-      "hn_comments": 178,
-      "hn_url": "https://news.ycombinator.com/item?id=50869544",
-      "meta": {
-        "points": 216,
-        "comments": 178,
-        "domain": "wsj.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50869544"
-        }
-      ]
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_c530ccf1893932",
@@ -4638,36 +2986,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 92,
-      "related_sources": []
-    },
-    {
-      "id": "n_1dff474bfb30f1",
-      "title": "Evolution strategies at scale: LLM fine-tuning beyond reinforcement learning",
-      "url": "https://arxiv.org/abs/2509.24372",
-      "image_url": "https://arxiv.org/static/browse/0.3.4/images/arxiv-logo-fb.png",
-      "summary": "Trending on Hacker News (arxiv.org) with 232 upvotes and 43 comments.",
-      "published_at": "2026-12-11T17:12:56Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 57,
-      "hn_points": 232,
-      "hn_comments": 43,
-      "hn_url": "https://news.ycombinator.com/item?id=50855968",
-      "meta": {
-        "points": 232,
-        "comments": 43,
-        "domain": "arxiv.org"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50855968"
-        }
-      ]
+      "importance_score": 94,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_7ca95df875c0ff",
@@ -4683,19 +3004,20 @@
       "entities": [
         "Google DeepMind"
       ],
-      "importance_score": 82,
-      "related_sources": []
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_0e6525780b2559",
       "title": "Dario Amodei wants to destroy open LLMs through the TRACE Act?",
       "url": "https://impidev.substack.com/p/anthropic-ceo-dario-amodei-wants",
       "image_url": "",
-      "summary": "Trending on Hacker News (impidev.substack.com) with 2114 upvotes and 1024 comments.",
+      "summary": "Featured article on impidev.substack.com (2114 upvotes · 1024 comments on Hacker News).",
       "published_at": "2026-12-11T12:28:05Z",
       "category": "company_product",
       "source_id": "hacker_news",
-      "source_name": "Hacker News",
+      "source_name": "impidev.substack.com",
       "company": "Community",
       "entities": [],
       "importance_score": 77,
@@ -4712,7 +3034,8 @@
           "name": "HN Thread",
           "url": "https://news.ycombinator.com/item?id=50852005"
         }
-      ]
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_e81222d1930030",
@@ -4728,15 +3051,16 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_3b891474f1ec04",
       "title": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?",
       "url": "https://huggingface.co/blog/training-swarms-part-2",
       "image_url": "https://huggingface.co/blog/assets/training-swarms-part-2/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-11T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4745,15 +3069,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_5232e4b68b5870",
       "title": "Petabyte-scale streaming copy from Amazon S3 to Hugging Face Buckets",
       "url": "https://huggingface.co/blog/hf-s3ream",
       "image_url": "https://huggingface.co/blog/assets/hf-s3ream/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-11T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4762,45 +3087,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_3ac70b86c0c6f1",
-      "title": "Gemini Transcribe 1",
-      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini_transcribe_bundle__blog-header.width-1300.jpg",
-      "summary": "Trending on Hacker News (blog.google) with 591 upvotes and 301 comments.",
-      "published_at": "2026-12-10T17:17:34Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 66,
-      "hn_points": 591,
-      "hn_comments": 301,
-      "hn_url": "https://news.ycombinator.com/item?id=50841026",
-      "meta": {
-        "points": 591,
-        "comments": 301,
-        "domain": "blog.google"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50841026"
-        }
-      ]
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_a66c1182f9780e",
       "title": "Accurate, robust transcription for real-world audio",
       "url": "https://deepmind.google/blog/accurate-robust-transcription-for-real-world-audio",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini_transcribe_bundle__blog-header.width-1300.jpg",
-      "summary": "",
+      "summary": "Google releases Gemini Transcribe 1 and Live 1, offering high-accuracy streaming, 8-hour batch audio, and custom biasing. Get the details.",
       "published_at": "2026-12-10T17:06:40Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -4809,8 +3105,9 @@
       "entities": [
         "Google DeepMind"
       ],
-      "importance_score": 82,
-      "related_sources": []
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_1da7d8d014844a",
@@ -4826,8 +3123,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_f2b8fd3b28cd33",
@@ -4843,8 +3141,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_d84a02b6fe9592",
@@ -4860,8 +3159,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_8b61f33c514458",
@@ -4877,8 +3177,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_41662e5aecd5b0",
@@ -4894,8 +3195,9 @@
       "entities": [
         "OpenAI"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_f3b98ebd5cc3ef",
@@ -4911,45 +3213,16 @@
       "entities": [
         "Google DeepMind"
       ],
-      "importance_score": 82,
-      "related_sources": []
-    },
-    {
-      "id": "n_91ae0ea2c2932b",
-      "title": "DeepSeek weighs $250B IPO, filing by February",
-      "url": "https://www.reuters.com/world/china/deepseek-weighs-250-billion-ipo-valuation-filing-by-early-february-people-say-2026-12-10",
-      "image_url": "",
-      "summary": "Trending on Hacker News (reuters.com) with 483 upvotes and 454 comments.",
-      "published_at": "2026-12-10T11:40:19Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "DeepSeek",
-      "entities": [
-        "DeepSeek"
-      ],
-      "importance_score": 64,
-      "hn_points": 483,
-      "hn_comments": 454,
-      "hn_url": "https://news.ycombinator.com/item?id=50836838",
-      "meta": {
-        "points": 483,
-        "comments": 454,
-        "domain": "reuters.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50836838"
-        }
-      ]
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_83f53d7fcbd43b",
       "title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
       "url": "https://huggingface.co/blog/qvac/transcribepsy2",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6468b319b2321e47d3267049/UlkIoHF8utiV_2uPcieKD.gif",
-      "summary": "",
+      "summary": "A Blog post by QVAC on Hugging Face",
       "published_at": "2026-12-10T09:18:08Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -4958,8 +3231,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_88ab0d834e1409",
@@ -4975,8 +3249,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 84,
-      "related_sources": []
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_239eb0f2751ab3",
@@ -4992,8 +3267,9 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_fa18a197ceedd8",
@@ -5009,15 +3285,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_cfa192dac0f252",
       "title": "Phonon TTS now speaks 15 languages",
       "url": "https://huggingface.co/blog/phonon-15-languages",
       "image_url": "https://huggingface.co/blog/assets/phonon-15-languages/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5026,15 +3303,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_e139230d88f71b",
       "title": "Accelerating Color’s beta development with open models",
       "url": "https://huggingface.co/blog/color-speech",
       "image_url": "https://huggingface.co/blog/assets/color-speech/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5043,15 +3321,16 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_361e2de483d07c",
       "title": "Open, Standardized Reporting for the EU AI Office’s Harmful Manipulation Evaluations",
       "url": "https://huggingface.co/blog/evaleval-eu-ai-office",
       "image_url": "https://huggingface.co/blog/assets/evaleval-eu-ai-office/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5060,8 +3339,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_e472e806ce2378",
@@ -5077,15 +3357,16 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_28093f77227eb7",
       "title": "What You Can Build in 24 Hours with Small Language Models on a Lenovo ThinkStation PGX (NVIDIA GB10)",
       "url": "https://huggingface.co/blog/Dharma-AI/lenovo-nvidia-hackathon-thinkstation-pgx",
       "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6a725daa5ca641a21ab61956/xwsPBv6EmWbRSZIAiZMyB.png",
-      "summary": "",
+      "summary": "A Blog post by Dharma-AI on Hugging Face",
       "published_at": "2026-12-09T19:14:53Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5095,8 +3376,9 @@
         "Hugging Face",
         "NVIDIA"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_ab54aee8fed58c",
@@ -5112,8 +3394,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_dd0dcf1487411e",
@@ -5129,12 +3412,13 @@
       "entities": [
         "Zed"
       ],
-      "importance_score": 72,
+      "importance_score": 74,
       "meta": {
         "tag": "v1.32.0",
         "repo": "zed-industries/zed"
       },
-      "related_sources": []
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_42e3253ec9e531",
@@ -5150,15 +3434,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_39b148bd8d8c41",
       "title": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
       "url": "https://huggingface.co/blog/recall-eval",
       "image_url": "https://huggingface.co/blog/assets/recall-eval/thumbnail.jpg",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-09T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5167,36 +3452,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
-    },
-    {
-      "id": "n_c065b1239f22ca",
-      "title": "Un cri de Cœur chiffré: restricting LLM usage for cryptography research is bad",
-      "url": "https://web.eecs.umich.edu/~paulgrub/essay.html",
-      "image_url": "",
-      "summary": "Trending on Hacker News (web.eecs.umich.edu) with 508 upvotes and 211 comments.",
-      "published_at": "2026-12-08T19:57:30Z",
-      "category": "research",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 64,
-      "hn_points": 508,
-      "hn_comments": 211,
-      "hn_url": "https://news.ycombinator.com/item?id=50813672",
-      "meta": {
-        "points": 508,
-        "comments": 211,
-        "domain": "web.eecs.umich.edu"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50813672"
-        }
-      ]
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_65949432abcb60",
@@ -5212,8 +3470,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_dd8cfd0a4d0efe",
@@ -5229,15 +3488,16 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_225b3409f5f46e",
       "title": "Introducing Gemini Helium",
       "url": "https://deepmind.google/blog/introducing-gemini-helium",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-helium__blog-cover.width-1300.png",
-      "summary": "",
+      "summary": "Google introduces Gemini Helium to power high-volume workflows and coding tasks with lower latency and costs. See what's new.",
       "published_at": "2026-12-08T14:20:38Z",
       "category": "new_model",
       "source_id": "google_deepmind",
@@ -5247,20 +3507,16 @@
         "Google DeepMind",
         "Google"
       ],
-      "importance_score": 90,
-      "related_sources": [
-        {
-          "name": "Hacker News",
-          "url": "https://news.ycombinator.com/item?id=50953587"
-        }
-      ]
+      "importance_score": 92,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_d8b919d25b6982",
       "title": "Nano Banana 3 brings precise creative control to your images",
       "url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images",
       "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/nano-banana__blog-header__light__16-9.width-1300.png",
-      "summary": "",
+      "summary": "Google introduces Nano Banana 3, enabling precise image edits with transparent backgrounds and multi-turn consistency. See what’s new.",
       "published_at": "2026-12-08T14:20:38Z",
       "category": "research",
       "source_id": "google_deepmind",
@@ -5269,36 +3525,9 @@
       "entities": [
         "Google DeepMind"
       ],
-      "importance_score": 82,
-      "related_sources": []
-    },
-    {
-      "id": "n_98f6b37d8224c5",
-      "title": "Local LLM development is here?",
-      "url": "https://blog.klabbet.com/2026/12/07/local-llm-development-is-here",
-      "image_url": "https://blog.klabbet.com/wp-content/uploads/2021/11/logo-grue.png?w=200",
-      "summary": "Trending on Hacker News (blog.klabbet.com) with 516 upvotes and 431 comments.",
-      "published_at": "2026-12-08T11:43:29Z",
-      "category": "open_source_local",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 64,
-      "hn_points": 516,
-      "hn_comments": 431,
-      "hn_url": "https://news.ycombinator.com/item?id=50806994",
-      "meta": {
-        "points": 516,
-        "comments": 431,
-        "domain": "blog.klabbet.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50806994"
-        }
-      ]
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_0f2d1c782b0ce8",
@@ -5314,15 +3543,16 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_21baa3a3dd6fd4",
       "title": "Post-quantum SSH on the Hub",
       "url": "https://huggingface.co/blog/ssh-post-quantum",
       "image_url": "https://huggingface.co/blog/assets/ssh-post-quantum/thumbnail.png",
-      "summary": "",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
       "published_at": "2026-12-08T00:00:00Z",
       "category": "open_source_local",
       "source_id": "huggingface_blog",
@@ -5331,8 +3561,9 @@
       "entities": [
         "Hugging Face"
       ],
-      "importance_score": 74,
-      "related_sources": []
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_cc0676b033594f",
@@ -5348,8 +3579,9 @@
       "entities": [
         "Google"
       ],
-      "importance_score": 78,
-      "related_sources": []
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_a394222af432e9",
@@ -5365,8 +3597,625 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 80,
-      "related_sources": []
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_d46886757902f8",
+      "title": "Harness Adapters for All, Now!",
+      "url": "https://huggingface.co/blog/harness-adapters-for-all",
+      "image_url": "https://huggingface.co/blog/assets/harness-adapters-for-all/thumbnail.png",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
+      "published_at": "2026-12-07T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_a433a1cb678b16",
+      "title": "LLM UI smells and how to avoid them",
+      "url": "https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb",
+      "image_url": "",
+      "summary": "Featured article on gist.github.com (1168 upvotes · 369 comments on Hacker News).",
+      "published_at": "2026-12-06T13:36:11Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "gist.github.com",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 77,
+      "hn_points": 1168,
+      "hn_comments": 369,
+      "hn_url": "https://news.ycombinator.com/item?id=50783703",
+      "meta": {
+        "points": 1168,
+        "comments": 369,
+        "domain": "gist.github.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50783703"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_cb84aa9c14cf50",
+      "title": "My OpenAI Dot made a discovery without me asking",
+      "url": "https://echo.ls/dots-cwc",
+      "image_url": "",
+      "summary": "Featured article on echo.ls (818 upvotes · 441 comments on Hacker News).",
+      "published_at": "2026-12-05T00:32:42Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "echo.ls",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI"
+      ],
+      "importance_score": 70,
+      "hn_points": 818,
+      "hn_comments": 441,
+      "hn_url": "https://news.ycombinator.com/item?id=50768834",
+      "meta": {
+        "points": 818,
+        "comments": 441,
+        "domain": "echo.ls"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50768834"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_4dc1b7a8c0508d",
+      "title": "Joint statement from Anthropic and OpenAI on recent advances in cryptography",
+      "url": "https://www.anthropic.com/news/joint-statement-cryptography",
+      "image_url": "https://assets.claude.com/52556007ea87e96dcefad45982e60bb9b8af69e3.jpg?rect=0%2C0%2C1200%2C630&w=1200&h=630&fit=crop",
+      "summary": "We're publishing a joint statement with OpenAI on recent advances in cryptography, including weaknesses our researchers separately found while testing unreleased models, and why we support the US government's call to move quickly to post-q…",
+      "published_at": "2026-12-05T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic",
+        "OpenAI"
+      ],
+      "importance_score": 86,
+      "related_sources": [
+        {
+          "name": "anthropic.com",
+          "url": "https://news.ycombinator.com/item?id=50775641"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_a01aee818330be",
+      "title": "Measuring model capabilities for pacing the frontier",
+      "url": "https://www.anthropic.com/research/measuring-capabilities-pacing-frontier",
+      "image_url": "https://assets.claude.com/c8b5af0023e406e9fb7799cef1d0662606879353.png",
+      "summary": "Jared Kaplan shares Anthropic’s pretraining loss curve, and weighs the advantages and drawbacks of using loss to pace frontier AI.",
+      "published_at": "2026-12-04T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_5eca8860eaebf6",
+      "title": "Welcome Qwen 4: Cutting-edge intelligence on-device",
+      "url": "https://huggingface.co/blog/qwen4",
+      "image_url": "https://huggingface.co/blog/assets/qwen4/thumbnail.png",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
+      "published_at": "2026-12-04T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face",
+        "Qwen"
+      ],
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_4346a676d698d1",
+      "title": "Introducing mid-conversation instructions in the Gemini API",
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-mid-conversation-updates",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/hero_light_1a_horizon_2784x1566.max-600x600.format-webp.webp",
+      "summary": "Update system instructions and tools mid-conversation while preserving your prompt cache.",
+      "published_at": "2026-12-03T18:00:00Z",
+      "category": "new_model",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 88,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_e54294d7c674b6",
+      "title": "Looking back on the 2026 midterms",
+      "url": "https://www.anthropic.com/research/2026-midterms",
+      "image_url": "https://assets.claude.com/6433c2cfcdadb579a375a8205c95d0d3d6939513.jpg",
+      "summary": "We look at how people used Claude during the 2026 US midterms. On Election Day, about 10% of US Claude.ai conversations touched on politics, and most election conversations involved users seeking information.",
+      "published_at": "2026-12-03T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_09371aa900006e",
+      "title": "Anthropic and OpenAI should release their secret internal models",
+      "url": "https://www.dwarkesh.com/p/no-internal-external-gap",
+      "image_url": "https://substackcdn.com/image/fetch/$s_!QObo!,w_1200,h_675,c_fill,f_jpg,q_auto:good,fl_progressive:steep,g_auto/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F73eed74a-d142-4e76-aba6-a043d1a7f37d_3072x2007.avif",
+      "summary": "Mr. Amodei, if you seek transparency, if you seek pacing for Anthropic and OpenAI, if you seek alignment, come here to this gate. Mr. Amodei, open this gate! Mr. Amodei, tear down this wall!",
+      "published_at": "2026-12-02T20:28:54Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "dwarkesh.com",
+      "company": "OpenAI",
+      "entities": [
+        "OpenAI",
+        "Anthropic"
+      ],
+      "importance_score": 72,
+      "hn_points": 889,
+      "hn_comments": 565,
+      "hn_url": "https://news.ycombinator.com/item?id=50735572",
+      "meta": {
+        "points": 889,
+        "comments": 565,
+        "domain": "dwarkesh.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50735572"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_206eb9ce505a54",
+      "title": "Zed v1.31.0",
+      "url": "https://github.com/zed-industries/zed/releases/tag/v1.31.0",
+      "image_url": "",
+      "summary": "This week's release includes thread-only choices for agent models, profiles, and thinking effort, an Ultrafast response speed for supported OpenAI models, global agent skills in remote projects, faster project…",
+      "published_at": "2026-12-02T16:05:52Z",
+      "category": "dev_ides",
+      "source_id": "gh_zed",
+      "source_name": "Zed Releases",
+      "company": "Zed",
+      "entities": [
+        "Zed",
+        "OpenAI"
+      ],
+      "importance_score": 74,
+      "meta": {
+        "tag": "v1.31.0",
+        "repo": "zed-industries/zed"
+      },
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_8d911eb36001a8",
+      "title": "EVA-Bench Goes Multilingual: What English Scores Don't Tell You",
+      "url": "https://huggingface.co/blog/ServiceNow-AI/eva-bench-goes-multilingual",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/64e7ac350c47bf287ca307ef/pcji9hpt2j-SvIv8MLOPS.png",
+      "summary": "A Blog post by ServiceNow-AI on Hugging Face",
+      "published_at": "2026-12-02T15:06:47Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_f059aa0bec0fcf",
+      "title": "Joint statement on transition to post-quantum cryptography",
+      "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+      "image_url": "https://assets.claude.com/52556007ea87e96dcefad45982e60bb9b8af69e3.jpg?rect=0%2C0%2C1200%2C630&w=1200&h=630&fit=crop",
+      "summary": "Joint statement on transition to post-quantum cryptography",
+      "published_at": "2026-12-02T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 86,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_8010028bca7526",
+      "title": "Wellbeing and AI use: A study of 2,000 Claude users",
+      "url": "https://www.anthropic.com/research/wellbeing-ai-use",
+      "image_url": "https://assets.claude.com/88a06e9ee9e95995aae05ded4557170f752e69de.jpg",
+      "summary": "We studied how about 2,000 Claude users’ wellbeing relates to their AI use. How they approached AI tended to be more closely linked to wellbeing than how much they used Claude.",
+      "published_at": "2026-12-02T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_a65a484546ff72",
+      "title": "CellGemma: Predicting cell responses to help accelerate cancer research",
+      "url": "https://deepmind.google/blog/cellgemma-predicting-cell-responses-to-help-accelerate-cancer-research",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/CellGemma-V2.width-1300.png",
+      "summary": "CellGemma predicts how human cells respond to candidate treatments to help researchers prioritize cancer therapy strategies.",
+      "published_at": "2026-12-01T17:01:46Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_8a3a6b050a30c2",
+      "title": "Accurate scientific data curation and citation verification with Google Antigravity",
+      "url": "https://deepmind.google/blog/scientific-data-curation-citation-verification-with-google-antigravity",
+      "image_url": "https://lh3.googleusercontent.com/ekkQ6Btl85pQ3igeIjWSa4QxXw_zZDmP_UCzT1wPNQvevAb7eyrgl2BEeUK31HvN0ElX1H8kiDADcz26CslS_kvoa3t30JLB9fGhxL3eOk5wQ7pV3g=w528-h297-n-nu-rw-lo",
+      "summary": "New Scientific Literature customizations to turn papers into datasets and verified manuscripts.",
+      "published_at": "2026-12-01T16:58:29Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_21b1a03fafe274",
+      "title": "Zed v1.30.2",
+      "url": "https://github.com/zed-industries/zed/releases/tag/v1.30.2",
+      "image_url": "",
+      "summary": "This week's release includes reduced GPU usage across the app, a model picker for AI commit message generation in the Git Panel, a setting to hide the title bar, support for GPT-6.1 Terra, and faster scanning…",
+      "published_at": "2026-11-25T17:43:29Z",
+      "category": "dev_ides",
+      "source_id": "gh_zed",
+      "source_name": "Zed Releases",
+      "company": "Zed",
+      "entities": [
+        "Zed",
+        "OpenAI"
+      ],
+      "importance_score": 74,
+      "meta": {
+        "tag": "v1.30.2",
+        "repo": "zed-industries/zed"
+      },
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_69fbec9981f84b",
+      "title": "Migrating our Messages API to Rust",
+      "url": "https://www.anthropic.com/research/migrating-api-to-rust",
+      "image_url": "https://assets.claude.com/faac348155bf01d5c59ab38cbd05294eb2fa8197.jpg",
+      "summary": "How we migrated our Messages API from Python to Rust.",
+      "published_at": "2026-11-25T00:00:00Z",
+      "category": "dev_ides",
+      "source_id": "anthropic_eng",
+      "source_name": "Anthropic Engineering",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [
+        {
+          "name": "Anthropic Research",
+          "url": "https://www.anthropic.com/research/migrating-api-to-rust"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_61629329655094",
+      "title": "From spectrum to structure: Identifying molecules with Mass Spec Skills for Google Antigravity",
+      "url": "https://deepmind.google/blog/interpreting-mass-spectra-with-google-antigravity",
+      "image_url": "https://lh3.googleusercontent.com/CtAfS_JWygw2R9cuDNty3xd0S4WFRzVew1vtNDiPaN1ZOGa88hCwTiCLxtgCtpSFER2t3jFO-moRkPnQYPjXziNgMvKHVc0wkOkzBTdGRoOYL3Ld=w528-h297-n-nu-rw-lo",
+      "summary": "Mass Spec Skills empowers scientists using Google Antigravity to interpret tandem mass spectra.",
+      "published_at": "2026-11-24T13:07:53Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_02e27935986cfc",
+      "title": "LLM agents work for their parent companies, not for you",
+      "url": "https://michaelharley.net/posts/2026/11/01/llm-agents-work-for-their-parent-companies-not-for-you",
+      "image_url": "https://michaelharley.net/assets/images/open-graph-image.png",
+      "summary": "I built an Instagram-to-Bandcamp tool with Claude, but when the API broke, the model refused to help me work around it, while happily downloading from YouTube instead, which pays the artist nothing. That hypocrisy exposed why these models…",
+      "published_at": "2026-11-24T12:40:15Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "michaelharley.net",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 74,
+      "hn_points": 1038,
+      "hn_comments": 417,
+      "hn_url": "https://news.ycombinator.com/item?id=50627340",
+      "meta": {
+        "points": 1038,
+        "comments": 417,
+        "domain": "michaelharley.net"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50627340"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_895b540db6a888",
+      "title": "Finding faster quantum algorithms with agents and formal verification",
+      "url": "https://deepmind.google/blog/finding-faster-quantum-algorithms-with-agents-and-formal-verification",
+      "image_url": "https://lh3.googleusercontent.com/jIoM2lo98EDqLMQjIaXBlXPmXgPbUPpM2GgtXcDsGekZBOPUY41IjBsnuZIhLac7MSOuRkklNBsp20a5M25oDz-xTIY0BIqoBxUqmmXvEHwlM3MJJw=w528-h297-n-nu-rw-lo",
+      "summary": "Using agent teams and formal verification to improve quantum algorithms for fusion and chemistry.",
+      "published_at": "2026-11-23T16:59:40Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_36fb5b1c7a9ff4",
+      "title": "Working with AI",
+      "url": "https://www.anthropic.com/research/working-with-ai",
+      "image_url": "https://assets.claude.com/cd30ce2e82eb423476801098073b39e025839018.jpg",
+      "summary": "We interviewed people at 58 companies that use Claude about how AI is changing their work. They described few layoffs but reduced hiring, and said the most valuable uses of AI often involved reorganizing roles and workplaces around it.",
+      "published_at": "2026-11-23T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_bc46650bc6c5d3",
+      "title": "Zed v1.29.3",
+      "url": "https://github.com/zed-industries/zed/releases/tag/v1.29.3",
+      "image_url": "",
+      "summary": "Fixed prompt caching for reusable OpenAI system instructions on GPT-6.2 and later. · Fixed Text Finder showing results from the previous query when a search found no matches.",
+      "published_at": "2026-11-20T16:10:31Z",
+      "category": "dev_ides",
+      "source_id": "gh_zed",
+      "source_name": "Zed Releases",
+      "company": "Zed",
+      "entities": [
+        "Zed",
+        "OpenAI"
+      ],
+      "importance_score": 74,
+      "meta": {
+        "tag": "v1.29.3",
+        "repo": "zed-industries/zed"
+      },
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_fd109fdc361c3c",
+      "title": "Anthropic announces closing of initial public offering, including full exercise of underwriters’ option to purchase additional shares, and closing of concurrent private placement",
+      "url": "https://www.anthropic.com/news/ipo-close",
+      "image_url": "https://assets.claude.com/52556007ea87e96dcefad45982e60bb9b8af69e3.jpg?rect=0%2C0%2C1200%2C630&w=1200&h=630&fit=crop",
+      "summary": "Today Anthropic, PBC announced the closing of its initial public offering of an aggregate of 1,127,000,000 shares of its Class A common stock at a public offering price of $83.00 per share, including the full exercise by the underwriters o…",
+      "published_at": "2026-11-20T00:00:00Z",
+      "category": "company_product",
+      "source_id": "anthropic_news",
+      "source_name": "Anthropic News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 86,
+      "related_sources": [
+        {
+          "name": "Anthropic News",
+          "url": "https://www.anthropic.com/news/anthropic-prices-initial-public-offering"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_fd9bebbff7e692",
+      "title": "Introducing Gemini 4 Neon",
+      "url": "https://deepmind.google/blog/introducing-gemini-4-neon",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-4-neon__blog-header__sm.width-1300.png",
+      "summary": "Google introduces Gemini 4 Neon, delivering frontier-level intelligence for complex coding and analysis at a lower cost. See what's new.",
+      "published_at": "2026-11-18T21:35:43Z",
+      "category": "new_model",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 92,
+      "related_sources": [
+        {
+          "name": "Google DeepMind",
+          "url": "https://deepmind.google/blog/introducing-gemini-4-live-and-gemini-4-live-translate"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50552424"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_ca9ca0837de167",
+      "title": "Genie 4 is now available",
+      "url": "https://deepmind.google/blog/genie-4-is-now-available",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/resized_ProjectGenie_Thumbnail_v02.width-1300.png",
+      "summary": "Google AI Ultra subscribers can now access Genie 4 to generate interactive worlds with real-time audio and editing. See what’s new in Project Genie.",
+      "published_at": "2026-11-18T18:13:42Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_5fe21d2b4ecab0",
+      "title": "Claude solves two open problems in the physics of black holes",
+      "url": "https://www.anthropic.com/research/claude-black-hole-physics",
+      "image_url": "https://assets.claude.com/57a443b51d13727573b7c1290130d09c5f434b2c.jpg",
+      "summary": "Claude has solved two open problems in theoretical physics. Both concern black holes and the search for a theory of quantum gravity.",
+      "published_at": "2026-11-17T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_research",
+      "source_name": "Anthropic Research",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_3007f82c38138e",
+      "title": "Building strong safety evaluations",
+      "url": "https://www.anthropic.com/research/building-strong-safety-evaluations",
+      "image_url": "https://assets.claude.com/04a298be2efa241bd5a4a810b97c62bb8ef257dc.jpg",
+      "summary": "Recommendations for designing, running, and reporting safety evaluations, based on our own experiences.",
+      "published_at": "2026-11-13T00:00:00Z",
+      "category": "research",
+      "source_id": "anthropic_eng",
+      "source_name": "Anthropic Engineering",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 82,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_5b69826eead48a",
+      "title": "Introducing Gemini 4 Hydrogen",
+      "url": "https://deepmind.google/blog/introducing-gemini-4-hydrogen",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-4-hydrogen__key-art__lockup__16-9.width-1300.jpg",
+      "summary": "Google introduces Gemini 4 Hydrogen, a fast, cost-efficient model built for reliable agentic workflows and everyday tasks. Get the details.",
+      "published_at": "2026-11-12T18:00:50Z",
+      "category": "new_model",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind",
+        "Google"
+      ],
+      "importance_score": 92,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_ba0fcf4e325b41",
+      "title": "AlphaGenome 2: Deciphering how cells read DNA to better understand disease",
+      "url": "https://deepmind.google/blog/alphagenome-2-deciphering-how-cells-read-dna-to-better-understand-disease",
+      "image_url": "https://lh3.googleusercontent.com/VPOhADdGu1T7kK_gWBiGzyVawQbKCjpL3-B0L0wxpYCyr8cHxviYmo9Hghy4f1laeIo2YKwuz8E07TR9HWWk2b0EONi0uvju-8TDLHX6YWHG4dXe3w=w528-h297-n-nu-rw-lo",
+      "summary": "Predicting how DNA sequences and their variations impact specific human cell types and disease.",
+      "published_at": "2026-11-11T15:00:15Z",
+      "category": "research",
+      "source_id": "google_deepmind",
+      "source_name": "Google DeepMind",
+      "company": "Google DeepMind",
+      "entities": [
+        "Google DeepMind"
+      ],
+      "importance_score": 84,
+      "related_sources": [],
+      "is_highlight": true
     }
   ]
 }
