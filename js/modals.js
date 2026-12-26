@@ -44,6 +44,8 @@ import {
   IDEA_COLOR_PRESETS,
   upsertIdea,
   deleteIdea,
+  addIdeaToTimeline,
+  removeIdeaFromTimeline,
   exportIdeasSnapshot,
   importIdeasSnapshot,
 } from "./ideas.js";
@@ -2022,6 +2024,7 @@ export function confirmDeleteIdea(idea, { onDeleted = null, onCancel = null } = 
 export function openIdeaModal(idea = null) {
   const isEdit = Boolean(idea);
   const initialColor = idea?.color || "#2563eb";
+  const initialInTimeline = idea?.timelineOrder !== null && idea?.timelineOrder !== undefined;
   const form = document.createElement("form");
   form.className = "studio-form";
 
@@ -2095,6 +2098,10 @@ export function openIdeaModal(idea = null) {
           <input type="checkbox" name="pinned" ${idea?.pinned ? "checked" : ""} />
           <span>Fixar no topo</span>
         </label>
+        <label class="select-toggle" title="Incluir na Timeline de execução">
+          <input type="checkbox" name="inTimeline" ${initialInTimeline ? "checked" : ""} />
+          <span>Na Timeline</span>
+        </label>
       </div>
       <div class="studio-footer-actions">
         <button type="button" class="btn btn-outline btn-sm" data-cancel>Cancelar</button>
@@ -2150,13 +2157,21 @@ export function openIdeaModal(idea = null) {
     e.preventDefault();
     const fd = new FormData(form);
     try {
-      upsertIdea({
+      const saved = upsertIdea({
         id: idea?.id,
         title: String(fd.get("title") || "").trim(),
         description: String(fd.get("description") || "").trim(),
         color: String(fd.get("color") || initialColor),
         pinned: fd.get("pinned") === "on",
       });
+      const wantTimeline = fd.get("inTimeline") === "on";
+      if (saved) {
+        if (wantTimeline && !initialInTimeline) {
+          addIdeaToTimeline(saved.id);
+        } else if (!wantTimeline && initialInTimeline) {
+          removeIdeaFromTimeline(saved.id);
+        }
+      }
       closeEditorModal();
       showToast(isEdit ? "Ideia atualizada." : "Ideia guardada em Meus Projetos.");
     } catch (err) {

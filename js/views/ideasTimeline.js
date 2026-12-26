@@ -48,6 +48,27 @@ function hasIdeaDragPayload(event) {
   return Array.from(types).includes(IDEA_DND_MIME);
 }
 
+function clearAllIdeaDragVisuals() {
+  if (typeof document === "undefined") return;
+  document
+    .querySelectorAll(".is-drop-before, .is-drop-after, .is-drop-active, .is-timeline-return-target, .is-dragging")
+    .forEach((el) =>
+      el.classList.remove("is-drop-before", "is-drop-after", "is-drop-active", "is-timeline-return-target", "is-dragging")
+    );
+}
+
+function handleGlobalIdeaDragKeyDown(e) {
+  if (e.key === "Escape") {
+    clearAllIdeaDragVisuals();
+    endIdeaDrag();
+  }
+}
+
+function handleGlobalIdeaDragEnd() {
+  clearAllIdeaDragVisuals();
+  endIdeaDrag();
+}
+
 export function startIdeaDrag(ideaId, source, event) {
   if (!ideaId) return;
   activeDragIdeaId = String(ideaId);
@@ -65,11 +86,20 @@ export function startIdeaDrag(ideaId, source, event) {
     document.body.classList.add("is-dragging-idea");
     document.body.dataset.ideaDragSource = activeDragSource;
   }
+  if (typeof window !== "undefined") {
+    window.addEventListener("keydown", handleGlobalIdeaDragKeyDown, true);
+    window.addEventListener("dragend", handleGlobalIdeaDragEnd, true);
+  }
 }
 
 export function endIdeaDrag() {
   activeDragIdeaId = null;
   activeDragSource = null;
+  clearAllIdeaDragVisuals();
+  if (typeof window !== "undefined") {
+    window.removeEventListener("keydown", handleGlobalIdeaDragKeyDown, true);
+    window.removeEventListener("dragend", handleGlobalIdeaDragEnd, true);
+  }
   if (typeof document !== "undefined" && document.body) {
     document.body.classList.remove("is-dragging-idea");
     delete document.body.dataset.ideaDragSource;
@@ -93,27 +123,23 @@ export function renderIdeasTimelineSection({
   handlers = {},
 } = {}) {
   const section = document.createElement("section");
-  section.className = "ideas-timeline-section";
+  section.className = "projects-section ideas-timeline-section";
   section.setAttribute("aria-label", "Timeline de execução de ideias");
 
   const count = timelineIdeas.length;
-  const hintText =
-    count > 0
+  const hintText = isFiltered
+    ? "Limpa a pesquisa para reordenar"
+    : count > 0
       ? "Arrasta para reordenar · arrasta para Ideias para retirar"
       : backlogCount > 0
         ? "Arrasta ideias de baixo para definir a tua ordem"
         : "Cria uma ideia para começar a planear a tua sequência";
 
   section.innerHTML = `
-    <div class="section-header ideas-tl-header">
-      <div class="ideas-tl-title-group">
-        <span class="ideas-tl-kicker-icon" aria-hidden="true">
-          <svg class="icon"><use href="#i-layers"></use></svg>
-        </span>
-        <h2 class="section-title">Timeline</h2>
-        <span class="section-count">${count}</span>
-      </div>
-      <span class="section-hint">${escapeHtml(hintText)}</span>
+    <div class="projects-section-head">
+      <h2 class="projects-section-title">Timeline</h2>
+      <span class="projects-section-count">${count}</span>
+      <span class="projects-section-hint">${escapeHtml(hintText)}</span>
     </div>
     <div class="ideas-tl-stage${count === 0 ? " is-empty" : ""}" id="ideasTimelineStage"></div>
   `;
@@ -154,24 +180,33 @@ export function renderIdeasTimelineSection({
         : "";
 
       const item = document.createElement("div");
-      item.className = `ideas-tl-item${isFocus ? " is-focus" : ""}`;
+      item.className = `ideas-tl-item${isFocus ? " is-focus" : ""}${isLast ? " is-last" : ""}`;
       item.setAttribute("role", "listitem");
       item.dataset.tlIndex = String(idx);
       item.dataset.ideaId = idea.id;
       item.style.setProperty("--idea-color", safeColor);
 
+      const moveDisabledAttr = (boundDisabled) =>
+        isFiltered || boundDisabled ? " disabled" : "";
+      const prevTitle = isFiltered ? "Limpa a pesquisa para reordenar" : "Mover para antes (Shift+←)";
+      const nextTitle = isFiltered ? "Limpa a pesquisa para reordenar" : "Mover para depois (Shift+→)";
+      const pinTitle = idea.pinned ? "Desafixar ideia" : "Fixar ideia";
+
       item.innerHTML = `
         <div class="ideas-tl-rail-node" aria-hidden="true">
           <span class="ideas-tl-step-dot">${idx + 1}</span>
         </div>
-        <article class="ideas-tl-card" draggable="true" tabindex="0" aria-label="Passo ${idx + 1}: ${escapeHtml(idea.title)}">
+        <article class="ideas-tl-card" draggable="${isFiltered ? "false" : "true"}" tabindex="0" aria-label="Passo ${idx + 1}: ${escapeHtml(idea.title)}">
           <div class="ideas-tl-card-top">
             <span class="ideas-tl-step-badge${isFocus ? " is-focus" : ""}">
               ${isFocus ? "#1 · Em Foco" : `#${idx + 1}`}
             </span>
             <div class="ideas-tl-card-actions">
-              <button type="button" class="ideas-tl-icon-btn" data-tl-action="prev" title="Mover para antes (Shift+←)" aria-label="Mover para posição anterior"${isFirst ? " disabled" : ""}>←</button>
-              <button type="button" class="ideas-tl-icon-btn" data-tl-action="next" title="Mover para depois (Shift+→)" aria-label="Mover para posição seguinte"${isLast ? " disabled" : ""}>→</button>
+              <button type="button" class="ideas-tl-icon-btn ideas-tl-pin-btn${idea.pinned ? " is-pinned" : ""}" data-tl-action="pin" title="${pinTitle}" aria-label="${pinTitle}" aria-pressed="${idea.pinned ? "true" : "false"}">
+                <svg class="icon"><use href="${idea.pinned ? "#i-star-fill" : "#i-star"}"></use></svg>
+              </button>
+              <button type="button" class="ideas-tl-icon-btn" data-tl-action="prev" title="${prevTitle}" aria-label="Mover para posição anterior"${moveDisabledAttr(isFirst)}>←</button>
+              <button type="button" class="ideas-tl-icon-btn" data-tl-action="next" title="${nextTitle}" aria-label="Mover para posição seguinte"${moveDisabledAttr(isLast)}>→</button>
               <button type="button" class="ideas-tl-icon-btn is-remove" data-tl-action="remove" title="Devolver ao Banco de Ideias" aria-label="Retirar da Timeline">
                 <svg class="icon"><use href="#i-close"></use></svg>
               </button>
@@ -187,66 +222,73 @@ export function renderIdeasTimelineSection({
 
       const cardEl = item.querySelector(".ideas-tl-card");
 
-      cardEl.addEventListener("dragstart", (e) => {
-        startIdeaDrag(idea.id, "timeline", e);
-        cardEl.classList.add("is-dragging");
-      });
+      if (!isFiltered) {
+        cardEl.addEventListener("dragstart", (e) => {
+          startIdeaDrag(idea.id, "timeline", e);
+          cardEl.classList.add("is-dragging");
+        });
 
-      cardEl.addEventListener("dragend", () => {
-        cardEl.classList.remove("is-dragging");
-        clearDropHighlights(stage);
-        endIdeaDrag();
-      });
+        cardEl.addEventListener("dragend", () => {
+          cardEl.classList.remove("is-dragging");
+          clearDropHighlights(stage);
+          endIdeaDrag();
+        });
 
-      item.addEventListener("dragover", (e) => {
-        if (!hasIdeaDragPayload(e)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-        if (activeDragIdeaId === idea.id) {
-          item.classList.remove("is-drop-before", "is-drop-after");
-          return;
-        }
-        const rect = item.getBoundingClientRect();
-        const vertical = isMobileTimelineLayout();
-        const ratio = vertical
-          ? (e.clientY - rect.top) / Math.max(1, rect.height)
-          : (e.clientX - rect.left) / Math.max(1, rect.width);
-        const before = ratio < 0.5;
-        clearDropHighlights(stage);
-        item.classList.add(before ? "is-drop-before" : "is-drop-after");
-      });
+        item.addEventListener("dragover", (e) => {
+          if (!hasIdeaDragPayload(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+          if (activeDragIdeaId === idea.id) {
+            item.classList.remove("is-drop-before", "is-drop-after");
+            return;
+          }
+          const rect = item.getBoundingClientRect();
+          const vertical = isMobileTimelineLayout();
+          const ratio = vertical
+            ? (e.clientY - rect.top) / Math.max(1, rect.height)
+            : (e.clientX - rect.left) / Math.max(1, rect.width);
+          const before = ratio < 0.5;
+          clearDropHighlights(stage);
+          item.classList.add(before ? "is-drop-before" : "is-drop-after");
+        });
 
-      item.addEventListener("dragleave", (e) => {
-        if (!item.contains(e.relatedTarget)) {
-          item.classList.remove("is-drop-before", "is-drop-after");
-        }
-      });
+        item.addEventListener("dragleave", (e) => {
+          if (!item.contains(e.relatedTarget)) {
+            item.classList.remove("is-drop-before", "is-drop-after");
+          }
+        });
 
-      item.addEventListener("drop", (e) => {
-        if (!hasIdeaDragPayload(e)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const draggedId = readDraggedIdeaId(e);
-        const dropBefore = item.classList.contains("is-drop-before");
-        clearDropHighlights(stage);
-        endIdeaDrag();
-        if (!draggedId || draggedId === idea.id) return;
-        const targetInsertPos = dropBefore ? idx : idx + 1;
-        handlers.onInsertAt?.(draggedId, targetInsertPos);
-      });
+        item.addEventListener("drop", (e) => {
+          if (!hasIdeaDragPayload(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const draggedId = readDraggedIdeaId(e);
+          const dropBefore = item.classList.contains("is-drop-before");
+          clearDropHighlights(stage);
+          endIdeaDrag();
+          if (!draggedId || draggedId === idea.id) return;
+          const targetInsertPos = dropBefore ? idx : idx + 1;
+          handlers.onInsertAt?.(draggedId, targetInsertPos);
+        });
+      }
 
       cardEl.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-tl-action]");
         const action = btn?.dataset?.tlAction || "open";
+        if (action === "pin") {
+          e.stopPropagation();
+          handlers.onPin?.(idea.id);
+          return;
+        }
         if (action === "prev") {
           e.stopPropagation();
-          handlers.onStep?.(idea.id, -1);
+          if (!isFiltered) handlers.onStep?.(idea.id, -1);
           return;
         }
         if (action === "next") {
           e.stopPropagation();
-          handlers.onStep?.(idea.id, 1);
+          if (!isFiltered) handlers.onStep?.(idea.id, 1);
           return;
         }
         if (action === "remove") {
@@ -263,9 +305,11 @@ export function renderIdeasTimelineSection({
           e.preventDefault();
           handlers.onOpenIdea?.(idea);
         } else if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+          if (isFiltered) return;
           e.preventDefault();
           handlers.onStep?.(idea.id, -1);
         } else if (e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
+          if (isFiltered) return;
           e.preventDefault();
           handlers.onStep?.(idea.id, 1);
         } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -277,44 +321,49 @@ export function renderIdeasTimelineSection({
       track.appendChild(item);
     });
 
-    // End-cap drop slot para largar confortavelmente no fim da fila
-    const endSlot = document.createElement("div");
-    endSlot.className = "ideas-tl-end-slot";
-    endSlot.dataset.tlDropEnd = "1";
-    endSlot.innerHTML = `
-      <span class="ideas-tl-end-plus" aria-hidden="true">+</span>
-      <span class="ideas-tl-end-lbl">Largar no fim</span>
-    `;
-    track.appendChild(endSlot);
+    // End-cap drop slot para largar confortavelmente no fim da fila (oculto durante filtro)
+    if (!isFiltered) {
+      const endSlot = document.createElement("div");
+      endSlot.className = "ideas-tl-end-slot";
+      endSlot.dataset.tlDropEnd = "1";
+      endSlot.innerHTML = `
+        <span class="ideas-tl-end-plus" aria-hidden="true">+</span>
+        <span class="ideas-tl-end-lbl">Largar no fim</span>
+      `;
+      track.appendChild(endSlot);
+    }
 
     stage.appendChild(track);
   }
 
-  // Drop genérico no stage / end-slot (anexa ao fim da Timeline)
-  stage.addEventListener("dragover", (e) => {
-    if (!hasIdeaDragPayload(e)) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    const endTarget = stage.querySelector("[data-tl-drop-end]");
-    if (endTarget) endTarget.classList.add("is-drop-active");
-    stage.classList.add("is-drop-active");
-  });
-
-  stage.addEventListener("dragleave", (e) => {
-    if (!stage.contains(e.relatedTarget)) {
+  // Drop genérico no stage / end-slot (anexa ao fim da Timeline apenas sem filtro ativo)
+  if (!isFiltered) {
+    stage.addEventListener("dragover", (e) => {
+      if (!hasIdeaDragPayload(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
       clearDropHighlights(stage);
-    }
-  });
+      const endTarget = stage.querySelector("[data-tl-drop-end]");
+      if (endTarget) endTarget.classList.add("is-drop-active");
+      stage.classList.add("is-drop-active");
+    });
 
-  stage.addEventListener("drop", (e) => {
-    if (!hasIdeaDragPayload(e)) return;
-    e.preventDefault();
-    const draggedId = readDraggedIdeaId(e);
-    clearDropHighlights(stage);
-    endIdeaDrag();
-    if (!draggedId) return;
-    handlers.onInsertAt?.(draggedId, timelineIdeas.length);
-  });
+    stage.addEventListener("dragleave", (e) => {
+      if (!stage.contains(e.relatedTarget)) {
+        clearDropHighlights(stage);
+      }
+    });
+
+    stage.addEventListener("drop", (e) => {
+      if (!hasIdeaDragPayload(e)) return;
+      e.preventDefault();
+      const draggedId = readDraggedIdeaId(e);
+      clearDropHighlights(stage);
+      endIdeaDrag();
+      if (!draggedId) return;
+      handlers.onInsertAt?.(draggedId, timelineIdeas.length);
+    });
+  }
 
   return section;
 }

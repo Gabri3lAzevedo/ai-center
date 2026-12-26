@@ -21,10 +21,12 @@ import {
   addIdeaToTimeline,
   stepIdeaInTimeline,
   removeIdeaFromTimeline,
+  togglePinIdea,
 } from "../ideas.js";
 import {
   renderIdeasTimelineSection,
   wireIdeasBacklogDropZone,
+  endIdeaDrag,
 } from "./ideasTimeline.js";
 
 let activeDragCleanup = null;
@@ -36,6 +38,7 @@ export function cleanupToolsView() {
     activeDragCleanup();
     activeDragCleanup = null;
   }
+  endIdeaDrag();
 }
 
 export function updateToolCardSelectionDom(toolId, isSelected) {
@@ -588,6 +591,7 @@ export function renderToolsView({
         backlogCount: backlogIdeas.length,
         isFiltered: Boolean(q),
         handlers: {
+          onPin: (id) => togglePinIdea(id),
           onInsertAt: (id, pos) => addIdeaToTimeline(id, pos),
           onStep: (id, delta) => stepIdeaInTimeline(id, delta),
           onRemove: (id) => removeIdeaFromTimeline(id),
