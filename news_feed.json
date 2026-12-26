@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:40:24Z",
+  "generated_at": "2026-12-26T03:49:43Z",
   "total": 159,
   "highlights_count": 158,
   "with_images": 134,
@@ -16,81 +16,79 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-26T00:40:24Z"
+      "last_ok_at": "2026-12-26T03:49:43Z"
     },
     "yt_worldofai": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-26T00:40:30Z"
+      "error": "HTTP Error 503: Service Unavailable"
     },
     "yt_aisearch": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-26T00:40:30Z"
+      "error": "HTTP Error 503: Service Unavailable"
     }
   },
   "known_openrouter_ids": [
@@ -1030,12 +1028,12 @@
   ],
   "items": [
     {
-      "id": "n_87f4bdf9d2feed",
-      "title": "ggml-org b13716",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13716",
+      "id": "n_0a366d7be216be",
+      "title": "ggml-org b13718",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13718",
       "image_url": "",
-      "summary": "sycl: pack short rows into one work-group for contiguous CONCAT along dimension 0 Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED…",
-      "published_at": "2026-12-26T00:26:01Z",
+      "summary": "sycl: Add kv_rows support for GGML_OP_FLASH_ATTN_EXT on SYCL Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramework Linux…",
+      "published_at": "2026-12-26T01:58:01Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
@@ -1045,7 +1043,7 @@
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13716",
+        "tag": "b13718",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1100,12 +1098,12 @@
         "NVIDIA"
       ],
       "importance_score": 77,
-      "hn_points": 1270,
-      "hn_comments": 748,
+      "hn_points": 1271,
+      "hn_comments": 749,
       "hn_url": "https://news.ycombinator.com/item?id=51036170",
       "meta": {
-        "points": 1270,
-        "comments": 748,
+        "points": 1271,
+        "comments": 749,
         "domain": "vectorwire.ai"
       },
       "related_sources": [
@@ -1170,12 +1168,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1892,
-      "hn_comments": 677,
+      "hn_points": 1903,
+      "hn_comments": 684,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 1892,
-        "comments": 677,
+        "points": 1903,
+        "comments": 684,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1273,11 +1271,11 @@
         "Mistral AI"
       ],
       "importance_score": 77,
-      "hn_points": 1591,
+      "hn_points": 1592,
       "hn_comments": 335,
       "hn_url": "https://news.ycombinator.com/item?id=51008586",
       "meta": {
-        "points": 1591,
+        "points": 1592,
         "comments": 335,
         "domain": "mistral.ai"
       },
@@ -1343,11 +1341,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1239,
-      "hn_comments": 663,
+      "hn_comments": 664,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
         "points": 1239,
-        "comments": 663,
+        "comments": 664,
         "domain": "mutable.cc"
       },
       "related_sources": [
