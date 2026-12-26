@@ -11,12 +11,16 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
+REPO_ROOT = SCRIPT_DIR.parent
+for _p in (str(SCRIPT_DIR), str(REPO_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import ai_intel_common as common  # noqa: E402
+import chat_os  # noqa: E402
 import fetch_benchmarks as fb  # noqa: E402
 import fetch_news as fn  # noqa: E402
+import manage  # noqa: E402
 
 
 class TestModelNormalizationAndScoring(unittest.TestCase):
@@ -273,6 +277,185 @@ Subscribe and join Patreon at https://patreon.com/spam</media:description>
         # 4. llama.cpp nightly builds are non-highlight
         self.assertFalse(fn.compute_is_highlight({"source_id": "gh_llamacpp", "importance_score": 56}))
         self.assertTrue(fn.compute_is_highlight({"source_id": "openai_news", "importance_score": 86}))
+
+
+class TestSecurityAndCoreFixes(unittest.TestCase):
+    def _make_handler(self, headers: dict[str, str], port: int = 8090):
+        handler = object.__new__(manage.SafeStaticHTTPRequestHandler)
+        handler.headers = headers
+        handler.server = mock.Mock(server_address=("127.0.0.1", port))
+        return handler
+
+    def test_ssrf_protection_blocks_private_and_redirects(self) -> None:
+        self.assertFalse(fn._is_public_routable_url("http://example.com/"))
+        self.assertFalse(fn._is_public_routable_url("https://127.0.0.1/secret"))
+        self.assertFalse(fn._is_public_routable_url("https://169.254.169.254/latest/meta-data/"))
+        self.assertFalse(fn._is_public_routable_url("https://10.0.0.5/internal"))
+        self.assertFalse(fn._is_public_routable_url("https://[::1]/"))
+        self.assertFalse(fn._is_public_routable_url("https://[::ffff:127.0.0.1]/"))
+
+        def fake_getaddrinfo_private(host, port, type=0):  # noqa: ARG001
+            if "internal" in host:
+                return [(2, 1, 6, "", ("192.168.1.10", port))]
+            return [(2, 1, 6, "", ("93.184.216.34", port))]
+
+        with mock.patch.object(fn.socket, "getaddrinfo", side_effect=fake_getaddrinfo_private):
+            self.assertTrue(fn._is_public_routable_url("https://public.example/post"))
+            self.assertFalse(fn._is_public_routable_url("https://internal.example/admin"))
+            rh = fn._SafeRedirectHandler()
+            req = fn.urllib.request.Request("https://public.example/post")
+            with self.assertRaises(fn.urllib.error.URLError):
+                rh.redirect_request(req, None, 302, "Found", {}, "https://internal.example/admin")
+            with self.assertRaises(fn.urllib.error.URLError):
+                rh.redirect_request(req, None, 302, "Found", {}, "http://public.example/downgrade")
+
+    def test_exact_cors_and_origin_enforcement(self) -> None:
+        h_ok_ip = self._make_handler({"Origin": "http://127.0.0.1:8090"}, port=8090)
+        self.assertEqual(h_ok_ip._get_allowed_cors_origin(), "http://127.0.0.1:8090")
+        self.assertTrue(h_ok_ip._is_trusted_origin(require_origin=True))
+
+        h_ok_lh = self._make_handler({"Origin": "http://localhost:8090"}, port=8090)
+        self.assertEqual(h_ok_lh._get_allowed_cors_origin(), "http://localhost:8090")
+
+        h_ok_gh = self._make_handler({"Origin": "https://gabri3lazevedo.github.io"}, port=8090)
+        self.assertEqual(h_ok_gh._get_allowed_cors_origin(), "https://gabri3lazevedo.github.io")
+
+        h_ok_dyn = self._make_handler({"Origin": "http://127.0.0.1:9123"}, port=9123)
+        self.assertEqual(h_ok_dyn._get_allowed_cors_origin(), "http://127.0.0.1:9123")
+
+        h_bad_port = self._make_handler({"Origin": "http://127.0.0.1:5173"}, port=8090)
+        self.assertIsNone(h_bad_port._get_allowed_cors_origin())
+        self.assertFalse(h_bad_port._is_trusted_origin(require_origin=True))
+        self.assertFalse(h_bad_port._is_read_origin_allowed())
+
+        h_bad_ref = self._make_handler({"Referer": "http://localhost:3000/app"}, port=8090)
+        self.assertFalse(h_bad_ref._is_trusted_origin(require_origin=False))
+        self.assertFalse(h_bad_ref._is_read_origin_allowed())
+
+        h_cross_site = self._make_handler({"Sec-Fetch-Site": "cross-site"}, port=8090)
+        self.assertFalse(h_cross_site._is_read_origin_allowed())
+
+    def test_radar_one_time_code_and_lab_basename_validation(self) -> None:
+        code = manage.issue_radar_one_time_code(ttl_seconds=60)
+        self.assertTrue(manage.consume_radar_one_time_code(code))
+        self.assertFalse(manage.consume_radar_one_time_code(code))
+
+        expired = manage.issue_radar_one_time_code(ttl_seconds=60)
+        with manage._RADAR_CODES_LOCK:
+            manage._RADAR_ONE_TIME_CODES[expired] = manage.time.monotonic() - 1.0
+        self.assertFalse(manage.consume_radar_one_time_code(expired))
+
+        self.assertFalse(manage.is_safe_artifact_basename("."))
+        self.assertFalse(manage.is_safe_artifact_basename(".."))
+        self.assertFalse(manage.is_safe_artifact_basename("sub/file.html"))
+        self.assertFalse(manage.is_safe_artifact_basename("sub\\file.html"))
+        self.assertTrue(manage.is_safe_artifact_basename("datapulse.html"))
+        self.assertEqual(manage.sanitize_folder_segment(".."), "")
+        self.assertEqual(manage.sanitize_folder_segment("."), "")
+
+    def test_open_path_and_chat_os_integrity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            db_path = tmp_path / "test_chat_os.db"
+            tok_path = tmp_path / "bridge.token"
+            fake_root = tmp_path / "ai_center"
+            fake_proj = tmp_path / "projeto_ligado"
+            fake_unlinked = tmp_path / "nao_ligado"
+            fake_dot_dir = fake_root / ".git"
+            for d in (fake_root, fake_proj, fake_unlinked, fake_dot_dir):
+                d.mkdir(parents=True, exist_ok=True)
+
+            env_patch = {
+                "AI_CENTER_CHAT_DB": str(db_path),
+                "AI_CENTER_BRIDGE_TOKEN_PATH": str(tok_path),
+            }
+            with mock.patch.dict(manage.os.environ, env_patch, clear=False):
+                chat_os._INIT_DONE_PATHS.clear()
+                chat_os.init_db(force=True)
+
+                # 1. compute_versioned_title aligned with Radar "(vN)"
+                self.assertEqual(chat_os.compute_versioned_title("Projeto X", 2), "Projeto X (v2)")
+                self.assertEqual(chat_os.compute_versioned_title("Projeto X (v2)", 3), "Projeto X (v3)")
+
+                # 2. open-path blocks dotfiles (~/.ssh, .git) and unlinked dirs outside ROOT_DIR
+                st_ssh, _ = manage.resolve_allowed_chat_open_path(str(Path.home() / ".ssh"), fake_root)
+                self.assertEqual(st_ssh, 403)
+                st_dot, _ = manage.resolve_allowed_chat_open_path(str(fake_dot_dir), fake_root)
+                self.assertEqual(st_dot, 403)
+                st_unlinked, _ = manage.resolve_allowed_chat_open_path(str(fake_unlinked), fake_root)
+                self.assertEqual(st_unlinked, 403)
+                st_root, _ = manage.resolve_allowed_chat_open_path(str(fake_root), fake_root)
+                self.assertEqual(st_root, 200)
+
+                # Linked folder allowed
+                chat_os.sync_sidebar({"platform": "gemini", "only_pinned": False, "chats": [{"id": "chat_link_1", "title": "Link Test", "pinned_in_gemini": True}]})
+                chat_os.update_chat({"chat_id": "gemini:chat_link_1", "linked_local_path": str(fake_proj)})
+                st_linked, _ = manage.resolve_allowed_chat_open_path(str(fake_proj), fake_root)
+                self.assertEqual(st_linked, 200)
+
+                # 3. sync_sidebar truncation (>500) skips destructive unpin/prune
+                big_chats = [{"id": f"bulk_{i}", "title": f"Chat {i}", "pinned_in_gemini": True} for i in range(505)]
+                res_big = chat_os.sync_sidebar({"platform": "gemini", "only_pinned": True, "full_sidebar": True, "chats": big_chats})
+                self.assertTrue(res_big["truncated"])
+                listed = chat_os.list_chats({"status": "all", "grouped": "0", "pinned_only": "0"})["threads"]
+                kept = next((t for t in listed if t["id"] == "gemini:chat_link_1"), None)
+                self.assertIsNotNone(kept)
+                self.assertTrue(kept["pinned_in_gemini"])
+
+                # 4. import_private_backup deduplicates checkpoints by content hash, not timestamp
+                same_ts = "2026-12-26T00:00:00Z"
+                backup_file = tmp_path / "backup.json"
+                backup_payload = {
+                    "folders": [],
+                    "threads": [{"id": "gemini:cp_chat", "platform": "gemini", "external_id": "cp_chat", "title": "CP Chat", "pinned_in_gemini": 1}],
+                    "turns": [],
+                    "checkpoints": [
+                        {"chat_id": "gemini:cp_chat", "source": "ollama", "checkpoint_md": "OBJETIVO: A", "boot_prompt": "Boot A", "created_at": same_ts},
+                        {"chat_id": "gemini:cp_chat", "source": "ollama", "checkpoint_md": "OBJETIVO: B", "boot_prompt": "Boot B", "created_at": same_ts},
+                        {"chat_id": "gemini:cp_chat", "source": "ollama", "checkpoint_md": "OBJETIVO: A", "boot_prompt": "Boot A", "created_at": "2026-12-26T00:05:00Z"},
+                    ],
+                }
+                backup_file.write_text(json.dumps(backup_payload), encoding="utf-8")
+                res_imp = chat_os.import_private_backup(backup_file, replace=False)
+                self.assertEqual(res_imp["checkpoints"], 2)
+
+                # 5. get_pending_handoffs expires stale entries without nested lock inside open read
+                conn = chat_os._connect()
+                try:
+                    conn.execute(
+                        "INSERT INTO pending_handoffs (id, kind, source_chat_id, source_title, status, created_at, expires_at) VALUES (?, 'boot_new', ?, 'T', 'pending', ?, ?)",
+                        ("ho_exp_1", "gemini:cp_chat", "2026-12-25T00:00:00Z", "2026-12-25T00:10:00Z"),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+                ho_res = chat_os.get_pending_handoffs()
+                self.assertEqual(ho_res["handoffs"], [])
+
+                # 6. audit_privacy catches app_state.json, project_ideas.json, .env* and supabase/
+                priv_dir = tmp_path / "repo_dirty"
+                (priv_dir / "supabase").mkdir(parents=True, exist_ok=True)
+                (priv_dir / "app_state.json").write_text("{}", encoding="utf-8")
+                (priv_dir / "project_ideas.json").write_text("{}", encoding="utf-8")
+                (priv_dir / ".env.local").write_text("SECRET=1", encoding="utf-8")
+                audit = chat_os.audit_privacy(priv_dir)
+                self.assertFalse(audit["ok"])
+                joined_issues = " ".join(audit["issues"])
+                for needle in ("app_state.json", "project_ideas.json", ".env.local", "supabase/"):
+                    self.assertIn(needle, joined_issues)
+
+                # 7. _check_ollama_quick returns reachable=False when /api/tags fails and llama.cpp is off
+                with (
+                    mock.patch.object(chat_os, "_probe_llamacpp_models", return_value=[]),
+                    mock.patch.object(chat_os.socket, "create_connection"),
+                    mock.patch.object(chat_os.urllib.request, "urlopen", side_effect=OSError("bad tags")),
+                ):
+                    ol = chat_os._check_ollama_quick(force=True)
+                self.assertFalse(ol["reachable"])
+                self.assertIn("numThread", ol)
+
+            chat_os._INIT_DONE_PATHS.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

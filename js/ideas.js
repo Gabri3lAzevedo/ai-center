@@ -1,40 +1,30 @@
 /**
- * AI Center v7.4 · Ideias de Futuros Projetos ("Meus Projetos")
- * Persistência local em localStorage, espelho automático na Ponte Local (/api/ideas),
- * reordenação manual (drag-and-drop + teclado Alt+Setas) e backup JSON.
+ * Gestão de "Ideias de Projetos" — armazenadas em localStorage e sincronizadas
+ * exclusivamente via remoteSync.js (Supabase Cloud + Ponte Local /api/sync/state).
+ * v8.4: remove canal concorrente duplicado /api/ideas e envia { source: "storage" } em eventos cross-tab.
  */
 
 import { generateUniqueId, sanitizeCssColor, slugify } from "./utils.js";
 
 const IDEAS_STORAGE_KEY = "ai_center_project_ideas_v1";
 const IDEAS_META_KEY = "ai_center_project_ideas_meta_v1";
-const MAX_IDEA_DESC_LENGTH = 8000;
-const BRIDGE_FALLBACK_BASE = "http://127.0.0.1:8090";
+const MAX_IDEA_DESC_LENGTH = 500;
 
 export const IDEA_COLOR_PRESETS = [
-  { id: "blue", label: "Azul", hex: "#2563eb" },
-  { id: "cyan", label: "Ciano", hex: "#0ea5e9" },
-  { id: "violet", label: "Violeta", hex: "#7c3aed" },
-  { id: "emerald", label: "Esmeralda", hex: "#10b981" },
-  { id: "amber", label: "Âmbar", hex: "#f59e0b" },
-  { id: "rose", label: "Rosa", hex: "#f43f5e" },
+  "#38bdf8",
+  "#2563eb",
+  "#8b5cf6",
+  "#ec4899",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#06b6d4",
 ];
 
 let ideasList = [];
 let localUpdatedAt = "";
-let mirrorTimer = null;
 const listeners = new Set();
 const storageErrorListeners = new Set();
-
-function isLocalBridgeOrigin() {
-  if (typeof window === "undefined") return false;
-  const h = window.location.hostname.toLowerCase();
-  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h.endsWith(".ts.net");
-}
-
-function getBridgeBase() {
-  return isLocalBridgeOrigin() ? "" : BRIDGE_FALLBACK_BASE;
-}
 
 export function onIdeasStorageError(fn) {
   storageErrorListeners.add(fn);
@@ -46,9 +36,9 @@ export function subscribeIdeas(fn) {
   return () => listeners.delete(fn);
 }
 
-function notify() {
+function notify(meta = null) {
   const snap = getIdeas();
-  for (const fn of listeners) fn(snap);
+  for (const fn of listeners) fn(snap, meta);
 }
 
 function normalizeIdea(raw, existing = null) {
@@ -58,38 +48,44 @@ function normalizeIdea(raw, existing = null) {
   if (!title) return null;
 
   const now = new Date().toISOString();
+  const existingIds = new Set(ideasList.filter((i) => !existing || i.id !== existing.id).map((i) => i.id));
   const id =
     existing?.id ||
-    (typeof raw.id === "string" && raw.id.trim()) ||
-    generateUniqueId(`idea-${slugify(title).slice(0, 18)}`);
+    (typeof raw.id === "string" && raw.id.trim()
+      ? raw.id.trim()
+      : generateUniqueId(slugify(title) || "idea", existingIds, "idea"));
+
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
+    : typeof raw.tags === "string"
+      ? raw.tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 8)
+      : existing?.tags || [];
 
   return {
     id,
     title,
     description,
-    color: sanitizeCssColor(raw.color, existing?.color || "#2563eb"),
-    pinned: raw.pinned !== undefined ? Boolean(raw.pinned) : Boolean(existing?.pinned),
-    createdAt:
-      typeof raw.createdAt === "string" && raw.createdAt
-        ? raw.createdAt
-        : existing?.createdAt || now,
-    updatedAt:
-      typeof raw.updatedAt === "string" && raw.updatedAt && !existing
-        ? raw.updatedAt
-        : now,
+    color: sanitizeCssColor(raw.color || existing?.color, IDEA_COLOR_PRESETS[0]),
+    pinned: Boolean(raw.pinned ?? existing?.pinned ?? false),
+    tags,
+    createdAt: existing?.createdAt || (typeof raw.createdAt === "string" ? raw.createdAt : now),
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
   };
 }
 
-function normalizeIdeasArray(rawArr) {
-  if (!Array.isArray(rawArr)) return [];
+function normalizeIdeasArray(arr) {
+  if (!Array.isArray(arr)) return [];
   const seen = new Set();
   const out = [];
-  for (const item of rawArr) {
-    const clean = normalizeIdea(item);
-    if (clean && !seen.has(clean.id)) {
-      seen.add(clean.id);
-      out.push(clean);
-    }
+  for (const item of arr) {
+    const norm = normalizeIdea(item);
+    if (!norm || seen.has(norm.id)) continue;
+    seen.add(norm.id);
+    out.push(norm);
   }
   return out;
 }
@@ -107,42 +103,7 @@ function readLocalMetaUpdatedAt() {
   return "";
 }
 
-async function postIdeasToBridge(list, updatedAt) {
-  if (typeof fetch !== "function") return false;
-  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
-  try {
-    const res = await fetch(`${getBridgeBase()}/api/ideas`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-AI-Center-Action": "ideas-api",
-      },
-      body: JSON.stringify({
-        updatedAt: updatedAt || new Date().toISOString(),
-        ideas: list,
-      }),
-      signal: controller?.signal,
-    });
-    return Boolean(res.ok);
-  } catch {
-    return false;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-function scheduleBridgeMirror(updatedAt) {
-  if (mirrorTimer) clearTimeout(mirrorTimer);
-  const snap = getIdeas();
-  const ts = updatedAt || localUpdatedAt || new Date().toISOString();
-  mirrorTimer = setTimeout(() => {
-    mirrorTimer = null;
-    postIdeasToBridge(snap, ts).catch(() => {});
-  }, 420);
-}
-
-function saveIdeas({ updatedAt = null, mirror = true } = {}) {
+function saveIdeas({ updatedAt = null } = {}) {
   const ts = updatedAt || new Date().toISOString();
   localUpdatedAt = ts;
   let ok = false;
@@ -153,9 +114,6 @@ function saveIdeas({ updatedAt = null, mirror = true } = {}) {
   } catch (err) {
     console.warn("[AI Center] Falha ao guardar ideias em localStorage:", err);
     for (const fn of storageErrorListeners) fn(err);
-  }
-  if (mirror) {
-    scheduleBridgeMirror(ts);
   }
   return ok;
 }
@@ -176,53 +134,8 @@ export function loadIdeas() {
 }
 
 export async function syncIdeasFromBridge() {
-  if (typeof fetch !== "function") return { status: "offline", count: ideasList.length };
-  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), 2200) : null;
-  try {
-    const res = await fetch(`${getBridgeBase()}/api/ideas`, {
-      method: "GET",
-      cache: "no-cache",
-      headers: { "X-AI-Center-Action": "ideas-api" },
-      signal: controller?.signal,
-    });
-    if (!res.ok) return { status: "offline", count: ideasList.length };
-    const data = await res.json();
-    if (!data || !data.ok) return { status: "offline", count: ideasList.length };
-
-    const remoteIdeas = normalizeIdeasArray(data.ideas);
-    const remoteTs = typeof data.updatedAt === "string" ? data.updatedAt : "";
-
-    if (ideasList.length === 0 && remoteIdeas.length > 0) {
-      ideasList = remoteIdeas;
-      saveIdeas({ updatedAt: remoteTs || new Date().toISOString(), mirror: false });
-      notify();
-      return { status: "restored", count: ideasList.length };
-    }
-
-    if (ideasList.length > 0 && (!data.exists || remoteIdeas.length === 0)) {
-      const ts = localUpdatedAt || new Date().toISOString();
-      await postIdeasToBridge(getIdeas(), ts);
-      return { status: "mirrored", count: ideasList.length };
-    }
-
-    if (remoteIdeas.length > 0 && remoteTs && localUpdatedAt && remoteTs > localUpdatedAt) {
-      ideasList = remoteIdeas;
-      saveIdeas({ updatedAt: remoteTs, mirror: false });
-      notify();
-      return { status: "pulled", count: ideasList.length };
-    }
-    if (ideasList.length > 0 && localUpdatedAt && (!remoteTs || localUpdatedAt > remoteTs)) {
-      await postIdeasToBridge(getIdeas(), localUpdatedAt);
-      return { status: "pushed", count: ideasList.length };
-    }
-
-    return { status: "synced", count: ideasList.length };
-  } catch {
-    return { status: "offline", count: ideasList.length };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  // Delegado ao motor unificado remoteSync.js (sem corrida paralela nem pedidos a 127.0.0.1 em mobile remoto)
+  return { status: "delegated", count: ideasList.length };
 }
 
 export function getIdeas() {
@@ -230,24 +143,19 @@ export function getIdeas() {
 }
 
 export function upsertIdea(raw) {
-  const existing = raw?.id ? ideasList.find((i) => i.id === raw.id) || null : null;
-  const clean = normalizeIdea(raw, existing);
-  if (!clean) {
-    throw new Error("O nome da ideia é obrigatório.");
-  }
-  if (!clean.description) {
-    throw new Error("Escreve uma descrição para a ideia.");
-  }
+  const existing = raw.id ? ideasList.find((i) => i.id === raw.id) : null;
+  const now = new Date().toISOString();
+  const norm = normalizeIdea({ ...raw, updatedAt: now }, existing);
+  if (!norm) return null;
 
-  const idx = ideasList.findIndex((i) => i.id === clean.id);
-  if (idx >= 0) {
-    ideasList[idx] = clean;
+  if (existing) {
+    ideasList = ideasList.map((i) => (i.id === existing.id ? norm : i));
   } else {
-    ideasList.unshift(clean);
+    ideasList = [norm, ...ideasList];
   }
-  saveIdeas();
+  saveIdeas({ updatedAt: now });
   notify();
-  return { ...clean };
+  return norm;
 }
 
 export function deleteIdea(id) {
@@ -262,42 +170,42 @@ export function deleteIdea(id) {
 export function togglePinIdea(id) {
   const target = ideasList.find((i) => i.id === id);
   if (!target) return null;
-  target.pinned = !target.pinned;
-  target.updatedAt = new Date().toISOString();
-  saveIdeas();
+  const updated = { ...target, pinned: !target.pinned, updatedAt: new Date().toISOString() };
+  ideasList = ideasList.map((i) => (i.id === id ? updated : i));
+  saveIdeas({ updatedAt: updated.updatedAt });
   notify();
-  return { ...target };
+  return updated;
 }
 
 export function applyVisibleIdeaOrder(newVisibleIds) {
   if (!Array.isArray(newVisibleIds) || newVisibleIds.length < 2) return false;
-  const byId = new Map(ideasList.map((item) => [item.id, item]));
-  const orderedSubset = Array.from(new Set(newVisibleIds.map(String))).filter((id) => byId.has(id));
+  const visSet = new Set(newVisibleIds);
+  const byId = new Map(ideasList.map((i) => [i.id, i]));
+  const orderedSubset = newVisibleIds.map((id) => byId.get(id)).filter(Boolean);
   if (orderedSubset.length < 2) return false;
-  const visibleSet = new Set(orderedSubset);
-  const matchedCount = ideasList.reduce((acc, item) => acc + (visibleSet.has(item.id) ? 1 : 0), 0);
-  if (orderedSubset.length !== matchedCount) return false;
-  let cursor = 0;
-  ideasList = ideasList.map((item) => {
-    if (!visibleSet.has(item.id)) return item;
-    const replacement = byId.get(orderedSubset[cursor]);
-    cursor += 1;
+
+  let ptr = 0;
+  const next = ideasList.map((item) => {
+    if (!visSet.has(item.id)) return item;
+    const replacement = orderedSubset[ptr];
+    ptr += 1;
     return replacement || item;
   });
-  const ok = saveIdeas();
+  ideasList = next;
+  saveIdeas();
   notify();
-  return ok;
+  return true;
 }
 
 export function moveIdeaInVisibleOrder(id, delta, visibleIds) {
   if (!Array.isArray(visibleIds) || visibleIds.length < 2) return false;
   const idx = visibleIds.indexOf(id);
-  const nextIdx = idx + delta;
-  if (idx < 0 || nextIdx < 0 || nextIdx >= visibleIds.length) return false;
-  const next = [...visibleIds];
-  const [moved] = next.splice(idx, 1);
-  next.splice(nextIdx, 0, moved);
-  return applyVisibleIdeaOrder(next);
+  const targetIdx = idx + delta;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= visibleIds.length) return false;
+  const nextOrder = [...visibleIds];
+  const [moved] = nextOrder.splice(idx, 1);
+  nextOrder.splice(targetIdx, 0, moved);
+  return applyVisibleIdeaOrder(nextOrder);
 }
 
 export function exportIdeasSnapshot() {
@@ -317,7 +225,7 @@ if (typeof window !== "undefined") {
     try {
       ideasList = event.newValue ? normalizeIdeasArray(JSON.parse(event.newValue)) : [];
       localUpdatedAt = readLocalMetaUpdatedAt();
-      notify();
+      notify({ source: "storage" });
     } catch {
       // ignora
     }

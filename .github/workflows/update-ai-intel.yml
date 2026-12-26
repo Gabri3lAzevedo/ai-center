@@ -80,7 +80,7 @@ jobs:
 
           def strip_volatile(obj):
               if isinstance(obj, dict):
-                  return {k: strip_volatile(v) for k, v in obj.items() if k not in ("generated_at", "updated_at", "last_ok_at")}
+                  return {k: strip_volatile(v) for k, v in obj.items() if k not in ("generated_at", "updated_at", "last_ok_at", "views")}
               if isinstance(obj, list):
                   return [strip_volatile(x) for x in obj]
               return obj

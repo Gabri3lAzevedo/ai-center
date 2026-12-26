@@ -23,11 +23,14 @@ from __future__ import annotations
 import argparse
 import errno
 import functools
+import hmac
 import http.server
 import json
 import mimetypes
 import os
+import threading
 import time
+import urllib.request
 import zipfile
 import platform
 import posixpath
@@ -104,9 +107,51 @@ SAFE_HOST_RE = re.compile(
     else r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$",
     re.IGNORECASE,
 )
+DEFAULT_LOCAL_BRIDGE_PORT = 8090
 TRUSTED_CORS_ORIGINS = {
     "https://gabri3lazevedo.github.io",
+    "http://127.0.0.1:8090",
+    "http://localhost:8090",
 }
+RADAR_CODE_TTL_SEC = 60.0
+_RADAR_CODES_LOCK = threading.Lock()
+_RADAR_ONE_TIME_CODES: dict[str, float] = {}
+
+
+def issue_radar_one_time_code(ttl_seconds: float = RADAR_CODE_TTL_SEC) -> str:
+    """Emite um código one-time em memória (TTL curto) para instalar o userscript sem expor o token na URL."""
+    import secrets as _secrets
+
+    now = time.monotonic()
+    code = _secrets.token_urlsafe(24)
+    ttl = max(5.0, min(float(ttl_seconds or RADAR_CODE_TTL_SEC), 300.0))
+    with _RADAR_CODES_LOCK:
+        expired = [k for k, exp in _RADAR_ONE_TIME_CODES.items() if exp <= now]
+        for k in expired:
+            _RADAR_ONE_TIME_CODES.pop(k, None)
+        _RADAR_ONE_TIME_CODES[code] = now + ttl
+    return code
+
+
+def consume_radar_one_time_code(candidate: str | None) -> bool:
+    """Valida e consome um código one-time de instalação do Radar (single-use)."""
+    raw = str(candidate or "").strip()
+    if not raw:
+        return False
+    now = time.monotonic()
+    with _RADAR_CODES_LOCK:
+        expired = [k for k, exp in _RADAR_ONE_TIME_CODES.items() if exp <= now]
+        for k in expired:
+            _RADAR_ONE_TIME_CODES.pop(k, None)
+        matched_key = None
+        for key in _RADAR_ONE_TIME_CODES:
+            if hmac.compare_digest(raw, key):
+                matched_key = key
+                break
+        if matched_key is None:
+            return False
+        _RADAR_ONE_TIME_CODES.pop(matched_key, None)
+        return True
 
 DEADLINER_HANDLER_TEMPLATE = '#!/usr/bin/env python3\n"""\nProtocol Handler local para deadliner:// (usado pelo AI Center).\n- Se a porta 8080 já estiver ativa, abre diretamente http://localhost:8080/index.html.\n- Se estiver fechada, arranca sync_tasks.py em modo silencioso e desacoplado.\n"""\n\nfrom __future__ import annotations\n\nimport os\nimport platform\nimport socket\nimport subprocess\nimport sys\nimport webbrowser\nfrom pathlib import Path\n\nPORT = 8080\nDASHBOARD_URL = f"http://localhost:{PORT}/index.html"\nAI_CENTER_DIR = Path(__AI_CENTER_DIR__)\n\nCANDIDATE_SCRIPTS = [\n    AI_CENTER_DIR.parent / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtra e Projetos (uni)" / "Deadliner" / "sync_tasks.py",\n    Path.home() / "OneDrive" / "!Iscte Sintra" / "zExtras" / "TasksDashboard" / "sync_tasks.py",\n]\n\n\ndef get_log_path() -> Path:\n    if platform.system() == "Windows":\n        base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AI-Center"\n    else:\n        base = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))) / "ai-center"\n    base.mkdir(parents=True, exist_ok=True, mode=0o700)\n    return base / "deadliner.log"\n\n\ndef is_port_open(port: int) -> bool:\n    try:\n        with socket.create_connection(("127.0.0.1", port), timeout=0.2):\n            return True\n    except OSError:\n        return False\n\n\ndef find_sync_script() -> Path | None:\n    for candidate in CANDIDATE_SCRIPTS:\n        if candidate.is_file():\n            return candidate\n    return None\n\n\ndef spawn_detached(argv: list[str], cwd: Path | None = None) -> None:\n    log_path = get_log_path()\n    with log_path.open("a", encoding="utf-8") as log_fh:\n        kwargs: dict = {\n            "stdin": subprocess.DEVNULL,\n            "stdout": log_fh,\n            "stderr": subprocess.STDOUT,\n            "cwd": str(cwd) if cwd else None,\n            "close_fds": True,\n        }\n\n        if platform.system() == "Windows":\n            kwargs["creationflags"] = (\n                getattr(subprocess, "CREATE_NO_WINDOW", 0)\n                | getattr(subprocess, "DETACHED_PROCESS", 0)\n                | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)\n            )\n        else:\n            kwargs["start_new_session"] = True\n\n        subprocess.Popen(argv, **kwargs)\n\n\ndef main() -> None:\n    if is_port_open(PORT):\n        webbrowser.open(DASHBOARD_URL)\n        return\n\n    script = find_sync_script()\n    if script is not None:\n        spawn_detached([sys.executable, "-u", str(script)], cwd=script.parent)\n        return\n\n    if platform.system() != "Windows":\n        spawn_detached(["fish", "-ic", "tasks"])\n    else:\n        webbrowser.open(DASHBOARD_URL)\n\n\nif __name__ == "__main__":\n    main()\n'
 
@@ -495,7 +540,60 @@ def load_ailab_config() -> dict:
 
 
 def sanitize_folder_segment(text: str) -> str:
-    return re.sub(r'[\\/:*?"<>|]+', "", str(text or "")).strip()
+    cleaned = re.sub(r'[\\/:*?"<>|]+', "", str(text or "")).strip()
+    if cleaned in ("", ".", ".."):
+        return ""
+    return cleaned
+
+
+def is_safe_artifact_basename(name: object) -> bool:
+    raw = str(name or "").strip()
+    if not raw or raw in (".", ".."):
+        return False
+    if "/" in raw or "\\" in raw or "\x00" in raw:
+        return False
+    return Path(raw).name == raw
+
+
+def resolve_allowed_chat_open_path(raw_local: str, root_dir: Path = ROOT_DIR) -> tuple[int, Path | str]:
+    """Valida um caminho para /api/chats/open-path: sem dotfiles e restrito a linked_local_path ou ROOT_DIR."""
+    clean = str(raw_local or "").strip()
+    if not clean:
+        return 400, "Caminho local vazio."
+
+    expanded = Path(clean).expanduser()
+    for seg in expanded.parts:
+        if seg in ("..", "") or (seg.startswith(".") and seg != "."):
+            return 403, "Caminhos ocultos ou com travessia não são permitidos."
+
+    target = expanded.resolve()
+    for seg in target.parts:
+        if seg.startswith("."):
+            return 403, "Pastas ocultas (dotfiles como .ssh, .config, .local) não são permitidas."
+
+    root_resolved = root_dir.resolve()
+    allowed = target == root_resolved or target.is_relative_to(root_resolved)
+    if not allowed and chat_os is not None and hasattr(chat_os, "list_linked_local_paths"):
+        try:
+            linked_paths = chat_os.list_linked_local_paths()
+        except Exception:
+            linked_paths = set()
+        for lp in linked_paths:
+            try:
+                lp_res = Path(lp).expanduser().resolve()
+                if any(seg.startswith(".") for seg in lp_res.parts):
+                    continue
+                if target == lp_res:
+                    allowed = True
+                    break
+            except Exception:
+                continue
+
+    if not allowed:
+        return 403, "Apenas pastas registadas em linked_local_path ou dentro do AI Center são permitidas."
+    if not target.is_dir():
+        return 404, f"Pasta não encontrada: {clean}"
+    return 200, target
 
 
 def resolve_lab_slot_dir(challenge_id: str, model_id: str, effort_id: str, model_name_override: str = "") -> tuple[Path, dict, dict, str]:
@@ -512,9 +610,11 @@ def resolve_lab_slot_dir(challenge_id: str, model_id: str, effort_id: str, model
         raise ValueError(f"Nível de Effort inválido: {effort_id}")
 
     ch_code = sanitize_folder_segment(ch.get("code") or ch.get("id") or "Desafio")
+    if not ch_code:
+        raise ValueError(f"Código de desafio inválido: {challenge_id}")
     desafios_root = (ROOT_DIR / "Desafios").resolve()
     slot_dir = (desafios_root / ch_code / m_name / eff_label).resolve()
-    if not slot_dir.is_relative_to(desafios_root):
+    if slot_dir == desafios_root or not slot_dir.is_relative_to(desafios_root):
         raise ValueError("Caminho de slot inválido.")
     return slot_dir, ch, (mdl or {"id": model_id, "name": m_name}), eff_label
 
@@ -993,9 +1093,17 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 return
 
             if raw_path == "/api/chats/radar.user.js":
-                tok = q1.get("token") or (self.headers.get("X-AI-Center-Token") or "")
-                if not chat_os.verify_bridge_token(tok):
-                    self._send_json(403, {"ok": False, "error": "Token inválido para radar.user.js"})
+                tok_hdr = (self.headers.get("X-AI-Center-Token") or "").strip()
+                one_time_code = q1.get("code")
+                if q1.get("token") and not tok_hdr and not one_time_code:
+                    self._send_json(403, {"ok": False, "error": "Token em URL desativado; usa código one-time ou header X-AI-Center-Token."})
+                    return
+                authorized = (
+                    (bool(tok_hdr) and chat_os.verify_bridge_token(tok_hdr))
+                    or (bool(one_time_code) and consume_radar_one_time_code(one_time_code))
+                )
+                if not authorized:
+                    self._send_json(403, {"ok": False, "error": "Código one-time ou token inválido para radar.user.js"})
                     return
                 port_num = int(self.server.server_address[1])
                 _rpath, js_text = chat_os.generate_radar_userscript(port=port_num)
@@ -1095,12 +1203,18 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
                 return
+            if not self._is_read_origin_allowed():
+                self.send_error(403, "Forbidden Origin")
+                return
             self._send_json(200, scan_lab_artifacts())
             return
 
         if raw_path.startswith("/desafios/"):
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
+                return
+            if not self._is_read_origin_allowed():
+                self.send_error(403, "Forbidden Origin")
                 return
             self._serve_desafios_file(raw_path, head_only=False)
             return
@@ -1115,44 +1229,59 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             if not self._is_valid_host():
                 self.send_error(403, "Forbidden Host")
                 return
+            if not self._is_read_origin_allowed():
+                self.send_error(403, "Forbidden Origin")
+                return
             self._serve_desafios_file(raw_path, head_only=True)
             return
         if not self._guard_request():
             return
         super().do_HEAD()
 
+    def _get_allowed_origins(self) -> set[str]:
+        allowed = {o.lower() for o in TRUSTED_CORS_ORIGINS}
+        srv = getattr(self, "server", None)
+        addr = getattr(srv, "server_address", None)
+        if isinstance(addr, tuple) and len(addr) >= 2 and isinstance(addr[1], int) and addr[1] > 0:
+            port = addr[1]
+            allowed.add(f"http://127.0.0.1:{port}")
+            allowed.add(f"http://localhost:{port}")
+        return allowed
+
     def _get_allowed_cors_origin(self) -> str | None:
         origin = (self.headers.get("Origin") or "").strip().rstrip("/")
         if not origin:
             return None
-        if origin.lower() in TRUSTED_CORS_ORIGINS:
+        if origin.lower() in self._get_allowed_origins():
             return origin
-        try:
-            u = urllib.parse.urlsplit(origin)
-            if u.scheme in ("http", "https") and SAFE_HOST_RE.match(u.netloc):
-                return origin
-        except Exception:
-            return None
         return None
 
     def _is_trusted_origin(self, require_origin: bool = False) -> bool:
         origin = (self.headers.get("Origin") or "").strip().rstrip("/")
         if require_origin and not origin:
             return False
-        if origin and not self._get_allowed_cors_origin():
+        allowed = self._get_allowed_origins()
+        if origin and origin.lower() not in allowed:
             return False
         referer = (self.headers.get("Referer") or "").strip()
         if referer:
             try:
                 u = urllib.parse.urlsplit(referer)
                 ref_origin = f"{u.scheme.lower()}://{u.netloc.lower()}"
-                if ref_origin not in TRUSTED_CORS_ORIGINS and not (
-                    u.scheme in ("http", "https") and SAFE_HOST_RE.match(u.netloc)
-                ):
+                if ref_origin not in allowed:
                     return False
             except Exception:
                 return False
         return True
+
+    def _is_read_origin_allowed(self) -> bool:
+        origin = (self.headers.get("Origin") or "").strip()
+        sec_fetch = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if origin:
+            return self._is_trusted_origin(require_origin=True)
+        if sec_fetch == "cross-site":
+            return False
+        return self._is_trusted_origin(require_origin=False)
 
     def do_OPTIONS(self) -> None:
         if not self._is_valid_host():
@@ -1259,19 +1388,17 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 if raw_path == "/api/chats/settings":
                     self._send_json(200, chat_os.update_chat_settings(body))
                     return
+                if raw_path == "/api/chats/radar/issue-code":
+                    code = issue_radar_one_time_code(RADAR_CODE_TTL_SEC)
+                    self._send_json(200, {"ok": True, "code": code, "expiresIn": int(RADAR_CODE_TTL_SEC)})
+                    return
                 if raw_path == "/api/chats/open-path":
-                    raw_local = str(body.get("path") or "").strip()
-                    if not raw_local:
-                        self._send_json(400, {"ok": False, "error": "Caminho local vazio."})
+                    status_code, res_val = resolve_allowed_chat_open_path(str(body.get("path") or ""), ROOT_DIR)
+                    if status_code != 200:
+                        self._send_json(status_code, {"ok": False, "error": str(res_val)})
                         return
-                    home_root = Path.home().resolve()
-                    target = Path(raw_local).expanduser().resolve()
-                    if not target.is_relative_to(home_root):
-                        self._send_json(403, {"ok": False, "error": "Apenas pastas dentro da tua pasta pessoal (~/) são permitidas."})
-                        return
-                    if not target.is_dir():
-                        self._send_json(404, {"ok": False, "error": f"Pasta não encontrada: {raw_local}"})
-                        return
+                    target = res_val
+                    assert isinstance(target, Path)
                     open_folder_native(target)
                     self._send_json(200, {"ok": True, "path": str(target)})
                     return
@@ -1367,9 +1494,23 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 return
 
             if mode == "delete":
-                primary, _ = find_primary_artifact_in_slot(slot_dir, ch_id)
-                if primary and primary.is_file():
-                    primary.unlink(missing_ok=True)
+                slot_resolved = slot_dir.resolve()
+                raw_del_name = body.get("filename")
+                if raw_del_name is not None and str(raw_del_name).strip() != "":
+                    del_name = str(raw_del_name).strip()
+                    if not is_safe_artifact_basename(del_name):
+                        self._send_json(400, {"ok": False, "error": "Nome de ficheiro inválido."})
+                        return
+                    target_del = (slot_resolved / del_name).resolve()
+                    if target_del.parent != slot_resolved or not target_del.is_relative_to(slot_resolved):
+                        self._send_json(400, {"ok": False, "error": "Caminho de ficheiro inválido."})
+                        return
+                    if target_del.is_file():
+                        target_del.unlink(missing_ok=True)
+                else:
+                    primary, _ = find_primary_artifact_in_slot(slot_dir, ch_id)
+                    if primary and primary.is_file() and primary.resolve().is_relative_to(slot_resolved):
+                        primary.unlink(missing_ok=True)
                 self._send_json(200, {"ok": True, "deleted": True, "scan": scan_lab_artifacts()})
                 return
 
@@ -1379,13 +1520,19 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 write_kde_directory_icon(model_dir, resolve_model_logo_icon(mdl, ROOT_DIR))
 
             canonical = LAB_CANONICAL_FILES.get(ch_id, "output.html")
+            if not is_safe_artifact_basename(canonical):
+                self._send_json(400, {"ok": False, "error": "Nome de artefacto canónico inválido."})
+                return
             if mode == "import-download":
                 wanted_exts = (".py",) if ch_id == "d3-forensics" else (".html", ".htm")
                 dl_dir = (Path.home() / "Downloads").resolve()
                 req_name = str(body.get("downloadFilename") or "").strip()
                 src_file: Path | None = None
                 if req_name:
-                    cand = (dl_dir / Path(req_name).name).resolve()
+                    if not is_safe_artifact_basename(req_name):
+                        self._send_json(400, {"ok": False, "error": "Nome de ficheiro de download inválido."})
+                        return
+                    cand = (dl_dir / req_name).resolve()
                     if not cand.is_relative_to(dl_dir) or not cand.is_file():
                         self._send_json(404, {"ok": False, "error": "Ficheiro não encontrado em ~/Downloads."})
                         return
@@ -1418,6 +1565,12 @@ class SafeStaticHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 write_slot_meta(slot_dir, meta_patch)
                 self._send_json(200, {"ok": True, "importedFrom": src_file.name, "savedAs": dest.name, "scan": scan_lab_artifacts()})
                 return
+
+            raw_opt_fname = body.get("filename")
+            if raw_opt_fname is not None and str(raw_opt_fname).strip() != "":
+                if not is_safe_artifact_basename(raw_opt_fname):
+                    self._send_json(400, {"ok": False, "error": "Nome de ficheiro inválido."})
+                    return
 
             raw_content = str(body.get("content") or "")
             if not raw_content.strip():
@@ -2603,7 +2756,6 @@ def cmd_chat_radar(args: argparse.Namespace) -> None:
     port = int(getattr(args, "port", 8090) or 8090)
     rpath, _js = chat_os.generate_radar_userscript(port=port)
     token = chat_os.get_or_create_bridge_token()
-    install_url = f"http://127.0.0.1:{port}/api/chats/radar.user.js?token={urllib.parse.quote(token, safe='')}"
     print(f"[OK] Userscript Radar gerado em: {rpath} (chmod 600, fora do OneDrive/Git)")
 
     if getattr(args, "no_open", False):
@@ -2623,7 +2775,29 @@ def cmd_chat_radar(args: argparse.Namespace) -> None:
         print(f"        Ou importa manualmente no Violentmonkey o ficheiro: {rpath}")
         return
 
-    print("[OK] A abrir URL local no Chrome para instalação em 1 clique no Violentmonkey...")
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/chats/radar/issue-code",
+            data=b"{}",
+            headers={
+                "Content-Type": "application/json",
+                "X-AI-Center-Token": token,
+                "X-AI-Center-Action": "chats-api",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        code = str(payload.get("code") or "").strip()
+        if not code:
+            raise RuntimeError("Resposta sem código one-time.")
+    except Exception as exc:
+        print(f"[AVISO] Não foi possível emitir código one-time na ponte ({exc}).")
+        print(f"        Importa manualmente no Violentmonkey o ficheiro local: {rpath}")
+        return
+
+    install_url = f"http://127.0.0.1:{port}/api/chats/radar.user.js?code={urllib.parse.quote(code, safe='')}"
+    print("[OK] A abrir URL local com código one-time (60s) para instalação no Violentmonkey...")
     webbrowser.open(install_url)
     print("     (No Violentmonkey, clica em 'Confirm installation' / 'Confirmar instalação' e recarrega o Gemini Web.)")
 

@@ -33,8 +33,8 @@ const listeners = new Set();
 const storageErrorListeners = new Set();
 const offlineListeners = new Set();
 
-function notify() {
-  for (const fn of listeners) fn(state);
+function notify(meta = null) {
+  for (const fn of listeners) fn(state, meta);
 }
 
 function notifyStorageError(err) {
@@ -320,7 +320,7 @@ if (typeof window !== "undefined") {
     const synced = readCachedState();
     if (synced) {
       state = synced;
-      notify();
+      notify({ source: "storage" });
     }
   });
 }

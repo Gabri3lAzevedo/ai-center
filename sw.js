@@ -1,6 +1,6 @@
-/* AI Center v8.2 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v83";
-const CORE_SHELL = [
+/* AI Center v8.4 — Service Worker PWA (Instalação Atómica de Módulos Críticos + ETag + Cache-First Assets) */
+const CACHE_NAME = "ai-center-shell-v84";
+const CRITICAL_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
@@ -41,6 +41,9 @@ const CORE_SHELL = [
   "./js/views/aiIntelView.js",
   "./js/views/newsView.js",
   "./js/views/blueprintView.js",
+];
+
+const OPTIONAL_ASSETS = [
   "./assets/favicon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -50,14 +53,23 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) =>
-        Promise.allSettled(
-          CORE_SHELL.map(async (url) => {
+      .then(async (cache) => {
+        await Promise.all(
+          CRITICAL_SHELL.map(async (url) => {
             const res = await fetch(url, { cache: "no-cache", credentials: "same-origin" });
-            if (res && res.ok) await cache.put(url, res);
+            if (!res || !res.ok || res.type !== "basic") {
+              throw new Error(`Falha ao precachear módulo crítico: ${url}`);
+            }
+            await cache.put(url, res);
           })
-        )
-      )
+        );
+        await Promise.allSettled(
+          OPTIONAL_ASSETS.map(async (url) => {
+            const res = await fetch(url, { cache: "no-cache", credentials: "same-origin" });
+            if (res && res.ok && res.type === "basic") await cache.put(url, res);
+          })
+        );
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -87,7 +99,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Logos e ícones estáticos: Cache-First puro (renova automaticamente quando CACHE_NAME muda de versão)
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
@@ -95,7 +106,7 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         try {
           const res = await fetch(req);
-          if (res && res.ok) cache.put(req, res.clone());
+          if (res && res.ok && res.type === "basic") cache.put(req, res.clone());
           return res;
         } catch {
           return Response.error();
@@ -105,7 +116,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML, JS, CSS, JSON: Network-First com cache: "no-cache" (revalidação ETag imediata)
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       try {

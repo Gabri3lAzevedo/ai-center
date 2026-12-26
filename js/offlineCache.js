@@ -1,7 +1,9 @@
 /**
- * AI Center v7.14 — Cache Offline IndexedDB para "All The Chats" (com GC & Limite LRU)
- * Guarda snapshots da lista de chats, pastas, Top 5 e detalhes consultados.
- * Limpa automaticamente detalhes órfãos e limita o cache de detalhes a 25 entradas (LRU).
+ * AI Center v8.4 — Cache Offline IndexedDB para "All The Chats" (Resiliente + Cursor 1-TX GC & LRU)
+ * Melhorias v8.4:
+ *  - Nunca memoriza null permanentemente se indexedDB.open falhar (permite retry posterior).
+ *  - Listeners onversionchange / onclose fecham e reiniciam dbPromise de forma segura.
+ *  - pruneOfflineChatDetails() usa uma única transação readonly + openCursor() (elimina N+1 transações).
  */
 
 const DB_NAME = "ai_center_offline_v1";
@@ -16,7 +18,7 @@ let dbPromise = null;
 function openDb() {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve) => {
+  const p = new Promise((resolve) => {
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -25,13 +27,36 @@ function openDb() {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          try {
+            db.close();
+          } catch {
+            // ignora
+          }
+          if (dbPromise === p) dbPromise = null;
+        };
+        db.onclose = () => {
+          if (dbPromise === p) dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        if (dbPromise === p) dbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
+        if (dbPromise === p) dbPromise = null;
+        resolve(null);
+      };
     } catch {
+      if (dbPromise === p) dbPromise = null;
       resolve(null);
     }
   });
-  return dbPromise;
+  dbPromise = p;
+  return p;
 }
 
 async function idbGet(key) {
@@ -64,17 +89,30 @@ async function idbSet(key, value) {
   });
 }
 
-async function idbGetAllKeys() {
+async function idbReadAllDetailMeta() {
   const db = await openDb();
   if (!db) return [];
   return new Promise((resolve) => {
+    const out = [];
     try {
       const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).getAllKeys();
-      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-      req.onerror = () => resolve([]);
+      const req = tx.objectStore(STORE_NAME).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) {
+          resolve(out);
+          return;
+        }
+        const k = cursor.key;
+        if (typeof k === "string" && k.startsWith(DETAIL_PREFIX)) {
+          const ts = Date.parse(String(cursor.value?.cachedAt || "")) || 0;
+          out.push({ key: k, chatId: k.slice(DETAIL_PREFIX.length), ts });
+        }
+        cursor.continue();
+      };
+      req.onerror = () => resolve(out);
     } catch {
-      resolve([]);
+      resolve(out);
     }
   });
 }
@@ -97,33 +135,24 @@ async function idbDeleteMany(keys) {
 }
 
 export async function pruneOfflineChatDetails(validChatIds = null, maxEntries = MAX_CACHED_DETAILS) {
-  const allKeys = await idbGetAllKeys();
-  const detailKeys = allKeys.filter((k) => typeof k === "string" && k.startsWith(DETAIL_PREFIX));
-  if (!detailKeys.length) return 0;
+  const entries = await idbReadAllDetailMeta();
+  if (!entries.length) return 0;
 
   const toDelete = [];
   const remaining = [];
   const validSet = validChatIds instanceof Set ? validChatIds : null;
 
-  for (const k of detailKeys) {
-    const cid = k.slice(DETAIL_PREFIX.length);
-    if (validSet && !validSet.has(cid)) {
-      toDelete.push(k);
+  for (const item of entries) {
+    if (validSet && !validSet.has(item.chatId)) {
+      toDelete.push(item.key);
     } else {
-      remaining.push(k);
+      remaining.push(item);
     }
   }
 
   if (remaining.length > maxEntries) {
-    const entries = await Promise.all(
-      remaining.map(async (k) => {
-        const val = await idbGet(k);
-        const ts = Date.parse(String(val?.cachedAt || "")) || 0;
-        return { key: k, ts };
-      })
-    );
-    entries.sort((a, b) => b.ts - a.ts);
-    for (const stale of entries.slice(maxEntries)) {
+    remaining.sort((a, b) => b.ts - a.ts);
+    for (const stale of remaining.slice(maxEntries)) {
       toDelete.push(stale.key);
     }
   }

@@ -1,5 +1,5 @@
 /**
- * AI Center v8.3 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v8.4 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */
@@ -227,9 +227,9 @@ function computeChatsDataSignature({ threads, folders, counts, ollama, embedding
         t.lineage_size || 1,
         t.generation || 1,
         t.last_activity_at || "",
+        t.last_synced_at || "",
         t.last_summarized_at || "",
-        (t.summary || "").length,
-        (t.current_state || "").length,
+        fnv1aHash(`${t.summary || ""}\0${t.current_state || ""}\0${t.notes || ""}`),
         Array.isArray(t.tags) ? t.tags.join(",") : "",
       ].join("|")
     )
@@ -361,16 +361,23 @@ function applyOfflineFiltersToSnapshot(snap) {
       : list.filter((t) => t.context_health === f.health);
   }
   if (f.activity && f.activity !== "all") {
-    if (f.activity === "today") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 1);
-    else if (f.activity === "week") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 7);
-    else if (f.activity === "active") list = list.filter((t) => Number(t.days_since_activity ?? 999) <= 14);
-    else if (f.activity === "dormant") list = list.filter((t) => Number(t.days_since_activity ?? 0) > 14);
+    const daysOf = (t) => {
+      if (t.days_since_activity !== undefined && t.days_since_activity !== null) return Number(t.days_since_activity);
+      const ms = Date.parse(String(t.last_activity_at || ""));
+      return Number.isFinite(ms) ? Math.max(0, Math.floor((Date.now() - ms) / 86400000)) : 999;
+    };
+    if (f.activity === "today") list = list.filter((t) => daysOf(t) <= 1);
+    else if (f.activity === "week" || f.activity === "active") list = list.filter((t) => daysOf(t) < 7);
+    else if (f.activity === "paused") list = list.filter((t) => { const d = daysOf(t); return d >= 7 && d <= 30; });
+    else if (f.activity === "dormant") list = list.filter((t) => daysOf(t) > 30);
   }
   if (f.memory && f.memory !== "all") {
     if (f.memory === "has_summary") list = list.filter((t) => Boolean((t.summary || "").trim()));
-    else if (f.memory === "missing_summary") list = list.filter((t) => !(t.summary || "").trim());
-    else if (f.memory === "partial") list = list.filter((t) => !t.is_complete_history);
-    else if (f.memory === "checkpoints") list = list.filter((t) => Number(t.checkpoints_count || 0) > 0);
+    else if (f.memory === "no_summary" || f.memory === "missing_summary") list = list.filter((t) => !(t.summary || "").trim());
+    else if (f.memory === "partial") list = list.filter((t) => Number(t.turns_count || 0) > 0 && !t.is_complete_history);
+    else if (f.memory === "has_checkpoints" || f.memory === "checkpoints") list = list.filter((t) => Number(t.checkpoints_count || 0) > 0);
+    else if (f.memory === "has_lineage") list = list.filter((t) => Number(t.lineage_size || 1) > 1 || Number(t.generation || 1) > 1);
+    else if (f.memory === "starred") list = list.filter((t) => Boolean(t.pinned_in_hub));
   }
   if (tagQ) {
     list = list.filter((t) => (t.tags || []).some((tg) => foldText(tg) === tagQ));
@@ -412,8 +419,8 @@ function computeChatsSnapshotHash(threads, folders, counts) {
     t.turns_count || 0,
     t.est_tokens || 0,
     t.last_activity_at || "",
-    (t.summary || "").length,
-    (t.notes || "").length,
+    t.last_synced_at || "",
+    fnv1aHash(`${t.summary || ""}\0${t.current_state || ""}\0${t.notes || ""}`),
     (t.tags || []).join(","),
   ]);
   return fnv1aHash(JSON.stringify({ core, fc: (folders || []).length, ct: counts?.total || 0 }));
@@ -478,6 +485,16 @@ export async function syncChatsToCloudNow({ force = true } = {}) {
 let cloudSnapCache = null;
 let cloudSnapFetchedAt = 0;
 const CLOUD_SNAP_TTL_MS = 60_000;
+
+if (typeof window !== "undefined") {
+  window.addEventListener("aicenter:cloud-signout", () => {
+    cloudSnapCache = null;
+    cloudSnapFetchedAt = 0;
+    lastCloudChatsPayloadHash = "";
+    lastCloudChatsPushAt = 0;
+    chatsState.cloudMode = false;
+  });
+}
 
 async function hydrateCloudChatsIfAvailable({ force = false } = {}) {
   if (!isCloudSignedIn()) return false;
@@ -928,6 +945,7 @@ async function searchLocalSnapshotThreads(cleanQuery, limit = 12) {
         score,
         hit: {
           id: th.id,
+          chat_id: th.id,
           title: th.title,
           folder_id: th.folder_id || "utilitarios",
           generation: Number(th.generation || 1),

@@ -48,8 +48,8 @@ function notifyStorageError(err) {
   for (const fn of storageErrorListeners) fn(err);
 }
 
-function notify() {
-  for (const fn of listeners) fn(getBlueprintState());
+function notify(meta = null) {
+  for (const fn of listeners) fn(getBlueprintState(), meta);
 }
 
 export function subscribeBlueprint(fn) {
@@ -280,7 +280,7 @@ if (typeof window !== "undefined") {
     const base = defaultBlueprint || readCachedBlueprintBase(synced?.cachedBase);
     if (base && synced) {
       hydrateFromBase(base, synced);
-      notify();
+      notify({ source: "storage" });
     }
   });
 }

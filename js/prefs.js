@@ -193,9 +193,9 @@ export function subscribePrefs(fn) {
   return () => listeners.delete(fn);
 }
 
-function notify(changedKeys) {
+function notify(changedKeys, meta = null) {
   const snap = getPrefs();
-  for (const fn of listeners) fn(snap, changedKeys);
+  for (const fn of listeners) fn(snap, changedKeys, meta);
 }
 
 function normalizePrefs(raw) {
@@ -433,7 +433,7 @@ if (typeof window !== "undefined") {
       }
       currentPrefs = next;
       applyPrefs(currentPrefs);
-      if (changedKeys.size > 0) notify(changedKeys);
+      if (changedKeys.size > 0) notify(changedKeys, { source: "storage" });
     } catch {
       // ignora
     }

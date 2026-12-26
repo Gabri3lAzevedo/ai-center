@@ -31,11 +31,25 @@ function readJsonLs(key, fallback = null) {
   }
 }
 
+function compactForLsCache(key, value) {
+  if (!value || typeof value !== "object") return value;
+  if (key === CACHE_BM_KEY && value.openrouter_catalog_meta) {
+    const { known_ids: _ki, ...restMeta } = value.openrouter_catalog_meta;
+    return { ...value, openrouter_catalog_meta: restMeta };
+  }
+  if (key === CACHE_NEWS_KEY && "known_openrouter_ids" in value) {
+    const { known_openrouter_ids: _kni, ...restNews } = value;
+    return restNews;
+  }
+  return value;
+}
+
 function writeJsonLs(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify(compactForLsCache(key, value)));
     return true;
-  } catch {
+  } catch (err) {
+    console.warn(`[AI Intel] Falha ao guardar cache "${key}":`, err?.name || err);
     return false;
   }
 }
@@ -64,6 +78,7 @@ const intelState = {
   lastFetchedAt: 0,
   error: "",
   branchMissing: false,
+  cacheQuotaExceeded: false,
 };
 
 function notify() {
@@ -221,16 +236,16 @@ export async function refreshAiIntel({ force = false } = {}) {
       let anyOk = false;
       if (bmRes.data && Array.isArray(bmRes.data.models)) {
         intelState.benchmarks = bmRes.data;
-        writeJsonLs(CACHE_BM_KEY, bmRes.data);
+        if (!writeJsonLs(CACHE_BM_KEY, bmRes.data)) intelState.cacheQuotaExceeded = true;
         anyOk = true;
       }
       if (histRes.data && Array.isArray(histRes.data.snapshots)) {
         intelState.history = histRes.data;
-        writeJsonLs(CACHE_HIST_KEY, histRes.data);
+        if (!writeJsonLs(CACHE_HIST_KEY, histRes.data)) intelState.cacheQuotaExceeded = true;
       }
       if (newsRes.data && Array.isArray(newsRes.data.items)) {
         intelState.news = newsRes.data;
-        writeJsonLs(CACHE_NEWS_KEY, newsRes.data);
+        if (!writeJsonLs(CACHE_NEWS_KEY, newsRes.data)) intelState.cacheQuotaExceeded = true;
         anyOk = true;
       }
 

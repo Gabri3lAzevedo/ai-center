@@ -192,6 +192,13 @@ export function signOutCloud() {
   const sess = getAuthSession();
   saveAuthSession(null);
   recordCloudStatus({ lastError: "" });
+  if (typeof window !== "undefined") {
+    try {
+      window.dispatchEvent(new CustomEvent("aicenter:cloud-signout"));
+    } catch {
+      // ignora
+    }
+  }
   if (cfg.url && cfg.anonKey && sess?.access_token) {
     fetch(`${cfg.url}/auth/v1/logout`, {
       method: "POST",
@@ -433,7 +440,7 @@ function compactThreadForCloud(th) {
   };
 }
 
-export async function pushCloudChatsSnapshot({ threads = [], folders = [], counts = {}, lifetime = {} }) {
+export async function pushCloudChatsSnapshot({ threads = [], folders = [], counts = {}, lifetime = {}, allowClearAll = false }) {
   const auth = await getValidAuth();
   if (!auth) return false;
   const userId = auth.sess.user_id;
@@ -478,7 +485,7 @@ export async function pushCloudChatsSnapshot({ threads = [], folders = [], count
       method: "GET",
       timeoutMs: 5000,
     });
-    if (Array.isArray(existing) && cleanRows.length > 0) {
+    if (Array.isArray(existing) && (cleanRows.length > 0 || allowClearAll)) {
       const keepSet = new Set(cleanRows.map((r) => r.chat_id));
       const staleIds = existing.map((r) => r.chat_id).filter((id) => id && !keepSet.has(id));
       for (let i = 0; i < staleIds.length; i += 40) {
@@ -504,17 +511,28 @@ export async function fetchCloudChatsSnapshot() {
   const auth = await getValidAuth();
   if (!auth) return null;
   try {
-    const [metaRows, chatRows] = await Promise.all([
+    const pageSize = 300;
+    const maxPages = 5;
+    const [metaRows, firstPage] = await Promise.all([
       restRequest("/ai_center_chats_meta?select=folders,counts,lifetime,updated_at&limit=1", {
         method: "GET",
         timeoutMs: 6500,
       }),
-      restRequest("/ai_center_chats_snapshot?select=chat_id,payload,updated_at&order=last_activity_at.desc&limit=300", {
+      restRequest(`/ai_center_chats_snapshot?select=chat_id,payload,updated_at&order=last_activity_at.desc&limit=${pageSize}&offset=0`, {
         method: "GET",
         timeoutMs: 7500,
       }),
     ]);
-    if (!Array.isArray(chatRows)) return null;
+    if (!Array.isArray(firstPage)) return null;
+    const chatRows = [...firstPage];
+    for (let page = 1; page < maxPages && chatRows.length === page * pageSize; page += 1) {
+      const nextRows = await restRequest(
+        `/ai_center_chats_snapshot?select=chat_id,payload,updated_at&order=last_activity_at.desc&limit=${pageSize}&offset=${page * pageSize}`,
+        { method: "GET", timeoutMs: 7500 }
+      );
+      if (!Array.isArray(nextRows) || nextRows.length === 0) break;
+      chatRows.push(...nextRows);
+    }
     const meta = Array.isArray(metaRows) && metaRows[0] ? metaRows[0] : {};
     const threads = chatRows.map((r) => r?.payload).filter((p) => p && p.id);
     const cachedAt = String(meta.updated_at || chatRows[0]?.updated_at || new Date().toISOString());

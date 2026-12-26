@@ -1,12 +1,10 @@
 /**
- * AI Center v7.14 — Motor Unificado de Sincronização Segura (Ponte Local + Supabase Cloud 24/7)
- * Melhorias v7.14 (P0 + P1 + P2):
- *  1. Comparação estrita por epoch numérico (toEpochMs) em vez de strings ISO ("Z" vs "+00:00").
- *  2. Filas independentes por destino: pendingCloudSections persistida em localStorage (nunca descarta
- *     alterações offline no PC só porque 127.0.0.1:8090 respondeu 200).
- *  3. Deduplicação por hash FNV-1a antes de cada envio + suporte a keepalive: true em pagehide.
- *  4. Fonte de verdade única no arranque: com Cloud ligada, Supabase manda e app_state.json funciona
- *     como espelho write-through local (elimina conflitos de duplo merge).
+ * AI Center v8.4 — Motor Unificado de Sincronização Segura (Ponte Local + Supabase Cloud 24/7)
+ * Melhorias v8.4 (Metade B):
+ *  1. isBrowserFreshProfile() ignora chaves ai_center_intel_* e ai_center_chats_ui_* (fix perfil limpo).
+ *  2. Mutex/fila promise (enqueueSyncOp) serializa init, flush, pushAll, pullAll e visibilitychange auto-pull.
+ *  3. pullAllFromCloudNow() atualiza lastPushedHash.local e limpa dirtyLocalSections após write-through.
+ *  4. mergeFromRemoteSource() limpa pendingCloudSet quando secções são aplicadas/enviadas na Cloud.
  */
 
 import {
@@ -45,6 +43,13 @@ const dirtyLocalSections = new Set();
 const lastPushedHash = { local: {}, cloud: {} };
 let pushTimer = null;
 let providers = null;
+let syncQueue = Promise.resolve();
+
+function enqueueSyncOp(fn) {
+  const run = syncQueue.then(fn, fn);
+  syncQueue = run.catch(() => {});
+  return run;
+}
 
 export function isBridgeSameOriginHost() {
   return isLocalBridgeHost();
@@ -164,6 +169,8 @@ function isBrowserFreshProfile() {
         k !== "ai_center_nav_v1" &&
         k !== "ai_center_glow_palette_v414" &&
         k !== "ai_center_chats_group_v75" &&
+        !k.startsWith("ai_center_chats_ui_") &&
+        !k.startsWith("ai_center_intel_") &&
         !k.startsWith("ai_center_cloud_")
       ) {
         dataKeys += 1;
@@ -282,7 +289,7 @@ function schedulePush() {
   }, 850);
 }
 
-export async function flushDirtySections({ keepalive = false } = {}) {
+async function flushDirtySectionsCore({ keepalive = false } = {}) {
   if (!providers || isApplyingRemote) return false;
   const stamps = readSectionTimestamps();
   const localList = Array.from(dirtyLocalSections);
@@ -359,99 +366,123 @@ export async function flushDirtySections({ keepalive = false } = {}) {
   return false;
 }
 
-export async function pushAllLocalSectionsNow({ toCloud = true, toLocal = true } = {}) {
-  if (!providers) return false;
-  const nowIso = new Date().toISOString();
-  const stamps = readSectionTimestamps();
-  const payloadSections = {};
-  const sectionHashes = {};
-  for (const sec of ALL_SECTIONS) {
-    const data = collectSectionData(sec);
-    if (data === null || data === undefined) continue;
-    stamps[sec] = nowIso;
-    payloadSections[sec] = { updatedAt: nowIso, data };
-    sectionHashes[sec] = fnv1aHash(JSON.stringify(data));
+export async function flushDirtySections({ keepalive = false } = {}) {
+  if (keepalive) {
+    return flushDirtySectionsCore({ keepalive: true });
   }
-  writeSectionTimestamps(stamps);
+  return enqueueSyncOp(() => flushDirtySectionsCore({ keepalive: false }));
+}
 
-  let okCloud = false;
-  let okLocal = false;
-  if (toCloud && isCloudSignedIn()) {
-    okCloud = await upsertCloudStateSections(payloadSections);
-    if (okCloud) {
-      Object.assign(lastPushedHash.cloud, sectionHashes);
-      writePendingCloudSet(new Set());
+export async function pushAllLocalSectionsNow({ toCloud = true, toLocal = true } = {}) {
+  return enqueueSyncOp(async () => {
+    if (!providers) return false;
+    const nowIso = new Date().toISOString();
+    const stamps = readSectionTimestamps();
+    const payloadSections = {};
+    const sectionHashes = {};
+    for (const sec of ALL_SECTIONS) {
+      const data = collectSectionData(sec);
+      if (data === null || data === undefined) continue;
+      stamps[sec] = nowIso;
+      payloadSections[sec] = { updatedAt: nowIso, data };
+      sectionHashes[sec] = fnv1aHash(JSON.stringify(data));
+    }
+    writeSectionTimestamps(stamps);
+
+    let okCloud = false;
+    let okLocal = false;
+    if (toCloud && isCloudSignedIn()) {
+      okCloud = await upsertCloudStateSections(payloadSections);
+      if (okCloud) {
+        Object.assign(lastPushedHash.cloud, sectionHashes);
+        writePendingCloudSet(new Set());
+      }
+    }
+    if (toLocal && shouldAttemptLocalBridge()) {
+      const res = await fetchLocalBridgeJson("/api/sync/state", {
+        method: "POST",
+        body: { sections: payloadSections },
+        timeoutMs: 5000,
+      });
+      okLocal = Boolean(res);
+      if (okLocal) {
+        Object.assign(lastPushedHash.local, sectionHashes);
+        dirtyLocalSections.clear();
+      }
+    }
+    if (okCloud || okLocal) {
+      syncOnline = true;
+      lastSyncedAt = nowIso;
+      return true;
+    }
+    return false;
+  });
+}
+
+async function mirrorSectionsToLocalBridge(sectionNames, stamps, fallbackIso) {
+  if (!shouldAttemptLocalBridge() || !sectionNames.length) return;
+  const mirror = {};
+  const hashes = {};
+  for (const sec of sectionNames) {
+    const data = collectSectionData(sec);
+    if (data !== null && data !== undefined) {
+      mirror[sec] = { updatedAt: stamps[sec] || fallbackIso, data };
+      hashes[sec] = fnv1aHash(JSON.stringify(data));
     }
   }
-  if (toLocal && shouldAttemptLocalBridge()) {
-    const res = await fetchLocalBridgeJson("/api/sync/state", {
-      method: "POST",
-      body: { sections: payloadSections },
-      timeoutMs: 5000,
-    });
-    okLocal = Boolean(res);
-    if (okLocal) {
-      Object.assign(lastPushedHash.local, sectionHashes);
-      dirtyLocalSections.clear();
+  const keys = Object.keys(mirror);
+  if (!keys.length) return;
+  const ok = await fetchLocalBridgeJson("/api/sync/state", {
+    method: "POST",
+    body: { sections: mirror },
+    timeoutMs: 4000,
+  }).catch(() => null);
+  if (ok) {
+    for (const sec of keys) {
+      lastPushedHash.local[sec] = hashes[sec];
+      dirtyLocalSections.delete(sec);
     }
   }
-  if (okCloud || okLocal) {
-    syncOnline = true;
-    lastSyncedAt = nowIso;
-    return true;
-  }
-  return false;
 }
 
 export async function pullAllFromCloudNow() {
-  if (!providers || !isCloudSignedIn()) return { ok: false, pulled: [] };
-  const remote = await fetchCloudStateSections();
-  if (!remote || !remote.sections) return { ok: false, pulled: [] };
+  return enqueueSyncOp(async () => {
+    if (!providers || !isCloudSignedIn()) return { ok: false, pulled: [] };
+    const remote = await fetchCloudStateSections();
+    if (!remote || !remote.sections) return { ok: false, pulled: [] };
 
-  savePreSyncSafetySnapshot();
-  const localStamps = readSectionTimestamps();
-  const nowIso = new Date().toISOString();
-  const pulled = [];
+    savePreSyncSafetySnapshot();
+    const localStamps = readSectionTimestamps();
+    const nowIso = new Date().toISOString();
+    const pulled = [];
 
-  isApplyingRemote = true;
-  try {
-    for (const sec of ALL_SECTIONS) {
-      const rem = remote.sections[sec];
-      if (!rem || rem.data === undefined || rem.data === null) continue;
-      if (typeof providers.apply?.[sec] === "function") {
-        const val = sec === "prefs" ? stripDeviceLocalPrefs(rem.data) : rem.data;
-        providers.apply[sec](val);
-        localStamps[sec] = rem.updatedAt || nowIso;
-        lastPushedHash.cloud[sec] = fnv1aHash(JSON.stringify(val));
-        pulled.push(sec);
+    isApplyingRemote = true;
+    try {
+      for (const sec of ALL_SECTIONS) {
+        const rem = remote.sections[sec];
+        if (!rem || rem.data === undefined || rem.data === null) continue;
+        if (typeof providers.apply?.[sec] === "function") {
+          const val = sec === "prefs" ? stripDeviceLocalPrefs(rem.data) : rem.data;
+          providers.apply[sec](val);
+          localStamps[sec] = rem.updatedAt || nowIso;
+          lastPushedHash.cloud[sec] = fnv1aHash(JSON.stringify(val));
+          pulled.push(sec);
+        }
       }
+      writeSectionTimestamps(localStamps);
+      writePendingCloudSet(new Set());
+    } finally {
+      isApplyingRemote = false;
     }
-    writeSectionTimestamps(localStamps);
-    writePendingCloudSet(new Set());
-  } finally {
-    isApplyingRemote = false;
-  }
 
-  if (pulled.length > 0 && shouldAttemptLocalBridge()) {
-    const mirror = {};
-    for (const sec of pulled) {
-      const data = collectSectionData(sec);
-      if (data !== null && data !== undefined) {
-        mirror[sec] = { updatedAt: localStamps[sec] || nowIso, data };
-      }
+    if (pulled.length > 0) {
+      await mirrorSectionsToLocalBridge(pulled, localStamps, nowIso);
     }
-    if (Object.keys(mirror).length) {
-      fetchLocalBridgeJson("/api/sync/state", {
-        method: "POST",
-        body: { sections: mirror },
-        timeoutMs: 4000,
-      }).catch(() => {});
-    }
-  }
 
-  lastSyncedAt = nowIso;
-  syncOnline = true;
-  return { ok: true, pulled };
+    lastSyncedAt = nowIso;
+    syncOnline = true;
+    return { ok: true, pulled };
+  });
 }
 
 async function mergeFromRemoteSource(remoteSections, { pushBackFn, destKey = "cloud" }) {
@@ -517,80 +548,83 @@ async function mergeFromRemoteSource(remoteSections, { pushBackFn, destKey = "cl
   writeSectionTimestamps(localStamps);
 
   const pushed = Object.keys(toPush);
+  let okPush = false;
   if (pushed.length > 0 && typeof pushBackFn === "function") {
-    const okPush = await pushBackFn(toPush).catch(() => false);
+    okPush = Boolean(await pushBackFn(toPush).catch(() => false));
     if (okPush) {
       for (const sec of pushed) {
         lastPushedHash[destKey][sec] = fnv1aHash(JSON.stringify(toPush[sec].data));
       }
     }
   }
-  return { pulled, pushed };
+
+  if (destKey === "cloud" && (pulled.length > 0 || (okPush && pushed.length > 0))) {
+    const pend = readPendingCloudSet();
+    for (const sec of pulled) pend.delete(sec);
+    if (okPush) {
+      for (const sec of pushed) pend.delete(sec);
+    }
+    writePendingCloudSet(pend);
+  }
+
+  return { pulled, pushed: okPush ? pushed : [] };
 }
 
 export async function initRemoteStateSync(config) {
   providers = config;
-  const pulledSet = new Set();
-  const pushedSet = new Set();
-  let anyOnline = false;
+  return enqueueSyncOp(async () => {
+    const pulledSet = new Set();
+    const pushedSet = new Set();
+    let anyOnline = false;
 
-  if (isCloudSignedIn()) {
-    if (readPendingCloudSet().size > 0) {
-      await flushDirtySections().catch(() => {});
-    }
-    const cloud = await fetchCloudStateSections();
-    if (cloud && cloud.sections) {
-      anyOnline = true;
-      const res = await mergeFromRemoteSource(cloud.sections, {
-        pushBackFn: (sections) => upsertCloudStateSections(sections),
-        destKey: "cloud",
-      });
-      res.pulled.forEach((s) => pulledSet.add(s));
-      res.pushed.forEach((s) => pushedSet.add(s));
+    if (isCloudSignedIn()) {
+      if (readPendingCloudSet().size > 0) {
+        await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
+      }
+      const cloud = await fetchCloudStateSections();
+      if (cloud && cloud.sections) {
+        anyOnline = true;
+        const res = await mergeFromRemoteSource(cloud.sections, {
+          pushBackFn: (sections) => upsertCloudStateSections(sections),
+          destKey: "cloud",
+        });
+        res.pulled.forEach((s) => pulledSet.add(s));
+        res.pushed.forEach((s) => pushedSet.add(s));
 
-      if (shouldAttemptLocalBridge() && (res.pulled.length > 0 || res.pushed.length > 0)) {
-        const stamps = readSectionTimestamps();
-        const mirror = {};
-        for (const sec of new Set([...res.pulled, ...res.pushed])) {
-          const data = collectSectionData(sec);
-          if (data !== null && data !== undefined) {
-            mirror[sec] = { updatedAt: stamps[sec] || new Date().toISOString(), data };
-          }
-        }
-        if (Object.keys(mirror).length) {
-          fetchLocalBridgeJson("/api/sync/state", {
-            method: "POST",
-            body: { sections: mirror },
-            timeoutMs: 4000,
-          }).catch(() => {});
+        if (res.pulled.length > 0 || res.pushed.length > 0) {
+          await mirrorSectionsToLocalBridge(
+            Array.from(new Set([...res.pulled, ...res.pushed])),
+            readSectionTimestamps(),
+            new Date().toISOString()
+          );
         }
       }
+    } else if (shouldAttemptLocalBridge()) {
+      const local = await fetchLocalBridgeJson("/api/sync/state", { method: "GET", timeoutMs: 2200 });
+      if (local && local.sections) {
+        anyOnline = true;
+        const res = await mergeFromRemoteSource(local.sections, {
+          pushBackFn: (sections) =>
+            fetchLocalBridgeJson("/api/sync/state", {
+              method: "POST",
+              body: { sections },
+              timeoutMs: 4500,
+            }),
+          destKey: "local",
+        });
+        res.pulled.forEach((s) => pulledSet.add(s));
+        res.pushed.forEach((s) => pushedSet.add(s));
+      }
     }
-  } else if (shouldAttemptLocalBridge()) {
-    const local = await fetchLocalBridgeJson("/api/sync/state", { method: "GET", timeoutMs: 2200 });
-    if (local && local.sections) {
-      anyOnline = true;
-      const res = await mergeFromRemoteSource(local.sections, {
-        pushBackFn: (sections) =>
-          fetchLocalBridgeJson("/api/sync/state", {
-            method: "POST",
-            body: { sections },
-            timeoutMs: 4500,
-          }),
-        destKey: "local",
-      });
-      res.pulled.forEach((s) => pulledSet.add(s));
-      res.pushed.forEach((s) => pushedSet.add(s));
-    }
-  }
 
-  syncOnline = anyOnline;
-  if (anyOnline) lastSyncedAt = new Date().toISOString();
-  return {
-    status: anyOnline ? "synced" : "offline",
-    pulled: Array.from(pulledSet),
-    pushed: Array.from(pushedSet),
-  };
+    syncOnline = anyOnline;
+    if (anyOnline) lastSyncedAt = new Date().toISOString();
+    return {
+      status: anyOnline ? "synced" : "offline",
+      pulled: Array.from(pulledSet),
+      pushed: Array.from(pushedSet),
+    };
+  });
 }
 
 let autoPullWired = false;
@@ -611,30 +645,33 @@ export function startCloudAutoPull(onPulled, { minIntervalMs = 20_000 } = {}) {
   };
 
   window.addEventListener("pagehide", () => flushNowIfDirty(true));
-  document.addEventListener("visibilitychange", async () => {
+  document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       flushNowIfDirty(true);
       return;
     }
     if (!providers || isApplyingRemote || !isCloudSignedIn()) return;
-    if (readPendingCloudSet().size > 0) {
-      await flushDirtySections().catch(() => {});
-    }
-    if (Date.now() - lastAutoPullAt < minIntervalMs) return;
-    lastAutoPullAt = Date.now();
-    try {
-      const cloud = await fetchCloudStateSections();
-      if (!cloud || !cloud.sections) return;
-      const res = await mergeFromRemoteSource(cloud.sections, {
-        pushBackFn: (sections) => upsertCloudStateSections(sections),
-        destKey: "cloud",
-      });
-      if (res.pulled.length > 0) {
-        lastSyncedAt = new Date().toISOString();
-        if (typeof onPulled === "function") onPulled(res.pulled);
+    enqueueSyncOp(async () => {
+      if (readPendingCloudSet().size > 0) {
+        await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
       }
-    } catch {
-      // ignora falha transitória de rede
-    }
+      if (Date.now() - lastAutoPullAt < minIntervalMs) return;
+      lastAutoPullAt = Date.now();
+      try {
+        const cloud = await fetchCloudStateSections();
+        if (!cloud || !cloud.sections) return;
+        const res = await mergeFromRemoteSource(cloud.sections, {
+          pushBackFn: (sections) => upsertCloudStateSections(sections),
+          destKey: "cloud",
+        });
+        if (res.pulled.length > 0) {
+          lastSyncedAt = new Date().toISOString();
+          await mirrorSectionsToLocalBridge(res.pulled, readSectionTimestamps(), lastSyncedAt);
+          if (typeof onPulled === "function") onPulled(res.pulled);
+        }
+      } catch {
+        // ignora falha transitória de rede
+      }
+    }).catch(() => {});
   });
 }

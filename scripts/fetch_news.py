@@ -24,9 +24,12 @@ import email.utils
 import gzip
 import hashlib
 import html
+import ipaddress
 import os
 import re
+import socket
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -587,9 +590,57 @@ def extract_meta_from_html(chunk: str, base_url: str) -> tuple[str, str]:
     return image_url, desc
 
 
+def _is_ip_public_global(ip_str: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return bool(ip.is_global)
+
+
+def _is_public_routable_url(url: str) -> bool:
+    """Valida HTTPS + hostname que resolve exclusivamente para IPs públicos globais (anti-SSRF)."""
+    try:
+        parsed = urllib.parse.urlsplit(str(url or "").strip())
+    except Exception:
+        return False
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        return False
+    host = parsed.hostname.strip()
+    port = parsed.port or 443
+    try:
+        ipaddress.ip_address(host)
+        return _is_ip_public_global(host)
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        sockaddr = info[4]
+        if not sockaddr or not _is_ip_public_global(str(sockaddr[0])):
+            return False
+    return True
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Bloqueia qualquer hop de redirect para HTTP ou IPs internos/loopback/link-local."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        target_url = urllib.parse.urljoin(req.full_url, str(newurl or ""))
+        if not _is_public_routable_url(target_url):
+            raise urllib.error.URLError(f"Redirect bloqueado (SSRF): {target_url}")
+        return super().redirect_request(req, fp, code, msg, headers, target_url)
+
+
 def probe_page_metadata(url: str, timeout: float = 5.5) -> tuple[str, str]:
     """Lê até 120 KB com User-Agent de browser + gzip para obter og:image e og:description reais numa só ronda."""
-    if not url or not url.startswith("https://"):
+    if not _is_public_routable_url(url):
         return "", ""
     low = url.lower()
     if any(x in low for x in ("news.ycombinator.com", "github.com/", "openrouter.ai/", ".pdf", "arxiv.org/pdf")):
@@ -604,10 +655,11 @@ def probe_page_metadata(url: str, timeout: float = 5.5) -> tuple[str, str]:
         },
         method="GET",
     )
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             final_url = resp.geturl() or url
-            if not str(final_url).lower().startswith("https://"):
+            if not _is_public_routable_url(str(final_url)):
                 return "", ""
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "text/html" not in ctype and "xhtml" not in ctype:

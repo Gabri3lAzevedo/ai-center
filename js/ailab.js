@@ -142,8 +142,8 @@ export function releaseLabPreviewUrls() {
   revokeAllPreviewUrls();
 }
 
-function notify() {
-  for (const fn of listeners) fn(getLabState());
+function notify(meta = null) {
+  for (const fn of listeners) fn(getLabState(), meta);
 }
 
 export function subscribeLab(fn) {
@@ -586,7 +586,7 @@ if (typeof window !== "undefined") {
     const base = defaultLabData || readCachedLabBase(synced?.cachedBase);
     if (base && synced) {
       hydrateLab(base, synced);
-      notify();
+      notify({ source: "storage" });
     }
   });
 }

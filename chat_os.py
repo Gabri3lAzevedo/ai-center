@@ -336,13 +336,13 @@ VERSION_SUFFIX_RE = re.compile(r"\s*(?:\(\s*v\d+\s*\)|\bv\d+)\s*$", re.IGNORECAS
 
 
 def compute_versioned_title(parent_title: str, next_gen: int) -> str:
-    """Preserva emoji e nome base do chat pai, aplicando o sufixo exato v2, v3, ..."""
+    """Preserva emoji e nome base do chat pai, aplicando o sufixo exato (v2), (v3), ..."""
     clean = (parent_title or "").strip()
     base = VERSION_SUFFIX_RE.sub("", clean).strip()
     if not base:
         base = clean or "Chat"
     gen = max(2, int(next_gen or 2))
-    return f"{base} v{gen}"[:240]
+    return f"{base} (v{gen})"[:240]
 
 
 def compute_turn_hash(chat_id: str, role: str, content: str) -> str:
@@ -1021,12 +1021,13 @@ def _check_ollama_quick(*, force: bool = False) -> dict[str, Any]:
                 }
         except Exception:
             result = {
-                "reachable": True,
+                "reachable": bool(llama_chat),
                 "models": list(llama_models),
                 "chatModel": llama_chat,
                 "handoffModel": llama_chat,
                 "chatBackend": "llama-cpp" if llama_chat else "",
                 "embedModel": "",
+                "numThread": _resolve_ollama_threads(),
             }
 
     with _EMBED_CACHE_LOCK:
@@ -1325,7 +1326,9 @@ def sync_sidebar(payload: dict[str, Any]) -> dict[str, Any]:
                     updated += 1
 
             # If sync reports complete sidebar snapshot, unpin chats no longer pinned in sidebar
-            if payload.get("full_sidebar") and seen_ids:
+            # Guard against truncation when raw_chats exceeds the 500-item cap
+            is_truncated = len(raw_chats) > 500
+            if payload.get("full_sidebar") and seen_ids and not is_truncated:
                 placeholders = ",".join("?" for _ in seen_ids)
                 conn.execute(
                     f"""
@@ -1362,6 +1365,7 @@ def sync_sidebar(payload: dict[str, Any]) -> dict[str, Any]:
         "created": created,
         "updated": updated,
         "pruned": pruned,
+        "truncated": is_truncated,
         "totalReceived": len(seen_ids),
         "syncedAt": now,
     }
@@ -2924,9 +2928,17 @@ def import_private_backup(backup_path: str | Path, *, replace: bool = False) -> 
                 after_turns = conn.execute("SELECT COUNT(*) FROM chat_turns").fetchone()[0]
                 restored_turns = max(0, int(after_turns) - int(before_turns))
 
-            existing_cp_sigs = {
-                (r["chat_id"], r["created_at"], r["source"])
-                for r in conn.execute("SELECT chat_id, created_at, source FROM chat_checkpoints").fetchall()
+            def _checkpoint_content_hash(cid_val: str, cp_md: str, bp_txt: str) -> str:
+                payload = f"{cid_val}\x00{cp_md.strip()}\x00{bp_txt.strip()}".encode("utf-8")
+                return hashlib.sha256(payload).hexdigest()
+
+            existing_cp_hashes = {
+                _checkpoint_content_hash(
+                    str(r["chat_id"] or ""),
+                    str(r["checkpoint_md"] or ""),
+                    str(r["boot_prompt"] or ""),
+                )
+                for r in conn.execute("SELECT chat_id, checkpoint_md, boot_prompt FROM chat_checkpoints").fetchall()
             }
             for cp in checkpoints:
                 if not isinstance(cp, dict):
@@ -2944,8 +2956,10 @@ def import_private_backup(backup_path: str | Path, *, replace: bool = False) -> 
                 if src_cp not in VALID_CHECKPOINT_SOURCES:
                     src_cp = "gemini"
                 created_at = str(cp.get("created_at") or now)
-                sig = (cid, created_at, src_cp)
-                if sig in existing_cp_sigs:
+                cp_md = str(cp.get("checkpoint_md") or "")
+                bp_txt = str(cp.get("boot_prompt") or "")
+                cp_hash = _checkpoint_content_hash(cid, cp_md, bp_txt)
+                if cp_hash in existing_cp_hashes:
                     continue
                 sjson = cp.get("summary_json")
                 if not isinstance(sjson, str):
@@ -2959,13 +2973,13 @@ def import_private_backup(backup_path: str | Path, *, replace: bool = False) -> 
                         cid,
                         cp.get("child_chat_id"),
                         src_cp,
-                        str(cp.get("checkpoint_md") or ""),
-                        str(cp.get("boot_prompt") or ""),
+                        cp_md,
+                        bp_txt,
                         sjson,
                         created_at,
                     ),
                 )
-                existing_cp_sigs.add(sig)
+                existing_cp_hashes.add(cp_hash)
                 restored_checkpoints += 1
 
             # Preservar e fundir high-water marks do ledger acumulado (nunca decresce)
@@ -3164,21 +3178,30 @@ def get_pending_handoffs(params: dict[str, str] | None = None) -> dict[str, Any]
         except ValueError:
             chat_id_norm = None
 
-    conn = _connect()
+    check_conn = _connect()
     try:
-        exp_cnt = conn.execute(
+        exp_cnt = check_conn.execute(
             "SELECT COUNT(*) FROM pending_handoffs WHERE status = 'pending' AND expires_at <= ?",
             (now,),
         ).fetchone()[0]
-        if exp_cnt > 0:
-            with _WRITE_LOCK:
-                conn.execute(
+    finally:
+        check_conn.close()
+
+    if exp_cnt > 0:
+        with _WRITE_LOCK:
+            wconn = _connect()
+            try:
+                wconn.execute(
                     "UPDATE pending_handoffs SET status = 'expired' WHERE status = 'pending' AND expires_at <= ?",
                     (now,),
                 )
-                _prune_old_handoffs(conn)
-                conn.commit()
+                _prune_old_handoffs(wconn)
+                wconn.commit()
+            finally:
+                wconn.close()
 
+    conn = _connect()
+    try:
         if for_new:
             rows = conn.execute(
                 """
@@ -4666,6 +4689,19 @@ def list_chats_for_resummarize(*, only_missing: bool = False, only_contaminated:
         conn.close()
 
 
+def list_linked_local_paths() -> set[str]:
+    """Devolve o conjunto de pastas locais explicitamente associadas aos chats."""
+    init_db()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT DISTINCT linked_local_path FROM chat_threads WHERE linked_local_path != ''"
+        ).fetchall()
+        return {str(r["linked_local_path"]).strip() for r in rows if str(r["linked_local_path"]).strip()}
+    finally:
+        conn.close()
+
+
 def audit_privacy(project_dir: Path | str) -> dict[str, Any]:
     """Audita isolamento de privacidade, permissões XDG, .gitignore e estado Git antes do deploy."""
     init_db()
@@ -4690,13 +4726,31 @@ def audit_privacy(project_dir: Path | str) -> dict[str, Any]:
 
     forbidden_suffixes = (".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3", ".token", ".user.js")
     forbidden_prefixes = ("chat_os_backup_", "local_chats")
+    forbidden_exact = {"bridge.token", "app_state.json", "project_ideas.json"}
+
+    def _is_forbidden_rel(rel_str: str) -> bool:
+        parts = [p.lower() for p in Path(rel_str).parts]
+        name = parts[-1] if parts else rel_str.lower()
+        if "supabase" in parts:
+            return True
+        if name == ".env" or name.startswith(".env."):
+            return True
+        if name in forbidden_exact:
+            return True
+        if name.endswith(forbidden_suffixes) or name.startswith(forbidden_prefixes):
+            return True
+        return False
+
     leaked_files: list[str] = []
     for root, dirs, files in os.walk(proj):
+        if "supabase" in dirs:
+            sup_rel = str(Path(root, "supabase").relative_to(proj)) + "/"
+            leaked_files.append(sup_rel)
+            dirs.remove("supabase")
         dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "node_modules", ".venv")]
         for fn in files:
-            low = fn.lower()
-            if low.endswith(forbidden_suffixes) or low.startswith(forbidden_prefixes) or low == "bridge.token":
-                rel = str(Path(root, fn).relative_to(proj))
+            rel = str(Path(root, fn).relative_to(proj))
+            if _is_forbidden_rel(rel):
                 leaked_files.append(rel)
     if leaked_files:
         issues.append(f"Ficheiros privados detetados dentro do projeto: {', '.join(leaked_files)}")
@@ -4713,8 +4767,7 @@ def audit_privacy(project_dir: Path | str) -> dict[str, Any]:
             res = subprocess.run(["git", "-C", str(proj), "ls-files"], capture_output=True, text=True, timeout=5)
             if res.returncode == 0:
                 for rel in res.stdout.splitlines():
-                    low = rel.lower()
-                    if low.endswith(forbidden_suffixes) or "chat_os_backup_" in low or "bridge.token" in low:
+                    if _is_forbidden_rel(rel) or "chat_os_backup_" in rel.lower():
                         tracked_leaks.append(rel)
         except Exception:
             pass

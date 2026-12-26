@@ -8,6 +8,8 @@
  *    e injeta interceptor transparente para "desafio1_dataset_sujo.json" via callback seguro.
  */
 
+import { fnv1aHash } from "./env.js";
+
 const DB_NAME = "ai_center_fs_v1";
 const STORE_NAME = "handles";
 const HANDLE_KEY = "desafiosDir";
@@ -362,9 +364,17 @@ export async function deleteSlotFileViaHandle(
   const effFolder = EFFORT_ID_TO_FOLDER[effortId] || "High";
   const slotDir = mDir ? await getSubDirSafe(mDir, effFolder, false) : null;
   if (!slotDir) return false;
-  const targetName = filename || LAB_CANONICAL_FILES[challengeId] || "output.html";
+  const rawName = String(filename || LAB_CANONICAL_FILES[challengeId] || "output.html").trim();
+  if (
+    !rawName ||
+    rawName === "." ||
+    rawName === ".." ||
+    /[\/\\\x00-\x1f]/.test(rawName)
+  ) {
+    return false;
+  }
   try {
-    await slotDir.removeEntry(targetName);
+    await slotDir.removeEntry(rawName);
     return true;
   } catch {
     return false;
@@ -393,7 +403,11 @@ function injectDatasetFetchShim(rawHtml, challenge) {
     return rawHtml;
   }
 
-  const safeJsonLiteral = datasetJson.replace(/<\//g, "<\\/");
+  const safeJsonLiteral = datasetJson
+    .replace(/<\//g, "<\\/")
+    .replace(/<!--/g, "<\\!--")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   const shim = `<script>(function(){try{var __d1=${safeJsonLiteral};var __of=window.fetch?window.fetch.bind(window):null;window.fetch=function(input,init){var u=typeof input==="string"?input:(input&&input.url?input.url:"");if(u&&u.indexOf("desafio1_dataset_sujo.json")!==-1){return Promise.resolve(new Response(JSON.stringify(__d1),{status:200,headers:{"Content-Type":"application/json; charset=utf-8"}}));}return __of?__of(input,init):Promise.reject(new Error("fetch"));};}catch(e){}})();</script>`;
 
   if (/<head[^>]*>/i.test(rawHtml)) {
@@ -404,7 +418,7 @@ function injectDatasetFetchShim(rawHtml, challenge) {
 }
 
 export function buildPreviewBlobUrl(slotKey, rawHtml, challenge, signature = "") {
-  const sig = `${signature}::${rawHtml.length}`;
+  const sig = `${signature}::${rawHtml.length}::${fnv1aHash(rawHtml)}`;
   const cached = previewBlobCache.get(slotKey);
   if (cached && cached.sig === sig) {
     return cached.url;

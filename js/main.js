@@ -1324,7 +1324,7 @@ function buildPaletteItems(query) {
   if (!q || "all the chats gemini conversas historico fts5 ollama semantico".includes(q)) {
     chatPalItems.push({
       type: "All The Chats",
-      title: "Abrir All The Chats (v8.3)",
+      title: "Abrir All The Chats (v8.4)",
       subtitle: "Gerir, filtrar e pesquisar todos os chats do Gemini localmente",
       run: () => setCurrentView("chats"),
     });
@@ -1809,7 +1809,7 @@ async function bootstrap() {
   syncUrlHash(currentView);
 
   let firstRender = true;
-  subscribe(() => {
+  subscribe((_st, meta) => {
     const { categories } = getState();
     if (currentView.startsWith("cat:") && !categories.some((c) => c.id === currentView.slice(4))) {
       currentView = "all";
@@ -1826,7 +1826,7 @@ async function bootstrap() {
       pendingRestoreScrollY = 0;
       requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
     }
-    if (!firstRender && !isApplyingRemoteSync()) {
+    if (!firstRender && !isApplyingRemoteSync() && meta?.source !== "storage") {
       markLocalSectionUpdated("catalog");
     }
     firstRender = false;
@@ -1843,8 +1843,8 @@ async function bootstrap() {
   onLabStorageError(handleStorageFailure);
   onBlueprintStorageError(handleStorageFailure);
   onIdeasStorageError(handleStorageFailure);
-  subscribeIdeas(() => {
-    if (!isApplyingRemoteSync()) markLocalSectionUpdated("ideas");
+  subscribeIdeas((_list, meta) => {
+    if (!isApplyingRemoteSync() && meta?.source !== "storage") markLocalSectionUpdated("ideas");
     renderSidebar(currentView, (nextView) => setCurrentView(nextView));
     if (currentView === "cat:projects") renderContentOnly();
   });
@@ -1859,9 +1859,9 @@ async function bootstrap() {
     showToast("Sem ligação ao repositório: a usar catálogo local em cache.", "warn");
   });
 
-  subscribePrefs((prefs, changedKeys) => {
+  subscribePrefs((prefs, changedKeys, meta) => {
     if (!changedKeys) return;
-    if (!isApplyingRemoteSync()) markLocalSectionUpdated("prefs");
+    if (!isApplyingRemoteSync() && meta?.source !== "storage") markLocalSectionUpdated("prefs");
     if (changedKeys.has("launchMode")) {
       syncLaunchModeButtons();
     }
@@ -1927,8 +1927,8 @@ async function bootstrap() {
   });
 
   let bpReadyForSync = false;
-  subscribeBlueprint((bp) => {
-    if (bpReadyForSync && !isApplyingRemoteSync()) markLocalSectionUpdated("blueprint");
+  subscribeBlueprint((bp, meta) => {
+    if (bpReadyForSync && !isApplyingRemoteSync() && meta?.source !== "storage") markLocalSectionUpdated("blueprint");
     const sel = bp.selection || {};
     const count = sel.mode === "update" ? (sel.updateModuleIds || []).length : (sel.moduleIds || []).length;
     syncBlueprintNavBadge(count);
@@ -1947,8 +1947,8 @@ async function bootstrap() {
   });
 
   let labReadyForSync = false;
-  subscribeLab((lab) => {
-    if (labReadyForSync && !isApplyingRemoteSync()) markLocalSectionUpdated("ailab");
+  subscribeLab((lab, meta) => {
+    if (labReadyForSync && !isApplyingRemoteSync() && meta?.source !== "storage") markLocalSectionUpdated("ailab");
     if (getAiIntelState().user?.labMode === "classic") {
       syncLabNavBadge((lab.runs || []).length);
     }
