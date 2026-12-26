@@ -67,6 +67,7 @@ YOUTUBE_CHANNELS: list[dict[str, Any]] = [
     {
         "id": "yt_worldofai",
         "handle": "@intheworldofai",
+        "channel_id": "UC2WmuBuFq6gL08QYG-JjXKw",
         "channel_name": "WorldofAI",
         "channel_url": "https://www.youtube.com/@intheworldofai/videos",
         "max_videos": 8,
@@ -74,6 +75,7 @@ YOUTUBE_CHANNELS: list[dict[str, Any]] = [
     {
         "id": "yt_aisearch",
         "handle": "@theAIsearch",
+        "channel_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
         "channel_name": "AI Search",
         "channel_url": "https://www.youtube.com/@theAIsearch/videos",
         "max_videos": 8,
@@ -731,7 +733,7 @@ def fetch_youtube_channels(
     for cfg in YOUTUBE_CHANNELS:
         cid_key = cfg["id"]
         try:
-            uc_id = resolve_youtube_channel_id(cfg["handle"], cached_id=resolved_ids.get(cid_key, ""), timeout=timeout)
+            uc_id = resolve_youtube_channel_id(cfg["handle"], cached_id=resolved_ids.get(cid_key, "") or cfg.get("channel_id", ""), timeout=timeout)
             resolved_ids[cid_key] = uc_id
             feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={urllib.parse.quote(uc_id)}"
             raw, _ = http_get_bytes(feed_url, timeout=timeout)

@@ -2370,3 +2370,21 @@
     grid-auto-columns: minmax(252px, 82vw);
   }
 }
+/* ==================== v8.2.1 FIX PHOTO Z-INDEX & FOCUSED SVG ==================== */
+.news-poster-fallback {
+  z-index: 0 !important;
+  isolation: isolate;
+}
+
+.news-v-photo {
+  z-index: 2 !important;
+}
+
+.news-v-cover-top {
+  z-index: 4 !important;
+}
+
+.intel-charts-single .intel-chart-svg {
+  max-height: 460px;
+  margin: 0 auto;
+}
