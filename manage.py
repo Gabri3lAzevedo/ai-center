@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Center — Utilitário CLI Local (manage.py v8.2)
+AI Center — Utilitário CLI Local (manage.py v8.3)
 
 Comandos:
     python3 manage.py serve [--port 8090] [--no-open]
@@ -683,7 +683,7 @@ def scan_lab_artifacts() -> dict:
 
     return {
         "ok": True,
-        "serverVersion": "8.2",
+        "serverVersion": "8.3",
         "desafiosRoot": str(desafios_root),
         "artifacts": artifacts,
         "downloads": list_recent_downloads(),
@@ -2720,7 +2720,7 @@ def cmd_chat_audit(_args: argparse.Namespace) -> None:
     print("[OK] Auditoria de privacidade 100% limpa — seguro para deploy no GitHub Pages.")
 # === CHAT_OS_V50_CLI_END ===
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v8.2)")
+    parser = argparse.ArgumentParser(description="CLI local de gestão do AI Center (v8.3)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="Inicia servidor HTTP local seguro (porta padrão 8090)")

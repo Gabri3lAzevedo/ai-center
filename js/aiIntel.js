@@ -162,9 +162,10 @@ export function getUnreadNewsCount() {
   if (!items.length) return 0;
   const readSet = new Set(intelState.user.readNewsIds || []);
   let count = 0;
-  const cutoff = Date.now() - 14 * 86400 * 1000;
+  const cutoff = Date.now() - 7 * 86400 * 1000;
   for (const it of items) {
     if (!it?.id || readSet.has(it.id)) continue;
+    if (it.is_highlight === false) continue;
     const ts = Date.parse(String(it.published_at || ""));
     if (!Number.isFinite(ts) || ts >= cutoff) count += 1;
   }
@@ -266,7 +267,19 @@ export async function refreshAiIntel({ force = false } = {}) {
   return refreshInFlight;
 }
 
+let intelAutoRefreshWired = false;
+const AUTO_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+
 export async function initAiIntel() {
+  if (!intelAutoRefreshWired && typeof document !== "undefined") {
+    intelAutoRefreshWired = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      if (!intelState.lastFetchedAt || Date.now() - intelState.lastFetchedAt >= AUTO_REFRESH_INTERVAL_MS) {
+        refreshAiIntel({ force: false }).catch(() => {});
+      }
+    });
+  }
   if (intelState.initialized) return;
   await refreshAiIntel({ force: false });
 }

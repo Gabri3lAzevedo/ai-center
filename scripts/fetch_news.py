@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """
-AI Center v8.2 — Coletor 24/7 de Novidades IA, Imagens Reais & Vídeos YouTube (scripts/fetch_news.py)
+AI Center v8.3 — Coletor Curado 24/7 de Novidades IA, Imagens/Descrições Reais & YouTube (scripts/fetch_news.py)
 100% Python stdlib, 0€ e zero API keys:
-  1. YouTube RSS oficial: WorldofAI (@intheworldofai) e AI Search (@theAIsearch)
-     - Resolve @handle -> UC... channel_id (com cache persistente) -> feeds/videos.xml
-     - Extrai thumbnail 16:9 real, modelos mencionados, capítulos/tópicos e resumo limpo sem sponsors.
+  1. YouTube RSS oficial: WorldofAI (UC2WmuBuFq6gL08QYG-JjXKw) e AI Search (UCIgnGlGkVRhd4qNFcEwLL4A)
+     - Thumbnails HD 16:9, modelos mencionados normalizados, capítulos e resumo limpo (sem sponsors/equipamento).
   2. Detetor automático de novos modelos via diff do catálogo OpenRouter (created_iso + specs).
   3. Feeds RSS oficiais: Google DeepMind, Google AI, OpenAI, Hugging Face + espelhos Olshansk Anthropic.
   4. GitHub Releases: ollama/ollama, zed-industries/zed, ggml-org/llama.cpp.
-  5. Hacker News Algolia (tolerância por query + regex anti-falsos-positivos e anti-"non-AI").
-  6. Extração de imagens RSS + enriquecimento concorrente de og:image/twitter:image com gzip + browser UA.
+  5. Hacker News Algolia curado (points >= 300, bloqueia Ask/Tell HN, drama social twitter/reddit e clickbait,
+     limite máx. 24 histórias de alto impacto).
+  6. Enriquecimento concorrente (12 threads, 120 KB, gzip, browser UA) de og:image + og:description real
+     (com cache persistente de imagens e descrições entre execuções da branch live-data).
+  7. Deduplicação por URL canónico + Jaccard de título + cluster de evento em janela de 48h (ex.: colapsa
+     múltiplos artigos sobre OpenAI + Codex + music num único cartão com related_sources[]).
+  8. Classificação de sinal (is_highlight) para o modo "Destaques" por omissão no frontend.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -46,17 +51,11 @@ from ai_intel_common import (  # noqa: E402
 )
 
 RETENTION_DAYS = 45
-MAX_NEWS_ITEMS = 200
+MAX_NEWS_ITEMS = 160
+MAX_HN_ITEMS = 24
+HN_MIN_POINTS = 300
+HN_HIGHLIGHT_MIN_POINTS = 350
 MAX_OG_PROBES_PER_RUN = 180
-OFFICIAL_OG_PRIORITY = {
-    "google_deepmind",
-    "google_ai",
-    "openai_news",
-    "anthropic_news",
-    "anthropic_eng",
-    "anthropic_research",
-    "huggingface_blog",
-}
 
 BROWSER_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -90,7 +89,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Google DeepMind",
         "default_category": "research",
         "max_items": 25,
-        "base_importance": 82,
+        "base_importance": 84,
     },
     {
         "id": "google_ai",
@@ -99,7 +98,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Google",
         "default_category": "company_product",
         "max_items": 20,
-        "base_importance": 78,
+        "base_importance": 80,
     },
     {
         "id": "openai_news",
@@ -108,7 +107,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "OpenAI",
         "default_category": "company_product",
         "max_items": 35,
-        "base_importance": 84,
+        "base_importance": 86,
     },
     {
         "id": "anthropic_news",
@@ -117,7 +116,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Anthropic",
         "default_category": "company_product",
         "max_items": 25,
-        "base_importance": 84,
+        "base_importance": 86,
         "check_stale_days": 45,
     },
     {
@@ -127,7 +126,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Anthropic",
         "default_category": "research",
         "max_items": 15,
-        "base_importance": 80,
+        "base_importance": 82,
         "check_stale_days": 60,
     },
     {
@@ -137,7 +136,7 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Anthropic",
         "default_category": "research",
         "max_items": 20,
-        "base_importance": 80,
+        "base_importance": 82,
         "check_stale_days": 45,
     },
     {
@@ -147,9 +146,11 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "company": "Hugging Face",
         "default_category": "open_source_local",
         "max_items": 25,
-        "base_importance": 74,
+        "base_importance": 76,
     },
 ]
+
+OFFICIAL_SOURCE_IDS = {cfg["id"] for cfg in RSS_FEEDS}
 
 GITHUB_REPOS: list[dict[str, Any]] = [
     {
@@ -160,7 +161,7 @@ GITHUB_REPOS: list[dict[str, Any]] = [
         "category": "open_source_local",
         "skip_prerelease": True,
         "throttle_hours": 0,
-        "max_items": 6,
+        "max_items": 5,
     },
     {
         "id": "gh_zed",
@@ -170,7 +171,7 @@ GITHUB_REPOS: list[dict[str, Any]] = [
         "category": "dev_ides",
         "skip_prerelease": True,
         "throttle_hours": 0,
-        "max_items": 6,
+        "max_items": 5,
     },
     {
         "id": "gh_llamacpp",
@@ -179,8 +180,8 @@ GITHUB_REPOS: list[dict[str, Any]] = [
         "company": "ggml-org",
         "category": "open_source_local",
         "skip_prerelease": False,
-        "throttle_hours": 48,
-        "max_items": 3,
+        "throttle_hours": 72,
+        "max_items": 2,
     },
 ]
 
@@ -190,7 +191,20 @@ HN_STRICT_CI_RE = re.compile(
     r"\b(?:GPT-?\d|Claude|Gemini|DeepSeek|Qwen|Llama|OpenAI|Anthropic|Mistral|xAI|Grok|Ollama|vLLM|Diffusion|Hugging\s*Face|OpenRouter|llama\.cpp|Nvidia)\b",
     re.IGNORECASE,
 )
-HN_META_EXCLUDE_RE = re.compile(r"\bnon[-\s]?ai\b", re.IGNORECASE)
+HN_META_EXCLUDE_RE = re.compile(
+    r"(?:^\s*(?:ask|tell|launch)\s+hn\s*:|\bnon[-\s]?ai\b|\bcancel(?:ing|ling)\s+my\b|\bis\s+nerfing\b|\bparanoia\b|\bfreakout\b|\btricked\s+me\b|\bdoesn['’]t\s+need\s+you\b|\bsentiment\s+on\s+ai\s+labs\b)",
+    re.IGNORECASE,
+)
+HN_SOCIAL_DOMAINS = (
+    "twitter.com",
+    "x.com",
+    "reddit.com",
+    "old.reddit.com",
+    "bsky.app",
+    "news.ycombinator.com",
+    "threads.net",
+    "facebook.com",
+)
 
 NEW_MODEL_TITLE_RE = re.compile(
     r"\b(?:introducing|announcing|releasing|launch(?:es|ing)?|new\s+model|open[- ]weights?)\b.*\b(?:gpt|claude|gemini|deepseek|qwen|llama|mistral|grok|kimi|glm|minimax|model|v\d)\b",
@@ -201,11 +215,11 @@ OPEN_SOURCE_RE = re.compile(r"\b(?:open[- ]source|open[- ]weights?|ollama|llama\
 RESEARCH_RE = re.compile(r"\b(?:paper|research|benchmark|alignment|reasoning|interpretability|architecture|training|dataset)\b", re.IGNORECASE)
 
 ENTITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("OpenAI", re.compile(r"\b(?:openai|chatgpt|gpt-?\d|gpt-?ada|codex|sora)\b", re.IGNORECASE)),
+    ("OpenAI", re.compile(r"\b(?:openai|chatgpt|gpt-?\d|gpt\s+\d|gpt-?ada|codex|sora)\b", re.IGNORECASE)),
     ("Anthropic", re.compile(r"\b(?:anthropic|claude)\b", re.IGNORECASE)),
     ("Google", re.compile(r"\b(?:google|deepmind|gemini|gemma)\b", re.IGNORECASE)),
     ("DeepSeek", re.compile(r"\bdeepseek\b", re.IGNORECASE)),
-    ("NVIDIA", re.compile(r"\b(?:nvidia|jensen\s+huang|cuda|blackwell)\b", re.IGNORECASE)),
+    ("NVIDIA", re.compile(r"\b(?:nvidia|jensen\s+huang|cuda|blackwell|rubin)\b", re.IGNORECASE)),
     ("Meta", re.compile(r"\b(?:meta\s+ai|meta'?s|llama\s*\d|muse\s+(?:wonder|glimmer|spark))\b", re.IGNORECASE)),
     ("xAI", re.compile(r"\b(?:xai|grok)\b", re.IGNORECASE)),
     ("Mistral AI", re.compile(r"\b(?:mistral|codestral|devstral)\b", re.IGNORECASE)),
@@ -222,12 +236,11 @@ ENTITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 MODEL_MENTION_RE = re.compile(
     r"\b("
-    r"Gemini\s*\d(?:\.\d)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Helium|Gallium|Silicon|Pro|Flash|Ultra|Live)(?:\s+\d)?)?"
-    r"|GPT[-\s]\d(?:\.\d)?(?:\s+(?:Astra|Sol|Cyber|Luna|Terra|Mini|Pro|Turbo))?"
+    r"Gemini\s*\d(?:\.\d)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Helium|Gallium|Silicon|Pro|Flash|Ultra)(?:\s*\d)?)?"
+    r"|GPT[-\s][\d.]+(?:\s+(?:Astra|Sol|Cyber|Mini|Pro|Turbo))?"
     r"|GPT-Ada"
     r"|Claude\s+(?:Opus|Sonnet|Haiku|Fable|Code|Model)\s*[\d.]*"
     r"|DeepSeek[-\s]?[VR][\d.]+(?:\s*(?:Pro|Flash|Lite))?"
-    r"|DeepSeek"
     r"|Qwen\s*\d(?:\.\d)?(?:\s*(?:Max|Plus|Coder|Flash|\d+B))?"
     r"|Grok\s*[\d.]+(?:\s*(?:Mini|Pro))?"
     r"|GLM[-\s]?[\d.]+"
@@ -242,7 +255,9 @@ MODEL_MENTION_RE = re.compile(
 )
 
 STOPWORDS = {
-    "the", "a", "an", "and", "or", "for", "of", "to", "in", "on", "with", "at", "by", "from", "is", "are", "how", "new", "its",
+    "the", "a", "an", "and", "or", "for", "of", "to", "in", "on", "with", "at", "by", "from", "is", "are", "how",
+    "new", "its", "now", "just", "did", "has", "have", "will", "be", "via", "into", "over", "about", "that", "this",
+    "your", "our", "their", "using", "based", "ai", "model", "models",
 }
 
 BAD_IMAGE_PATTERNS = (
@@ -268,16 +283,25 @@ META_OG_IMAGE_REV_RE = re.compile(
     r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|og:image:secure_url|twitter:image|twitter:image:src)["\']',
     re.IGNORECASE,
 )
-JSONLD_IMAGE_RE = re.compile(r'"image"\s*:\s*(?:\[\s*)?"(https://[^"]+\.(?:jpg|jpeg|png|webp|avif)[^"]*)"', re.IGNORECASE)
-YT_CHAPTER_RE = re.compile(r"^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—:|]?\s*(.+)$")
-YT_SPAM_LINE_RE = re.compile(
-    r"(?:subscribe|patreon|ko-fi|sponsor|affiliate|use\s+code|discount|follow\s+me|twitter\.com|x\.com/|discord\.gg|instagram\.com|linkedin\.com|business\s+inquiries|merch|newsletter|click\s+the\s+bell|turn\s+on\s+notifications|join\s+this\s+channel|"
-    r"world\s+of\s+ai\s+insider|holiday\s+offer|%\s*off\b|/\s*month\b|new\s+members\s+pay|first\s+\d+\s+(?:to|viewers)|sign\s+up\s+through|through\s+my\s+link|with\s+my\s+link|paid\s+plan|gpu\s+credits|render\s+credits|search\s+credits|try\s+serpapi|free\s+\d+[- ]hour\s+course|save\s+\d+%|pro\s+plans|"
-    r"here['’]?s\s+my\s+equipment|in\s+case\s+you['’]?re\s+wondering|audio\s+interface|scarlett\s+solo|^\s*gpu\s*:|"
-    r"get\s+(?:\$\d+|\d+\s+days)\s+of\s+free|lock\s+in\s+your\s+price)",
+META_DESC_RE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\'](?:og:description|twitter:description|description)["\'][^>]+content=["\']([^"\']+)["\']',
     re.IGNORECASE,
 )
-YT_HASHTAG_LINE_RE = re.compile(r"(?:#\w+\s*){2,}")
+META_DESC_REV_RE = re.compile(
+    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:description|twitter:description|description)["\']',
+    re.IGNORECASE,
+)
+JSONLD_IMAGE_RE = re.compile(r'"image"\s*:\s*(?:\[\s*)?"(https://[^"]+\.(?:jpg|jpeg|png|webp|avif)[^"]*)"', re.IGNORECASE)
+YT_CHAPTER_RE = re.compile(r"^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—:|]?\s*(.+)$")
+YT_HASHTAG_LINE_RE = re.compile(r"^(?:#[a-z0-9_]+\s*){2,}$", re.IGNORECASE)
+YT_SPAM_LINE_RE = re.compile(
+    r"(?:subscribe|patreon|ko-fi|sponsor|affiliate|use\s+code|discount|follow\s+me|twitter\.com|x\.com/|discord\.gg|instagram\.com|linkedin\.com|business\s+inquiries|merch|newsletter|click\s+the\s+bell|turn\s+on\s+notifications|join\s+this\s+channel|world\s+of\s+ai\s+insider|higgsfield|serpapi|scrimba|skylark\s+labs|cfams|here['’]s\s+my\s+equipment|scarlett\s+solo|\brender\.com\b)",
+    re.IGNORECASE,
+)
+GENERIC_DESC_RE = re.compile(
+    r"^(?:cookie|enable\s+javascript|please\s+enable|sign\s+in|log\s+in|403\s+forbidden|just\s+a\s+moment|attention\s+required)",
+    re.IGNORECASE,
+)
 
 
 def sanitize_image_url(raw_url: str | None, base_url: str = "") -> str:
@@ -313,7 +337,12 @@ def strip_html_text(raw: str | None, max_len: int = 240) -> str:
     txt = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", txt)
     txt = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", txt)
     txt = re.sub(r"https?://\S+", "", txt)
-    txt = re.sub(r"(?:^|\s)#{1,6}\s*(?:what['’]s\s+changed|new\s+features?|changelog|full\s+changelog|assets|websites|attestations)\b[:\s]*", " ", txt, flags=re.IGNORECASE)
+    txt = re.sub(
+        r"(?:^|\s)#{1,6}\s*(?:what['’]s\s+changed|new\s+features?|changelog|full\s+changelog|assets|websites|attestations)\b[:\s]*",
+        " ",
+        txt,
+        flags=re.IGNORECASE,
+    )
     txt = re.sub(r"(?:^|\s)#{1,6}\s+", " ", txt)
     txt = re.sub(r"(?:^|\n)\s*[-*•]\s+", " · ", txt)
     txt = re.sub(r"\*{1,3}([^*]+)\*{1,3}", r"\1", txt)
@@ -379,7 +408,20 @@ def parse_any_date(raw: str | None) -> datetime | None:
 
 def title_tokens(title: str) -> set[str]:
     words = re.findall(r"[a-z0-9]+", str(title or "").lower())
-    return {w for w in words if len(w) >= 2 and w not in STOPWORDS}
+    out: set[str] = set()
+    for w in words:
+        if len(w) < 2 or w in STOPWORDS:
+            continue
+        if len(w) > 5 and w.endswith("ing"):
+            w = w[:-3]
+        elif len(w) > 5 and w.endswith("ed"):
+            w = w[:-2]
+        elif len(w) > 4 and w.endswith("es"):
+            w = w[:-2]
+        elif len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        out.add(w)
+    return out
 
 
 def title_jaccard(a: str, b: str) -> float:
@@ -390,10 +432,39 @@ def title_jaccard(a: str, b: str) -> float:
     return len(ta & tb) / len(ta | tb)
 
 
-def is_valid_hn_ai_title(title: str) -> bool:
+def is_same_event_cluster(a: dict[str, Any], ts_a: float, b: dict[str, Any], ts_b: float) -> bool:
+    """Deteta notícias diferentes sobre o mesmo acontecimento numa janela de 48h (ex.: 3 posts sobre OpenAI Codex music)."""
+    if title_jaccard(a.get("title") or "", b.get("title") or "") >= 0.60:
+        return True
+    if abs(ts_a - ts_b) > 48 * 3600:
+        return False
+    ents_a = {e.lower() for e in (a.get("entities") or []) if e and e.lower() != "community"}
+    ents_b = {e.lower() for e in (b.get("entities") or []) if e and e.lower() != "community"}
+    if not (ents_a & ents_b):
+        return False
+    ta = title_tokens(a.get("title") or "")
+    tb = title_tokens(b.get("title") or "")
+    if not ta or not tb:
+        return False
+    shared_ent_words = set()
+    for e in ents_a & ents_b:
+        shared_ent_words.update(re.findall(r"[a-z0-9]+", e))
+    topic_a = ta - shared_ent_words
+    topic_b = tb - shared_ent_words
+    common_topic = topic_a & topic_b
+    if len(common_topic) >= 2 and (len(common_topic) / max(1, min(len(topic_a), len(topic_b)))) >= 0.45:
+        return True
+    return False
+
+
+def is_valid_hn_ai_title(title: str, target_url: str = "") -> bool:
     t = str(title or "").strip()
     if not t or HN_META_EXCLUDE_RE.search(t):
         return False
+    if target_url:
+        host = urllib.parse.urlsplit(target_url).netloc.lower().replace("www.", "")
+        if any(host == dom or host.endswith("." + dom) for dom in HN_SOCIAL_DOMAINS):
+            return False
     return bool(HN_STRICT_CS_RE.search(t) or HN_STRICT_CI_RE.search(t))
 
 
@@ -408,20 +479,19 @@ def extract_entities(text: str, default_company: str = "") -> list[str]:
 
 
 def extract_models_mentioned(text: str) -> list[str]:
-    seen: list[str] = []
+    raw_hits: list[str] = []
     seen_norm: set[str] = set()
     for m in MODEL_MENTION_RE.finditer(text or ""):
         clean = re.sub(r"\s+", " ", m.group(1)).strip()
-        norm = re.sub(r"[\s-]+", "", clean.lower())
+        norm = re.sub(r"[\s-]+", "", clean).lower()
         if clean and norm not in seen_norm:
-            seen.append(clean)
+            raw_hits.append(clean)
             seen_norm.add(norm)
-        if len(seen) >= 6:
+        if len(raw_hits) >= 8:
             break
-    # Se já existir um DeepSeek com versão (ex.: DeepSeek-V4.1), omitir o genérico "DeepSeek"
-    if any(re.match(r"^deepseek[-\s]?[vr\d]", s, re.IGNORECASE) for s in seen):
-        seen = [s for s in seen if s.lower() != "deepseek"]
-    return seen
+    has_versioned_ds = any(x.lower().startswith("deepseek") and len(x) > 9 for x in raw_hits)
+    out = [x for x in raw_hits if not (has_versioned_ds and x.lower() == "deepseek")]
+    return out[:6]
 
 
 def classify_category(title: str, summary: str, default_cat: str) -> str:
@@ -437,6 +507,23 @@ def classify_category(title: str, summary: str, default_cat: str) -> str:
     if RESEARCH_RE.search(title):
         return "research"
     return default_cat or "company_product"
+
+
+def compute_is_highlight(item: dict[str, Any]) -> bool:
+    sid = str(item.get("source_id") or "")
+    if sid in OFFICIAL_SOURCE_IDS or sid == "openrouter_diff":
+        return True
+    if sid in ("gh_ollama", "gh_zed"):
+        return True
+    if sid == "gh_llamacpp":
+        return False
+    if sid == "hacker_news":
+        pts = int(item.get("hn_points") or (item.get("meta") or {}).get("points") or 0)
+        url = str(item.get("url") or "")
+        host = urllib.parse.urlsplit(url).netloc.lower().replace("www.", "")
+        is_social = any(host == d or host.endswith("." + d) for d in HN_SOCIAL_DOMAINS)
+        return pts >= HN_HIGHLIGHT_MIN_POINTS and not is_social
+    return int(item.get("importance_score") or 0) >= 75
 
 
 def make_item_id(canonical_url: str, title: str) -> str:
@@ -478,13 +565,35 @@ def extract_image_from_xml_node(node: ET.Element, desc_html: str, page_url: str)
     return ""
 
 
-def probe_og_image(url: str, timeout: float = 5.5) -> str:
-    """Lê os primeiros ~100 KB com User-Agent de browser + gzip para extrair og:image / twitter:image / JSON-LD."""
+def extract_meta_from_html(chunk: str, base_url: str) -> tuple[str, str]:
+    """Extrai (image_url, description) de um fragmento HTML já descodificado."""
+    image_url = ""
+    for pat in (META_OG_IMAGE_RE, META_OG_IMAGE_REV_RE, JSONLD_IMAGE_RE):
+        m = pat.search(chunk)
+        if m:
+            clean = sanitize_image_url(m.group(1), base_url)
+            if clean:
+                image_url = clean
+                break
+
+    desc = ""
+    for pat in (META_DESC_RE, META_DESC_REV_RE):
+        m = pat.search(chunk)
+        if m:
+            cand = strip_html_text(m.group(1), max_len=240)
+            if len(cand) >= 35 and not GENERIC_DESC_RE.search(cand):
+                desc = cand
+                break
+    return image_url, desc
+
+
+def probe_page_metadata(url: str, timeout: float = 5.5) -> tuple[str, str]:
+    """Lê até 120 KB com User-Agent de browser + gzip para obter og:image e og:description reais numa só ronda."""
     if not url or not url.startswith("https://"):
-        return ""
+        return "", ""
     low = url.lower()
     if any(x in low for x in ("news.ycombinator.com", "github.com/", "openrouter.ai/", ".pdf", "arxiv.org/pdf")):
-        return ""
+        return "", ""
     req = urllib.request.Request(
         url,
         headers={
@@ -498,73 +607,89 @@ def probe_og_image(url: str, timeout: float = 5.5) -> str:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             final_url = resp.geturl() or url
-            if not final_url.lower().startswith("https://"):
-                return ""
+            if not str(final_url).lower().startswith("https://"):
+                return "", ""
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "text/html" not in ctype and "xhtml" not in ctype:
-                return ""
+                return "", ""
             enc = (resp.headers.get("Content-Encoding") or "").lower()
-            raw = resp.read(120_000)
+            raw = resp.read(122_880)
             if "gzip" in enc or raw[:2] == b"\x1f\x8b":
                 try:
                     raw = gzip.decompress(raw)
                 except Exception:
-                    # Resposta truncada em 120 KB: descompressão parcial via zlib
-                    import zlib
-                    dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
-                    raw = dec.decompress(raw)
+                    try:
+                        raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw)
+                    except Exception:
+                        pass
             chunk = raw.decode("utf-8", errors="ignore")
     except Exception:
-        return ""
+        return "", ""
 
-    for pat in (META_OG_IMAGE_RE, META_OG_IMAGE_REV_RE, JSONLD_IMAGE_RE):
-        m = pat.search(chunk)
-        if m:
-            clean = sanitize_image_url(m.group(1), final_url)
-            if clean:
-                return clean
-    return ""
+    return extract_meta_from_html(chunk, final_url)
 
 
-def enrich_missing_og_images(
+def _needs_better_summary(it: dict[str, Any]) -> bool:
+    s = str(it.get("summary") or "").strip()
+    if len(s) < 28:
+        return True
+    if s.startswith(("Trending on Hacker News", "Hacker News discussion", "Featured article on ")):
+        return True
+    return False
+
+
+def enrich_missing_metadata(
     items: list[dict[str, Any]],
     prev_image_map: dict[str, str],
+    prev_desc_map: dict[str, str],
     *,
     max_probes: int = MAX_OG_PROBES_PER_RUN,
     timeout: float = 5.5,
-) -> int:
-    candidates: list[dict[str, Any]] = []
+) -> tuple[int, int]:
+    official_queue: list[dict[str, Any]] = []
+    other_queue: list[dict[str, Any]] = []
+
     for it in items:
-        if it.get("image_url"):
-            continue
-        cached = sanitize_image_url(prev_image_map.get(it["id"]))
-        if cached:
-            it["image_url"] = cached
-            continue
+        if not it.get("image_url"):
+            cached_img = sanitize_image_url(prev_image_map.get(it["id"], ""))
+            if cached_img:
+                it["image_url"] = cached_img
+        if _needs_better_summary(it):
+            cached_desc = str(prev_desc_map.get(it["id"]) or "").strip()
+            if cached_desc and not cached_desc.startswith(("Trending on Hacker News", "Hacker News discussion", "Featured article on ")):
+                it["summary"] = cached_desc
+
         if it.get("source_id") in ("openrouter_diff", "gh_ollama", "gh_zed", "gh_llamacpp"):
             continue
-        candidates.append(it)
+        need_img = not bool(it.get("image_url"))
+        need_desc = _needs_better_summary(it)
+        if need_img or need_desc:
+            if it.get("source_id") in OFFICIAL_SOURCE_IDS:
+                official_queue.append(it)
+            else:
+                other_queue.append(it)
 
-    # Priorizar fontes oficiais antes de Hacker News para garantir máxima cobertura nos blogs primários
-    candidates.sort(key=lambda x: (0 if x.get("source_id") in OFFICIAL_OG_PRIORITY else 1))
-    to_probe = candidates[:max_probes]
-
+    to_probe = (official_queue + other_queue)[:max_probes]
     if not to_probe:
-        return 0
+        return 0, 0
 
-    found = 0
+    found_imgs = 0
+    found_descs = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
-        fut_map = {pool.submit(probe_og_image, it["url"], timeout): it for it in to_probe}
+        fut_map = {pool.submit(probe_page_metadata, it["url"], timeout): it for it in to_probe}
         for fut in concurrent.futures.as_completed(fut_map):
             it = fut_map[fut]
             try:
-                img = fut.result()
-                if img:
+                img, desc = fut.result()
+                if img and not it.get("image_url"):
                     it["image_url"] = img
-                    found += 1
+                    found_imgs += 1
+                if desc and _needs_better_summary(it):
+                    it["summary"] = desc
+                    found_descs += 1
             except Exception:
                 pass
-    return found
+    return found_imgs, found_descs
 
 
 # =========================================================================
@@ -593,7 +718,6 @@ def resolve_youtube_channel_id(handle: str, cached_id: str = "", timeout: float 
             try:
                 raw = gzip.decompress(raw)
             except Exception:
-                import zlib
                 raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw)
         text = raw.decode("utf-8", errors="ignore")
 
@@ -610,18 +734,18 @@ def resolve_youtube_channel_id(handle: str, cached_id: str = "", timeout: float 
 
 
 def parse_youtube_description(raw_desc: str) -> tuple[str, list[dict[str, str]]]:
-    """Extrai resumo limpo (sem spam/sponsors/links) e lista de capítulos com timestamps."""
     lines = [ln.strip() for ln in str(raw_desc or "").splitlines()]
     chapters: list[dict[str, str]] = []
     clean_sentences: list[str] = []
+    skip_rest = False
 
     for ln in lines:
         if not ln:
             continue
-        # Cortar blocos de hashtags/equipamento em descrições (ex.: AI Search)
-        if YT_HASHTAG_LINE_RE.search(ln):
+        if re.search(r"(?:here['’]s\s+my\s+equipment|my\s+gear\s*:|business\s+inquiries)", ln, re.IGNORECASE):
+            skip_rest = True
             continue
-        if YT_SPAM_LINE_RE.search(ln):
+        if skip_rest or YT_SPAM_LINE_RE.search(ln) or YT_HASHTAG_LINE_RE.match(ln):
             continue
         m_ch = YT_CHAPTER_RE.match(ln)
         if m_ch:
@@ -634,8 +758,6 @@ def parse_youtube_description(raw_desc: str) -> tuple[str, list[dict[str, str]]]
         if len(no_url) < 22:
             continue
         if no_url.startswith("#") and len(no_url.split()) <= 5:
-            continue
-        if re.search(r"^(?:gpu|cpu|ram|mic|camera|audio|equipment)\s*:", no_url, re.IGNORECASE):
             continue
         clean_sentences.append(no_url)
         if sum(len(s) for s in clean_sentences) >= 260:
@@ -733,7 +855,11 @@ def fetch_youtube_channels(
     for cfg in YOUTUBE_CHANNELS:
         cid_key = cfg["id"]
         try:
-            uc_id = resolve_youtube_channel_id(cfg["handle"], cached_id=resolved_ids.get(cid_key, "") or cfg.get("channel_id", ""), timeout=timeout)
+            uc_id = resolve_youtube_channel_id(
+                cfg["handle"],
+                cached_id=resolved_ids.get(cid_key, "") or cfg.get("channel_id", ""),
+                timeout=timeout,
+            )
             resolved_ids[cid_key] = uc_id
             feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={urllib.parse.quote(uc_id)}"
             raw, _ = http_get_bytes(feed_url, timeout=timeout)
@@ -878,7 +1004,7 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
                 "source_name": cfg["source_name"],
                 "company": cfg["company"],
                 "entities": extract_entities(f"{title} {summary}", cfg["company"]),
-                "importance_score": 72,
+                "importance_score": 74 if cfg["id"] != "gh_llamacpp" else 56,
                 "meta": {"tag": tag or name, "repo": repo},
                 "related_sources": [],
             })
@@ -893,7 +1019,7 @@ def fetch_github_releases(cfg: dict[str, Any], timeout: float) -> list[dict[str,
                 "company": cfg["company"],
                 "default_category": cfg["category"],
                 "max_items": 10,
-                "base_importance": 72,
+                "base_importance": 74 if cfg["id"] != "gh_llamacpp" else 56,
             },
         )
         for it in parsed:
@@ -937,9 +1063,9 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
             + urllib.parse.urlencode({
                 "query": q,
                 "tags": "story",
-                "numericFilters": "points>=150",
+                "numericFilters": f"points>={HN_MIN_POINTS}",
                 "restrictSearchableAttributes": "title",
-                "hitsPerPage": "25",
+                "hitsPerPage": "20",
             })
         )
         try:
@@ -954,30 +1080,30 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
             if not oid or oid in seen_oids:
                 continue
             title = str(hit.get("title") or "").strip()
-            if not is_valid_hn_ai_title(title):
+            raw_link = canonicalize_url(hit.get("url") or "")
+            if not raw_link or not is_valid_hn_ai_title(title, raw_link):
                 continue
             seen_oids.add(oid)
             dt = parse_any_date(hit.get("created_at"))
             if dt is None:
                 continue
             hn_url = f"https://news.ycombinator.com/item?id={oid}"
-            target_url = canonicalize_url(hit.get("url") or "") or hn_url
             pts = int(hit.get("points") or 0)
             cmts = int(hit.get("num_comments") or 0)
-            imp = min(78, 52 + int(min(pts, 1000) / 40))
+            imp = min(78, 56 + int(min(pts, 1200) / 55))
             cat = classify_category(title, "", "company_product")
-            host = urllib.parse.urlsplit(target_url).netloc.replace("www.", "")
+            host = urllib.parse.urlsplit(raw_link).netloc.replace("www.", "")
             ents = extract_entities(title)
             items.append({
-                "id": make_item_id(target_url, title),
+                "id": make_item_id(raw_link, title),
                 "title": title[:220],
-                "url": target_url,
+                "url": raw_link,
                 "image_url": "",
-                "summary": f"Trending on Hacker News ({host}) with {pts} upvotes and {cmts} comments.",
+                "summary": f"Featured article on {host} ({pts} upvotes · {cmts} comments on Hacker News).",
                 "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
                 "category": cat,
                 "source_id": "hacker_news",
-                "source_name": "Hacker News",
+                "source_name": host or "Hacker News",
                 "company": ents[0] if ents else "Community",
                 "entities": ents,
                 "importance_score": imp,
@@ -985,12 +1111,13 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
                 "hn_comments": cmts,
                 "hn_url": hn_url,
                 "meta": {"points": pts, "comments": cmts, "domain": host},
-                "related_sources": [{"name": "HN Thread", "url": hn_url}] if target_url != hn_url else [],
+                "related_sources": [{"name": "HN Thread", "url": hn_url}],
             })
 
     if ok_queries == 0 and last_err is not None:
         raise last_err
-    return items
+    items.sort(key=lambda x: (int(x.get("hn_points") or 0), str(x.get("published_at") or "")), reverse=True)
+    return items[:MAX_HN_ITEMS]
 
 
 def detect_new_models(
@@ -1099,13 +1226,14 @@ def deduplicate_and_rank_news(items: list[dict[str, Any]], *, retention_days: in
                 parent["image_url"] = it["image_url"]
             if it["source_name"] != parent["source_name"]:
                 rel = parent.setdefault("related_sources", [])
-                if len(rel) < 4 and not any(r.get("url") == u and r.get("name") == it["source_name"] for r in rel):
-                    rel.append({"name": it["source_name"], "url": it.get("hn_url") or u})
+                alt_url = it.get("hn_url") or u
+                if len(rel) < 4 and not any(r.get("url") == alt_url for r in rel):
+                    rel.append({"name": it["source_name"], "url": alt_url})
             continue
 
         dup_target = None
-        for _ets, existing in deduped:
-            if title_jaccard(it["title"], existing["title"]) >= 0.65:
+        for ets, existing in deduped:
+            if is_same_event_cluster(it, ts, existing, ets):
                 dup_target = existing
                 break
 
@@ -1115,11 +1243,13 @@ def deduplicate_and_rank_news(items: list[dict[str, Any]], *, retention_days: in
             rel = dup_target.setdefault("related_sources", [])
             alt_url = it.get("hn_url") or u
             if len(rel) < 4 and alt_url and not any(r.get("url") == alt_url for r in rel):
-                rel.append({"name": it["source_name"], "url": alt_url})
+                lbl = "Hacker News" if it.get("source_id") == "hacker_news" else it["source_name"]
+                rel.append({"name": lbl, "url": alt_url})
             continue
 
         copy_it = dict(it)
         copy_it["related_sources"] = list(it.get("related_sources") or [])
+        copy_it["is_highlight"] = compute_is_highlight(copy_it)
         deduped.append((ts, copy_it))
         if u:
             by_url[u] = copy_it
@@ -1145,12 +1275,17 @@ def run_fetch_news(
 
     prev_items_by_source: dict[str, list[dict[str, Any]]] = {}
     prev_image_map: dict[str, str] = {}
+    prev_desc_map: dict[str, str] = {}
     for it in (prev_news or {}).get("items") or []:
         if isinstance(it, dict):
             if it.get("source_id"):
                 prev_items_by_source.setdefault(it["source_id"], []).append(it)
             if it.get("id") and it.get("image_url"):
-                prev_image_map[it["id"]] = str(it["image_url"])
+                clean_img = sanitize_image_url(str(it["image_url"]))
+                if clean_img:
+                    prev_image_map[it["id"]] = clean_img
+            if it.get("id") and it.get("summary") and not _needs_better_summary(it):
+                prev_desc_map[it["id"]] = str(it["summary"])
 
     all_items: list[dict[str, Any]] = []
     sources_health: dict[str, Any] = {}
@@ -1166,7 +1301,7 @@ def run_fetch_news(
         "last_ok_at": now_iso if benchmarks_live else "",
     }
 
-    # 2. RSS Feeds
+    # 2. RSS Feeds oficiais
     for cfg in RSS_FEEDS:
         sid = cfg["id"]
         try:
@@ -1210,13 +1345,17 @@ def run_fetch_news(
                 "error": str(exc)[:200],
             }
 
-    # 4. Hacker News Algolia
+    # 4. Hacker News Algolia (curado, >= 300 pts, sem drama/social)
     try:
         hn_items = fetch_hn_algolia(timeout=timeout)
         all_items.extend(hn_items)
         sources_health["hacker_news"] = {"status": "ok", "count": len(hn_items), "last_ok_at": now_iso}
     except Exception as exc:
-        prev_list = prev_items_by_source.get("hacker_news", [])
+        prev_list = [
+            it
+            for it in prev_items_by_source.get("hacker_news", [])
+            if is_valid_hn_ai_title(it.get("title") or "", it.get("url") or "")
+        ]
         all_items.extend(prev_list)
         sources_health["hacker_news"] = {
             "status": "stale" if prev_list else "error",
@@ -1234,22 +1373,26 @@ def run_fetch_news(
 
     final_items = deduplicate_and_rank_news(all_items)
 
-    # 6. Enriquecer imagens reais via og:image para artigos recentes sem thumbnail no RSS
+    # 6. Enriquecer fotos (og:image) + descrições reais (og:description) numa só passagem
     if not skip_og_probe:
-        enrich_missing_og_images(final_items, prev_image_map, max_probes=MAX_OG_PROBES_PER_RUN, timeout=5.5)
+        enrich_missing_metadata(final_items, prev_image_map, prev_desc_map, max_probes=MAX_OG_PROBES_PER_RUN, timeout=5.5)
 
     category_counts: dict[str, int] = {}
     with_images = 0
+    highlights_count = 0
     for it in final_items:
         cat = it.get("category") or "company_product"
         category_counts[cat] = category_counts.get(cat, 0) + 1
         if it.get("image_url"):
             with_images += 1
+        if it.get("is_highlight"):
+            highlights_count += 1
 
     feed_payload = {
         "schema_version": 1,
         "generated_at": now_iso,
         "total": len(final_items),
+        "highlights_count": highlights_count,
         "with_images": with_images,
         "youtube_count": len(yt_videos),
         "category_counts": category_counts,
@@ -1266,13 +1409,13 @@ def run_fetch_news(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Coletor 24/7 de Novidades IA & YouTube para AI Center (live-data).")
+    parser = argparse.ArgumentParser(description="Coletor Curado 24/7 de Novidades IA & YouTube (live-data).")
     parser.add_argument("--out-dir", type=Path, required=True, help="Diretório de saída de news_feed.json")
     parser.add_argument("--prev-dir", type=Path, default=None, help="Diretório da branch live-data anterior")
     parser.add_argument("--benchmarks-json", type=Path, default=None, help="Caminho para benchmarks_live.json gerado antes")
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY_PATH, help="Caminho para data/model_registry.json")
     parser.add_argument("--timeout", type=float, default=12.0, help="Timeout HTTP em segundos (default: 12)")
-    parser.add_argument("--skip-og-probe", action="store_true", help="Não sondar og:image externo")
+    parser.add_argument("--skip-og-probe", action="store_true", help="Não sondar og:image / og:description externo")
     parser.add_argument("--skip-youtube", action="store_true", help="Não recolher canais YouTube")
     args = parser.parse_args()
 
@@ -1286,8 +1429,8 @@ def main() -> None:
         skip_youtube=args.skip_youtube,
     )
     print(
-        f"[OK] news_feed.json: {feed['total']} novidades ({feed.get('with_images', 0)} c/ foto) | "
-        f"{feed.get('youtube_count', 0)} vídeos YouTube | {feed['category_counts']}"
+        f"[OK] news_feed.json: {feed['total']} novidades ({feed.get('highlights_count', 0)} destaques · "
+        f"{feed.get('with_images', 0)} c/ foto) | {feed.get('youtube_count', 0)} vídeos YouTube | {feed['category_counts']}"
     )
 
 

@@ -1,14 +1,14 @@
 /**
- * AI Center v8.2 — Secção "Novidades IA" (Vídeos YouTube WorldofAI & AI Search + Retângulos Verticais Visuais)
- * - Bloco dedicado "Vídeos AI · WorldofAI & AI Search" com thumbnails HD reais, modelos falados e tópicos/resumo.
- * - Retângulos verticais agrupados por data ("Hoje", "Ontem", "Últimos 7 dias", "Este mês") por ordem cronológica estrita.
- * - Capa visual 16:10 em 100% dos cartões: foto real (RSS / og:image) ou Poster AMOLED com o LOGO REAL da marca/modelo referido.
- * - Quick Reader modal tanto para notícias como para vídeos (capítulos + modelos + link direto).
+ * AI Center v8.3 — Secção "Novidades IA" (Curadoria "Destaques" vs "Tudo", Vídeos YouTube & Quick Reader)
+ * - Modo "Destaques" por omissão na aba Todas (apenas sinal alto: novos modelos, blogs oficiais,
+ *   releases estáveis e HN viral de qualidade) + botão "Tudo" para ver o arquivo completo.
+ * - Preserva 100% das proteções v8.2: ensureTopbarLabSlot, isNewsReaderOpen/closeNewsReaderModal (Escape),
+ *   sanitizeCssColor, validação HTTPS estrita em imagens e proteção de foco no search.
  */
 
 import { escapeHtml, foldText, isSafeWebUrl, sanitizeCssColor } from "../utils.js";
-import { extractPrimaryBrandFromNews, renderBrandMark } from "../providerIcons.js";
 import { ensureTopbarLabSlot } from "./sidebarView.js";
+import { extractPrimaryBrandFromNews, renderBrandMark } from "../providerIcons.js";
 import {
   getAiIntelState,
   refreshAiIntel,
@@ -41,11 +41,35 @@ const newsUi = {
   category: "all",
   company: "all",
   ytChannel: "all",
+  signalMode: "highlights", // "highlights" | "all"
   q: "",
   limit: 36,
   readerId: null,
   readerVideoId: null,
 };
+
+let lastRenderCtx = null;
+
+function safeHttpsImageUrl(rawUrl) {
+  if (!isSafeWebUrl(rawUrl)) return "";
+  try {
+    const u = new URL(String(rawUrl));
+    return u.protocol === "https:" ? u.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function isHighlightItem(it) {
+  if (!it || typeof it !== "object") return false;
+  if (typeof it.is_highlight === "boolean") return it.is_highlight;
+  if (it.source_id === "gh_llamacpp") return false;
+  if (it.source_id === "hacker_news") {
+    const pts = Number(it.hn_points || it.meta?.points || 0);
+    return pts >= 350;
+  }
+  return true;
+}
 
 function parseEpoch(iso) {
   const ms = Date.parse(String(iso || ""));
@@ -98,10 +122,16 @@ function resolveVisualChips(it, brand) {
   if (it.category === "new_model" && it.meta) {
     if (it.meta.context_length) {
       const ctx = Number(it.meta.context_length);
-      subChips.push(ctx >= 1_000_000 ? `${(ctx / 1_000_000).toFixed(ctx % 1_000_000 === 0 ? 0 : 1)}M ctx` : `${Math.round(ctx / 1000)}k ctx`);
+      subChips.push(
+        ctx >= 1_000_000
+          ? `${(ctx / 1_000_000).toFixed(ctx % 1_000_000 === 0 ? 0 : 1)}M ctx`
+          : `${Math.round(ctx / 1000)}k ctx`
+      );
     }
     if (it.meta.blended_per_1m !== null && it.meta.blended_per_1m !== undefined) {
-      subChips.push(`$${Number(it.meta.blended_per_1m) < 0.1 ? Number(it.meta.blended_per_1m).toFixed(3) : Number(it.meta.blended_per_1m).toFixed(2)}/1M`);
+      subChips.push(
+        `$${Number(it.meta.blended_per_1m) < 0.1 ? Number(it.meta.blended_per_1m).toFixed(3) : Number(it.meta.blended_per_1m).toFixed(2)}/1M`
+      );
     }
     if (it.meta.is_open_weight) subChips.push("Open-Weight");
   } else if (it.source_id === "hacker_news") {
@@ -115,25 +145,16 @@ function resolveVisualChips(it, brand) {
   return { bigLabel, subChips };
 }
 
-function safeHttpsImageUrl(rawUrl) {
-  if (!isSafeWebUrl(rawUrl)) return "";
-  try {
-    return new URL(String(rawUrl).trim()).protocol === "https:" ? String(rawUrl).trim() : "";
-  } catch {
-    return "";
-  }
-}
-
 function renderCardCover(it) {
   const brand = extractPrimaryBrandFromNews(it);
+  const safeCol = sanitizeCssColor(brand.color, "#38bdf8");
   const { bigLabel, subChips } = resolveVisualChips(it, brand);
   const catLbl = CAT_BADGE_LABELS[it.category] || "AI News";
   const timeLbl = fmtRelativeLabel(it.published_at);
   const imgUrl = safeHttpsImageUrl(it.image_url);
-  const posterCol = sanitizeCssColor(brand.color, "#64748b");
 
   const fallbackPoster = `
-    <div class="news-poster-fallback" style="--poster-col:${posterCol}">
+    <div class="news-poster-fallback" style="--poster-col:${safeCol}">
       <div class="news-poster-center">
         <div class="news-poster-logo-wrap">${renderBrandMark(brand.key, { size: 46 })}</div>
         <span class="news-poster-brand">${escapeHtml(bigLabel)}</span>
@@ -147,7 +168,7 @@ function renderCardCover(it) {
   `;
 
   return `
-    <div class="news-v-cover" style="--poster-col:${posterCol}">
+    <div class="news-v-cover" style="--poster-col:${safeCol}">
       ${fallbackPoster}
       ${
         imgUrl
@@ -204,7 +225,7 @@ function renderYoutubeShowcase(videos, { fullGrid = false } = {}) {
       ? `<div class="intel-empty-state">
            <div class="intel-empty-icon">${renderBrandMark("youtube", { size: 32 })}</div>
            <h2>Vídeos YouTube ainda por sincronizar</h2>
-           <p>Corre o workflow <code>Update AI Center Live Intel</code> no GitHub Actions após o deploy da v8.2 para carregar automaticamente os vídeos de <strong>WorldofAI</strong> e <strong>AI Search</strong>.</p>
+           <p>Corre o workflow <code>Update AI Center Live Intel</code> no GitHub Actions para carregar automaticamente os vídeos de <strong>WorldofAI</strong> e <strong>AI Search</strong>.</p>
          </div>`
       : "";
   }
@@ -264,6 +285,7 @@ function renderQuickReaderModal(item, { isSaved }) {
             <strong>${escapeHtml(item.source_name || item.company || "")}</strong>
             <span>·</span>
             <span>${escapeHtml(fullDate)}</span>
+            ${item.hn_points ? `<span>·</span><span>▲ ${Number(item.hn_points)} pts HN</span>` : ""}
           </div>
           <h2 class="news-reader-title">${escapeHtml(item.title)}</h2>
           <p class="news-reader-summary">${escapeHtml(item.summary || "Open the original source to read the full announcement.")}</p>
@@ -359,20 +381,25 @@ export function closeNewsReaderModal() {
   if (!isNewsReaderOpen()) return false;
   newsUi.readerId = null;
   newsUi.readerVideoId = null;
-  document.getElementById("newsReaderBackdrop")?.remove();
+  if (lastRenderCtx) {
+    renderNewsView(lastRenderCtx);
+  }
   return true;
 }
 
 export function cleanupNewsView() {
   newsUi.readerId = null;
   newsUi.readerVideoId = null;
+  lastRenderCtx = null;
 }
 
 export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
+  lastRenderCtx = { root, titleEl, subtitleEl, handlers };
   const st = getAiIntelState();
   const feed = st.news;
   const rawItems = Array.isArray(feed?.items) ? feed.items : [];
   const items = [...rawItems].sort((a, b) => parseEpoch(b.published_at) - parseEpoch(a.published_at));
+  const highlightItems = items.filter(isHighlightItem);
   const ytVideos = Array.isArray(feed?.youtube_videos)
     ? [...feed.youtube_videos].sort((a, b) => parseEpoch(b.published_at) - parseEpoch(a.published_at))
     : [];
@@ -380,7 +407,7 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
 
   titleEl.textContent = "Novidades IA";
   subtitleEl.textContent = feed
-    ? `${items.length} notícias · ${ytVideos.length} vídeos YouTube · ${unreadCount} por ler`
+    ? `${highlightItems.length} destaques · ${ytVideos.length} vídeos YouTube · ${unreadCount} por ler`
     : st.loading
       ? "A carregar feed de novidades…"
       : "Lançamentos de modelos, vídeos YouTube e laboratórios";
@@ -436,6 +463,8 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
   const qFold = foldText(newsUi.q.trim());
 
   const isYoutubeOnly = newsUi.category === "youtube";
+  const applyHighlightsFilter = newsUi.category === "all" && newsUi.signalMode === "highlights" && !qFold && newsUi.company === "all";
+
   const filteredVideos = qFold
     ? ytVideos.filter((v) =>
         foldText(`${v.title} ${v.summary} ${v.channel_name} ${(v.models_mentioned || []).join(" ")}`).includes(qFold)
@@ -445,6 +474,7 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
   const filtered = isYoutubeOnly
     ? []
     : items.filter((it) => {
+        if (applyHighlightsFilter && !isHighlightItem(it)) return false;
         if (newsUi.category === "saved") {
           if (!savedSet.has(it.id)) return false;
         } else if (newsUi.category !== "all" && it.category !== newsUi.category) {
@@ -485,7 +515,11 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
           </div>
           ${
             !isYoutubeOnly
-              ? `<select id="newsCompanySelect" class="control-select" aria-label="Filtrar por empresa">
+              ? `<div class="news-signal-seg" role="group" aria-label="Nível de curadoria">
+                   <button type="button" class="news-signal-btn${newsUi.signalMode === "highlights" ? " active" : ""}" data-signal-mode="highlights" title="Apenas lançamentos, blogs oficiais e artigos de alto impacto">Destaques (${highlightItems.length})</button>
+                   <button type="button" class="news-signal-btn${newsUi.signalMode === "all" ? " active" : ""}" data-signal-mode="all" title="Mostrar todas as entradas recolhidas">Tudo (${items.length})</button>
+                 </div>
+                 <select id="newsCompanySelect" class="control-select" aria-label="Filtrar por empresa">
                    <option value="all">Todas as empresas (${companies.length})</option>
                    ${companies
                      .map((c) => `<option value="${escapeHtml(c)}" ${newsUi.company === c ? "selected" : ""}>${escapeHtml(c)}</option>`)
@@ -499,7 +533,9 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
           ${NEWS_CATEGORIES.map((c) => {
             const cnt =
               c.id === "all"
-                ? items.length
+                ? newsUi.signalMode === "highlights"
+                  ? highlightItems.length
+                  : items.length
                 : c.id === "youtube"
                   ? ytVideos.length
                   : c.id === "saved"
@@ -540,12 +576,18 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
                         const isSaved = savedSet.has(it.id);
                         const brand = extractPrimaryBrandFromNews(it);
                         const relLinks = (it.related_sources || []).filter((r) => r && isSafeWebUrl(r.url));
+                        const hnPts = it.hn_points || it.meta?.points;
                         return `
                         <article class="news-v-card${isRead ? " is-read" : ""}${it.category === "new_model" ? " is-model-launch" : ""}" data-open-reader="${escapeHtml(it.id)}">
                           ${renderCardCover(it)}
                           <div class="news-v-body">
                             <div class="news-v-source-row">
-                              <span class="news-v-source-name">${!isRead ? `<i class="news-unread-dot"></i>` : ""}${renderBrandMark(brand.key, { size: 15, pill: false })}${escapeHtml(it.source_name || it.company || "")}</span>
+                              <span class="news-v-source-name">
+                                ${!isRead ? `<i class="news-unread-dot"></i>` : ""}
+                                ${renderBrandMark(brand.key, { size: 15, pill: false })}
+                                <span>${escapeHtml(it.source_name || it.company || "")}</span>
+                                ${hnPts ? `<span class="news-hn-chip" title="Upvotes no Hacker News">▲ ${Number(hnPts)}</span>` : ""}
+                              </span>
                               <button type="button" class="card-icon-btn${isSaved ? " pinned" : ""}" data-save-news="${escapeHtml(it.id)}" title="${isSaved ? "Remover dos guardados" : "Guardar notícia"}" aria-label="Guardar notícia">
                                 <svg class="icon"><use href="${isSaved ? "#i-star-fill" : "#i-star"}"></use></svg>
                               </button>
@@ -603,6 +645,14 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
     img.addEventListener("error", () => img.remove());
   });
 
+  root.querySelectorAll("[data-signal-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      newsUi.signalMode = btn.dataset.signalMode === "all" ? "all" : "highlights";
+      newsUi.limit = 36;
+      renderNewsView({ root, titleEl, subtitleEl, handlers });
+    });
+  });
+
   root.querySelectorAll("[data-news-cat]").forEach((btn) => {
     btn.addEventListener("click", () => {
       newsUi.category = btn.dataset.newsCat || "all";
@@ -631,13 +681,17 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
       newsUi.q = inp.value;
       newsUi.limit = 36;
       renderNewsView({ root, titleEl, subtitleEl, handlers });
-      const nextInp = root.querySelector("#newsSearchInput");
-      if (nextInp && !isNewsReaderOpen()) {
-        nextInp.focus({ preventScroll: true });
-        try {
-          if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
-        } catch {
-          // browsers antigos podem rejeitar setSelectionRange em type=search
+      if (!isNewsReaderOpen()) {
+        const nextInp = root.querySelector("#newsSearchInput");
+        if (nextInp) {
+          nextInp.focus({ preventScroll: true });
+          if (typeof pos === "number") {
+            try {
+              nextInp.setSelectionRange(pos, pos);
+            } catch {
+              // ignora
+            }
+          }
         }
       }
     });
@@ -682,14 +736,9 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
     });
   });
 
-  const closeModal = () => {
-    newsUi.readerId = null;
-    newsUi.readerVideoId = null;
-    renderNewsView({ root, titleEl, subtitleEl, handlers });
-  };
-  root.querySelector("#newsReaderCloseBtn")?.addEventListener("click", closeModal);
+  root.querySelector("#newsReaderCloseBtn")?.addEventListener("click", () => closeNewsReaderModal());
   root.querySelector("#newsReaderBackdrop")?.addEventListener("click", (e) => {
-    if (e.target.id === "newsReaderBackdrop") closeModal();
+    if (e.target.id === "newsReaderBackdrop") closeNewsReaderModal();
   });
 
   root.querySelector("#newsLoadMoreBtn")?.addEventListener("click", () => {

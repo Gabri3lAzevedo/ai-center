@@ -202,5 +202,77 @@ Subscribe and join Patreon at https://patreon.com/spam</media:description>
         self.assertEqual(len(v["chapters"]), 3)
 
 
+    def test_v83_curation_event_dedup_and_og_description(self) -> None:
+        # 1. Anti-drama HN (Ask HN, Tell HN, social domains)
+        self.assertFalse(fn.is_valid_hn_ai_title("Ask HN: Does Anthropic use opted-out Claude traces?", "https://news.ycombinator.com/item?id=1"))
+        self.assertFalse(fn.is_valid_hn_ai_title("Tell HN: OpenAI is nerfing their models", "https://example.com/post"))
+        self.assertFalse(fn.is_valid_hn_ai_title("OpenAI has banned composing music in Codex", "https://www.reddit.com/r/LocalLLaMA/comments/1"))
+        self.assertTrue(fn.is_valid_hn_ai_title("Firecracker vs. GVisor for AI Agent Sandboxes", "https://e2b.dev/blog/firecracker"))
+
+        # 2. og:image + og:description extraction in one pass
+        sample_html = (
+            '<html><head>'
+            '<meta property="og:image" content="https://cdn.example.com/cover.webp"/>'
+            '<meta property="og:description" content="A deep technical benchmark comparing Firecracker microVMs against gVisor for isolated AI agent code execution."/>'
+            '</head><body></body></html>'
+        )
+        img, desc = fn.extract_meta_from_html(sample_html, "https://e2b.dev/blog/firecracker")
+        self.assertEqual(img, "https://cdn.example.com/cover.webp")
+        self.assertIn("Firecracker microVMs", desc)
+
+        # 3. 48h event-cluster dedup collapses 3 OpenAI Codex music stories into 1
+        now_iso = common.utc_now_iso()
+        cluster = fn.deduplicate_and_rank_news([
+            {
+                "id": "e1",
+                "title": "OpenAI Codex now refuses to compose original music via MIDI and code",
+                "url": "https://blog.example.com/codex-music-1",
+                "summary": "Real article summary about OpenAI Codex music policy change.",
+                "published_at": now_iso,
+                "source_id": "hacker_news",
+                "source_name": "blog.example.com",
+                "entities": ["OpenAI"],
+                "importance_score": 74,
+                "hn_points": 515,
+                "hn_url": "https://news.ycombinator.com/item?id=101",
+                "related_sources": [{"name": "HN Thread", "url": "https://news.ycombinator.com/item?id=101"}],
+            },
+            {
+                "id": "e2",
+                "title": "OpenAI has banned composing music in Codex",
+                "url": "https://other.example.com/codex-music-2",
+                "summary": "Secondary coverage.",
+                "published_at": now_iso,
+                "source_id": "hacker_news",
+                "source_name": "other.example.com",
+                "entities": ["OpenAI"],
+                "importance_score": 68,
+                "hn_points": 355,
+                "hn_url": "https://news.ycombinator.com/item?id=102",
+                "related_sources": [],
+            },
+            {
+                "id": "e3",
+                "title": "Did OpenAI just ban Codex from composing music through code?",
+                "url": "https://third.example.com/codex-music-3",
+                "summary": "Third discussion.",
+                "published_at": now_iso,
+                "source_id": "hacker_news",
+                "source_name": "third.example.com",
+                "entities": ["OpenAI"],
+                "importance_score": 64,
+                "hn_points": 310,
+                "hn_url": "https://news.ycombinator.com/item?id=103",
+                "related_sources": [],
+            },
+        ])
+        self.assertEqual(len(cluster), 1)
+        self.assertTrue(cluster[0]["is_highlight"])
+        self.assertGreaterEqual(len(cluster[0]["related_sources"]), 2)
+
+        # 4. llama.cpp nightly builds are non-highlight
+        self.assertFalse(fn.compute_is_highlight({"source_id": "gh_llamacpp", "importance_score": 56}))
+        self.assertTrue(fn.compute_is_highlight({"source_id": "openai_news", "importance_score": 86}))
+
 if __name__ == "__main__":
     unittest.main()

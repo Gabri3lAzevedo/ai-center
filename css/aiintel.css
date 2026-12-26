@@ -2388,3 +2388,51 @@
   max-height: 460px;
   margin: 0 auto;
 }
+/* ==================== v8.3 FIX LEADERBOARD FLEX-SHRINK & CURATED NEWS CONTROLS ==================== */
+/* Fix P0: impede as 45 linhas da Leaderboard expandida de encolherem dentro do contentor com scroll */
+.intel-lb-row {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+}
+
+.news-signal-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.news-signal-btn {
+  height: 30px;
+  padding: 0 0.68rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.73rem;
+  font-weight: 680;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+  white-space: nowrap;
+}
+
+.news-signal-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.news-hn-chip {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 750;
+  padding: 0.05rem 0.36rem;
+  border-radius: 6px;
+  background: rgba(255, 102, 0, 0.14);
+  border: 1px solid rgba(255, 102, 0, 0.32);
+  color: #fb923c;
+  flex-shrink: 0;
+}
