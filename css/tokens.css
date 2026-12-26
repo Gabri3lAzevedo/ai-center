@@ -74,6 +74,19 @@ html[data-theme="amoled"] {
   --danger-fill: #ef4444;
   --danger-soft: rgba(239, 68, 68, 0.14);
 
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-border: rgba(56, 189, 248, 0.36);
+
+  --purple: #c084fc;
+  --purple-soft: rgba(168, 85, 247, 0.16);
+  --purple-border: rgba(168, 85, 247, 0.42);
+
+  --chart-series-1: #facc15;
+  --chart-series-2: #38bdf8;
+  --chart-series-3: #f43f5e;
+  --chart-series-4: #4ade80;
+
   --star-color: #f59e0b;
 
   /* Tokens semânticos AI Lab (adaptados a temas escuros e claros) */
@@ -234,6 +247,19 @@ html:not(.dark-mode) {
   --danger: #b91c1c;
   --danger-fill: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.12);
+
+  --info: #0369a1;
+  --info-soft: rgba(3, 105, 161, 0.12);
+  --info-border: rgba(3, 105, 161, 0.34);
+
+  --purple: #6d28d9;
+  --purple-soft: rgba(109, 40, 217, 0.12);
+  --purple-border: rgba(109, 40, 217, 0.34);
+
+  --chart-series-1: #b45309;
+  --chart-series-2: #0284c7;
+  --chart-series-3: #e11d48;
+  --chart-series-4: #15803d;
 
   --star-color: #b45309;
 
@@ -437,7 +463,8 @@ html[data-motion="reduced"] *::after {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
-    transition: none !important;
     scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 90ms !important;
   }
 }
