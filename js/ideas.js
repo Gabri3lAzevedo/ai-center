@@ -9,17 +9,15 @@ import { generateUniqueId, sanitizeCssColor, slugify } from "./utils.js";
 
 const IDEAS_STORAGE_KEY = "ai_center_project_ideas_v1";
 const IDEAS_META_KEY = "ai_center_project_ideas_meta_v1";
-const MAX_IDEA_DESC_LENGTH = 500;
+const MAX_IDEA_DESC_LENGTH = 8000;
 
 export const IDEA_COLOR_PRESETS = [
-  "#38bdf8",
-  "#2563eb",
-  "#8b5cf6",
-  "#ec4899",
-  "#10b981",
-  "#f59e0b",
-  "#ef4444",
-  "#06b6d4",
+  { id: "blue", label: "Azul", hex: "#2563eb" },
+  { id: "cyan", label: "Ciano", hex: "#0ea5e9" },
+  { id: "violet", label: "Violeta", hex: "#7c3aed" },
+  { id: "emerald", label: "Esmeralda", hex: "#10b981" },
+  { id: "amber", label: "Âmbar", hex: "#f59e0b" },
+  { id: "rose", label: "Rosa", hex: "#f43f5e" },
 ];
 
 let ideasList = [];
@@ -74,12 +72,11 @@ function normalizeIdea(raw, existing = null) {
   if (!title) return null;
 
   const now = new Date().toISOString();
-  const existingIds = new Set(ideasList.filter((i) => !existing || i.id !== existing.id).map((i) => i.id));
   const id =
     existing?.id ||
     (typeof raw.id === "string" && raw.id.trim()
       ? raw.id.trim()
-      : generateUniqueId(slugify(title) || "idea", existingIds, "idea"));
+      : generateUniqueId(`idea-${slugify(title).slice(0, 18) || "item"}`));
 
   const tags = Array.isArray(raw.tags)
     ? raw.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8)
@@ -100,7 +97,7 @@ function normalizeIdea(raw, existing = null) {
     id,
     title,
     description,
-    color: sanitizeCssColor(raw.color || existing?.color, IDEA_COLOR_PRESETS[0]),
+    color: sanitizeCssColor(raw.color || existing?.color, IDEA_COLOR_PRESETS[0].hex),
     pinned: Boolean(raw.pinned ?? existing?.pinned ?? false),
     tags,
     timelineOrder,
