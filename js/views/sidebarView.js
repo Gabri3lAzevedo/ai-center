@@ -189,8 +189,11 @@ export function syncLabNavBadge(val) {
 }
 
 export function syncNewsNavBadge(count) {
+  const n = Number(count ?? 0) || 0;
   const badge = document.getElementById("countNews");
-  if (badge) badge.textContent = String(count ?? 0);
+  if (badge) badge.textContent = String(n);
+  const mobDot = document.getElementById("mobileMenuNewsDot");
+  if (mobDot) mobDot.classList.toggle("hidden", n <= 0);
 }
 
 export function syncBlueprintNavBadge(activeModuleCount) {
@@ -223,10 +226,16 @@ export function renderSidebar(currentView, onSelectView) {
   document.getElementById("countPrompts").textContent = String(prompts.length);
 
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === currentView);
+    const isActive = btn.dataset.view === currentView;
+    btn.classList.toggle("active", isActive);
+    if (isActive) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
   });
   document.querySelectorAll(".mobile-nav-btn[data-mobile-view]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.mobileView === currentView);
+    const isActive = btn.dataset.mobileView === currentView;
+    btn.classList.toggle("active", isActive);
+    if (isActive) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
   });
 
   const catList = document.getElementById("categoryNavList");

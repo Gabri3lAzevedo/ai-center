@@ -17,15 +17,7 @@ import {
 const SVG_ICONS = {
   gemini: `
     <svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
-      <defs>
-        <linearGradient id="g-gemini" x1="12%" y1="12%" x2="88%" y2="88%">
-          <stop offset="0%" stop-color="#f97316"/>
-          <stop offset="32%" stop-color="#eab308"/>
-          <stop offset="64%" stop-color="#38bdf8"/>
-          <stop offset="100%" stop-color="#3b82f6"/>
-        </linearGradient>
-      </defs>
-      <path fill="url(#g-gemini)" d="M32 6C34.2 21.8 42.2 29.8 58 32C42.2 34.2 34.2 42.2 32 58C29.8 42.2 21.8 34.2 6 32C21.8 29.8 29.8 21.8 32 6Z"/>
+      <path fill="url(#g-gemini-shared)" d="M32 6C34.2 21.8 42.2 29.8 58 32C42.2 34.2 34.2 42.2 32 58C29.8 42.2 21.8 34.2 6 32C21.8 29.8 29.8 21.8 32 6Z"/>
     </svg>
   `,
   aistudio: `

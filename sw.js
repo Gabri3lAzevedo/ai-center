@@ -1,5 +1,5 @@
 /* AI Center v8.4 — Service Worker PWA (Instalação Atómica de Módulos Críticos + ETag + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v84";
+const CACHE_NAME = "ai-center-shell-v85";
 const CRITICAL_SHELL = [
   "./",
   "./index.html",

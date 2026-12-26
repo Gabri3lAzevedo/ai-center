@@ -118,9 +118,8 @@ function createIdeaCard(
       <div class="tool-title-wrap">
         <div class="tool-name-row">
           <h3 class="tool-name" title="${escapeHtml(idea.title)}">${escapeHtml(idea.title)}</h3>
-          <span class="idea-pill">Ideia</span>
         </div>
-        <div class="tool-domain">Nota de projeto · ${escapeHtml(dateLabel)}</div>
+        <div class="tool-domain">Nota de projeto</div>
       </div>
       <div class="tool-top-actions">
         <button type="button" class="${pinClass}" data-idea-action="pin" title="${idea.pinned ? "Desafixar ideia" : "Fixar ideia"}" aria-label="Fixar ideia">
