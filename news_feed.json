@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:02:11Z",
+  "generated_at": "2026-12-26T00:06:14Z",
   "total": 200,
-  "with_images": 80,
+  "with_images": 143,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 34,
@@ -15,81 +15,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 6,
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 131,
-      "last_ok_at": "2026-12-26T00:02:11Z"
+      "last_ok_at": "2026-12-26T00:06:14Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-26T00:03:15Z"
+      "last_ok_at": "2026-12-26T00:06:47Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-26T00:03:15Z"
+      "last_ok_at": "2026-12-26T00:06:47Z"
     }
   },
   "known_openrouter_ids": [
@@ -446,23 +446,24 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 57702,
+      "views": 57850,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
         "Grok 4.9",
-        "GLM-5.4"
+        "GLM-5.4",
+        "Codex"
       ],
       "entities": [
         "OpenAI",
         "Anthropic",
         "Google",
-        "NVIDIA",
         "xAI",
-        "Z.ai"
+        "Z.ai",
+        "Tencent"
       ],
       "chapters": [],
-      "summary": "🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! What an incredible week for AI! Gemini…"
+      "summary": "What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sound generation in ChatGPT and Codex, and its AI agents planned their own wedding. Plus Anthropic's Model 8, GLM-5.4, HY4.1 Flash…"
     },
     {
       "id": "yt_gnu19oapAd4",
@@ -475,11 +476,9 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 196380,
+      "views": 196970,
       "models_mentioned": [],
-      "entities": [
-        "NVIDIA"
-      ],
+      "entities": [],
       "chapters": [
         {
           "time": "00:00",
@@ -510,7 +509,7 @@
           "label": "Higgsfield"
         }
       ],
-      "summary": "Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Topics: AI progress intro · Video generation · Interactive world models · Image generation"
     },
     {
       "id": "yt_TF2RZWkKkVQ",
@@ -523,7 +522,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 83851,
+      "views": 83906,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -531,7 +530,7 @@
         "OpenAI"
       ],
       "chapters": [],
-      "summary": "🎬 Get 7 days of FREE Muse Video 2 & Muse Image 2 on Higgsfield (new users, any paid plan) What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go thro…"
+      "summary": "What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go through the craziest demos so far Full Unreal Engine games, a rally scene built in Blender, an…"
     },
     {
       "id": "yt_j0r60lS0BiU",
@@ -553,7 +552,7 @@
         "Anthropic"
       ],
       "chapters": [],
-      "summary": "👉 Try SerpApi for free with 250 search credits: The first 50 viewers to sign up through my link will receive an additional 1,000 credits for free! Claude Code has gotten so many updates over the past few months that you can now call your project fro…"
+      "summary": "Claude Code has gotten so many updates over the past few months that you can now call your project from your phone, ask what’s holding up a fix, and approve the merge while you’re away from your desk. I went through 40 of Anthropic’s announcements t…"
     },
     {
       "id": "yt_87XY6g1I0is",
@@ -572,11 +571,10 @@
         "Claude Sonnet 5.6"
       ],
       "entities": [
-        "Anthropic",
-        "NVIDIA"
+        "Anthropic"
       ],
       "chapters": [],
-      "summary": "🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Claude Opus 5.6 and Claude Sonnet 5.6 a…"
+      "summary": "Claude Opus 5.6 and Claude Sonnet 5.6 are FINALLY HERE! Anthropic has officially reclaimed the #1 spot on the Artificial Analysis Intelligence Index, delivering record-breaking coding capabilities, significantly improved vision and spatial awareness…"
     },
     {
       "id": "yt_hm7VqjDkLXA",
@@ -617,16 +615,14 @@
       "views": 108103,
       "models_mentioned": [
         "Muse Glimmer 1.5",
-        "Qwen 4 35B",
-        "Qwen4 35B"
+        "Qwen 4 35B"
       ],
       "entities": [
-        "NVIDIA",
         "Meta",
         "Qwen"
       ],
       "chapters": [],
-      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. 🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in…"
+      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. In today's video, we're putting Meta's new Muse Glimmer 1.5 30B model to the test, comparing its coding capabilities, reasoning…"
     },
     {
       "id": "yt__mWaFIeaLiU",
@@ -639,11 +635,11 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 617602,
+      "views": 617689,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
-        "Mistral 5"
+        "Mistral 5 Nano"
       ],
       "entities": [
         "OpenAI",
@@ -681,7 +677,7 @@
           "label": "JiT-World"
         }
       ],
-      "summary": "Muse Video 2 and Muse Image 2 OpenAI Beal’s Conjecture OpenAI Arithmetic Tensor Geometry GPT-6.3 Astra on Vending-Bench 2 Fish Audio Realtime1-Mini DeepSeek-V4.1-Flash-1214 Mistral 5 Nano and Flash #ai #ainews #aitools #aivideo #agi #singularity Her…"
+      "summary": "Muse Video 2 and Muse Image 2 OpenAI Beal’s Conjecture OpenAI Arithmetic Tensor Geometry GPT-6.3 Astra on Vending-Bench 2 Fish Audio Realtime1-Mini DeepSeek-V4.1-Flash-1214 Mistral 5 Nano and Flash"
     },
     {
       "id": "yt_Ci2hisqi5wE",
@@ -697,7 +693,7 @@
       "views": 118898,
       "models_mentioned": [
         "Claude Opus 5.6",
-        "Gemini 4",
+        "Gemini 4 Silicon",
         "Gemini 4 Helium"
       ],
       "entities": [
@@ -705,7 +701,7 @@
         "Google"
       ],
       "chapters": [],
-      "summary": "Get $50 in Render credits to build AI apps and agents It's been another INSANE day in the AI space! 🚀 Claude Opus 5.6 appears to be right around the corner, but Anthropic's controversial new AI research restrictions are raising serious concerns. Mea…"
+      "summary": "It's been another INSANE day in the AI space! 🚀 Claude Opus 5.6 appears to be right around the corner, but Anthropic's controversial new AI research restrictions are raising serious concerns. Meanwhile, Google has officially released Gemini 4 Helium…"
     },
     {
       "id": "yt_e04DVI2iDjQ",
@@ -721,7 +717,7 @@
       "views": 123217,
       "models_mentioned": [
         "Gemini 4.5 Neon",
-        "GPT-6.3",
+        "GPT-6.3 Luna",
         "Mistral 5",
         "Claude Model 7"
       ],
@@ -732,7 +728,7 @@
         "Mistral AI"
       ],
       "chapters": [],
-      "summary": "🧠 Stop letting your coding agent run wild. Learn Agentic Coding with Scrimba's free 2-hour course, and save 20% on all Pro plans with my link The AI race is getting absolutely INSANE! 🚀 Google is testing new Gemini Neon variants, Gemini Helium has e…"
+      "summary": "The AI race is getting absolutely INSANE! 🚀 Google is testing new Gemini Neon variants, Gemini Helium has entered Antigravity's stable build, and a new MAX thinking level has appeared in the Gemini API. Could Gemini 4.5 Neon be right around the corn…"
     },
     {
       "id": "yt_1XM6xhu2R2I",
@@ -745,11 +741,12 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312857,
-      "models_mentioned": [],
+      "views": 312868,
+      "models_mentioned": [
+        "Deepseek"
+      ],
       "entities": [
-        "DeepSeek",
-        "NVIDIA"
+        "DeepSeek"
       ],
       "chapters": [
         {
@@ -781,7 +778,7 @@
           "label": "PCB test"
         }
       ],
-      "summary": "#ai #ainews #aitools #llm #agi #singularity Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Topics: Deepseek 1214 intro · Graphic design · Reverse engineer video · Audio understanding"
     },
     {
       "id": "yt_26Tp2ACyhsw",
@@ -796,11 +793,11 @@
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
       "views": 440625,
       "models_mentioned": [
+        "GPT 6.3 Astra",
         "Claude Fable 5.2"
       ],
       "entities": [
-        "Anthropic",
-        "NVIDIA"
+        "Anthropic"
       ],
       "chapters": [
         {
@@ -832,7 +829,7 @@
           "label": "Higgsfield"
         }
       ],
-      "summary": "Claude Fable 5.2 review #ai #aitools #agi #singularity #gpt #ainews Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Claude Fable 5.2 review"
     },
     {
       "id": "yt_8lfNEwiC9z0",
@@ -846,7 +843,9 @@
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
       "views": 324742,
-      "models_mentioned": [],
+      "models_mentioned": [
+        "GPT 6.3 Astra"
+      ],
       "entities": [
         "Google",
         "MiniMax"
@@ -881,7 +880,7 @@
           "label": "MFlashKV"
         }
       ],
-      "summary": "#ai #ainews #aitools #aivideo #agi #singularity Neural Deformable Optimizer MiniMax Sparse Attention 2 Gemini Transcribe 1 and Transcribe Live 1 Levent math breakthrough Kandinsky World Model 1.5 Generate, Track, Match Here's my equipment, in case y…"
+      "summary": "Neural Deformable Optimizer MiniMax Sparse Attention 2 Gemini Transcribe 1 and Transcribe Live 1 Levent math breakthrough Kandinsky World Model 1.5 Generate, Track, Match"
     },
     {
       "id": "yt_UceVAUQfJmU",
@@ -894,11 +893,9 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 252328,
+      "views": 252345,
       "models_mentioned": [],
-      "entities": [
-        "NVIDIA"
-      ],
+      "entities": [],
       "chapters": [
         {
           "time": "00:00",
@@ -929,7 +926,7 @@
           "label": "Downloading the models"
         }
       ],
-      "summary": "#ai #aiart #imagegenerator #aitools #singularity #agi Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Topics: Ideogram 4.6 dev · Knowledge test · Ideogram 4.6 vs Krea 2 · Image editing tests"
     },
     {
       "id": "yt_QuMcMALeG8I",
@@ -946,12 +943,11 @@
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
-        "Gemini 4"
+        "Gemini 4 Live"
       ],
       "entities": [
         "OpenAI",
         "Google",
-        "NVIDIA",
         "MiniMax"
       ],
       "chapters": [
@@ -984,7 +980,7 @@
           "label": "MiniMax M4"
         }
       ],
-      "summary": "#ai #ainews #aitools #aivideo #agi #singularity Post-quantum cryptography OpenAI Math — Exotic Four-Spheres Gemini 4 Live / Live Translate Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Post-quantum cryptography OpenAI Math — Exotic Four-Spheres Gemini 4 Live / Live Translate"
     },
     {
       "id": "yt_aeN8TrR-kdw",
@@ -999,9 +995,7 @@
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
       "views": 307612,
       "models_mentioned": [],
-      "entities": [
-        "NVIDIA"
-      ],
+      "entities": [],
       "chapters": [
         {
           "time": "0:00",
@@ -1032,7 +1026,7 @@
           "label": "More complex translation"
         }
       ],
-      "summary": "#ai #ainews #airesearch #llm #agi #singularity Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+      "summary": "Topics: Plato’s Key intro · Platonic representation · How AI retrieves info · Swapping thoughts"
     }
   ],
   "items": [
@@ -1058,11 +1052,41 @@
       "related_sources": []
     },
     {
+      "id": "n_1259f653ad5863",
+      "title": "Anthropic employee confirms Opus 5.6's paranoia about rules and guardrails",
+      "url": "https://twitter.com/_sholtodouglas/status/2136543791209455758",
+      "image_url": "",
+      "summary": "Trending on Hacker News (twitter.com) with 151 upvotes and 98 comments.",
+      "published_at": "2026-12-25T19:58:31Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "Hacker News",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 55,
+      "hn_points": 151,
+      "hn_comments": 98,
+      "hn_url": "https://news.ycombinator.com/item?id=51053188",
+      "meta": {
+        "points": 151,
+        "comments": 98,
+        "domain": "twitter.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51053188"
+        }
+      ]
+    },
+    {
       "id": "n_977dd5f6b31308",
       "title": "Ask HN: Does Anthropic use opted-out Claude traces to build RL environments?",
       "url": "https://news.ycombinator.com/item?id=51050528",
       "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 239 upvotes and 162 comments.",
+      "summary": "Trending on Hacker News (news.ycombinator.com) with 240 upvotes and 162 comments.",
       "published_at": "2026-12-25T15:34:21Z",
       "category": "company_product",
       "source_id": "hacker_news",
@@ -1071,12 +1095,12 @@
       "entities": [
         "Anthropic"
       ],
-      "importance_score": 57,
-      "hn_points": 239,
+      "importance_score": 58,
+      "hn_points": 240,
       "hn_comments": 162,
       "hn_url": "https://news.ycombinator.com/item?id=51050528",
       "meta": {
-        "points": 239,
+        "points": 240,
         "comments": 162,
         "domain": "news.ycombinator.com"
       },
@@ -3515,7 +3539,7 @@
       "id": "n_a9e79e8ade0e86",
       "title": "PerfectTed is making AI everyone’s advantage",
       "url": "https://openai.com/business/customer-stories/perfectted",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/3kRSpMssDsj2roQwcMpnCp/6398dae8b98033ed84cfaf6a7ec747de/PerfectTed-SEO.png?w=1600&h=900&fit=fill",
       "summary": "Discover how PerfectTed uses ChatGPT, Codex and the OpenAI API to unlock creativity, automate workflows and empower its team to scale a global matcha brand.",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "company_product",
@@ -3532,7 +3556,7 @@
       "id": "n_ff99b5a74103e4",
       "title": "Progress on FlashProve: New features and improved efficiency",
       "url": "https://www.anthropic.com/research/progress-on-flashprove",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/1d2f095815c4d25fa91047a862811bba97339ab6.jpg",
       "summary": "FlashProve is our open-source research prototype for proving that an AI provider's replies are consistent with the model it committed to. This release adds a faster prover, longer contexts, architecture hiding, and steps toward floating-po…",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "open_source_local",
@@ -3549,7 +3573,7 @@
       "id": "n_995fb32450b599",
       "title": "Mapping the AI Evaluation Ecosystem: Expertise, Access and Openness",
       "url": "https://huggingface.co/blog/mapping-evaluation-ecosystem",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/mapping-evaluation-ecosystem/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "open_source_local",
@@ -3566,7 +3590,7 @@
       "id": "n_41ca1e71c1d102",
       "title": "SmolSwarm: learning to collaborate through self-distillation",
       "url": "https://huggingface.co/blog/smolswarm",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/smolswarm/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "open_source_local",
@@ -3583,7 +3607,7 @@
       "id": "n_aca19848d698d8",
       "title": "Gemini Live 1 and Gemini Live Duplex 1",
       "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-live-duplex-1-and-gemini-live-1-bundle.width-1300_xoCI79j.png",
       "summary": "Trending on Hacker News (blog.google) with 362 upvotes and 142 comments.",
       "published_at": "2026-12-16T20:07:25Z",
       "category": "company_product",
@@ -3613,7 +3637,7 @@
       "id": "n_426d0015ac9915",
       "title": "Pushing the frontier of natural conversations with Gemini Live 1 and Gemini Live Duplex 1",
       "url": "https://deepmind.google/blog/introducing-gemini-live-duplex-1-and-gemini-live-1",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-live-duplex-1-and-gemini-live-1-bundle.width-1300_xoCI79j.png",
       "summary": "",
       "published_at": "2026-12-16T20:03:38Z",
       "category": "research",
@@ -3652,7 +3676,7 @@
       "id": "n_f30172a6e27ef8",
       "title": "New DeepSeek Flash beats Sonnet 5.5 and GPT-6 Astra on our coding benchmark",
       "url": "https://www.requesty.ai/blog/deepseek-v4-1-flash-1214-coding-benchmark",
-      "image_url": "",
+      "image_url": "https://www.requesty.ai/opengraph-image.png",
       "summary": "Trending on Hacker News (requesty.ai) with 239 upvotes and 100 comments.",
       "published_at": "2026-12-16T16:53:55Z",
       "category": "dev_ides",
@@ -3711,7 +3735,7 @@
       "id": "n_624afa75f327c5",
       "title": "Gemini Titanium",
       "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-titanium__blog-cover__16-9.width-1300.png",
       "summary": "Trending on Hacker News (blog.google) with 744 upvotes and 349 comments.",
       "published_at": "2026-12-16T16:03:28Z",
       "category": "company_product",
@@ -3794,7 +3818,7 @@
       "id": "n_b274f631b75044",
       "title": "Hugging Face Memo Series",
       "url": "https://huggingface.co/blog/huggingface/hugging-face-memo-series-security",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/69e4f82040d9346df5107200/n5Q0fFQLJjq-wA6Sfpd6g.png",
       "summary": "",
       "published_at": "2026-12-16T12:20:44Z",
       "category": "open_source_local",
@@ -3839,7 +3863,7 @@
       "id": "n_b9e09e74623001",
       "title": "How Deutsche Telekom turns conversation into connection",
       "url": "https://openai.com/business/customer-stories/deutsche-telekom-iaw",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/7a167cvwcnjPwXHAPjX8h3/8af485d502f7687f26be2e80ff4f416f/Deutsche-Telekom-Option-A-SEO-review-v3.png?w=1600&h=900&fit=fill",
       "summary": "Discover how Deutsche Telekom uses OpenAI models and Codex to build real-time AI translation into phone calls, breaking language barriers and accelerating innovation.",
       "published_at": "2026-12-16T00:00:00Z",
       "category": "company_product",
@@ -3856,7 +3880,7 @@
       "id": "n_620dd4cd8a62a4",
       "title": "How Brex is testing Daybreak to speed up security reviews",
       "url": "https://openai.com/business/customer-stories/brex-daybreak-security-reviews",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/7omwz5toXEEIoR80XCUdPR/10f86cf2d5f268d2e521761b6064b08b/Brex-Focus-SEO.png?w=1600&h=900&fit=fill",
       "summary": "Brex is testing Daybreak in application security. Its Head of Trust shares what engineers learned about prioritizing alerts during early reviews.",
       "published_at": "2026-12-16T00:00:00Z",
       "category": "company_product",
@@ -3873,7 +3897,7 @@
       "id": "n_cf141fdc12f8c7",
       "title": "Advancing the Model Hardware Standard with Arm",
       "url": "https://www.anthropic.com/news/model-hardware-standard-arm",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/d21ec8a92c5f5f5fe61cfaa1dde688b9598de4e4.jpg",
       "summary": "We’re working with Arm and HHMI Janelia to expand the range of physical devices AI agents can operate through the Model Hardware Standard.",
       "published_at": "2026-12-16T00:00:00Z",
       "category": "company_product",
@@ -3890,7 +3914,7 @@
       "id": "n_21f8014500f758",
       "title": "tokenizers v1.0.0: Faster. Correct. Everywhere.",
       "url": "https://huggingface.co/blog/tokenizers-v1-release",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/tokenizers-v1-release/thumbnail.gif",
       "summary": "",
       "published_at": "2026-12-16T00:00:00Z",
       "category": "open_source_local",
@@ -3907,7 +3931,7 @@
       "id": "n_c876e3b0ceac1f",
       "title": "Gemini Decision 2",
       "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-decision-2__key-artlockup__light.width-1300.png",
       "summary": "Trending on Hacker News (blog.google) with 617 upvotes and 184 comments.",
       "published_at": "2026-12-15T22:07:20Z",
       "category": "company_product",
@@ -3937,7 +3961,7 @@
       "id": "n_f32437f6f03eec",
       "title": "Lyria 4: Evolving music generation into co-production",
       "url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/lyria_blog_social-share_16-9.width-1300.png",
       "summary": "",
       "published_at": "2026-12-15T18:01:30Z",
       "category": "research",
@@ -3954,7 +3978,7 @@
       "id": "n_4e15380ee7ce05",
       "title": "The judgement bubble",
       "url": "https://openai.com/index/the-judgement-bubble",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/rQkvxp3xCHgrPE6rHmw1t/b87ef2638b8f0555ae8b85c12577f2ca/judgement-bubble-01.png?w=1600&h=900&fit=fill",
       "summary": "Hemanth Asirvatham and Elliott Mokski explore why the cost of taking advice leaves room for human judgement, even with superintelligent AI.",
       "published_at": "2026-12-15T18:00:00Z",
       "category": "company_product",
@@ -3971,7 +3995,7 @@
       "id": "n_e86aae62215a24",
       "title": "Dynamic Weird Machine Programming",
       "url": "https://openai.com/index/dynamic-weird-machine-programming",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/6d9tdxmDBdbL2DutOYBSfU/3283c238f891d74f56a0124f12097157/dynamic-weird-machine-programming-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to assess an NGINX HTTP/2 vulnerability. Some flaws may be more reliably exploitable than previously thought.",
       "published_at": "2026-12-15T18:00:00Z",
       "category": "company_product",
@@ -4059,7 +4083,7 @@
       "id": "n_b0322f4778df85",
       "title": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
       "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/668e37fd9c9aa124a3c867e8/B6XIdSgjxasvDx-HgSSHe.png",
       "summary": "",
       "published_at": "2026-12-15T15:47:52Z",
       "category": "open_source_local",
@@ -4076,7 +4100,7 @@
       "id": "n_a83e276b86e039",
       "title": "Building Robust and Domain-Adapted Tabular Foundation Models",
       "url": "https://huggingface.co/blog/ibm-research/rad-tfm",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6b19bd9b9cdf7926bd6b22ab/WKT9yxLwroriz9-1ZiCtM.gif",
       "summary": "",
       "published_at": "2026-12-15T15:13:08Z",
       "category": "open_source_local",
@@ -4110,7 +4134,7 @@
       "id": "n_6dee9d87e9d020",
       "title": "Go Contributions in the LLM Era",
       "url": "https://go.dev/blog/llm-era",
-      "image_url": "",
+      "image_url": "https://go.dev/doc/gopher/gopher5logo.jpg",
       "summary": "Trending on Hacker News (go.dev) with 534 upvotes and 199 comments.",
       "published_at": "2026-12-15T14:53:47Z",
       "category": "company_product",
@@ -4171,7 +4195,7 @@
       "id": "n_33f75fa8623c51",
       "title": "Gemini Decision 2: A frontier decision model",
       "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-decision-2__key-artlockup__light.width-1300.png",
       "summary": "",
       "published_at": "2026-12-15T09:55:26Z",
       "category": "research",
@@ -4189,7 +4213,7 @@
       "id": "n_4e8d7ac29fe69b",
       "title": "How Meesho lets AI clear low-risk pull requests",
       "url": "https://openai.com/business/customer-stories/meesho-code-review-codex",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/1ZxLeBjivfDXeYCjecRiM5/97480570d4b4c9a6afa77ecb7b76e762/meesho-vellum-seo-layout-proof.png?w=1600&h=900&fit=fill",
       "summary": "Built with GPT‑6.1 Sol and the Codex SDK, Meesho’s code review system checks for proven bugs and flags higher-risk changes for human review.",
       "published_at": "2026-12-15T08:00:00Z",
       "category": "company_product",
@@ -4206,7 +4230,7 @@
       "id": "n_297804c941d40c",
       "title": "AI use is accelerating. So is the gap between companies.",
       "url": "https://openai.com/index/enterprise-ai-in-2027",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/6fxNSk4ecVDGBNzgE87Q96/c93ce5d7c13c3070617e7dd4626da8c6/ai-use-is-accelerating-social-violet.png?w=1600&h=900&fit=fill",
       "summary": "Enterprise AI use more than doubled in 2026, and agents spread across industries. See how frontier firms work with AI and how to prepare for agentic enterprises in 2027.",
       "published_at": "2026-12-15T06:00:00Z",
       "category": "company_product",
@@ -4223,7 +4247,7 @@
       "id": "n_18c4d44b746c5f",
       "title": "Policy principles for embedding independent evaluators in frontier AI companies",
       "url": "https://www.anthropic.com/news/policy-principles-embedded-evaluators",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/8b97bc734afd803d127c621680d270f04e9a56f6.jpg",
       "summary": "Seven principles for laws that would embed independent evaluators inside frontier AI companies, covering access, independence, public reporting, and government action.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "company_product",
@@ -4240,7 +4264,7 @@
       "id": "n_8613b98d30c200",
       "title": "Disrupting the use of Claude in a deceptive recruitment operation for Russia’s war in Ukraine",
       "url": "https://www.anthropic.com/news/disrupting-deceptive-recruitment-russia",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/0e4f1f705b3d2e48f42be98bdf6e572af63647a0.webp",
       "summary": "Our report details how Claude was used in an operation to deceptively recruit foreign nationals for Russia’s war against Ukraine, and how we responded.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "company_product",
@@ -4257,7 +4281,7 @@
       "id": "n_aa3f083048a498",
       "title": "Anthropic Economic Index report: Undercurrents",
       "url": "https://www.anthropic.com/research/economic-index-december-2026-report",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/c4d57c1e4b675f80b6dd1f22d5e57aadbfcecf9f.jpg",
       "summary": "Labor productivity is growing faster in US industries that are more exposed to AI, although AI is likely not the only cause. So far, AI hasn’t visibly affected unemployment or wages, but career plans and job tasks are changing.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "research",
@@ -4274,7 +4298,7 @@
       "id": "n_d45b7e372b6c2d",
       "title": "Anthropic Economic Index data release: December 2026",
       "url": "https://www.anthropic.com/research/economic-index-data-release-december-2026",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/b58c22ba4e0587e181a5c18a5f9155f55ec8ba57.jpg",
       "summary": "We’re now publishing Anthropic Economic Index data monthly, so researchers, policymakers, and the public can track how AI use changes over time. This release covers data through October 2026.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "research",
@@ -4291,7 +4315,7 @@
       "id": "n_0bd92d5ec1998d",
       "title": "Evidence from scaling agents at Anthropic",
       "url": "https://www.anthropic.com/institute/scaling-agents",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/9341cab71ae66992d47c072afcb355570a4ad140.jpg",
       "summary": "Agents now outnumber employees at Anthropic—and do longer, more open-ended work in larger teams. We test how much sooner larger teams reach results in AI R&D and science.",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "research",
@@ -4308,7 +4332,7 @@
       "id": "n_1e8315f87ebad2",
       "title": "Introducing Diffusers.js: local image, video and music generation in your browser",
       "url": "https://huggingface.co/blog/diffusersjs",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/diffusersjs/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "open_source_local",
@@ -4325,7 +4349,7 @@
       "id": "n_b8d15c129b8995",
       "title": "Phonon gets smaller: open-sourcing three Text-to-Speech models from 12 MB to 22 MB",
       "url": "https://huggingface.co/blog/phonon-small",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/phonon-small/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-15T00:00:00Z",
       "category": "open_source_local",
@@ -4364,7 +4388,7 @@
       "id": "n_974ad9b2839a5e",
       "title": "OpenAI and NORAD bring more holiday magic to “NORAD Tracks Santa”",
       "url": "https://openai.com/index/norad-tracks-santa-2026",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/3qAK7ydYzWLqLz2V7SA735/25c75cfd76c2c2ea4ace4556296e4e97/norad-tracks-santa-2026-social.jpg?w=1600&h=900&fit=fill",
       "summary": "Explore three holiday activities from OpenAI and NORAD in the Holiday Workshop. Dress up an elf, design your own toy, or put your own spin on a classic holiday story.",
       "published_at": "2026-12-14T20:00:00Z",
       "category": "company_product",
@@ -4381,7 +4405,7 @@
       "id": "n_db0dc8bb8f4891",
       "title": "Meet Skydive",
       "url": "https://openai.com/index/meet-skydive",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/6y5aYY5EyCijGgcWMLBTyH/741474c664d176a852c575a1244b08ef/meet-skydive-open-graph.png?w=1600&h=900&fit=fill",
       "summary": "Skydive lets ChatGPT see and operate your Mac in real time. Give it typed or voice instructions and guide it while it works.",
       "published_at": "2026-12-14T18:00:00Z",
       "category": "company_product",
@@ -4398,7 +4422,7 @@
       "id": "n_07658956d3a447",
       "title": "Is insurance the answer?",
       "url": "https://openai.com/index/is-insurance-the-answer",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/2Mgkb9Q7cC8HCLQEnRuBu4/65a5d38010ff739865088900e33b24dc/is-insurance-the-answer-social.png?w=1600&h=900&fit=fill",
       "summary": "Dean Ball explores how insurers could use independent assessments to price the risk of losing control of frontier AI agents inside research labs.",
       "published_at": "2026-12-14T18:00:00Z",
       "category": "company_product",
@@ -4415,7 +4439,7 @@
       "id": "n_300e45c3aa4c8a",
       "title": "Gemini Agent",
       "url": "https://gemini.google/overview/agent",
-      "image_url": "",
+      "image_url": "https://lh3.googleusercontent.com/1E500rkSh8Gqkz2l12tkrKkMgsDmbQot0h3afeiRukXNficphb2zEE8o6J3dSKkiDGOOCcQ8WtRYzEYudgiYK9FkoQeYg_SP92-C=e365-pa-nu-w1200-rj",
       "summary": "Trending on Hacker News (gemini.google) with 637 upvotes and 326 comments.",
       "published_at": "2026-12-14T17:12:31Z",
       "category": "dev_ides",
@@ -4445,7 +4469,7 @@
       "id": "n_a6499067baf18d",
       "title": "LLM Memory Calculator",
       "url": "https://sebastianraschka.com/llm-architecture-gallery/memory-calculator",
-      "image_url": "",
+      "image_url": "https://sebastianraschka.com/llm-architecture-gallery/images/hero/memory-calculator.webp",
       "summary": "Trending on Hacker News (sebastianraschka.com) with 162 upvotes and 30 comments.",
       "published_at": "2026-12-14T16:01:18Z",
       "category": "company_product",
@@ -4506,7 +4530,7 @@
       "id": "n_062ab09e0119b3",
       "title": "Preserving human understanding in the age of superintelligence",
       "url": "https://openai.com/index/preserving-human-understanding",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5hNEV9qo2B6yt59RS3AYGq/1d0ce408f0ac9c8bab9de60362c1344b/preserving-human-understanding-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI outlines how it plans to keep AI research under human direction and why it will not pursue full recursive self-improvement.",
       "published_at": "2026-12-14T12:00:00Z",
       "category": "company_product",
@@ -4523,7 +4547,7 @@
       "id": "n_5410625b4f9dcd",
       "title": "At CodeRabbit, a designer turns ideas into software with Codex",
       "url": "https://openai.com/business/customer-stories/coderabbit-design-production-codex",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5D7ibX3F3SfydZv2nlxRtG/bfeb6bcb73c0e33a5b644601e5bb025a/CodeRabbit-Apricot-SEO.png?w=1600&h=900&fit=fill",
       "summary": "From her first pull request to an animation that customers love, Isabella Wang uses Codex to take her designs all the way to production.",
       "published_at": "2026-12-14T00:00:00Z",
       "category": "company_product",
@@ -4540,7 +4564,7 @@
       "id": "n_cf43bdf1328935",
       "title": "Ollive AI keeps agents in check with the Decisions API and Codex",
       "url": "https://openai.com/business/customer-stories/ollive-ai-decisions-api",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/tOrPMx3iF4DzejSEW2A98/c3a4f860afa1ab3a2adb6ff846f5fd66/Ollive-AI-SEO.png?w=1600&h=900&fit=fill",
       "summary": "Ollive AI is building an insurance layer for AI liability using the Decisions API to flag potential violations and Codex to test fixes.",
       "published_at": "2026-12-14T00:00:00Z",
       "category": "dev_ides",
@@ -4557,7 +4581,7 @@
       "id": "n_be7dd943d58146",
       "title": "How teams across MIXI build software with Codex",
       "url": "https://openai.com/business/customer-stories/mixi-codex",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/7MwRMqOYBAQlhPCLOS5lIQ/d5a1ee8a10dfb6b4d9b6431a4312fc11/MIXI-Codex-SEO.png?w=1600&h=900&fit=fill",
       "summary": "MIXI uses Codex to test mobile games and build tools across teams. One employee who had never coded connected a robot to a sensor for a trial in about a week.",
       "published_at": "2026-12-14T00:00:00Z",
       "category": "company_product",
@@ -4604,7 +4628,7 @@
       "id": "n_c530ccf1893932",
       "title": "Introducing GPT‑6.3 Astra",
       "url": "https://openai.com/index/introducing-gpt-6-3-astra",
-      "image_url": "",
+      "image_url": "https://cdn.openai.com/mdx-assets/53ee3208-92f2-4220-bf6a-045fcc4ed950/d04bac52-f7d9-4cdb-8046-d4de651ee1ea.318c52cd.jpg",
       "summary": "We’re introducing GPT‑6.3 Astra, our new flagship model for your hardest work.",
       "published_at": "2026-12-11T19:00:00Z",
       "category": "new_model",
@@ -4621,7 +4645,7 @@
       "id": "n_1dff474bfb30f1",
       "title": "Evolution strategies at scale: LLM fine-tuning beyond reinforcement learning",
       "url": "https://arxiv.org/abs/2509.24372",
-      "image_url": "",
+      "image_url": "https://arxiv.org/static/browse/0.3.4/images/arxiv-logo-fb.png",
       "summary": "Trending on Hacker News (arxiv.org) with 232 upvotes and 43 comments.",
       "published_at": "2026-12-11T17:12:56Z",
       "category": "company_product",
@@ -4694,7 +4718,7 @@
       "id": "n_e81222d1930030",
       "title": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
       "url": "https://openai.com/business/customer-stories/mozilla-firefox-security",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5OH75rfTFeORS6gHNTNelA/4082d4baf7c39f79525de0e9857f0970/Mozilla_SEO.png?w=1600&h=900&fit=fill",
       "summary": "Mozilla reported finding 146 Firefox bugs in about three weeks of testing with GPT-6 Cyber. Its browser engineers assess the findings and review fixes before they reach users.",
       "published_at": "2026-12-11T00:00:00Z",
       "category": "company_product",
@@ -4711,7 +4735,7 @@
       "id": "n_3b891474f1ec04",
       "title": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?",
       "url": "https://huggingface.co/blog/training-swarms-part-2",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/training-swarms-part-2/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-11T00:00:00Z",
       "category": "open_source_local",
@@ -4728,7 +4752,7 @@
       "id": "n_5232e4b68b5870",
       "title": "Petabyte-scale streaming copy from Amazon S3 to Hugging Face Buckets",
       "url": "https://huggingface.co/blog/hf-s3ream",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/hf-s3ream/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-11T00:00:00Z",
       "category": "open_source_local",
@@ -4745,7 +4769,7 @@
       "id": "n_3ac70b86c0c6f1",
       "title": "Gemini Transcribe 1",
       "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini_transcribe_bundle__blog-header.width-1300.jpg",
       "summary": "Trending on Hacker News (blog.google) with 591 upvotes and 301 comments.",
       "published_at": "2026-12-10T17:17:34Z",
       "category": "company_product",
@@ -4775,7 +4799,7 @@
       "id": "n_a66c1182f9780e",
       "title": "Accurate, robust transcription for real-world audio",
       "url": "https://deepmind.google/blog/accurate-robust-transcription-for-real-world-audio",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini_transcribe_bundle__blog-header.width-1300.jpg",
       "summary": "",
       "published_at": "2026-12-10T17:06:40Z",
       "category": "research",
@@ -4860,7 +4884,7 @@
       "id": "n_41662e5aecd5b0",
       "title": "Investing in San Francisco",
       "url": "https://openai.com/index/investing-in-san-francisco-housing",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5jEQZpUot57PqIUPJZOgCH/be3a1a57c4721b9ad05cb7de89fe6d33/investing-in-san-francisco-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI is committing up to $100 million in loans to the Housing Accelerator Fund. The goal is to help stalled housing projects in San Francisco break ground.",
       "published_at": "2026-12-10T15:00:00Z",
       "category": "company_product",
@@ -4924,7 +4948,7 @@
       "id": "n_83f53d7fcbd43b",
       "title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
       "url": "https://huggingface.co/blog/qvac/transcribepsy2",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6468b319b2321e47d3267049/UlkIoHF8utiV_2uPcieKD.gif",
       "summary": "",
       "published_at": "2026-12-10T09:18:08Z",
       "category": "open_source_local",
@@ -4941,7 +4965,7 @@
       "id": "n_88ab0d834e1409",
       "title": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
       "url": "https://www.anthropic.com/news/risk-report-updates",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/b045a1480ff2256200b6f35aa7ed5cf75a3fda97.jpg",
       "summary": "We’re publishing two updates to our August 2026 Risk Report, on catastrophic risk from misalignment and from automated AI research and development.",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "research",
@@ -4958,7 +4982,7 @@
       "id": "n_239eb0f2751ab3",
       "title": "Understanding the acceleration in AI capabilities",
       "url": "https://www.anthropic.com/research/acceleration-in-ai-capabilities",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/568189c995715d838ab164bfcff3a5210087db2c.jpg",
       "summary": "Under what circumstances should we expect the acceleration in AI progress to continue, and where might it take the world if it does?",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "research",
@@ -4975,7 +4999,7 @@
       "id": "n_fa18a197ceedd8",
       "title": "Your thoughts on AI, 2026",
       "url": "https://institute.anthropic.com/your-thoughts-on-ai",
-      "image_url": "",
+      "image_url": "https://www.anthropic.com/institute/your-thoughts-on-ai/shared/link-preview-v3.png",
       "summary": "In October 2026, we interviewed nearly 500,000 people about what they wanted from AI.",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "research",
@@ -4992,7 +5016,7 @@
       "id": "n_cfa192dac0f252",
       "title": "Phonon TTS now speaks 15 languages",
       "url": "https://huggingface.co/blog/phonon-15-languages",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/phonon-15-languages/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
@@ -5009,7 +5033,7 @@
       "id": "n_e139230d88f71b",
       "title": "Accelerating Color’s beta development with open models",
       "url": "https://huggingface.co/blog/color-speech",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/color-speech/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
@@ -5026,7 +5050,7 @@
       "id": "n_361e2de483d07c",
       "title": "Open, Standardized Reporting for the EU AI Office’s Harmful Manipulation Evaluations",
       "url": "https://huggingface.co/blog/evaleval-eu-ai-office",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/evaleval-eu-ai-office/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-10T00:00:00Z",
       "category": "open_source_local",
@@ -5057,40 +5081,10 @@
       "related_sources": []
     },
     {
-      "id": "n_2973dea7310243",
-      "title": "Anthropic announces Explore, a Claude artifacts app store",
-      "url": "https://claude.com/resources/articles/explore-artifacts",
-      "image_url": "",
-      "summary": "Trending on Hacker News (claude.com) with 161 upvotes and 127 comments.",
-      "published_at": "2026-12-09T21:50:25Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "Hacker News",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 56,
-      "hn_points": 161,
-      "hn_comments": 127,
-      "hn_url": "https://news.ycombinator.com/item?id=50829443",
-      "meta": {
-        "points": 161,
-        "comments": 127,
-        "domain": "claude.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50829443"
-        }
-      ]
-    },
-    {
       "id": "n_28093f77227eb7",
       "title": "What You Can Build in 24 Hours with Small Language Models on a Lenovo ThinkStation PGX (NVIDIA GB10)",
       "url": "https://huggingface.co/blog/Dharma-AI/lenovo-nvidia-hackathon-thinkstation-pgx",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/6a725daa5ca641a21ab61956/xwsPBv6EmWbRSZIAiZMyB.png",
       "summary": "",
       "published_at": "2026-12-09T19:14:53Z",
       "category": "open_source_local",
@@ -5146,7 +5140,7 @@
       "id": "n_42e3253ec9e531",
       "title": "The political economy of multi-agent governance",
       "url": "https://www.anthropic.com/research/multi-agent-governance",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/3e17e043f2f20fab8b91a618c3976072441a6412.jpg",
       "summary": "How well-known problems in political economy map to the problems that arise when large groups of AI agents work together.",
       "published_at": "2026-12-09T00:00:00Z",
       "category": "dev_ides",
@@ -5163,7 +5157,7 @@
       "id": "n_39b148bd8d8c41",
       "title": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
       "url": "https://huggingface.co/blog/recall-eval",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/recall-eval/thumbnail.jpg",
       "summary": "",
       "published_at": "2026-12-09T00:00:00Z",
       "category": "open_source_local",
@@ -5242,7 +5236,7 @@
       "id": "n_225b3409f5f46e",
       "title": "Introducing Gemini Helium",
       "url": "https://deepmind.google/blog/introducing-gemini-helium",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-helium__blog-cover.width-1300.png",
       "summary": "",
       "published_at": "2026-12-08T14:20:38Z",
       "category": "new_model",
@@ -5265,7 +5259,7 @@
       "id": "n_d8b919d25b6982",
       "title": "Nano Banana 3 brings precise creative control to your images",
       "url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images",
-      "image_url": "",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/nano-banana__blog-header__light__16-9.width-1300.png",
       "summary": "",
       "published_at": "2026-12-08T14:20:38Z",
       "category": "research",
@@ -5282,7 +5276,7 @@
       "id": "n_98f6b37d8224c5",
       "title": "Local LLM development is here?",
       "url": "https://blog.klabbet.com/2026/12/07/local-llm-development-is-here",
-      "image_url": "",
+      "image_url": "https://blog.klabbet.com/wp-content/uploads/2021/11/logo-grue.png?w=200",
       "summary": "Trending on Hacker News (blog.klabbet.com) with 516 upvotes and 431 comments.",
       "published_at": "2026-12-08T11:43:29Z",
       "category": "open_source_local",
@@ -5310,7 +5304,7 @@
       "id": "n_0f2d1c782b0ce8",
       "title": "A new dwarf planet, hidden in public data",
       "url": "https://www.anthropic.com/research/new-dwarf-planet-hidden-in-public-data",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/1ee596bd3c9c64a7795ad56105e4f28d31585c95.jpg",
       "summary": "Nolan Koblischke, a PhD student in astrophysics at the University of Toronto, explains how he used Claude to find a bright new dwarf planet candidate in public telescope archives, in parallel with a team at MIT.",
       "published_at": "2026-12-08T00:00:00Z",
       "category": "research",
@@ -5327,7 +5321,7 @@
       "id": "n_21baa3a3dd6fd4",
       "title": "Post-quantum SSH on the Hub",
       "url": "https://huggingface.co/blog/ssh-post-quantum",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/ssh-post-quantum/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-08T00:00:00Z",
       "category": "open_source_local",
@@ -5361,7 +5355,7 @@
       "id": "n_a394222af432e9",
       "title": "Can coding agents accelerate social science?",
       "url": "https://www.anthropic.com/research/social-science-rct",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/01e815051b3b115d141746f140dfbfedf31cf49f.jpg",
       "summary": "We randomly gave 400 social scientists access to Claude Code. After six months, they had started 14% more empirical projects than a control group, but hadn’t submitted or posted more papers.",
       "published_at": "2026-12-07T00:00:00Z",
       "category": "dev_ides",
