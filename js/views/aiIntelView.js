@@ -1,12 +1,13 @@
 /**
- * AI Center v8.1 — Novo "AI Lab" Live (Visual, Interativo & Menos Overwhelming)
- * - Hero "The One in the Lead" com anel SVG de pontuação, medalhão de logo e 5 mini-líderes clicáveis.
- * - Barra de Foco (Visão Geral | Leaderboard | Pareto | Evolução | Radar) para ver tudo ou focar 1 gráfico.
- * - Prevenção real de colisões nos rótulos do Pareto + tooltips interativos ao passar o rato / tocar.
- * - Destaque interativo (hover highlight) nas séries do Radar e da Evolução.
+ * AI Center v8.2 — AI Lab Live (Logos Vetoriais 100%, Leaderboard Premium, Pareto Limpo & Radar c/ Zoom)
+ * - 100% dos fornecedores/modelos com ícones vetoriais nítidos em AMOLED (via js/providerIcons.js).
+ * - Radar com Escala Zoom Dinâmica (ex.: 75–100) + 4 cores de série distintas + barra de vencedores por eixo.
+ * - Pareto com eixo Y redondo, zona Sweet Spot, rótulos em cápsula sem colisões e filtro rápido por laboratório.
+ * - Leaderboard com pódio Top 3, mini-scores inline e barras com brilho suave.
  */
 
 import { escapeHtml, foldText } from "../utils.js";
+import { renderBrandMark } from "../providerIcons.js";
 import {
   getAiIntelState,
   refreshAiIntel,
@@ -40,6 +41,9 @@ const RADAR_AXES = [
   { key: "design_ui", label: "Design UI" },
 ];
 
+// 4 cores distintas de alto contraste para distinguir modelos mesmo sendo do mesmo laboratório
+const RADAR_SERIES_COLORS = ["#facc15", "#38bdf8", "#f43f5e", "#4ade80"];
+
 const viewUi = {
   focusTab: "overview",
   lbTab: "overall",
@@ -47,6 +51,8 @@ const viewUi = {
   lbOnlyMulti: true,
   lbExpandedId: null,
   scatterSelectedId: null,
+  scatterProviderFilter: "all",
+  radarZoom: true,
 };
 
 function fmtPrice(val) {
@@ -75,18 +81,6 @@ function fmtRelativeIso(iso) {
   const diffH = Math.round(diffMin / 60);
   if (diffH < 24) return `há ${diffH}h`;
   return new Date(ms).toLocaleDateString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-function renderProviderMark(model, size = 18) {
-  if (model?.logo) {
-    return `<img class="intel-prov-logo" src="${escapeHtml(model.logo)}" alt="" width="${size}" height="${size}" loading="lazy" />`;
-  }
-  const color = escapeHtml(model?.color || "#94a3b8");
-  const initial = escapeHtml(String(model?.provider_name || model?.name || "?").trim().slice(0, 1).toUpperCase());
-  if (size >= 28) {
-    return `<span class="intel-prov-monogram" style="--mono-col:${color};width:${size}px;height:${size}px">${initial}</span>`;
-  }
-  return `<span class="intel-prov-dot" style="background:${color}"></span>`;
 }
 
 function renderScoreGaugeSvg(scoreVal, color) {
@@ -159,7 +153,7 @@ function renderHeroLead(bm) {
             ${renderDeltaChip(lead.rank_delta_7d)}
           </div>
           <div class="intel-hero-title-row">
-            <div class="intel-hero-medallion">${renderProviderMark(lead, 34)}</div>
+            <div class="intel-hero-medallion">${renderBrandMark(lead, { size: 40 })}</div>
             <div class="intel-hero-names">
               <h2 class="intel-hero-model">${escapeHtml(lead.name)}</h2>
               <span class="intel-hero-prov">${escapeHtml(lead.provider_name || lead.provider)} · ${escapeHtml(lead.sources_count || 0)}/3 fontes independentes</span>
@@ -186,7 +180,7 @@ function renderHeroLead(bm) {
           <button type="button" class="intel-subleader-card" style="--sub-col:${escapeHtml(sl.data.color || "var(--accent)")}" data-jump-tab="${escapeHtml(sl.tab)}" data-focus-model="${escapeHtml(sl.data.canonical_id)}">
             <span class="intel-subleader-kicker">${escapeHtml(sl.label)}</span>
             <div class="intel-subleader-row">
-              ${renderProviderMark(sl.data, 18)}
+              ${renderBrandMark(sl.data, { size: 22 })}
               <strong class="intel-subleader-name">${escapeHtml(sl.data.name)}</strong>
             </div>
             <div class="intel-subleader-foot">
@@ -220,7 +214,7 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
     });
   }
   list.sort((a, b) => b.score - a.score || (b.model.sources_count || 0) - (a.model.sources_count || 0));
-  const limit = focused ? 40 : 7;
+  const limit = focused ? 45 : 7;
   const shown = list.slice(0, limit);
   const maxVal = shown.length ? Math.max(...shown.map((x) => x.score), 100) : 100;
 
@@ -229,7 +223,7 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
       <div class="intel-card-head">
         <div>
           <h3 class="intel-card-title">1. Leaderboard por Categoria</h3>
-          <p class="intel-card-sub">${focused ? `${list.length} modelos ordenados · clica numa linha para ver métricas brutas` : `Top ${shown.length} em ${activeTab.label} · clica numa linha ou em + para o Radar`}</p>
+          <p class="intel-card-sub">${focused ? `${list.length} modelos ordenados · clica numa linha para ver detalhes brutos` : `Top ${shown.length} em ${activeTab.label} · clica numa linha ou em + para o Radar`}</p>
         </div>
         <div class="intel-head-tools">
           <label class="intel-mini-toggle" title="Exigir pelo menos 2 fontes independentes">
@@ -261,24 +255,37 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
             ? shown
                 .map((item, idx) => {
                   const m = item.model;
-                  const pct = Math.max(8, Math.min(100, (item.score / maxVal) * 100));
+                  const pct = Math.max(10, Math.min(100, (item.score / maxVal) * 100));
                   const inCmp = compareSet.has(m.canonical_id);
                   const isExp = viewUi.lbExpandedId === m.canonical_id;
                   const lm = m.benchmarks?.lmarena;
                   const lb = m.benchmarks?.livebench;
                   const aa = m.benchmarks?.artificial_analysis;
+                  const podiumCls = idx === 0 ? " is-podium-1" : idx === 1 ? " is-podium-2" : idx === 2 ? " is-podium-3" : "";
+                  const axesPills = focused
+                    ? `<div class="intel-lb-axes-mini">
+                         ${m.axes?.coding ? `<span>Cod <b>${Math.round(m.axes.coding)}</b></span>` : ""}
+                         ${m.axes?.agentic ? `<span>Ag <b>${Math.round(m.axes.agentic)}</b></span>` : ""}
+                         ${m.axes?.reasoning ? `<span>Rsn <b>${Math.round(m.axes.reasoning)}</b></span>` : ""}
+                         ${m.context_length ? `<span>${fmtContext(m.context_length)}</span>` : ""}
+                       </div>`
+                    : "";
                   return `
-                  <div class="intel-lb-row${isExp ? " is-expanded" : ""}" data-lb-expand="${escapeHtml(m.canonical_id)}">
+                  <div class="intel-lb-row${podiumCls}${isExp ? " is-expanded" : ""}" style="--row-col:${escapeHtml(m.color || "var(--accent)")}" data-lb-expand="${escapeHtml(m.canonical_id)}">
                     <div class="intel-lb-main">
-                      <span class="intel-lb-rank${idx === 0 ? " is-gold" : idx === 1 ? " is-silver" : idx === 2 ? " is-bronze" : ""}">#${idx + 1}</span>
+                      <span class="intel-lb-rank${idx === 0 ? " is-gold" : idx === 1 ? " is-silver" : idx === 2 ? " is-bronze" : ""}">${idx === 0 ? "1" : idx === 1 ? "2" : idx === 2 ? "3" : `#${idx + 1}`}</span>
                       <div class="intel-lb-ident">
                         <div class="intel-lb-name-line">
-                          ${renderProviderMark(m, 16)}
-                          <strong class="intel-lb-name">${escapeHtml(m.name)}</strong>
+                          ${renderBrandMark(m, { size: 22 })}
+                          <div class="intel-lb-name-wrap">
+                            <strong class="intel-lb-name">${escapeHtml(m.name)}</strong>
+                            <span class="intel-lb-prov-sub">${escapeHtml(m.provider_name || m.provider)}</span>
+                          </div>
                           ${m.is_open_weight ? `<span class="intel-ow-tag">Open</span>` : ""}
+                          ${axesPills}
                         </div>
                         <div class="intel-lb-bar-track">
-                          <div class="intel-lb-bar-fill" style="width:${pct.toFixed(1)}%;background:${escapeHtml(m.color || "var(--accent)")}"></div>
+                          <div class="intel-lb-bar-fill" style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, color-mix(in srgb, ${escapeHtml(m.color || "var(--accent)")} 72%, #ffffff), ${escapeHtml(m.color || "var(--accent)")})"></div>
                         </div>
                       </div>
                       <div class="intel-lb-right">
@@ -318,27 +325,36 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
   `;
 }
 
-function selectNonOverlappingLabels(points, { maxLabels = 5, minDx = 68, minDy = 17 } = {}) {
-  // Ordena por composite_score desc para priorizar os modelos de topo e evita sobreposição entre rótulos
-  const sorted = [...points].sort((a, b) => b.score - a.score);
+function placeCollisionFreeScatterLabels(paretoPts, allPts, { maxLabels = 5, W = 540, H = 300 } = {}) {
+  const sorted = [...paretoPts].sort((a, b) => b.score - a.score);
   const placed = [];
+
   for (const pt of sorted) {
     if (placed.length >= maxLabels) break;
-    // Tenta 3 posições candidatas: cima-direita, cima-esquerda, baixo-direita
+    const text = pt.name.length > 16 ? `${pt.name.slice(0, 15)}…` : pt.name;
+    const estW = Math.max(58, text.length * 5.8 + 14);
+    const estH = 17;
+
+    // 4 posições candidatas bem afastadas do ponto com leader line
     const candidates = [
-      { lx: pt.x + 8, ly: pt.y - 7, anchor: "start" },
-      { lx: pt.x - 8, ly: pt.y - 7, anchor: "end" },
-      { lx: pt.x + 8, ly: pt.y + 14, anchor: "start" },
+      { bx: pt.x - estW - 10, by: pt.y - estH - 6 }, // cima-esquerda (fora da curva)
+      { bx: pt.x + 12, by: pt.y - estH - 6 },        // cima-direita
+      { bx: pt.x + 12, by: pt.y + 8 },               // baixo-direita
+      { bx: pt.x - estW - 10, by: pt.y + 8 },        // baixo-esquerda
     ];
+
     for (const c of candidates) {
-      if (c.anchor === "start" && c.lx > 440) continue;
-      if (c.anchor === "end" && c.lx < 110) continue;
-      if (c.ly < 18 || c.ly > 260) continue;
-      const collides = placed.some((p) => Math.abs(p.lx - c.lx) < minDx && Math.abs(p.ly - c.ly) < minDy);
-      if (!collides) {
-        placed.push({ ...pt, ...c });
-        break;
-      }
+      if (c.bx < 46 || c.bx + estW > W - 12 || c.by < 14 || c.by + estH > H - 40) continue;
+      const boxCollide = placed.some(
+        (p) => !(c.bx + estW + 6 < p.bx || c.bx > p.bx + p.estW + 6 || c.by + estH + 4 < p.by || c.by > p.by + p.estH + 4)
+      );
+      if (boxCollide) continue;
+      const dotCollide = allPts.some(
+        (d) => d.id !== pt.id && d.x >= c.bx - 4 && d.x <= c.bx + estW + 4 && d.y >= c.by - 4 && d.y <= c.by + estH + 4
+      );
+      if (dotCollide) continue;
+      placed.push({ ...pt, text, bx: c.bx, by: c.by, estW, estH });
+      break;
     }
   }
   return placed;
@@ -369,10 +385,10 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
   }
 
   const W = 540;
-  const H = focused ? 350 : 292;
+  const H = focused ? 355 : 296;
   const padL = 42;
-  const padR = 24;
-  const padT = 22;
+  const padR = 20;
+  const padT = 18;
   const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
@@ -380,12 +396,25 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
   const prices = models.map((m) => Number(m.pricing.blended_per_1m));
   const scores = models.map((m) => Number(m.composite_score));
   const minLogP = Math.log10(Math.max(0.05, Math.min(...prices) * 0.72));
-  const maxLogP = Math.log10(Math.max(20, Math.max(...prices) * 1.35));
-  const minS = Math.max(20, Math.floor((Math.min(...scores) - 5) / 10) * 10);
-  const maxS = Math.min(100, Math.ceil((Math.max(...scores) + 4) / 5) * 5);
+  const maxLogP = Math.log10(Math.max(20, Math.max(...prices) * 1.4));
+  // Eixo Y sempre em múltiplos redondos de 10 (ex.: 40, 50, 60, 70, 80, 90, 100)
+  const minS = Math.max(20, Math.floor((Math.min(...scores) - 4) / 10) * 10);
+  const maxS = 100;
+  const yStep = maxS - minS > 50 ? 20 : 10;
+  const yTicks = [];
+  for (let v = minS; v <= maxS; v += yStep) yTicks.push(v);
 
   const mapX = (p) => padL + ((Math.log10(Math.max(0.05, p)) - minLogP) / Math.max(0.01, maxLogP - minLogP)) * plotW;
   const mapY = (s) => padT + plotH - ((s - minS) / Math.max(1, maxS - minS)) * plotH;
+
+  const allPts = models.map((m) => ({
+    id: m.canonical_id,
+    name: m.name,
+    provider: m.provider,
+    score: Number(m.composite_score),
+    x: mapX(Number(m.pricing.blended_per_1m)),
+    y: mapY(Number(m.composite_score)),
+  }));
 
   const paretoModels = models
     .filter((m) => paretoSet.has(m.canonical_id))
@@ -398,11 +427,30 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
     y: mapY(Number(m.composite_score)),
   }));
   const paretoPolyline = paretoPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const cleanLabels = selectNonOverlappingLabels(paretoPts, { maxLabels: focused ? 8 : 5 });
+  const paretoArea =
+    paretoPts.length >= 2
+      ? `${paretoPolyline} ${paretoPts[paretoPts.length - 1].x.toFixed(1)},${(H - padB).toFixed(1)} ${paretoPts[0].x.toFixed(1)},${(H - padB).toFixed(1)}`
+      : "";
+
+  const cleanLabels = placeCollisionFreeScatterLabels(paretoPts, allPts, {
+    maxLabels: focused ? 7 : 4,
+    W,
+    H,
+  });
+
+  // Zona Sweet Spot (qualidade >= 75 e preço <= $5/1M)
+  const sweetRight = Math.min(W - padR, mapX(5));
+  const sweetBottom = Math.min(H - padB, mapY(75));
+  const showSweet = sweetRight > padL + 40 && sweetBottom > padT + 20;
 
   const xTicks = [0.1, 0.5, 1, 3, 10, 30].filter((t) => Math.log10(t) >= minLogP - 0.05 && Math.log10(t) <= maxLogP + 0.05);
-  const ySteps = 4;
-  const yTicks = Array.from({ length: ySteps + 1 }, (_, i) => Math.round(minS + ((maxS - minS) * i) / ySteps));
+
+  const provCounts = new Map();
+  for (const m of models) {
+    provCounts.set(m.provider, (provCounts.get(m.provider) || 0) + 1);
+  }
+  const filterProvs = ["anthropic", "openai", "google", "deepseek", "qwen", "moonshotai"]
+    .filter((p) => provCounts.has(p));
 
   const selectedModel =
     models.find((m) => m.canonical_id === viewUi.scatterSelectedId) ||
@@ -414,7 +462,7 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
       <div class="intel-card-head">
         <div>
           <h3 class="intel-card-title">2. Qualidade vs. Preço (Pareto)</h3>
-          <p class="intel-card-sub">Passa o rato ou toca em qualquer ponto para inspecionar · linha = fronteira ótima</p>
+          <p class="intel-card-sub">Passa o rato num ponto para inspecionar · linha dourada = fronteira ótima</p>
         </div>
         <div class="intel-head-tools">
           <span class="intel-pareto-badge">${paretoModels.length} na fronteira</span>
@@ -424,8 +472,36 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
         </div>
       </div>
 
+      ${
+        filterProvs.length
+          ? `<div class="intel-scatter-filters">
+               <button type="button" class="intel-mini-filter${viewUi.scatterProviderFilter === "all" ? " active" : ""}" data-scatter-prov="all">Todos</button>
+               ${filterProvs
+                 .map((p) => {
+                   const sample = models.find((m) => m.provider === p);
+                   return `<button type="button" class="intel-mini-filter${viewUi.scatterProviderFilter === p ? " active" : ""}" data-scatter-prov="${p}">${renderBrandMark(p, { size: 14, pill: false })}<span>${escapeHtml(sample?.provider_name || p)}</span></button>`;
+                 })
+                 .join("")}
+             </div>`
+          : ""
+      }
+
       <div class="intel-svg-box intel-scatter-wrap">
         <svg viewBox="0 0 ${W} ${H}" class="intel-chart-svg" role="img" aria-label="Gráfico Qualidade versus Preço">
+          <defs>
+            <linearGradient id="paretoAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
+          ${
+            showSweet
+              ? `<rect x="${padL}" y="${padT}" width="${(sweetRight - padL).toFixed(1)}" height="${(sweetBottom - padT).toFixed(1)}" rx="6" class="intel-sweet-zone" />
+                 <text x="${padL + 8}" y="${padT + 14}" class="intel-sweet-lbl">SWEET SPOT (≥75 · ≤$5)</text>`
+              : ""
+          }
+
           ${yTicks
             .map((yv) => {
               const y = mapY(yv).toFixed(1);
@@ -442,6 +518,7 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
             .join("")}
           <text x="${padL + plotW / 2}" y="${H - 4}" text-anchor="middle" class="intel-axis-title">Preço blended USD / 1M tokens (escala log)</text>
 
+          ${paretoArea ? `<polygon points="${paretoArea}" fill="url(#paretoAreaGrad)" />` : ""}
           ${paretoPts.length >= 2 ? `<polyline points="${paretoPolyline}" fill="none" class="intel-pareto-line" />` : ""}
 
           ${models
@@ -450,19 +527,28 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
               const y = mapY(Number(m.composite_score)).toFixed(1);
               const isPareto = paretoSet.has(m.canonical_id);
               const isSel = selectedModel && selectedModel.canonical_id === m.canonical_id;
-              const r = isSel ? 7.2 : isPareto ? 5.8 : 4.2;
+              const dimmed = viewUi.scatterProviderFilter !== "all" && m.provider !== viewUi.scatterProviderFilter;
+              const r = isSel ? 7.4 : isPareto ? 5.8 : 4.3;
+              const op = dimmed ? "0.14" : isPareto || isSel ? "1" : "0.78";
               return `
                 <g class="intel-scatter-dot${isSel ? " is-selected" : ""}" data-scatter-id="${escapeHtml(m.canonical_id)}" data-scatter-name="${escapeHtml(m.name)}" data-scatter-score="${escapeHtml(m.composite_score)}" data-scatter-price="${escapeHtml(fmtPrice(m.pricing.blended_per_1m))}" data-scatter-ctx="${escapeHtml(fmtContext(m.context_length))}" data-scatter-pareto="${isPareto ? "1" : "0"}" tabindex="0">
                   <circle cx="${x}" cy="${y}" r="11" fill="transparent" />
-                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${escapeHtml(m.color || "#38bdf8")}" stroke="${isPareto || isSel ? "#ffffff" : "rgba(0,0,0,0.65)"}" stroke-width="${isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${isPareto || isSel ? "1" : "0.72"}" />
+                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${escapeHtml(m.color || "#38bdf8")}" stroke="${isPareto || isSel ? "#ffffff" : "rgba(0,0,0,0.7)"}" stroke-width="${isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${op}" />
                 </g>`;
             })
             .join("")}
 
           ${cleanLabels
-            .map(
-              (lb) => `<text x="${lb.lx.toFixed(1)}" y="${lb.ly.toFixed(1)}" text-anchor="${lb.anchor}" class="intel-point-lbl">${escapeHtml(lb.name.slice(0, 17))}</text>`
-            )
+            .map((lb) => {
+              const anchorX = lb.bx + lb.estW < lb.x ? lb.bx + lb.estW : lb.bx;
+              const anchorY = lb.by + lb.estH / 2;
+              return `
+                <g class="intel-label-pill">
+                  <line x1="${lb.x.toFixed(1)}" y1="${lb.y.toFixed(1)}" x2="${anchorX.toFixed(1)}" y2="${anchorY.toFixed(1)}" class="intel-leader-line" />
+                  <rect x="${lb.bx.toFixed(1)}" y="${lb.by.toFixed(1)}" width="${lb.estW.toFixed(1)}" height="${lb.estH}" rx="4" class="intel-pill-bg" />
+                  <text x="${(lb.bx + lb.estW / 2).toFixed(1)}" y="${(lb.by + 11.5).toFixed(1)}" text-anchor="middle" class="intel-point-lbl">${escapeHtml(lb.text)}</text>
+                </g>`;
+            })
             .join("")}
         </svg>
         <div class="intel-float-tooltip hidden" id="intelScatterTooltip" role="status"></div>
@@ -472,7 +558,7 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
         selectedModel
           ? `<div class="intel-scatter-foot">
                <div class="intel-scatter-sel">
-                 ${renderProviderMark(selectedModel, 18)}
+                 ${renderBrandMark(selectedModel, { size: 20 })}
                  <strong>${escapeHtml(selectedModel.name)}</strong>
                  ${paretoSet.has(selectedModel.canonical_id) ? `<span class="intel-pareto-tag">Pareto Ótimo</span>` : ""}
                </div>
@@ -491,14 +577,13 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
 
 function renderChart3History(bm, history, { focused = false } = {}) {
   const snaps = Array.isArray(history?.snapshots) ? history.snapshots : [];
-  const topProvs = ["anthropic", "openai", "google", "deepseek", "meta", "xai"];
+  const topProvs = ["anthropic", "openai", "google", "deepseek", "qwen", "moonshotai", "meta", "xai"];
   const provMetaMap = new Map();
   for (const m of bm.models || []) {
     if (!provMetaMap.has(m.provider)) {
       provMetaMap.set(m.provider, {
         name: m.provider_name || m.provider,
         color: m.color || "#94a3b8",
-        logo: m.logo || null,
       });
     }
   }
@@ -510,7 +595,6 @@ function renderChart3History(bm, history, { focused = false } = {}) {
         prov,
         provName: provMetaMap.get(prov)?.name || prov,
         color: provMetaMap.get(prov)?.color || "#94a3b8",
-        logo: provMetaMap.get(prov)?.logo || null,
         name: info?.name || info?.id || prov,
         score: Number(info?.score || 0),
       }))
@@ -539,7 +623,7 @@ function renderChart3History(bm, history, { focused = false } = {}) {
               (r) => `
             <div class="intel-prov-bar-row">
               <div class="intel-prov-bar-head">
-                <span class="intel-prov-bar-lbl">${renderProviderMark({ logo: r.logo, color: r.color, provider_name: r.provName }, 16)}<strong>${escapeHtml(r.provName)}</strong> <small>${escapeHtml(r.name)}</small></span>
+                <span class="intel-prov-bar-lbl">${renderBrandMark(r.prov, { size: 20 })}<strong>${escapeHtml(r.provName)}</strong> <small>${escapeHtml(r.name)}</small></span>
                 <strong class="intel-prov-bar-val">${r.score.toFixed(1)}</strong>
               </div>
               <div class="intel-lb-bar-track">
@@ -582,7 +666,7 @@ function renderChart3History(bm, history, { focused = false } = {}) {
 
   const allScores = series.flatMap((s) => s.pts.map((p) => p.score));
   const minS = Math.max(30, Math.floor((Math.min(...allScores, 60) - 5) / 10) * 10);
-  const maxS = Math.min(100, Math.ceil((Math.max(...allScores, 95) + 3) / 5) * 5);
+  const maxS = 100;
 
   const mapX = (idx) => padL + (idx / Math.max(1, recentSnaps.length - 1)) * plotW;
   const mapY = (sc) => padT + plotH - ((sc - minS) / Math.max(1, maxS - minS)) * plotH;
@@ -629,7 +713,7 @@ function renderChart3History(bm, history, { focused = false } = {}) {
       <div class="intel-legend-row">
         ${series
           .map(
-            (s) => `<span class="intel-legend-item" data-highlight-series="${escapeHtml(s.prov)}"><i class="intel-prov-dot" style="background:${escapeHtml(s.color)}"></i>${escapeHtml(s.name)} <strong>${s.pts[s.pts.length - 1].score.toFixed(1)}</strong></span>`
+            (s) => `<span class="intel-legend-item" data-highlight-series="${escapeHtml(s.prov)}">${renderBrandMark(s.prov, { size: 16, pill: false })}${escapeHtml(s.name)} <strong>${s.pts[s.pts.length - 1].score.toFixed(1)}</strong></span>`
           )
           .join("")}
       </div>
@@ -648,49 +732,91 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
   if (selected.length < 2) {
     selected = pickerPool.slice(0, 3);
   }
-  const selectedSet = new Set(selected.map((m) => m.canonical_id));
+  const selectedColorMap = new Map(selected.map((m, idx) => [m.canonical_id, RADAR_SERIES_COLORS[idx % RADAR_SERIES_COLORS.length]]));
+
+  // Calcular escala dinâmica (Zoom) para ampliar diferenças entre modelos de topo (ex.: 75–100)
+  const axisVals = [];
+  for (const m of selected) {
+    for (const ax of RADAR_AXES) {
+      const v = m.axes?.[ax.key];
+      if (v !== null && v !== undefined && Number.isFinite(Number(v))) axisVals.push(Number(v));
+    }
+  }
+  const minVal = axisVals.length ? Math.min(...axisVals) : 0;
+  const zoomFloor = Math.min(80, Math.max(0, Math.floor((minVal - 6) / 5) * 5));
+  const scaleMin = viewUi.radarZoom && zoomFloor >= 20 ? zoomFloor : 0;
+  const scaleMax = 100;
 
   const cx = 180;
   const cy = 148;
-  const maxR = 104;
+  const maxR = 102;
   const nAxes = RADAR_AXES.length;
   const angleFor = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / nAxes;
-  const ptAt = (i, pct) => {
+  const ptAt = (i, rawScore) => {
     const a = angleFor(i);
-    const r = (Math.max(0, Math.min(100, pct)) / 100) * maxR;
+    const normPct = Math.max(0.06, Math.min(1, (rawScore - scaleMin) / Math.max(1, scaleMax - scaleMin)));
+    const r = normPct * maxR;
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   };
 
-  const rings = [25, 50, 75, 100].map((lv) => {
-    const pts = RADAR_AXES.map((_, i) => ptAt(i, lv).map((v) => v.toFixed(1)).join(",")).join(" ");
-    return `<polygon points="${pts}" class="intel-radar-ring" />`;
+  const ringFracs = [0.25, 0.5, 0.75, 1.0];
+  const rings = ringFracs.map((f) => {
+    const ringScore = scaleMin + (scaleMax - scaleMin) * f;
+    const pts = RADAR_AXES.map((_, i) => ptAt(i, ringScore).map((v) => v.toFixed(1)).join(",")).join(" ");
+    const [tx, ty] = ptAt(0, ringScore);
+    return `<polygon points="${pts}" class="intel-radar-ring" />
+            <text x="${(tx + 4).toFixed(1)}" y="${(ty + 3).toFixed(1)}" class="intel-radar-tick">${Math.round(ringScore)}</text>`;
   });
 
   const spokes = RADAR_AXES.map((ax, i) => {
-    const [x2, y2] = ptAt(i, 100);
-    const [lx, ly] = ptAt(i, 118);
+    const [x2, y2] = ptAt(i, scaleMax);
+    const [lx, ly] = [cx + (maxR + 18) * Math.cos(angleFor(i)), cy + (maxR + 18) * Math.sin(angleFor(i))];
     const anchor = lx < cx - 10 ? "end" : lx > cx + 10 ? "start" : "middle";
     return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="intel-radar-spoke" />
             <text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="${anchor}" class="intel-radar-lbl">${escapeHtml(ax.label)}</text>`;
   });
 
   const polygons = selected.map((m) => {
-    const pts = RADAR_AXES.map((ax, i) => {
-      const val = Number(m.axes?.[ax.key] ?? 0);
-      return ptAt(i, val).map((v) => v.toFixed(1)).join(",");
-    }).join(" ");
-    const col = escapeHtml(m.color || "#38bdf8");
-    return `<polygon class="intel-radar-poly" data-radar-poly="${escapeHtml(m.canonical_id)}" points="${pts}" fill="${col}" fill-opacity="0.16" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" />`;
+    const col = selectedColorMap.get(m.canonical_id) || "#38bdf8";
+    const coords = RADAR_AXES.map((ax, i) => {
+      const val = Number(m.axes?.[ax.key] ?? scaleMin);
+      return ptAt(i, val);
+    });
+    const pts = coords.map((c) => c.map((v) => v.toFixed(1)).join(",")).join(" ");
+    const dots = coords.map((c) => `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="3.2" fill="${col}" stroke="#000" stroke-width="1" />`).join("");
+    return `<g class="intel-radar-poly" data-radar-poly="${escapeHtml(m.canonical_id)}">
+              <polygon points="${pts}" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-width="2.3" stroke-linejoin="round" />
+              ${dots}
+            </g>`;
   });
+
+  // Resumo de vencedor por eixo (torna instantâneo ver quem ganha em quê!)
+  const axisWinners = RADAR_AXES.map((ax) => {
+    const ranked = selected
+      .map((m) => ({ m, val: m.axes?.[ax.key] }))
+      .filter((x) => x.val !== null && x.val !== undefined)
+      .sort((a, b) => Number(b.val) - Number(a.val));
+    if (!ranked.length) return null;
+    const win = ranked[0];
+    const diff = ranked.length > 1 ? Number(win.val) - Number(ranked[1].val) : 0;
+    return {
+      label: ax.label,
+      winnerName: win.m.name,
+      color: selectedColorMap.get(win.m.canonical_id) || "#38bdf8",
+      val: Number(win.val),
+      diff,
+    };
+  }).filter(Boolean);
 
   return `
     <article class="intel-chart-card${focused ? " is-focused" : ""}">
       <div class="intel-card-head">
         <div>
           <h3 class="intel-card-title">4. Comparador Multi-Benchmark</h3>
-          <p class="intel-card-sub">Seleciona 2 a 4 modelos · passa o rato na tabela para destacar o polígono</p>
+          <p class="intel-card-sub">Escala ${scaleMin > 0 ? `Zoom (${scaleMin}–100) para destacar diferenças reais` : "Completa (0–100)"} · 4 cores distintas</p>
         </div>
         <div class="intel-head-tools">
+          <button type="button" class="btn btn-outline btn-xs${viewUi.radarZoom ? " is-zoom-on" : ""}" id="intelRadarZoomBtn" title="Alternar entre escala ampliada e 0–100">${viewUi.radarZoom ? `Zoom ${scaleMin}–100` : "0–100"}</button>
           <button type="button" class="btn btn-outline btn-xs" id="intelRadarTop3Btn">Top 3</button>
           <button type="button" class="intel-expand-btn" data-set-focus="${focused ? "overview" : "radar"}">${focused ? "↙ Geral" : "⤢"}</button>
         </div>
@@ -698,13 +824,15 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
 
       <div class="intel-picker-chips">
         ${pickerPool
-          .map(
-            (m) => `
-          <button type="button" class="intel-model-chip${selectedSet.has(m.canonical_id) ? " active" : ""}" style="--chip-col:${escapeHtml(m.color || "var(--accent)")}" data-toggle-compare="${escapeHtml(m.canonical_id)}">
-            ${renderProviderMark(m, 14)}
+          .map((m) => {
+            const seriesCol = selectedColorMap.get(m.canonical_id);
+            const active = Boolean(seriesCol);
+            return `
+          <button type="button" class="intel-model-chip${active ? " active" : ""}" style="--chip-col:${escapeHtml(seriesCol || m.color || "var(--accent)")}" data-toggle-compare="${escapeHtml(m.canonical_id)}">
+            ${active ? `<i class="intel-series-swatch" style="background:${escapeHtml(seriesCol)}"></i>` : renderBrandMark(m, { size: 15, pill: false })}
             <span>${escapeHtml(m.name)}</span>
-          </button>`
-          )
+          </button>`;
+          })
           .join("")}
       </div>
 
@@ -715,32 +843,48 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
           ${polygons.join("")}
         </svg>
 
-        <div class="intel-cmp-table-wrap">
-          <table class="intel-cmp-table">
-            <thead>
-              <tr>
-                <th>Modelo</th>
-                <th>Global</th>
-                <th>Elo</th>
-                <th>LB 2.0</th>
-                <th>$/1M</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${selected
-                .map(
-                  (m) => `
-                <tr data-highlight-radar="${escapeHtml(m.canonical_id)}">
-                  <td><span class="intel-cmp-name">${renderProviderMark(m, 15)}${escapeHtml(m.name)}</span></td>
-                  <td class="mono"><strong>${m.composite_score ?? "—"}</strong></td>
-                  <td class="mono">${m.benchmarks?.lmarena?.text_elo ? Math.round(m.benchmarks.lmarena.text_elo) : "—"}</td>
-                  <td class="mono">${m.benchmarks?.livebench?.overall ?? "—"}</td>
-                  <td class="mono">${fmtPrice(m.pricing?.blended_per_1m)}</td>
-                </tr>`
-                )
-                .join("")}
-            </tbody>
-          </table>
+        <div class="intel-radar-side">
+          <div class="intel-cmp-table-wrap">
+            <table class="intel-cmp-table">
+              <thead>
+                <tr>
+                  <th>Modelo</th>
+                  <th>Global</th>
+                  <th>Elo</th>
+                  <th>LB 2.0</th>
+                  <th>$/1M</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${selected
+                  .map((m) => {
+                    const scol = selectedColorMap.get(m.canonical_id);
+                    return `
+                  <tr data-highlight-radar="${escapeHtml(m.canonical_id)}">
+                    <td><span class="intel-cmp-name"><i class="intel-series-swatch" style="background:${escapeHtml(scol)}"></i>${renderBrandMark(m, { size: 16, pill: false })}${escapeHtml(m.name)}</span></td>
+                    <td class="mono"><strong>${m.composite_score ?? "—"}</strong></td>
+                    <td class="mono">${m.benchmarks?.lmarena?.text_elo ? Math.round(m.benchmarks.lmarena.text_elo) : "—"}</td>
+                    <td class="mono">${m.benchmarks?.livebench?.overall ?? "—"}</td>
+                    <td class="mono">${fmtPrice(m.pricing?.blended_per_1m)}</td>
+                  </tr>`;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="intel-axis-winners">
+            ${axisWinners
+              .map(
+                (w) => `
+              <div class="intel-axis-win-chip">
+                <span class="intel-aw-axis">${escapeHtml(w.label)}</span>
+                <span class="intel-aw-model"><i class="intel-series-swatch" style="background:${escapeHtml(w.color)}"></i>${escapeHtml(w.winnerName)}</span>
+                <strong class="intel-aw-val">${w.val.toFixed(1)}${w.diff >= 0.5 ? ` <small>+${w.diff.toFixed(1)}</small>` : ""}</strong>
+              </div>`
+              )
+              .join("")}
+          </div>
         </div>
       </div>
     </article>
@@ -767,7 +911,7 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
   if (labActionsSlot) {
     labActionsSlot.classList.remove("hidden");
     labActionsSlot.innerHTML = `
-      <button type="button" class="btn btn-secondary btn-xs" id="intelOpenNewsBtn" title="Ver Novidades e Lançamentos de IA">
+      <button type="button" class="btn btn-secondary btn-xs" id="intelOpenNewsBtn" title="Ver Novidades e Vídeos de IA">
         <svg class="icon"><use href="#i-sparkles"></use></svg>
         <span>Novidades</span>
       </button>
@@ -848,7 +992,6 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     </div>
   `;
 
-  // Wire Focus Switcher
   root.querySelectorAll("[data-set-focus]").forEach((btn) => {
     btn.addEventListener("click", () => {
       viewUi.focusTab = btn.dataset.setFocus || "overview";
@@ -856,7 +999,6 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     });
   });
 
-  // Wire Hero Sub-leaders
   root.querySelectorAll("[data-jump-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.jumpTab;
@@ -867,7 +1009,6 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     });
   });
 
-  // Wire Leaderboard controls
   root.querySelectorAll("[data-lb-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       viewUi.lbTab = btn.dataset.lbTab || "overall";
@@ -913,15 +1054,21 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     });
   });
 
-  // Interactive Hover Tooltip + Click Selection on Scatter (no flicker on hover!)
+  root.querySelectorAll("[data-scatter-prov]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      viewUi.scatterProviderFilter = btn.dataset.scatterProv || "all";
+      renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+    });
+  });
+
   const scatterWrap = root.querySelector(".intel-scatter-wrap");
   const tooltipEl = root.querySelector("#intelScatterTooltip");
   if (scatterWrap && tooltipEl) {
     scatterWrap.querySelectorAll("[data-scatter-id]").forEach((dot) => {
       const showTip = (ev) => {
         const rect = scatterWrap.getBoundingClientRect();
-        const x = (ev.clientX ? ev.clientX - rect.left : rect.width / 2);
-        const y = (ev.clientY ? ev.clientY - rect.top : 36);
+        const x = ev.clientX ? ev.clientX - rect.left : rect.width / 2;
+        const y = ev.clientY ? ev.clientY - rect.top : 36;
         const name = dot.dataset.scatterName || "";
         const score = dot.dataset.scatterScore || "";
         const price = dot.dataset.scatterPrice || "";
@@ -953,33 +1100,28 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     });
   }
 
-  // Hover highlight on Radar polygons
   const radarSvg = root.querySelector(".intel-radar-svg");
   if (radarSvg) {
     root.querySelectorAll("[data-highlight-radar]").forEach((tr) => {
       const cid = tr.dataset.highlightRadar;
       tr.addEventListener("mouseenter", () => {
         radarSvg.querySelectorAll("[data-radar-poly]").forEach((poly) => {
-          const isMatch = poly.dataset.radarPoly === cid;
-          poly.style.opacity = isMatch ? "1" : "0.18";
-          poly.setAttribute("stroke-width", isMatch ? "3" : "1.5");
+          poly.style.opacity = poly.dataset.radarPoly === cid ? "1" : "0.14";
         });
       });
       tr.addEventListener("mouseleave", () => {
         radarSvg.querySelectorAll("[data-radar-poly]").forEach((poly) => {
           poly.style.opacity = "";
-          poly.setAttribute("stroke-width", "2.2");
         });
       });
     });
   }
 
-  // Hover highlight on History lines
   root.querySelectorAll("[data-highlight-series]").forEach((leg) => {
     const pid = leg.dataset.highlightSeries;
     leg.addEventListener("mouseenter", () => {
       root.querySelectorAll("[data-series-id]").forEach((g) => {
-        g.style.opacity = g.dataset.seriesId === pid ? "1" : "0.18";
+        g.style.opacity = g.dataset.seriesId === pid ? "1" : "0.16";
       });
     });
     leg.addEventListener("mouseleave", () => {
@@ -987,6 +1129,11 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
         g.style.opacity = "";
       });
     });
+  });
+
+  root.querySelector("#intelRadarZoomBtn")?.addEventListener("click", () => {
+    viewUi.radarZoom = !viewUi.radarZoom;
+    renderAiIntelView({ root, titleEl, subtitleEl, handlers });
   });
 
   root.querySelector("#intelRadarTop3Btn")?.addEventListener("click", () => {

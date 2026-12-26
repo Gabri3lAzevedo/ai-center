@@ -1,5 +1,5 @@
 /**
- * AI Center v8.1 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
+ * AI Center v8.2 "All The Chats" — Cliente Reativo da Ponte Local (js/chats.js)
  * - Comunica exclusivamente com a ponte local privada (127.0.0.1:8090 ou mesmo host local).
  * - Zero dados guardados em catalog.json ou GitHub Pages.
  */

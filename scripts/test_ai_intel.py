@@ -172,6 +172,35 @@ class TestNewsFilteringAndDedup(unittest.TestCase):
         ])
         self.assertEqual([x["id"] for x in ranked], ["b", "a"])
 
+    def test_youtube_atom_parsing_and_model_extraction(self) -> None:
+        xml_sample = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <yt:videoId>abc123XYZ00</yt:videoId>
+            <title>Claude Opus 5.6 &amp; Gemini 4 Neon 2 Tested! Full Review</title>
+            <link rel="alternate" href="https://www.youtube.com/watch?v=abc123XYZ00"/>
+            <published>2026-12-25T15:00:00+00:00</published>
+            <media:group>
+              <media:thumbnail url="https://i2.ytimg.com/vi/abc123XYZ00/hqdefault.jpg"/>
+              <media:description>Today we benchmark Claude Opus 5.6 against Gemini 4 Neon and GPT-6.3 Astra on real coding tasks.
+0:00 Intro
+2:15 Claude Opus 5.6 Coding Test
+6:40 Gemini 4 Neon Comparison
+Subscribe and join Patreon at https://patreon.com/spam</media:description>
+              <media:community><media:statistics views="84200"/></media:community>
+            </media:group>
+          </entry>
+        </feed>"""
+        vids = fn.parse_youtube_atom(xml_sample, fn.YOUTUBE_CHANNELS[0])
+        self.assertEqual(len(vids), 1)
+        v = vids[0]
+        self.assertEqual(v["video_id"], "abc123XYZ00")
+        self.assertEqual(v["views"], 84200)
+        self.assertIn("Claude Opus 5.6", v["models_mentioned"])
+        self.assertIn("Gemini 4 Neon", v["models_mentioned"])
+        self.assertNotIn("Patreon", v["summary"])
+        self.assertEqual(len(v["chapters"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

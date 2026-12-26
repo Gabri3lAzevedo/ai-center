@@ -1,5 +1,5 @@
 /* AI Center v8.0 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v81";
+const CACHE_NAME = "ai-center-shell-v82";
 const CORE_SHELL = [
   "./",
   "./index.html",
@@ -25,6 +25,7 @@ const CORE_SHELL = [
   "./js/shortcuts.js",
   "./js/ailab.js",
   "./js/aiIntel.js",
+  "./js/providerIcons.js",
   "./js/blueprint.js",
   "./js/brandIcons.js",
   "./js/dragReorder.js",
