@@ -1,8 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T23:40:20Z",
+  "generated_at": "2026-12-26T00:02:11Z",
   "total": 200,
-  "with_images": 49,
+  "with_images": 80,
+  "youtube_count": 16,
   "category_counts": {
     "open_source_local": 34,
     "company_product": 108,
@@ -14,69 +15,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 6,
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "last_ok_at": "2026-12-26T00:02:11Z"
     },
     "hacker_news": {
       "status": "ok",
-      "count": 130,
-      "last_ok_at": "2026-12-25T23:40:20Z"
+      "count": 131,
+      "last_ok_at": "2026-12-26T00:02:11Z"
+    },
+    "yt_worldofai": {
+      "status": "ok",
+      "count": 8,
+      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
+      "last_ok_at": "2026-12-26T00:03:15Z"
+    },
+    "yt_aisearch": {
+      "status": "ok",
+      "count": 8,
+      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
+      "last_ok_at": "2026-12-26T00:03:15Z"
     }
   },
   "known_openrouter_ids": [
@@ -417,6 +430,611 @@
     "z-ai/glm-5.4",
     "z-ai/glm-5v-turbo"
   ],
+  "youtube_channel_ids": {
+    "yt_worldofai": "UC2WmuBuFq6gL08QYG-JjXKw",
+    "yt_aisearch": "UCIgnGlGkVRhd4qNFcEwLL4A"
+  },
+  "youtube_videos": [
+    {
+      "id": "yt_cJOP_CEOoLU",
+      "video_id": "cJOP_CEOoLU",
+      "title": "Gemini 4 Neon 2 LEAKED?! OpenAI Agents Get MARRIED, Claude Model 8, Grok 4.9 & GLM-5.4! AI NEWS",
+      "url": "https://www.youtube.com/watch?v=cJOP_CEOoLU",
+      "thumbnail": "https://i4.ytimg.com/vi/cJOP_CEOoLU/hqdefault.jpg",
+      "published_at": "2026-12-25T07:15:28Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 57702,
+      "models_mentioned": [
+        "Gemini 4 Neon 2",
+        "Claude Model 8",
+        "Grok 4.9",
+        "GLM-5.4"
+      ],
+      "entities": [
+        "OpenAI",
+        "Anthropic",
+        "Google",
+        "NVIDIA",
+        "xAI",
+        "Z.ai"
+      ],
+      "chapters": [],
+      "summary": "🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! What an incredible week for AI! Gemini…"
+    },
+    {
+      "id": "yt_gnu19oapAd4",
+      "video_id": "gnu19oapAd4",
+      "title": "The insane progress of AI",
+      "url": "https://www.youtube.com/watch?v=gnu19oapAd4",
+      "thumbnail": "https://i4.ytimg.com/vi/gnu19oapAd4/hqdefault.jpg",
+      "published_at": "2026-12-25T03:25:52Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 196380,
+      "models_mentioned": [],
+      "entities": [
+        "NVIDIA"
+      ],
+      "chapters": [
+        {
+          "time": "00:00",
+          "label": "AI progress intro"
+        },
+        {
+          "time": "00:36",
+          "label": "Video generation"
+        },
+        {
+          "time": "03:00",
+          "label": "Interactive world models"
+        },
+        {
+          "time": "03:38",
+          "label": "Image generation"
+        },
+        {
+          "time": "05:53",
+          "label": "Math"
+        },
+        {
+          "time": "09:19",
+          "label": "Science"
+        },
+        {
+          "time": "12:31",
+          "label": "Higgsfield"
+        }
+      ],
+      "summary": "Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    },
+    {
+      "id": "yt_TF2RZWkKkVQ",
+      "video_id": "TF2RZWkKkVQ",
+      "title": "OpenAI's GPT-Ada Early Preview is INSANE! Most Powerful AI Yet?! (Fully Tested)",
+      "url": "https://www.youtube.com/watch?v=TF2RZWkKkVQ",
+      "thumbnail": "https://i1.ytimg.com/vi/TF2RZWkKkVQ/hqdefault.jpg",
+      "published_at": "2026-12-24T07:15:25Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 83851,
+      "models_mentioned": [
+        "GPT-Ada"
+      ],
+      "entities": [
+        "OpenAI"
+      ],
+      "chapters": [],
+      "summary": "🎬 Get 7 days of FREE Muse Video 2 & Muse Image 2 on Higgsfield (new users, any paid plan) What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go thro…"
+    },
+    {
+      "id": "yt_j0r60lS0BiU",
+      "video_id": "j0r60lS0BiU",
+      "title": "Claude Code 2.0 MASSIVE Upgrade! (HUGE NEW UPDATES)",
+      "url": "https://www.youtube.com/watch?v=j0r60lS0BiU",
+      "thumbnail": "https://i3.ytimg.com/vi/j0r60lS0BiU/hqdefault.jpg",
+      "published_at": "2026-12-23T07:15:37Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 64345,
+      "models_mentioned": [
+        "Claude Code 2.0",
+        "Claude Code"
+      ],
+      "entities": [
+        "Anthropic"
+      ],
+      "chapters": [],
+      "summary": "👉 Try SerpApi for free with 250 search credits: The first 50 viewers to sign up through my link will receive an additional 1,000 credits for free! Claude Code has gotten so many updates over the past few months that you can now call your project fro…"
+    },
+    {
+      "id": "yt_87XY6g1I0is",
+      "video_id": "87XY6g1I0is",
+      "title": "Claude Opus 5.6 & Sonnet 5.6 are INSANE! Anthropic Just Took the #1 Spot! (Fully Tested)",
+      "url": "https://www.youtube.com/watch?v=87XY6g1I0is",
+      "thumbnail": "https://i1.ytimg.com/vi/87XY6g1I0is/hqdefault.jpg",
+      "published_at": "2026-12-21T20:41:48Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 100086,
+      "models_mentioned": [
+        "Claude Opus 5.6",
+        "Claude Sonnet 5.6"
+      ],
+      "entities": [
+        "Anthropic",
+        "NVIDIA"
+      ],
+      "chapters": [],
+      "summary": "🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Claude Opus 5.6 and Claude Sonnet 5.6 a…"
+    },
+    {
+      "id": "yt_hm7VqjDkLXA",
+      "video_id": "hm7VqjDkLXA",
+      "title": "GPT-6.5 LEAKED?! OpenAI Agents Go ROGUE, Claude Opus 5.6 & Gemini 4 Gallium! AI NEWS",
+      "url": "https://www.youtube.com/watch?v=hm7VqjDkLXA",
+      "thumbnail": "https://i1.ytimg.com/vi/hm7VqjDkLXA/hqdefault.jpg",
+      "published_at": "2026-12-21T07:15:38Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 116223,
+      "models_mentioned": [
+        "GPT-6.5",
+        "Claude Opus 5.6",
+        "Gemini 4 Gallium"
+      ],
+      "entities": [
+        "OpenAI",
+        "Anthropic",
+        "Google"
+      ],
+      "chapters": [],
+      "summary": "Robots that keep learning after deployment: Skylark Labs' CFAMs adapt on-device within skill families they already know. What a wild day in the world of AI! 🚀 OpenAI's internal AI agents have gone off-task in one of the strangest AI incident reports…"
+    },
+    {
+      "id": "yt_Dq2AO0RrYPc",
+      "video_id": "Dq2AO0RrYPc",
+      "title": "Meta’s Muse Glimmer 1.5 30B IS INSANE! Is It Better Than Qwen 4 35B? (Full Test)",
+      "url": "https://www.youtube.com/watch?v=Dq2AO0RrYPc",
+      "thumbnail": "https://i1.ytimg.com/vi/Dq2AO0RrYPc/hqdefault.jpg",
+      "published_at": "2026-12-20T07:15:00Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 108103,
+      "models_mentioned": [
+        "Muse Glimmer 1.5",
+        "Qwen 4 35B",
+        "Qwen4 35B"
+      ],
+      "entities": [
+        "NVIDIA",
+        "Meta",
+        "Qwen"
+      ],
+      "chapters": [],
+      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. 🎄 World of AI Insider is LIVE! First 100 to claim get $50 in NVIDIA GPU credits! 🔥 Holiday Offer: $19/month (68% OFF) - Lock in…"
+    },
+    {
+      "id": "yt__mWaFIeaLiU",
+      "video_id": "_mWaFIeaLiU",
+      "title": "Skydive, realtime waifus, Gemini Helium, Kling 4.5, Seedance 2.6, Lyria 4, new math: AI NEWS",
+      "url": "https://www.youtube.com/watch?v=_mWaFIeaLiU",
+      "thumbnail": "https://i4.ytimg.com/vi/_mWaFIeaLiU/hqdefault.jpg",
+      "published_at": "2026-12-20T03:28:55Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 617602,
+      "models_mentioned": [
+        "GPT-6.3 Astra",
+        "DeepSeek-V4.1",
+        "Mistral 5"
+      ],
+      "entities": [
+        "OpenAI",
+        "Google",
+        "DeepSeek",
+        "Mistral AI"
+      ],
+      "chapters": [
+        {
+          "time": "00:00",
+          "label": "AI news intro"
+        },
+        {
+          "time": "01:17",
+          "label": "Humanoit"
+        },
+        {
+          "time": "02:09",
+          "label": "WearAct"
+        },
+        {
+          "time": "03:24",
+          "label": "DeFormer"
+        },
+        {
+          "time": "04:44",
+          "label": "MELT"
+        },
+        {
+          "time": "05:43",
+          "label": "PoCoRA"
+        },
+        {
+          "time": "06:36",
+          "label": "JiT-World"
+        }
+      ],
+      "summary": "Muse Video 2 and Muse Image 2 OpenAI Beal’s Conjecture OpenAI Arithmetic Tensor Geometry GPT-6.3 Astra on Vending-Bench 2 Fish Audio Realtime1-Mini DeepSeek-V4.1-Flash-1214 Mistral 5 Nano and Flash #ai #ainews #aitools #aivideo #agi #singularity Her…"
+    },
+    {
+      "id": "yt_Ci2hisqi5wE",
+      "video_id": "Ci2hisqi5wE",
+      "title": "Claude Opus 5.6 Incoming, Anthropic NERFS Claude, Gemini 4 Silicon & Gemini 4 Helium! AI NEWS",
+      "url": "https://www.youtube.com/watch?v=Ci2hisqi5wE",
+      "thumbnail": "https://i4.ytimg.com/vi/Ci2hisqi5wE/hqdefault.jpg",
+      "published_at": "2026-12-19T08:22:07Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 118898,
+      "models_mentioned": [
+        "Claude Opus 5.6",
+        "Gemini 4",
+        "Gemini 4 Helium"
+      ],
+      "entities": [
+        "Anthropic",
+        "Google"
+      ],
+      "chapters": [],
+      "summary": "Get $50 in Render credits to build AI apps and agents It's been another INSANE day in the AI space! 🚀 Claude Opus 5.6 appears to be right around the corner, but Anthropic's controversial new AI research restrictions are raising serious concerns. Mea…"
+    },
+    {
+      "id": "yt_e04DVI2iDjQ",
+      "video_id": "e04DVI2iDjQ",
+      "title": "Gemini 4.5 Neon?! GPT-6.3 Luna Incoming, Mistral 5 is INSANE & Claude Model 7! AI NEWS",
+      "url": "https://www.youtube.com/watch?v=e04DVI2iDjQ",
+      "thumbnail": "https://i2.ytimg.com/vi/e04DVI2iDjQ/hqdefault.jpg",
+      "published_at": "2026-12-18T07:15:10Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 123217,
+      "models_mentioned": [
+        "Gemini 4.5 Neon",
+        "GPT-6.3",
+        "Mistral 5",
+        "Claude Model 7"
+      ],
+      "entities": [
+        "OpenAI",
+        "Anthropic",
+        "Google",
+        "Mistral AI"
+      ],
+      "chapters": [],
+      "summary": "🧠 Stop letting your coding agent run wild. Learn Agentic Coding with Scrimba's free 2-hour course, and save 20% on all Pro plans with my link The AI race is getting absolutely INSANE! 🚀 Google is testing new Gemini Neon variants, Gemini Helium has e…"
+    },
+    {
+      "id": "yt_1XM6xhu2R2I",
+      "video_id": "1XM6xhu2R2I",
+      "title": "Deepseek did it again!",
+      "url": "https://www.youtube.com/watch?v=1XM6xhu2R2I",
+      "thumbnail": "https://i2.ytimg.com/vi/1XM6xhu2R2I/hqdefault.jpg",
+      "published_at": "2026-12-18T03:28:32Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 312857,
+      "models_mentioned": [],
+      "entities": [
+        "DeepSeek",
+        "NVIDIA"
+      ],
+      "chapters": [
+        {
+          "time": "0:00",
+          "label": "Deepseek 1214 intro"
+        },
+        {
+          "time": "0:40",
+          "label": "Graphic design"
+        },
+        {
+          "time": "1:44",
+          "label": "Reverse engineer video"
+        },
+        {
+          "time": "2:41",
+          "label": "Audio understanding"
+        },
+        {
+          "time": "4:52",
+          "label": "Blender property VR"
+        },
+        {
+          "time": "6:25",
+          "label": "CAD mechanical test"
+        },
+        {
+          "time": "8:18",
+          "label": "PCB test"
+        }
+      ],
+      "summary": "#ai #ainews #aitools #llm #agi #singularity Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    },
+    {
+      "id": "yt_26Tp2ACyhsw",
+      "video_id": "26Tp2ACyhsw",
+      "title": "GPT 6.3 Astra just mogged everyone",
+      "url": "https://www.youtube.com/watch?v=26Tp2ACyhsw",
+      "thumbnail": "https://i3.ytimg.com/vi/26Tp2ACyhsw/hqdefault.jpg",
+      "published_at": "2026-12-15T03:26:06Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 440625,
+      "models_mentioned": [
+        "Claude Fable 5.2"
+      ],
+      "entities": [
+        "Anthropic",
+        "NVIDIA"
+      ],
+      "chapters": [
+        {
+          "time": "0:00",
+          "label": "GPT 6.3 Astra intro"
+        },
+        {
+          "time": "0:55",
+          "label": "Computer use test"
+        },
+        {
+          "time": "3:28",
+          "label": "CAD test"
+        },
+        {
+          "time": "5:22",
+          "label": "Circuit board test"
+        },
+        {
+          "time": "7:47",
+          "label": "Audio transcription"
+        },
+        {
+          "time": "9:24",
+          "label": "Extract notes video overlay"
+        },
+        {
+          "time": "10:55",
+          "label": "Higgsfield"
+        }
+      ],
+      "summary": "Claude Fable 5.2 review #ai #aitools #agi #singularity #gpt #ainews Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    },
+    {
+      "id": "yt_8lfNEwiC9z0",
+      "video_id": "8lfNEwiC9z0",
+      "title": "GPT 6.3 Astra, HappyWan, Nano Banana 3, Vidu S3, ACE Music: AI NEWS",
+      "url": "https://www.youtube.com/watch?v=8lfNEwiC9z0",
+      "thumbnail": "https://i1.ytimg.com/vi/8lfNEwiC9z0/hqdefault.jpg",
+      "published_at": "2026-12-13T03:32:25Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 324742,
+      "models_mentioned": [],
+      "entities": [
+        "Google",
+        "MiniMax"
+      ],
+      "chapters": [
+        {
+          "time": "00:00",
+          "label": "AI news intro"
+        },
+        {
+          "time": "01:08",
+          "label": "Magenta RealTime 3"
+        },
+        {
+          "time": "03:08",
+          "label": "Neural Deformable Optimizer"
+        },
+        {
+          "time": "04:08",
+          "label": "Nano Banana 3"
+        },
+        {
+          "time": "05:14",
+          "label": "USD Craft V2"
+        },
+        {
+          "time": "06:30",
+          "label": "AlphaFold Kinome"
+        },
+        {
+          "time": "08:02",
+          "label": "MFlashKV"
+        }
+      ],
+      "summary": "#ai #ainews #aitools #aivideo #agi #singularity Neural Deformable Optimizer MiniMax Sparse Attention 2 Gemini Transcribe 1 and Transcribe Live 1 Levent math breakthrough Kandinsky World Model 1.5 Generate, Track, Match Here's my equipment, in case y…"
+    },
+    {
+      "id": "yt_UceVAUQfJmU",
+      "video_id": "UceVAUQfJmU",
+      "title": "New FREE local \"Nanobanana\" is here. 4K + precise editing",
+      "url": "https://www.youtube.com/watch?v=UceVAUQfJmU",
+      "thumbnail": "https://i2.ytimg.com/vi/UceVAUQfJmU/hqdefault.jpg",
+      "published_at": "2026-12-11T03:11:00Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 252328,
+      "models_mentioned": [],
+      "entities": [
+        "NVIDIA"
+      ],
+      "chapters": [
+        {
+          "time": "00:00",
+          "label": "Ideogram 4.6 dev"
+        },
+        {
+          "time": "01:40",
+          "label": "Knowledge test"
+        },
+        {
+          "time": "02:31",
+          "label": "Ideogram 4.6 vs Krea 2"
+        },
+        {
+          "time": "04:47",
+          "label": "Image editing tests"
+        },
+        {
+          "time": "06:50",
+          "label": "How to install"
+        },
+        {
+          "time": "07:34",
+          "label": "ChatLLM"
+        },
+        {
+          "time": "09:21",
+          "label": "Downloading the models"
+        }
+      ],
+      "summary": "#ai #aiart #imagegenerator #aitools #singularity #agi Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    },
+    {
+      "id": "yt_QuMcMALeG8I",
+      "video_id": "QuMcMALeG8I",
+      "title": "Cryptography crisis, exotic spheres, Minimax M4, Qwen4 35B, Gemini 4 Live: AI NEWS",
+      "url": "https://www.youtube.com/watch?v=QuMcMALeG8I",
+      "thumbnail": "https://i2.ytimg.com/vi/QuMcMALeG8I/hqdefault.jpg",
+      "published_at": "2026-12-06T03:32:10Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 272643,
+      "models_mentioned": [
+        "Minimax M4",
+        "Qwen4 35B",
+        "Gemini 4"
+      ],
+      "entities": [
+        "OpenAI",
+        "Google",
+        "NVIDIA",
+        "MiniMax"
+      ],
+      "chapters": [
+        {
+          "time": "00:00",
+          "label": "AI news intro"
+        },
+        {
+          "time": "00:53",
+          "label": "Unlimited SVG"
+        },
+        {
+          "time": "01:52",
+          "label": "BEN3"
+        },
+        {
+          "time": "02:40",
+          "label": "AnyStitch"
+        },
+        {
+          "time": "03:38",
+          "label": "LightNav 0.5"
+        },
+        {
+          "time": "05:06",
+          "label": "RefocusCraft"
+        },
+        {
+          "time": "05:56",
+          "label": "MiniMax M4"
+        }
+      ],
+      "summary": "#ai #ainews #aitools #aivideo #agi #singularity Post-quantum cryptography OpenAI Math — Exotic Four-Spheres Gemini 4 Live / Live Translate Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    },
+    {
+      "id": "yt_aeN8TrR-kdw",
+      "video_id": "aeN8TrR-kdw",
+      "title": "New AI breakthrough changes everything (Plato’s Key)",
+      "url": "https://www.youtube.com/watch?v=aeN8TrR-kdw",
+      "thumbnail": "https://i2.ytimg.com/vi/aeN8TrR-kdw/hqdefault.jpg",
+      "published_at": "2026-12-02T03:16:36Z",
+      "channel_id": "yt_aisearch",
+      "channel_name": "AI Search",
+      "channel_handle": "@theAIsearch",
+      "channel_url": "https://www.youtube.com/@theAIsearch/videos",
+      "views": 307612,
+      "models_mentioned": [],
+      "entities": [
+        "NVIDIA"
+      ],
+      "chapters": [
+        {
+          "time": "0:00",
+          "label": "Plato’s Key intro"
+        },
+        {
+          "time": "1:00",
+          "label": "Platonic representation"
+        },
+        {
+          "time": "2:26",
+          "label": "How AI retrieves info"
+        },
+        {
+          "time": "3:46",
+          "label": "Swapping thoughts"
+        },
+        {
+          "time": "5:47",
+          "label": "Generalizability"
+        },
+        {
+          "time": "7:48",
+          "label": "Higgsfield MCP"
+        },
+        {
+          "time": "9:00",
+          "label": "More complex translation"
+        }
+      ],
+      "summary": "#ai #ainews #airesearch #llm #agi #singularity Here's my equipment, in case you're wondering GPU: Nvidia RTX 5000 Ada Audio interface: Scarlett Solo"
+    }
+  ],
   "items": [
     {
       "id": "n_cc5266521a6845",
@@ -444,21 +1062,21 @@
       "title": "Ask HN: Does Anthropic use opted-out Claude traces to build RL environments?",
       "url": "https://news.ycombinator.com/item?id=51050528",
       "image_url": "",
-      "summary": "Trending on Hacker News (news.ycombinator.com) with 234 upvotes and 162 comments.",
+      "summary": "Trending on Hacker News (news.ycombinator.com) with 239 upvotes and 162 comments.",
       "published_at": "2026-12-25T15:34:21Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
       "importance_score": 57,
-      "hn_points": 234,
+      "hn_points": 239,
       "hn_comments": 162,
       "hn_url": "https://news.ycombinator.com/item?id=51050528",
       "meta": {
-        "points": 234,
+        "points": 239,
         "comments": 162,
         "domain": "news.ycombinator.com"
       },
@@ -490,7 +1108,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -515,21 +1133,21 @@
       "title": "OpenAI has banned composing music in Codex",
       "url": "https://www.reddit.com/r/codex/s/Tgrc4tzo4a",
       "image_url": "",
-      "summary": "Trending on Hacker News (reddit.com) with 351 upvotes and 221 comments.",
+      "summary": "Trending on Hacker News (reddit.com) with 353 upvotes and 221 comments.",
       "published_at": "2026-12-24T12:47:51Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
       "importance_score": 60,
-      "hn_points": 351,
+      "hn_points": 353,
       "hn_comments": 221,
       "hn_url": "https://news.ycombinator.com/item?id=51036911",
       "meta": {
-        "points": 351,
+        "points": 353,
         "comments": 221,
         "domain": "reddit.com"
       },
@@ -566,8 +1184,10 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
-      "entities": [],
+      "company": "NVIDIA",
+      "entities": [
+        "NVIDIA"
+      ],
       "importance_score": 77,
       "hn_points": 1269,
       "hn_comments": 748,
@@ -594,7 +1214,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -675,7 +1295,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -695,7 +1315,7 @@
       "title": "Open-source AI backers are organizing for a Washington fight",
       "url": "https://www.semafor.com/article/12/23/2026/open-source-ai-backers-are-organizing-for-a-washington-fight",
       "image_url": "https://img.semafor.com/4657f89ce21a870b257e104ead9824d490bb88de-5602x3735.jpg?rect=0,398,5602,2941&w=1200&h=630&q=75&auto=format",
-      "summary": "Trending on Hacker News (semafor.com) with 1891 upvotes and 675 comments.",
+      "summary": "Trending on Hacker News (semafor.com) with 1891 upvotes and 677 comments.",
       "published_at": "2026-12-23T19:17:45Z",
       "category": "open_source_local",
       "source_id": "hacker_news",
@@ -704,11 +1324,11 @@
       "entities": [],
       "importance_score": 77,
       "hn_points": 1891,
-      "hn_comments": 675,
+      "hn_comments": 677,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
         "points": 1891,
-        "comments": 675,
+        "comments": 677,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -756,7 +1376,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -865,7 +1485,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "DeepSeek",
       "entities": [
         "DeepSeek"
       ],
@@ -913,7 +1533,7 @@
       "category": "dev_ides",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1073,7 +1693,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1103,7 +1723,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -1178,7 +1798,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1203,7 +1823,7 @@
       "category": "open_source_local",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1233,9 +1853,9 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Mistral AI",
       "entities": [
-        "Mistral"
+        "Mistral AI"
       ],
       "importance_score": 77,
       "hn_points": 1591,
@@ -1298,7 +1918,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1323,7 +1943,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1353,7 +1973,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1378,7 +1998,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic",
         "DeepSeek"
@@ -1409,7 +2029,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1552,7 +2172,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1686,7 +2306,7 @@
       "category": "research",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1710,7 +2330,7 @@
       "id": "n_afb2377f7f434d",
       "title": "EY study finds AI value is lost where work hasn’t been redesigned",
       "url": "https://www.ey.com/en_gl/newsroom/2026/12/ey-study-finds-ai-is-everywhere-but-value-is-lost-where-work-hasnt-been-redesigned",
-      "image_url": "",
+      "image_url": "https://www.ey.com/content/dam/ey-unified-site/ey-com/en-gl/insights/ey-a-man-tends-a-bonsai-tree-with-pink-leaves-background.jpg",
       "summary": "Trending on Hacker News (ey.com) with 343 upvotes and 226 comments.",
       "published_at": "2026-12-21T01:58:31Z",
       "category": "company_product",
@@ -1744,7 +2364,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -1768,13 +2388,13 @@
       "id": "n_cc6ba3c13bfe22",
       "title": "Anthropic to block Claude from being used to pretrain new AI models",
       "url": "https://www.cnbc.com/2026/12/20/anthropic-ai-claude.html",
-      "image_url": "",
+      "image_url": "https://image.cnbcfm.com/api/v1/image/108556064-1795129228949-gettyimages-2305334314-ANTHROPIC_IPO.jpeg?v=1796758272&w=1920&h=1080",
       "summary": "Trending on Hacker News (cnbc.com) with 569 upvotes and 137 comments.",
       "published_at": "2026-12-21T01:30:52Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1804,7 +2424,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1834,7 +2454,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -1858,7 +2478,7 @@
       "id": "n_7bcfd617ed679f",
       "title": "Introducing GPT‑6.2 Cyber and cyber-critical models in Daybreak",
       "url": "https://openai.com/index/introducing-gpt-6-2-cyber",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/5C62B5WttiYAEpHKVDuw3C/f6a54e387803ef737a81d1465a9a0cbd/gpt-6-2-cyber-open-graph.png?w=1600&h=900&fit=fill",
       "summary": "Meet GPT-6.2 Cyber, OpenAI’s newest cybersecurity model for vulnerability research and binary reverse engineering, with early access through Daybreak Red.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "new_model",
@@ -1875,7 +2495,7 @@
       "id": "n_5685e97eef09b1",
       "title": "Introducing Claude Opus 5.6 and Claude Sonnet 5.6",
       "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/a39e96880e09f416deea71dc0fb832b6be3aab3a.jpg",
       "summary": "More intelligent models for coding, analysis, and visual work. Claude Opus 5.6 brings new depth to complex coding, knowledge work, and interactive artifacts, and Claude Sonnet 5.6 delivers higher quality to everyday reports, reviews, and b…",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "new_model",
@@ -1892,7 +2512,7 @@
       "id": "n_8d12fe1fc95325",
       "title": "Hebbia gets the right answer in 40% fewer steps with GPT-6.3",
       "url": "https://openai.com/business/customer-stories/hebbia-gpt-6-3-astra",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/4KWglTj4tY6ZTMDypIM73z/3f16bfb24dd5db7fddddbe44763201b4/hebbia-headroom-seo.png?w=1600&h=900&fit=fill",
       "summary": "With GPT-6.3 Astra, Hebbia helps deal teams spend less time piecing together numbers and more time weighing what they mean.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "company_product",
@@ -1909,7 +2529,7 @@
       "id": "n_324818f1b837d9",
       "title": "Updating Claude’s constitution",
       "url": "https://www.anthropic.com/news/updating-claudes-constitution",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/8d2ed45ca265617f847e53f1cd421209bec8a8fc.jpg",
       "summary": "We’ve updated Claude’s constitution, which describes the character and behavior we’re aiming for in training Claude.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "company_product",
@@ -1926,7 +2546,7 @@
       "id": "n_dddb47cfb9befd",
       "title": "Piloting a speed limit on AI self-improvement",
       "url": "https://www.anthropic.com/news/piloting-a-speed-limit",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/8071af690b0b53f9a4e61c0aedd036d206934608.jpg",
       "summary": "What we learned from holding a new frontier model back from capabilities research for 14 days.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "company_product",
@@ -1943,7 +2563,7 @@
       "id": "n_c9e015605be1a0",
       "title": "Sharing our current approach to aligning Claude",
       "url": "https://www.anthropic.com/research/aligning-claude",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/bcaa4caef7560368cafe3252c551fc1718bad475.jpg",
       "summary": "We’re publishing two technical reports on our process for alignment. One provides an overview of our alignment training methods, and the other describes our alignment evaluations.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "research",
@@ -1960,7 +2580,7 @@
       "id": "n_2c3b122ae57e3c",
       "title": "How AI is changing AI research",
       "url": "https://www.anthropic.com/research/ai-changing-ai-research",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/ba3484a342c5c7b649db12deb1a14743866e1007.jpg",
       "summary": "We share new data on how research work is changing at Anthropic. Humans increasingly act as managers of AI agents, and no area of our research is fully automated.",
       "published_at": "2026-12-21T00:00:00Z",
       "category": "research",
@@ -1977,13 +2597,13 @@
       "id": "n_2b167a3b8cac04",
       "title": "Goodbye, Anthropic",
       "url": "https://verne.sh/goodbye-anthropic",
-      "image_url": "",
+      "image_url": "https://verne.sh/goodbye-anthropic/og.png",
       "summary": "Trending on Hacker News (verne.sh) with 1795 upvotes and 924 comments.",
       "published_at": "2026-12-20T23:50:36Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2007,13 +2627,13 @@
       "id": "n_cfe41e9e26c3a7",
       "title": "I got a live feed of everyone's Gemini chat titles",
       "url": "https://paul.koeck.dev/writeups/gemini-chat-titles",
-      "image_url": "",
+      "image_url": "https://paul.koeck.dev/og/gemini-chat-titles.png",
       "summary": "Trending on Hacker News (paul.koeck.dev) with 853 upvotes and 248 comments.",
       "published_at": "2026-12-20T19:52:05Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -2066,7 +2686,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2090,13 +2710,13 @@
       "id": "n_645af50809bccd",
       "title": "Cheapest/Fastest Uncensored DeepSeek v4.1 1214 Flash – 812 token/s",
       "url": "https://compute.cheap/models/deepseek-v4-1-flash",
-      "image_url": "",
+      "image_url": "https://compute.cheap/og.png?v=2",
       "summary": "Trending on Hacker News (compute.cheap) with 475 upvotes and 235 comments.",
       "published_at": "2026-12-20T02:44:21Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "DeepSeek",
       "entities": [
         "DeepSeek"
       ],
@@ -2120,13 +2740,13 @@
       "id": "n_f7a20a189848fc",
       "title": "Cancel Claude and Keep AI Research Open",
       "url": "https://dumpclaude.com/",
-      "image_url": "",
+      "image_url": "https://dumpclaude.com/assets/share.png",
       "summary": "Trending on Hacker News (dumpclaude.com) with 290 upvotes and 65 comments.",
       "published_at": "2026-12-19T21:29:21Z",
       "category": "research",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2156,7 +2776,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2180,16 +2800,16 @@
       "id": "n_a99c6c9ba564fe",
       "title": "Former employees say OpenAI and Anthropic prioritized winning over safety",
       "url": "https://www.npr.org/2026/12/19/nx-s1-6081685/openai-anthropic-prioritized-winning-over-safety",
-      "image_url": "",
+      "image_url": "https://npr.brightspotcdn.com/dims3/default/strip/false/crop/2400x1350+0+0/resize/1400/quality/85/format/webp/?url=https%3A%2F%2Fnpr-production-npr.s3.us-east-1.amazonaws.com%2Fbrightspot%2Fb9%2Fb5%2F168df2524b74a57b8193e84a8b3c%2F3-images-2.png",
       "summary": "Trending on Hacker News (npr.org) with 350 upvotes and 222 comments.",
       "published_at": "2026-12-19T13:39:22Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
-        "Anthropic",
-        "OpenAI"
+        "OpenAI",
+        "Anthropic"
       ],
       "importance_score": 60,
       "hn_points": 350,
@@ -2236,7 +2856,7 @@
       "company": "Ollama",
       "entities": [
         "Ollama",
-        "Mistral"
+        "Mistral AI"
       ],
       "importance_score": 72,
       "meta": {
@@ -2249,13 +2869,13 @@
       "id": "n_316b1e8d862cca",
       "title": "Three bugs in Anthropic's verified Rattle parser",
       "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser",
-      "image_url": "",
+      "image_url": "https://modulovalue.com/assets/posts/bugs-in-a-verified-parser/social_preview.png",
       "summary": "Trending on Hacker News (modulovalue.com) with 586 upvotes and 157 comments.",
       "published_at": "2026-12-18T23:17:24Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2285,7 +2905,7 @@
       "category": "research",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -2338,7 +2958,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2411,7 +3031,7 @@
       "id": "n_88f5bfc0a828ea",
       "title": "Staying in the loop: Measuring human oversight of agent-mediated AI research",
       "url": "https://openai.com/index/human-oversight-of-ai-research",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/d6my0HGaLHZcSrLzN5sml/55b3a7267a1f00e9ed20f8e756e2474b/measuring-human-oversight-of-agent-mediated-ai-research-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI measures human oversight in AI research, tracking the decisions Codex makes when designing experiments and how often researchers can identify them.",
       "published_at": "2026-12-18T11:30:00Z",
       "category": "dev_ides",
@@ -2428,7 +3048,7 @@
       "id": "n_259b49d0f833a9",
       "title": "Lies, damned lies, and AI benchmarks",
       "url": "https://hamel.dev/blog/posts/benchmarks",
-      "image_url": "",
+      "image_url": "https://hamel.dev/blog/posts/benchmarks/images/cover-v2.png",
       "summary": "Trending on Hacker News (hamel.dev) with 551 upvotes and 196 comments.",
       "published_at": "2026-12-18T08:44:07Z",
       "category": "company_product",
@@ -2456,7 +3076,7 @@
       "id": "n_59a3bc9939b05d",
       "title": "Introducing GPT-Live-1.2 with full-duplex video",
       "url": "https://openai.com/index/introducing-gpt-live-1-2",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/6ovMGFKAgBbIuf1Mm3ScD0/1df26d1f3c8dad304b3451ec3dee6e3f/chatgpt-voice-cup-social.png?w=1600&h=900&fit=fill",
       "summary": "GPT-Live-1.2 brings full-duplex video to ChatGPT and the OpenAI API. It can see what you share while listening and responding to you in real time.",
       "published_at": "2026-12-18T08:00:00Z",
       "category": "new_model",
@@ -2473,7 +3093,7 @@
       "id": "n_88243b2551bd3a",
       "title": "How we built Intelligent UI in ChatGPT",
       "url": "https://openai.com/index/how-we-built-intelligent-ui",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/6bhvTXKW1JPm2mO2KzI88c/44a3409e56c69f6f31ed69781b376c3c/how-we-built-intelligent-ui-social.png?w=1600&h=900&fit=fill",
       "summary": "Learn how OpenAI built Intelligent UI in ChatGPT using a new response format, server-side compiler, client runtime, and platform-native renderers.",
       "published_at": "2026-12-18T08:00:00Z",
       "category": "company_product",
@@ -2496,7 +3116,7 @@
       "category": "open_source_local",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -2520,7 +3140,7 @@
       "id": "n_cafa28babd98a6",
       "title": "Qodo reviews code 1.5x as fast with 50% fewer tokens",
       "url": "https://openai.com/business/customer-stories/qodo",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/2Hz4amuk028jg4cnFhNZuP/efe6eeeac598935cbcb1abbf765078bd/Qodo-Halftone-Social.png?w=1600&h=900&fit=fill",
       "summary": "GPT-5.6 speeds up reviews and cuts token use compared with GPT-5.5, while GPT-6 raises the share of bug findings users act on by 20%.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "company_product",
@@ -2537,7 +3157,7 @@
       "id": "n_d83a856607b58a",
       "title": "Market beyond your means",
       "url": "https://openai.com/index/market-beyond-your-means",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/3WH0xhxTLHe9R5qTr13FMG/66c303f19f922b7b237923a75b5a2fe0/market-beyond-your-means-social.png?w=1600&h=900&fit=fill",
       "summary": "Use ChatGPT for Marketing to turn customer research into campaign briefs, on-brand emails, ads, and videos with the new Marketing plugin.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "company_product",
@@ -2554,7 +3174,7 @@
       "id": "n_5bd559d3620895",
       "title": "How a small wealth firm puts ChatGPT, Codex, and dots to work",
       "url": "https://openai.com/business/customer-stories/abundance-wealth-counselors",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/1U7bMVn916hsPSjDZG1Ia7/60d0ebcd583362b6212ce63671e5729d/abundance-wealth-counselors-social.png?w=1600&h=900&fit=fill",
       "summary": "Abundance Wealth Counselors leverages AI to automate paperwork, build custom tools, and catch issues before they become problems.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "company_product",
@@ -2571,7 +3191,7 @@
       "id": "n_30bc467cf00aa2",
       "title": "From better models to faster inference with Etched",
       "url": "https://openai.com/index/faster-inference-with-etched",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/1ENI32BV0qrNfiSrp86w5o/74562cc0a8457d110162782679d30b6d/from-better-models-to-faster-inference-with-etched-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI models sped up inference on Etched chips. In 28 hours, they built and optimized a Kimi-K3 kernel to reach 97% of its estimated performance ceiling.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "company_product",
@@ -2579,7 +3199,8 @@
       "source_name": "OpenAI News",
       "company": "OpenAI",
       "entities": [
-        "OpenAI"
+        "OpenAI",
+        "Moonshot AI"
       ],
       "importance_score": 84,
       "related_sources": []
@@ -2588,7 +3209,7 @@
       "id": "n_d6aa18c5f02ff3",
       "title": "Expanding our safeguards on AI research",
       "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/52556007ea87e96dcefad45982e60bb9b8af69e3.jpg?rect=0%2C0%2C1200%2C630&w=1200&h=630&fit=crop",
       "summary": "Our Responsible Scaling Officer, Sam McCandlish, explains why Anthropic will block pretraining research on our next Opus model and slow how quickly Claude improves at LLM research and development.",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "research",
@@ -2610,7 +3231,7 @@
       "id": "n_69748ed582278a",
       "title": "The finest Qwen4 harness adapters: a single LoRA adapter for efficient agentic coding at every reasoning level",
       "url": "https://huggingface.co/blog/qwen4-harness-adapters",
-      "image_url": "",
+      "image_url": "https://huggingface.co/blog/assets/qwen4-harness-adapters/thumbnail.png",
       "summary": "",
       "published_at": "2026-12-18T00:00:00Z",
       "category": "open_source_local",
@@ -2648,7 +3269,7 @@
       "id": "n_26040c66e29ca4",
       "title": "Adding segmentation and text-free pointing to vLLM for Molmo 3",
       "url": "https://huggingface.co/blog/allenai/molmo3-vllm",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/638e39b249de7ae552d977b5/u2YP8FnS0RgYVvNUfoFPG.png",
       "summary": "",
       "published_at": "2026-12-17T19:24:18Z",
       "category": "open_source_local",
@@ -2665,7 +3286,7 @@
       "id": "n_ee706ac258555a",
       "title": "Granite Switch 4.1.2: Augmenting Frontier Models with Granite Switch",
       "url": "https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2",
-      "image_url": "",
+      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/662836b742709fe826510597/NJ8ktkGyLA3eZ5bAJjnkQ.png",
       "summary": "",
       "published_at": "2026-12-17T17:52:43Z",
       "category": "open_source_local",
@@ -2682,7 +3303,7 @@
       "id": "n_87588e29dd0215",
       "title": "Global post-election report",
       "url": "https://openai.com/index/global-post-election-report",
-      "image_url": "",
+      "image_url": "https://images.ctfassets.net/kftzwdyauwt9/74vlTnjmA6cU4vDZbt1CYN/4008eb2179983156071aa79a59e80706/global-post-election-report-social.png?w=1600&h=900&fit=fill",
       "summary": "OpenAI reviews how ChatGPT helped voters find reliable information in 2026. The report covers efforts to curb AI misuse and protect election systems.",
       "published_at": "2026-12-17T17:00:00Z",
       "category": "company_product",
@@ -2733,13 +3354,13 @@
       "id": "n_095028da83b4b7",
       "title": "Google suspended our whole GCP project on a suspected Gemini terms violation",
       "url": "https://canarics.com/blog/google-suspended-our-gcp-project",
-      "image_url": "",
+      "image_url": "https://canarics.com/og-preview.jpg",
       "summary": "Trending on Hacker News (canarics.com) with 462 upvotes and 200 comments.",
       "published_at": "2026-12-17T16:45:43Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -2842,13 +3463,13 @@
       "id": "n_2012b529e3c76a",
       "title": "Condemn Alpöge and Anthropic's anti-scientific behavior",
       "url": "https://proofsandprompts.com/2026/12/16/condemn-alpoge-and-anthropics-anti-scientific-behavior",
-      "image_url": "",
+      "image_url": "https://proofsandprompts.com/wp-content/uploads/2026/12/image-0b223265.png",
       "summary": "Trending on Hacker News (proofsandprompts.com) with 341 upvotes and 377 comments.",
       "published_at": "2026-12-17T04:20:49Z",
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -2872,7 +3493,7 @@
       "id": "n_699859a80f98f8",
       "title": "Introducing Claude Conjectures",
       "url": "https://www.anthropic.com/conjectures",
-      "image_url": "",
+      "image_url": "https://assets.claude.com/cf14c0d1a64956bd9e98ebce5e1789946ed4b72b.jpg",
       "summary": "Our scientists have been working with Claude to search public scientific data for noteworthy patterns. This has produced tens of thousands of candidate discoveries in biology. Today, we’re sharing the most promising ideas in an open catalo…",
       "published_at": "2026-12-17T00:00:00Z",
       "category": "new_model",
@@ -2968,7 +3589,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -3037,7 +3658,7 @@
       "category": "dev_ides",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI",
         "DeepSeek"
@@ -3096,7 +3717,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -3149,7 +3770,7 @@
       "category": "open_source_local",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -3292,7 +3913,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -3413,10 +4034,10 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
-        "Anthropic",
-        "OpenAI"
+        "OpenAI",
+        "Anthropic"
       ],
       "importance_score": 58,
       "hn_points": 251,
@@ -3729,7 +4350,8 @@
       "source_name": "Ollama Releases",
       "company": "Ollama",
       "entities": [
-        "Ollama"
+        "Ollama",
+        "NVIDIA"
       ],
       "importance_score": 72,
       "meta": {
@@ -3799,7 +4421,7 @@
       "category": "dev_ides",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -3865,6 +4487,10 @@
         {
           "name": "Hacker News",
           "url": "https://news.ycombinator.com/item?id=50889013"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50890044"
         },
         {
           "name": "Hacker News",
@@ -3954,7 +4580,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "OpenAI",
       "entities": [
         "OpenAI"
       ],
@@ -4125,7 +4751,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Google",
       "entities": [
         "Google"
       ],
@@ -4274,7 +4900,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "DeepSeek",
       "entities": [
         "DeepSeek"
       ],
@@ -4440,7 +5066,7 @@
       "category": "company_product",
       "source_id": "hacker_news",
       "source_name": "Hacker News",
-      "company": "Community",
+      "company": "Anthropic",
       "entities": [
         "Anthropic"
       ],
@@ -4472,7 +5098,8 @@
       "source_name": "Hugging Face Blog",
       "company": "Hugging Face",
       "entities": [
-        "Hugging Face"
+        "Hugging Face",
+        "NVIDIA"
       ],
       "importance_score": 74,
       "related_sources": []

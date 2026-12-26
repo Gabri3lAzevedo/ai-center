@@ -1,9 +1,169 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T23:40:20Z",
+  "updated_at": "2026-12-26T00:02:11Z",
   "snapshots": [
     {
       "date": "2026-12-25",
+      "leader_id": "anthropic/claude-opus-5.6",
+      "leader_name": "Claude Opus 5.6",
+      "leader_score": 94.0,
+      "top15": [
+        {
+          "id": "anthropic/claude-opus-5.6",
+          "name": "Claude Opus 5.6",
+          "score": 94.0,
+          "rank": 1
+        },
+        {
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "score": 92.4,
+          "rank": 2
+        },
+        {
+          "id": "anthropic/claude-fable-5.2",
+          "name": "Claude Fable 5.2",
+          "score": 92.0,
+          "rank": 3
+        },
+        {
+          "id": "google/gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "score": 88.9,
+          "rank": 4
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.6",
+          "name": "Claude Sonnet 5.6",
+          "score": 87.8,
+          "rank": 5
+        },
+        {
+          "id": "anthropic/claude-opus-5.5",
+          "name": "Claude Opus 5.5",
+          "score": 87.7,
+          "rank": 6
+        },
+        {
+          "id": "google/gemini-4-carbon",
+          "name": "Gemini 4 Carbon",
+          "score": 86.0,
+          "rank": 7
+        },
+        {
+          "id": "google/gemini-helium",
+          "name": "Gemini Helium",
+          "score": 80.1,
+          "rank": 8
+        },
+        {
+          "id": "openai/gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "score": 77.9,
+          "rank": 9
+        },
+        {
+          "id": "openai/gpt-5.5",
+          "name": "GPT-5.5",
+          "score": 76.4,
+          "rank": 10
+        },
+        {
+          "id": "anthropic/claude-fable-5.1",
+          "name": "Claude Fable 5.1",
+          "score": 76.0,
+          "rank": 11
+        },
+        {
+          "id": "qwen/qwen3.7-plus",
+          "name": "Qwen3.7 Plus",
+          "score": 75.9,
+          "rank": 12
+        },
+        {
+          "id": "google/gemini-4-hydrogen",
+          "name": "Gemini 4 Hydrogen",
+          "score": 75.7,
+          "rank": 13
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.5",
+          "name": "Claude Sonnet 5.5",
+          "score": 75.6,
+          "rank": 14
+        },
+        {
+          "id": "google/gemini-nano-banana-3",
+          "name": "Nano Banana 3",
+          "score": 74.7,
+          "rank": 15
+        }
+      ],
+      "top_by_provider": {
+        "anthropic": {
+          "id": "anthropic/claude-opus-5.6",
+          "name": "Claude Opus 5.6",
+          "score": 94.0
+        },
+        "openai": {
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "score": 92.4
+        },
+        "google": {
+          "id": "google/gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "score": 88.9
+        },
+        "qwen": {
+          "id": "qwen/qwen3.7-plus",
+          "name": "Qwen3.7 Plus",
+          "score": 75.9
+        },
+        "moonshotai": {
+          "id": "moonshotai/kimi-k3",
+          "name": "Kimi K3",
+          "score": 74.2
+        },
+        "z-ai": {
+          "id": "z-ai/glm-5.2",
+          "name": "GLM 5.2",
+          "score": 69.5
+        },
+        "deepseek": {
+          "id": "deepseek/deepseek-v3.1-terminus",
+          "name": "DeepSeek V3.1 Terminus",
+          "score": 69.3
+        },
+        "xai": {
+          "id": "xai/grok-4.6",
+          "name": "Grok 4.6",
+          "score": 68.3
+        },
+        "minimax": {
+          "id": "minimax/minimax-m4",
+          "name": "MiniMax M4",
+          "score": 66.6
+        },
+        "meta": {
+          "id": "meta/muse-spark-1.2",
+          "name": "Muse Spark 1.2",
+          "score": 66.3
+        },
+        "mistralai": {
+          "id": "mistralai/mistral-5-flash",
+          "name": "Mistral 5 Flash",
+          "score": 63.3
+        },
+        "other": {
+          "id": "other/ergo-1.0",
+          "name": "Amazon Ergo",
+          "score": 59.1
+        }
+      }
+    },
+    {
+      "date": "2026-12-26",
       "leader_id": "anthropic/claude-opus-5.6",
       "leader_name": "Claude Opus 5.6",
       "leader_score": 94.0,
