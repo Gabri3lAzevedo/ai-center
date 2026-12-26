@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T03:49:43Z",
+  "generated_at": "2026-12-26T12:06:58Z",
   "total": 159,
   "highlights_count": 158,
   "with_images": 134,
@@ -16,79 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-26T03:49:43Z"
+      "last_ok_at": "2026-12-26T12:06:58Z"
     },
     "yt_worldofai": {
-      "status": "stale",
+      "status": "ok",
       "count": 8,
-      "error": "HTTP Error 503: Service Unavailable"
+      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
+      "last_ok_at": "2026-12-26T12:07:09Z"
     },
     "yt_aisearch": {
-      "status": "stale",
+      "status": "ok",
       "count": 8,
-      "error": "HTTP Error 503: Service Unavailable"
+      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
+      "last_ok_at": "2026-12-26T12:07:09Z"
     }
   },
   "known_openrouter_ids": [
@@ -435,6 +437,27 @@
   },
   "youtube_videos": [
     {
+      "id": "yt_HFcR6gN6pnw",
+      "video_id": "HFcR6gN6pnw",
+      "title": "How to Make Anime With AI (Full Kling 4.5 Tutorial)",
+      "url": "https://www.youtube.com/watch?v=HFcR6gN6pnw",
+      "thumbnail": "https://i1.ytimg.com/vi/HFcR6gN6pnw/hqdefault.jpg",
+      "published_at": "2026-12-26T07:09:51Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 3110,
+      "models_mentioned": [
+        "GPT-6.3 Astra"
+      ],
+      "entities": [
+        "OpenAI"
+      ],
+      "chapters": [],
+      "summary": "Learn how to make your own anime with Kling 4.5. I turned the robot from my channel logo into a two-minute anime, and in this video, you'll see the full film first, and then every step behind it: a real run with GPT-6.3 Astra in ChatGPT, the story…"
+    },
+    {
       "id": "yt_cJOP_CEOoLU",
       "video_id": "cJOP_CEOoLU",
       "title": "Gemini 4 Neon 2 LEAKED?! OpenAI Agents Get MARRIED, Claude Model 8, Grok 4.9 & GLM-5.4! AI NEWS",
@@ -445,7 +468,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 58626,
+      "views": 68331,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -473,7 +496,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 200034,
+      "views": 263927,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -519,7 +542,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 84187,
+      "views": 89287,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -540,7 +563,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 64345,
+      "views": 66921,
       "models_mentioned": [
         "Claude Code 2.0",
         "Claude Code"
@@ -562,7 +585,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100086,
+      "views": 100375,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Claude Sonnet 5.6"
@@ -584,7 +607,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 116223,
+      "views": 116506,
       "models_mentioned": [
         "GPT-6.5",
         "Claude Opus 5.6",
@@ -609,7 +632,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 108146,
+      "views": 108771,
       "models_mentioned": [
         "Muse Glimmer 1.5",
         "Qwen 4 35B"
@@ -632,7 +655,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 618021,
+      "views": 625191,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -687,7 +710,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 118898,
+      "views": 119010,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Gemini 4 Silicon",
@@ -701,33 +724,6 @@
       "summary": "It's been another INSANE day in the AI space! 🚀 Claude Opus 5.6 appears to be right around the corner, but Anthropic's controversial new AI research restrictions are raising serious concerns. Meanwhile, Google has officially released Gemini 4 Helium…"
     },
     {
-      "id": "yt_e04DVI2iDjQ",
-      "video_id": "e04DVI2iDjQ",
-      "title": "Gemini 4.5 Neon?! GPT-6.3 Luna Incoming, Mistral 5 is INSANE & Claude Model 7! AI NEWS",
-      "url": "https://www.youtube.com/watch?v=e04DVI2iDjQ",
-      "thumbnail": "https://i2.ytimg.com/vi/e04DVI2iDjQ/hqdefault.jpg",
-      "published_at": "2026-12-18T07:15:10Z",
-      "channel_id": "yt_worldofai",
-      "channel_name": "WorldofAI",
-      "channel_handle": "@intheworldofai",
-      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 123217,
-      "models_mentioned": [
-        "Gemini 4.5 Neon",
-        "GPT-6.3",
-        "Mistral 5",
-        "Claude Model 7"
-      ],
-      "entities": [
-        "OpenAI",
-        "Anthropic",
-        "Google",
-        "Mistral AI"
-      ],
-      "chapters": [],
-      "summary": "The AI race is getting absolutely INSANE! 🚀 Google is testing new Gemini Neon variants, Gemini Helium has entered Antigravity's stable build, and a new MAX thinking level has appeared in the Gemini API. Could Gemini 4.5 Neon be right around the corn…"
-    },
-    {
       "id": "yt_1XM6xhu2R2I",
       "video_id": "1XM6xhu2R2I",
       "title": "Deepseek did it again!",
@@ -738,7 +734,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312934,
+      "views": 314141,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -786,7 +782,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 440656,
+      "views": 441190,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -838,7 +834,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 324742,
+      "views": 325055,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -890,7 +886,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 252388,
+      "views": 253110,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -936,7 +932,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 272643,
+      "views": 272873,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -990,7 +986,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 307612,
+      "views": 307694,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1028,12 +1024,12 @@
   ],
   "items": [
     {
-      "id": "n_0a366d7be216be",
-      "title": "ggml-org b13718",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13718",
+      "id": "n_96eb1a7c274ad0",
+      "title": "ggml-org b13721",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13721",
       "image_url": "",
-      "summary": "sycl: Add kv_rows support for GGML_OP_FLASH_ATTN_EXT on SYCL Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramework Linux…",
-      "published_at": "2026-12-26T01:58:01Z",
+      "summary": "sycl: enable XMX ESIMD kernels on Panther Lake and Wildcat Lake Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramework Li…",
+      "published_at": "2026-12-26T09:58:49Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
@@ -1043,7 +1039,7 @@
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13718",
+        "tag": "b13721",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1098,11 +1094,11 @@
         "NVIDIA"
       ],
       "importance_score": 77,
-      "hn_points": 1271,
+      "hn_points": 1274,
       "hn_comments": 749,
       "hn_url": "https://news.ycombinator.com/item?id=51036170",
       "meta": {
-        "points": 1271,
+        "points": 1274,
         "comments": 749,
         "domain": "vectorwire.ai"
       },
@@ -1168,12 +1164,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1903,
-      "hn_comments": 684,
+      "hn_points": 1951,
+      "hn_comments": 702,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 1903,
-        "comments": 684,
+        "points": 1951,
+        "comments": 702,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1340,12 +1336,12 @@
         "DeepSeek"
       ],
       "importance_score": 77,
-      "hn_points": 1239,
-      "hn_comments": 664,
+      "hn_points": 1240,
+      "hn_comments": 666,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
-        "points": 1239,
-        "comments": 664,
+        "points": 1240,
+        "comments": 666,
         "domain": "mutable.cc"
       },
       "related_sources": [
@@ -1727,11 +1723,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1795,
-      "hn_comments": 924,
+      "hn_comments": 925,
       "hn_url": "https://news.ycombinator.com/item?id=50983207",
       "meta": {
         "points": 1795,
-        "comments": 924,
+        "comments": 925,
         "domain": "verne.sh"
       },
       "related_sources": [

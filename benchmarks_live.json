@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T03:49:43Z",
+  "generated_at": "2026-12-26T12:06:58Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -114,14 +114,14 @@
   "sources_health": {
     "openrouter_aa": {
       "status": "ok",
-      "count": 490,
-      "last_ok_at": "2026-12-26T03:49:42Z"
+      "count": 491,
+      "last_ok_at": "2026-12-26T12:06:56Z"
     },
     "livebench": {
       "status": "ok",
       "count": 37,
       "release_date": "20261216",
-      "last_ok_at": "2026-12-26T03:49:42Z"
+      "last_ok_at": "2026-12-26T12:06:56Z"
     },
     "lmarena": {
       "status": "ok",
@@ -131,7 +131,7 @@
         "agent": 81
       },
       "publish_date": "2026-12-24",
-      "last_ok_at": "2026-12-26T03:49:42Z"
+      "last_ok_at": "2026-12-26T12:06:56Z"
     }
   },
   "models": [
@@ -6831,7 +6831,7 @@
     }
   ],
   "openrouter_catalog_meta": {
-    "total_models": 490,
+    "total_models": 491,
     "known_ids": [
       "aion-labs/aion-2.0",
       "aion-labs/aion-3.0",
