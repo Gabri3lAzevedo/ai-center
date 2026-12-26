@@ -323,6 +323,10 @@ export function attachGridDragReorder(
 
   function onPointerMove(e) {
     if (!session || e.pointerId !== session.pointerId) return;
+    if (document.body.classList.contains("is-dragging-idea")) {
+      cancelSession(false, true);
+      return;
+    }
     session.lastClientX = e.clientX;
     session.lastClientY = e.clientY;
 
@@ -361,8 +365,15 @@ export function attachGridDragReorder(
     }
   }
 
+  function onNativeDragStart() {
+    if (session) {
+      cancelSession(false, true);
+    }
+  }
+
   function onPointerDown(e) {
     if (e.pointerType === "touch") return;
+    if (document.body.classList.contains("is-dragging-idea")) return;
     if (isSettling || globalSettling || session || activeDragOwner) return;
     if (e.button !== 0) return;
     if (ignoreSelector && e.target.closest(ignoreSelector)) return;
@@ -393,9 +404,11 @@ export function attachGridDragReorder(
   }
 
   grid.addEventListener("pointerdown", onPointerDown);
+  grid.addEventListener("dragstart", onNativeDragStart);
 
   return function cleanup() {
     grid.removeEventListener("pointerdown", onPointerDown);
+    grid.removeEventListener("dragstart", onNativeDragStart);
     if (settleTimerId !== null) {
       clearTimeout(settleTimerId);
       settleTimerId = null;

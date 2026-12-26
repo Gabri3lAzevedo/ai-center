@@ -1,7 +1,8 @@
 /**
- * Gestão de "Ideias de Projetos" — armazenadas em localStorage e sincronizadas
- * exclusivamente via remoteSync.js (Supabase Cloud + Ponte Local /api/sync/state).
- * v8.4: remove canal concorrente duplicado /api/ideas e envia { source: "storage" } em eventos cross-tab.
+ * AI Center v8.6 — Gestão de "Ideias de Projetos" & Timeline de Execução (js/ideas.js)
+ * - Armazenadas em localStorage e sincronizadas exclusivamente via remoteSync.js
+ *   (Supabase Cloud + Ponte Local /api/sync/state) sem novas tabelas.
+ * - Campo timelineOrder: null = Banco de Ideias (backlog); 0, 1, 2... = posição na Timeline.
  */
 
 import { generateUniqueId, sanitizeCssColor, slugify } from "./utils.js";
@@ -41,6 +42,31 @@ function notify(meta = null) {
   for (const fn of listeners) fn(snap, meta);
 }
 
+function parseTimelineOrder(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.floor(n);
+}
+
+function compactTimelineOrders(list) {
+  const inTimeline = list
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => item.timelineOrder !== null)
+    .sort((a, b) => a.item.timelineOrder - b.item.timelineOrder || a.idx - b.idx);
+
+  const orderMap = new Map();
+  inTimeline.forEach(({ item }, seqIdx) => {
+    orderMap.set(item.id, seqIdx);
+  });
+
+  return list.map((item) => {
+    const nextOrd = orderMap.has(item.id) ? orderMap.get(item.id) : null;
+    if (item.timelineOrder === nextOrd) return item;
+    return { ...item, timelineOrder: nextOrd };
+  });
+}
+
 function normalizeIdea(raw, existing = null) {
   if (!raw || typeof raw !== "object") return null;
   const title = String(raw.title || "").trim();
@@ -65,6 +91,11 @@ function normalizeIdea(raw, existing = null) {
           .slice(0, 8)
       : existing?.tags || [];
 
+  const hasExplicitTimelineOrder = Object.prototype.hasOwnProperty.call(raw, "timelineOrder");
+  const timelineOrder = hasExplicitTimelineOrder
+    ? parseTimelineOrder(raw.timelineOrder)
+    : parseTimelineOrder(existing?.timelineOrder);
+
   return {
     id,
     title,
@@ -72,6 +103,7 @@ function normalizeIdea(raw, existing = null) {
     color: sanitizeCssColor(raw.color || existing?.color, IDEA_COLOR_PRESETS[0]),
     pinned: Boolean(raw.pinned ?? existing?.pinned ?? false),
     tags,
+    timelineOrder,
     createdAt: existing?.createdAt || (typeof raw.createdAt === "string" ? raw.createdAt : now),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
   };
@@ -87,7 +119,7 @@ function normalizeIdeasArray(arr) {
     seen.add(norm.id);
     out.push(norm);
   }
-  return out;
+  return compactTimelineOrders(out);
 }
 
 function readLocalMetaUpdatedAt() {
@@ -134,12 +166,24 @@ export function loadIdeas() {
 }
 
 export async function syncIdeasFromBridge() {
-  // Delegado ao motor unificado remoteSync.js (sem corrida paralela nem pedidos a 127.0.0.1 em mobile remoto)
   return { status: "delegated", count: ideasList.length };
 }
 
 export function getIdeas() {
   return ideasList.map((item) => ({ ...item }));
+}
+
+export function getTimelineIdeas() {
+  return ideasList
+    .filter((item) => item.timelineOrder !== null)
+    .sort((a, b) => a.timelineOrder - b.timelineOrder)
+    .map((item) => ({ ...item }));
+}
+
+export function getBacklogIdeas() {
+  return ideasList
+    .filter((item) => item.timelineOrder === null)
+    .map((item) => ({ ...item }));
 }
 
 export function upsertIdea(raw) {
@@ -149,18 +193,18 @@ export function upsertIdea(raw) {
   if (!norm) return null;
 
   if (existing) {
-    ideasList = ideasList.map((i) => (i.id === existing.id ? norm : i));
+    ideasList = compactTimelineOrders(ideasList.map((i) => (i.id === existing.id ? norm : i)));
   } else {
-    ideasList = [norm, ...ideasList];
+    ideasList = compactTimelineOrders([norm, ...ideasList]);
   }
   saveIdeas({ updatedAt: now });
   notify();
-  return norm;
+  return ideasList.find((i) => i.id === norm.id) || norm;
 }
 
 export function deleteIdea(id) {
   const before = ideasList.length;
-  ideasList = ideasList.filter((i) => i.id !== id);
+  ideasList = compactTimelineOrders(ideasList.filter((i) => i.id !== id));
   if (ideasList.length === before) return false;
   saveIdeas();
   notify();
@@ -175,6 +219,107 @@ export function togglePinIdea(id) {
   saveIdeas({ updatedAt: updated.updatedAt });
   notify();
   return updated;
+}
+
+/**
+ * Insere ou move uma ideia na Timeline de Execução na posição de encaixe (gap) indicada.
+ * - insertIndex = null/undefined -> adiciona no fim da Timeline.
+ * - insertIndex = 0..N -> insere antes do elemento nesse índice (ajustando automaticamente se já estava na Timeline).
+ */
+export function addIdeaToTimeline(id, insertIndex = null) {
+  const target = ideasList.find((i) => i.id === id);
+  if (!target) return false;
+
+  const currentIds = ideasList
+    .filter((i) => i.timelineOrder !== null)
+    .sort((a, b) => a.timelineOrder - b.timelineOrder)
+    .map((i) => i.id);
+
+  const oldIdx = currentIds.indexOf(id);
+  const rawPos =
+    insertIndex === null || insertIndex === undefined || !Number.isFinite(Number(insertIndex))
+      ? currentIds.length
+      : Math.max(0, Math.min(currentIds.length, Math.floor(Number(insertIndex))));
+
+  const nextIds = currentIds.filter((x) => x !== id);
+  let targetPos = rawPos;
+  if (oldIdx !== -1 && oldIdx < rawPos) {
+    targetPos = Math.max(0, rawPos - 1);
+  }
+  targetPos = Math.max(0, Math.min(nextIds.length, targetPos));
+  nextIds.splice(targetPos, 0, id);
+
+  if (oldIdx !== -1 && nextIds.length === currentIds.length && nextIds.every((v, idx) => v === currentIds[idx])) {
+    return false;
+  }
+
+  return applyTimelineOrder(nextIds, { touchedId: id });
+}
+
+export function moveIdeaInTimeline(id, insertIndex) {
+  return addIdeaToTimeline(id, insertIndex);
+}
+
+export function stepIdeaInTimeline(id, delta) {
+  if (!delta) return false;
+  const currentIds = ideasList
+    .filter((i) => i.timelineOrder !== null)
+    .sort((a, b) => a.timelineOrder - b.timelineOrder)
+    .map((i) => i.id);
+
+  const idx = currentIds.indexOf(id);
+  const targetIdx = idx + (delta > 0 ? 1 : -1);
+  if (idx < 0 || targetIdx < 0 || targetIdx >= currentIds.length) return false;
+
+  const nextIds = [...currentIds];
+  const [moved] = nextIds.splice(idx, 1);
+  nextIds.splice(targetIdx, 0, moved);
+  return applyTimelineOrder(nextIds, { touchedId: id });
+}
+
+export function removeIdeaFromTimeline(id) {
+  const target = ideasList.find((i) => i.id === id);
+  if (!target || target.timelineOrder === null) return false;
+  const now = new Date().toISOString();
+  ideasList = compactTimelineOrders(
+    ideasList.map((i) => (i.id === id ? { ...i, timelineOrder: null, updatedAt: now } : i))
+  );
+  saveIdeas({ updatedAt: now });
+  notify();
+  return true;
+}
+
+export function applyTimelineOrder(orderedIds, { touchedId = null } = {}) {
+  if (!Array.isArray(orderedIds)) return false;
+  const validIds = new Set(ideasList.map((i) => i.id));
+  const cleanOrder = [];
+  const seen = new Set();
+  for (const id of orderedIds) {
+    if (validIds.has(id) && !seen.has(id)) {
+      seen.add(id);
+      cleanOrder.push(id);
+    }
+  }
+  const orderMap = new Map(cleanOrder.map((id, idx) => [id, idx]));
+  const now = new Date().toISOString();
+  let changed = false;
+
+  const next = ideasList.map((item) => {
+    const nextOrd = orderMap.has(item.id) ? orderMap.get(item.id) : null;
+    if (item.timelineOrder === nextOrd) return item;
+    changed = true;
+    return {
+      ...item,
+      timelineOrder: nextOrd,
+      updatedAt: item.id === touchedId ? now : item.updatedAt,
+    };
+  });
+
+  if (!changed) return false;
+  ideasList = next;
+  saveIdeas({ updatedAt: now });
+  notify();
+  return true;
 }
 
 export function applyVisibleIdeaOrder(newVisibleIds) {

@@ -17,6 +17,15 @@ import {
 } from "../utils.js";
 import { renderToolBannerVisual, bindLogoFallbacks } from "../brandIcons.js";
 import { attachGridDragReorder, wasRecentlyDragged } from "../dragReorder.js";
+import {
+  addIdeaToTimeline,
+  stepIdeaInTimeline,
+  removeIdeaFromTimeline,
+} from "../ideas.js";
+import {
+  renderIdeasTimelineSection,
+  wireIdeasBacklogDropZone,
+} from "./ideasTimeline.js";
 
 let activeDragCleanup = null;
 let lastPinnedToolId = null;
@@ -91,11 +100,12 @@ function sortIdeasList(list, sortMode) {
 
 function createIdeaCard(
   idea,
-  { index, visibleIdeaIds = [], onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea, onMoveIdeaStep }
+  { index, visibleIdeaIds = [], onOpenIdea, onEditIdea, onDeleteIdea, onPinIdea, onMoveIdeaStep, onAddToTimeline }
 ) {
   const card = document.createElement("article");
   card.className = `idea-card${idea.pinned ? " is-pinned" : ""}`;
   card.dataset.ideaId = idea.id;
+  card.draggable = true;
   card.style.setProperty("--i", String(index));
 
   const ideaColor = sanitizeCssColor(idea.color, "#2563eb");
@@ -144,6 +154,7 @@ function createIdeaCard(
     <div class="tool-card-footer">
       <span class="idea-date-foot">${escapeHtml(dateLabel)}</span>
       <div class="card-btn-group">
+        <button type="button" class="idea-add-tl-btn" data-idea-action="add-tl" title="Adicionar à Timeline de execução" aria-label="Adicionar à Timeline">+ Timeline</button>
         <button type="button" class="card-icon-btn danger" data-idea-action="delete" title="Remover ideia" aria-label="Remover ideia">
           <svg class="icon"><use href="#i-trash"></use></svg>
         </button>
@@ -185,6 +196,10 @@ function createIdeaCard(
   card.querySelector("[data-idea-action='edit']").addEventListener("click", (e) => {
     e.stopPropagation();
     if (onEditIdea) onEditIdea(idea);
+  });
+  card.querySelector("[data-idea-action='add-tl']").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (onAddToTimeline) onAddToTimeline(idea.id);
   });
   card.querySelector("[data-idea-action='delete']").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -560,48 +575,94 @@ export function renderToolsView({
       }
     }
 
-    if (filteredIdeas.length > 0) {
+    const timelineIdeas = filteredIdeas
+      .filter((idea) => idea.timelineOrder !== null && idea.timelineOrder !== undefined)
+      .sort((a, b) => a.timelineOrder - b.timelineOrder);
+    const backlogIdeas = filteredIdeas.filter(
+      (idea) => idea.timelineOrder === null || idea.timelineOrder === undefined
+    );
+
+    stack.appendChild(
+      renderIdeasTimelineSection({
+        timelineIdeas,
+        backlogCount: backlogIdeas.length,
+        isFiltered: Boolean(q),
+        handlers: {
+          onInsertAt: (id, pos) => addIdeaToTimeline(id, pos),
+          onStep: (id, delta) => stepIdeaInTimeline(id, delta),
+          onRemove: (id) => removeIdeaFromTimeline(id),
+          onOpenIdea: (idea) => handlers.onEditIdea?.(idea),
+        },
+      })
+    );
+
+    if (backlogIdeas.length > 0 || timelineIdeas.length > 0) {
       const sec = document.createElement("section");
       sec.className = "projects-section";
+      const hint =
+        backlogIdeas.length >= 2
+          ? "Arrasta para a Timeline ou usa Shift+Setas para reordenar"
+          : timelineIdeas.length > 0
+            ? "Arrasta da Timeline para aqui para devolver ao banco"
+            : "";
       sec.innerHTML = `
         <div class="projects-section-head">
           <h2 class="projects-section-title">Ideias</h2>
-          <span class="projects-section-count">${filteredIdeas.length}</span>
-          ${filteredIdeas.length >= 2 ? '<span class="projects-section-hint">Arrasta ou usa Shift+Setas para reordenar</span>' : ""}
+          <span class="projects-section-count">${backlogIdeas.length}</span>
+          ${hint ? `<span class="projects-section-hint">${hint}</span>` : ""}
         </div>
       `;
-      const ideasGrid = document.createElement("div");
-      ideasGrid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
-      ideasGrid.dataset.ideasGrid = "true";
-      const visibleIdeaIds = filteredIdeas.map((item) => item.id);
-      const iFrag = document.createDocumentFragment();
-      filteredIdeas.forEach((idea, i) =>
-        iFrag.appendChild(
-          createIdeaCard(idea, {
-            index: i,
-            visibleIdeaIds,
-            onOpenIdea: handlers.onOpenIdea,
-            onEditIdea: handlers.onEditIdea,
-            onDeleteIdea: handlers.onDeleteIdea,
-            onPinIdea: handlers.onPinIdea,
-            onMoveIdeaStep: handlers.onMoveIdeaStep,
-          })
-        )
-      );
-      ideasGrid.appendChild(iFrag);
-      sec.appendChild(ideasGrid);
-      stack.appendChild(sec);
-      if (filteredIdeas.length >= 2 && typeof handlers.onCommitIdeaOrder === "function") {
-        cleanups.push(
-          attachGridDragReorder(ideasGrid, {
-            cardSelector: ".idea-card",
-            idKey: "ideaId",
-            ignoreSelector: "button, input, label, a, select, textarea",
-            liveShortcuts: false,
-            onCommitOrder: (ids) => handlers.onCommitIdeaOrder(ids),
-          })
+
+      if (backlogIdeas.length > 0) {
+        const ideasGrid = document.createElement("div");
+        ideasGrid.className = `cards-grid${animate ? " cards-stagger" : ""}`;
+        ideasGrid.dataset.ideasGrid = "true";
+        const visibleIdeaIds = backlogIdeas.map((item) => item.id);
+        const iFrag = document.createDocumentFragment();
+        backlogIdeas.forEach((idea, i) =>
+          iFrag.appendChild(
+            createIdeaCard(idea, {
+              index: i,
+              visibleIdeaIds,
+              onOpenIdea: handlers.onOpenIdea,
+              onEditIdea: handlers.onEditIdea,
+              onDeleteIdea: handlers.onDeleteIdea,
+              onPinIdea: handlers.onPinIdea,
+              onMoveIdeaStep: handlers.onMoveIdeaStep,
+              onAddToTimeline: (id) => addIdeaToTimeline(id),
+            })
+          )
         );
+        ideasGrid.appendChild(iFrag);
+        sec.appendChild(ideasGrid);
+        if (backlogIdeas.length >= 2 && typeof handlers.onCommitIdeaOrder === "function") {
+          cleanups.push(
+            attachGridDragReorder(ideasGrid, {
+              cardSelector: ".idea-card",
+              idKey: "ideaId",
+              ignoreSelector: "button, input, label, a, select, textarea",
+              liveShortcuts: false,
+              onCommitOrder: (ids) => handlers.onCommitIdeaOrder(ids),
+            })
+          );
+        }
+      } else {
+        const emptyDrop = document.createElement("div");
+        emptyDrop.className = "ideas-tl-stage is-empty";
+        emptyDrop.innerHTML = `
+          <div class="ideas-tl-empty-dropzone">
+            <div class="ideas-tl-empty-copy">
+              <span>Todas as ideias estão na Timeline — arrasta um cartão para aqui para devolver ao banco</span>
+            </div>
+          </div>
+        `;
+        sec.appendChild(emptyDrop);
       }
+
+      wireIdeasBacklogDropZone(sec, {
+        onRemoveFromTimeline: (id) => removeIdeaFromTimeline(id),
+      });
+      stack.appendChild(sec);
     }
 
     root.appendChild(stack);

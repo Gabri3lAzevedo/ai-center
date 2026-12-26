@@ -1,5 +1,5 @@
-/* AI Center v8.4 — Service Worker PWA (Instalação Atómica de Módulos Críticos + ETag + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v85";
+/* AI Center v8.6 — Service Worker PWA (Instalação Atómica de Módulos Críticos + ETag + Cache-First Assets) */
+const CACHE_NAME = "ai-center-shell-v86";
 const CRITICAL_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const CRITICAL_SHELL = [
   "./css/components.css",
   "./css/ailab.css",
   "./css/aiintel.css",
+  "./css/timeline.css",
   "./css/chats.css",
   "./js/main.js",
   "./js/utils.js",
@@ -39,6 +40,7 @@ const CRITICAL_SHELL = [
   "./js/views/ailabView.js",
   "./js/views/ailabStage.js",
   "./js/views/aiIntelView.js",
+  "./js/views/ideasTimeline.js",
   "./js/views/newsView.js",
   "./js/views/blueprintView.js",
 ];
