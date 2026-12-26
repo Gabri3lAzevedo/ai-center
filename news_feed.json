@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:06:14Z",
+  "generated_at": "2026-12-26T00:08:56Z",
   "total": 200,
   "with_images": 143,
   "youtube_count": 16,
@@ -15,81 +15,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 6,
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 131,
-      "last_ok_at": "2026-12-26T00:06:14Z"
+      "last_ok_at": "2026-12-26T00:08:56Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-26T00:06:47Z"
+      "last_ok_at": "2026-12-26T00:09:02Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-26T00:06:47Z"
+      "last_ok_at": "2026-12-26T00:09:02Z"
     }
   },
   "known_openrouter_ids": [
@@ -476,7 +476,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 196970,
+      "views": 198089,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -635,7 +635,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 617689,
+      "views": 617749,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -741,7 +741,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312868,
+      "views": 312878,
       "models_mentioned": [
         "Deepseek"
       ],
@@ -791,7 +791,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 440625,
+      "views": 440637,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -893,7 +893,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 252345,
+      "views": 252355,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1056,7 +1056,7 @@
       "title": "Anthropic employee confirms Opus 5.6's paranoia about rules and guardrails",
       "url": "https://twitter.com/_sholtodouglas/status/2136543791209455758",
       "image_url": "",
-      "summary": "Trending on Hacker News (twitter.com) with 151 upvotes and 98 comments.",
+      "summary": "Trending on Hacker News (twitter.com) with 154 upvotes and 98 comments.",
       "published_at": "2026-12-25T19:58:31Z",
       "category": "company_product",
       "source_id": "hacker_news",
@@ -1066,11 +1066,11 @@
         "Anthropic"
       ],
       "importance_score": 55,
-      "hn_points": 151,
+      "hn_points": 154,
       "hn_comments": 98,
       "hn_url": "https://news.ycombinator.com/item?id=51053188",
       "meta": {
-        "points": 151,
+        "points": 154,
         "comments": 98,
         "domain": "twitter.com"
       },
