@@ -47,7 +47,16 @@ from ai_intel_common import (  # noqa: E402
 
 RETENTION_DAYS = 45
 MAX_NEWS_ITEMS = 200
-MAX_OG_PROBES_PER_RUN = 60
+MAX_OG_PROBES_PER_RUN = 180
+OFFICIAL_OG_PRIORITY = {
+    "google_deepmind",
+    "google_ai",
+    "openai_news",
+    "anthropic_news",
+    "anthropic_eng",
+    "anthropic_research",
+    "huggingface_blog",
+}
 
 BROWSER_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -211,17 +220,18 @@ ENTITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 MODEL_MENTION_RE = re.compile(
     r"\b("
-    r"Gemini\s*\d(?:\.\d)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Helium|Gallium|Pro|Flash|Ultra)(?:\s*\d)?)?"
-    r"|GPT-[\d.]+(?:\s+(?:Astra|Sol|Cyber|Mini|Pro|Turbo))?"
+    r"Gemini\s*\d(?:\.\d)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Helium|Gallium|Silicon|Pro|Flash|Ultra|Live)(?:\s+\d)?)?"
+    r"|GPT[-\s]\d(?:\.\d)?(?:\s+(?:Astra|Sol|Cyber|Luna|Terra|Mini|Pro|Turbo))?"
     r"|GPT-Ada"
     r"|Claude\s+(?:Opus|Sonnet|Haiku|Fable|Code|Model)\s*[\d.]*"
     r"|DeepSeek[-\s]?[VR][\d.]+(?:\s*(?:Pro|Flash|Lite))?"
+    r"|DeepSeek"
     r"|Qwen\s*\d(?:\.\d)?(?:\s*(?:Max|Plus|Coder|Flash|\d+B))?"
     r"|Grok\s*[\d.]+(?:\s*(?:Mini|Pro))?"
     r"|GLM[-\s]?[\d.]+"
     r"|Kimi\s*K[\d.]+(?:\s*(?:Flash|Pro))?"
     r"|Muse\s+(?:Glimmer|Wonder|Spark)(?:\s*[\d.]+)?"
-    r"|Mistral\s*\d(?:\.\d)?(?:\s*(?:Large|Flash|Small))?"
+    r"|Mistral\s*\d(?:\.\d)?(?:\s*(?:Large|Flash|Small|Nano))?"
     r"|Llama\s*\d(?:\.\d)?(?:\s*\d+B)?"
     r"|MiniMax\s*M\d+"
     r"|Codex"
@@ -259,9 +269,13 @@ META_OG_IMAGE_REV_RE = re.compile(
 JSONLD_IMAGE_RE = re.compile(r'"image"\s*:\s*(?:\[\s*)?"(https://[^"]+\.(?:jpg|jpeg|png|webp|avif)[^"]*)"', re.IGNORECASE)
 YT_CHAPTER_RE = re.compile(r"^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—:|]?\s*(.+)$")
 YT_SPAM_LINE_RE = re.compile(
-    r"(?:subscribe|patreon|ko-fi|sponsor|affiliate|use\s+code|discount|follow\s+me|twitter\.com|x\.com/|discord\.gg|instagram\.com|linkedin\.com|business\s+inquiries|merch|newsletter|click\s+the\s+bell|turn\s+on\s+notifications|join\s+this\s+channel)",
+    r"(?:subscribe|patreon|ko-fi|sponsor|affiliate|use\s+code|discount|follow\s+me|twitter\.com|x\.com/|discord\.gg|instagram\.com|linkedin\.com|business\s+inquiries|merch|newsletter|click\s+the\s+bell|turn\s+on\s+notifications|join\s+this\s+channel|"
+    r"world\s+of\s+ai\s+insider|holiday\s+offer|%\s*off\b|/\s*month\b|new\s+members\s+pay|first\s+\d+\s+(?:to|viewers)|sign\s+up\s+through|through\s+my\s+link|with\s+my\s+link|paid\s+plan|gpu\s+credits|render\s+credits|search\s+credits|try\s+serpapi|free\s+\d+[- ]hour\s+course|save\s+\d+%|pro\s+plans|"
+    r"here['’]?s\s+my\s+equipment|in\s+case\s+you['’]?re\s+wondering|audio\s+interface|scarlett\s+solo|^\s*gpu\s*:|"
+    r"get\s+(?:\$\d+|\d+\s+days)\s+of\s+free|lock\s+in\s+your\s+price)",
     re.IGNORECASE,
 )
+YT_HASHTAG_LINE_RE = re.compile(r"(?:#\w+\s*){2,}")
 
 
 def sanitize_image_url(raw_url: str | None, base_url: str = "") -> str:
@@ -393,15 +407,18 @@ def extract_entities(text: str, default_company: str = "") -> list[str]:
 
 def extract_models_mentioned(text: str) -> list[str]:
     seen: list[str] = []
-    seen_low: set[str] = set()
+    seen_norm: set[str] = set()
     for m in MODEL_MENTION_RE.finditer(text or ""):
         clean = re.sub(r"\s+", " ", m.group(1)).strip()
-        low = clean.lower()
-        if clean and low not in seen_low:
+        norm = re.sub(r"[\s-]+", "", clean.lower())
+        if clean and norm not in seen_norm:
             seen.append(clean)
-            seen_low.add(low)
+            seen_norm.add(norm)
         if len(seen) >= 6:
             break
+    # Se já existir um DeepSeek com versão (ex.: DeepSeek-V4.1), omitir o genérico "DeepSeek"
+    if any(re.match(r"^deepseek[-\s]?[vr\d]", s, re.IGNORECASE) for s in seen):
+        seen = [s for s in seen if s.lower() != "deepseek"]
     return seen
 
 
@@ -478,16 +495,19 @@ def probe_og_image(url: str, timeout: float = 5.5) -> str:
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
+            final_url = resp.geturl() or url
+            if not final_url.lower().startswith("https://"):
+                return ""
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "text/html" not in ctype and "xhtml" not in ctype:
                 return ""
             enc = (resp.headers.get("Content-Encoding") or "").lower()
-            raw = resp.read(110_000)
+            raw = resp.read(120_000)
             if "gzip" in enc or raw[:2] == b"\x1f\x8b":
                 try:
                     raw = gzip.decompress(raw)
                 except Exception:
-                    # Resposta truncada em 110 KB: descompressão parcial via zlib
+                    # Resposta truncada em 120 KB: descompressão parcial via zlib
                     import zlib
                     dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
                     raw = dec.decompress(raw)
@@ -498,7 +518,7 @@ def probe_og_image(url: str, timeout: float = 5.5) -> str:
     for pat in (META_OG_IMAGE_RE, META_OG_IMAGE_REV_RE, JSONLD_IMAGE_RE):
         m = pat.search(chunk)
         if m:
-            clean = sanitize_image_url(m.group(1), url)
+            clean = sanitize_image_url(m.group(1), final_url)
             if clean:
                 return clean
     return ""
@@ -511,24 +531,27 @@ def enrich_missing_og_images(
     max_probes: int = MAX_OG_PROBES_PER_RUN,
     timeout: float = 5.5,
 ) -> int:
-    to_probe: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     for it in items:
         if it.get("image_url"):
             continue
-        cached = prev_image_map.get(it["id"])
+        cached = sanitize_image_url(prev_image_map.get(it["id"]))
         if cached:
             it["image_url"] = cached
             continue
         if it.get("source_id") in ("openrouter_diff", "gh_ollama", "gh_zed", "gh_llamacpp"):
             continue
-        if len(to_probe) < max_probes:
-            to_probe.append(it)
+        candidates.append(it)
+
+    # Priorizar fontes oficiais antes de Hacker News para garantir máxima cobertura nos blogs primários
+    candidates.sort(key=lambda x: (0 if x.get("source_id") in OFFICIAL_OG_PRIORITY else 1))
+    to_probe = candidates[:max_probes]
 
     if not to_probe:
         return 0
 
     found = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
         fut_map = {pool.submit(probe_og_image, it["url"], timeout): it for it in to_probe}
         for fut in concurrent.futures.as_completed(fut_map):
             it = fut_map[fut]
@@ -593,6 +616,9 @@ def parse_youtube_description(raw_desc: str) -> tuple[str, list[dict[str, str]]]
     for ln in lines:
         if not ln:
             continue
+        # Cortar blocos de hashtags/equipamento em descrições (ex.: AI Search)
+        if YT_HASHTAG_LINE_RE.search(ln):
+            continue
         if YT_SPAM_LINE_RE.search(ln):
             continue
         m_ch = YT_CHAPTER_RE.match(ln)
@@ -606,6 +632,8 @@ def parse_youtube_description(raw_desc: str) -> tuple[str, list[dict[str, str]]]
         if len(no_url) < 22:
             continue
         if no_url.startswith("#") and len(no_url.split()) <= 5:
+            continue
+        if re.search(r"^(?:gpu|cpu|ram|mic|camera|audio|equipment)\s*:", no_url, re.IGNORECASE):
             continue
         clean_sentences.append(no_url)
         if sum(len(s) for s in clean_sentences) >= 260:
@@ -747,13 +775,15 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
                 if href and (rel == "alternate" or not link):
                     link = href
             pub_raw = entry.findtext("{*}published") or entry.findtext("{*}updated") or ""
-            desc_raw = entry.findtext("{*}summary") or entry.findtext("{*}content") or ""
+            sum_raw = entry.findtext("{*}summary") or ""
+            cnt_raw = entry.findtext("{*}content") or ""
+            desc_raw = sum_raw or cnt_raw
             dt = parse_any_date(pub_raw)
             url = canonicalize_url(link)
             if not title or not url or dt is None:
                 continue
             summary = strip_html_text(desc_raw)
-            image_url = extract_image_from_xml_node(entry, desc_raw, url)
+            image_url = extract_image_from_xml_node(entry, f"{sum_raw} {cnt_raw}", url)
             cat = classify_category(title, summary, cfg["default_category"])
             items.append({
                 "id": make_item_id(url, title),

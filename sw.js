@@ -1,5 +1,5 @@
-/* AI Center v8.0 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
-const CACHE_NAME = "ai-center-shell-v82";
+/* AI Center v8.2 — Service Worker PWA (Precache Completo Offline + ETag Rápido + Cache-First Assets) */
+const CACHE_NAME = "ai-center-shell-v82-1";
 const CORE_SHELL = [
   "./",
   "./index.html",
@@ -110,7 +110,7 @@ self.addEventListener("fetch", (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       try {
         const netRes = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
-        if (netRes && netRes.ok) {
+        if (netRes && netRes.ok && netRes.type === "basic") {
           cache.put(req, netRes.clone());
         }
         return netRes;

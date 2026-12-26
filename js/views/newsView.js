@@ -6,8 +6,9 @@
  * - Quick Reader modal tanto para notícias como para vídeos (capítulos + modelos + link direto).
  */
 
-import { escapeHtml, foldText, isSafeWebUrl } from "../utils.js";
+import { escapeHtml, foldText, isSafeWebUrl, sanitizeCssColor } from "../utils.js";
 import { extractPrimaryBrandFromNews, renderBrandMark } from "../providerIcons.js";
+import { ensureTopbarLabSlot } from "./sidebarView.js";
 import {
   getAiIntelState,
   refreshAiIntel,
@@ -114,15 +115,25 @@ function resolveVisualChips(it, brand) {
   return { bigLabel, subChips };
 }
 
+function safeHttpsImageUrl(rawUrl) {
+  if (!isSafeWebUrl(rawUrl)) return "";
+  try {
+    return new URL(String(rawUrl).trim()).protocol === "https:" ? String(rawUrl).trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 function renderCardCover(it) {
   const brand = extractPrimaryBrandFromNews(it);
   const { bigLabel, subChips } = resolveVisualChips(it, brand);
   const catLbl = CAT_BADGE_LABELS[it.category] || "AI News";
   const timeLbl = fmtRelativeLabel(it.published_at);
-  const imgUrl = isSafeWebUrl(it.image_url) ? it.image_url : "";
+  const imgUrl = safeHttpsImageUrl(it.image_url);
+  const posterCol = sanitizeCssColor(brand.color, "#64748b");
 
   const fallbackPoster = `
-    <div class="news-poster-fallback" style="--poster-col:${escapeHtml(brand.color)}">
+    <div class="news-poster-fallback" style="--poster-col:${posterCol}">
       <div class="news-poster-center">
         <div class="news-poster-logo-wrap">${renderBrandMark(brand.key, { size: 46 })}</div>
         <span class="news-poster-brand">${escapeHtml(bigLabel)}</span>
@@ -136,7 +147,7 @@ function renderCardCover(it) {
   `;
 
   return `
-    <div class="news-v-cover" style="--poster-col:${escapeHtml(brand.color)}">
+    <div class="news-v-cover" style="--poster-col:${posterCol}">
       ${fallbackPoster}
       ${
         imgUrl
@@ -153,7 +164,7 @@ function renderCardCover(it) {
 
 function renderYoutubeCard(v) {
   const safeUrl = isSafeWebUrl(v.url) ? v.url : "#";
-  const thumb = isSafeWebUrl(v.thumbnail) ? v.thumbnail : "";
+  const thumb = safeHttpsImageUrl(v.thumbnail);
   const models = Array.isArray(v.models_mentioned) ? v.models_mentioned.slice(0, 3) : [];
   const viewsLbl = fmtViews(v.views);
 
@@ -286,7 +297,7 @@ function renderQuickReaderModal(item, { isSaved }) {
 function renderVideoPreviewModal(v) {
   if (!v) return "";
   const safeUrl = isSafeWebUrl(v.url) ? v.url : "";
-  const thumb = isSafeWebUrl(v.thumbnail) ? v.thumbnail : "";
+  const thumb = safeHttpsImageUrl(v.thumbnail);
   const chapters = Array.isArray(v.chapters) ? v.chapters : [];
   const models = Array.isArray(v.models_mentioned) ? v.models_mentioned : [];
 
@@ -340,6 +351,18 @@ function renderVideoPreviewModal(v) {
   `;
 }
 
+export function isNewsReaderOpen() {
+  return Boolean(newsUi.readerId || newsUi.readerVideoId);
+}
+
+export function closeNewsReaderModal() {
+  if (!isNewsReaderOpen()) return false;
+  newsUi.readerId = null;
+  newsUi.readerVideoId = null;
+  document.getElementById("newsReaderBackdrop")?.remove();
+  return true;
+}
+
 export function cleanupNewsView() {
   newsUi.readerId = null;
   newsUi.readerVideoId = null;
@@ -362,7 +385,7 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
       ? "A carregar feed de novidades…"
       : "Lançamentos de modelos, vídeos YouTube e laboratórios";
 
-  const labActionsSlot = document.getElementById("topbarLabActions");
+  const labActionsSlot = ensureTopbarLabSlot();
   if (labActionsSlot) {
     labActionsSlot.classList.remove("hidden");
     labActionsSlot.innerHTML = `
@@ -609,9 +632,13 @@ export function renderNewsView({ root, titleEl, subtitleEl, handlers = {} }) {
       newsUi.limit = 36;
       renderNewsView({ root, titleEl, subtitleEl, handlers });
       const nextInp = root.querySelector("#newsSearchInput");
-      if (nextInp) {
+      if (nextInp && !isNewsReaderOpen()) {
         nextInp.focus({ preventScroll: true });
-        if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
+        try {
+          if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
+        } catch {
+          // browsers antigos podem rejeitar setSelectionRange em type=search
+        }
       }
     });
   }

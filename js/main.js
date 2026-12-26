@@ -116,7 +116,7 @@ import { renderBlueprintView, cleanupBlueprintView } from "./views/blueprintView
 import { SETTINGS_CATEGORIES } from "./views/prefsView.js";
 import { renderAiLabView, cleanupAiLabView } from "./views/ailabView.js";
 import { renderAiIntelView, cleanupAiIntelView } from "./views/aiIntelView.js";
-import { renderNewsView, cleanupNewsView } from "./views/newsView.js";
+import { renderNewsView, cleanupNewsView, isNewsReaderOpen, closeNewsReaderModal } from "./views/newsView.js";
 import {
   initAiIntel,
   subscribeAiIntel,
@@ -284,6 +284,9 @@ function setCurrentView(nextView, { animate = true } = {}) {
   }
   if (prevView === "blueprint" && safeView !== "blueprint") {
     cleanupBlueprintView();
+  }
+  if (prevView === "news" && safeView !== "news") {
+    cleanupNewsView();
   }
   if (changed && getPrefs().clearSearchOnNav && searchQuery) {
     searchQuery = "";
@@ -654,7 +657,7 @@ function renderContentOnly({ animate = false } = {}) {
   cleanupPromptsView();
   cleanupAiLabView();
   cleanupAiIntelView();
-  cleanupNewsView();
+  if (currentView !== "news") cleanupNewsView();
   if (currentView !== "chats") cleanupChatsView();
   if (currentView !== "blueprint") cleanupBlueprintView();
 
@@ -1906,6 +1909,10 @@ async function bootstrap() {
         closeArenaStage();
         return;
       }
+      if (isNewsReaderOpen()) {
+        closeNewsReaderModal();
+        return;
+      }
       closeCmdPalette();
       closeEditorModal();
       setMobileSidebar(false);
@@ -1916,7 +1923,7 @@ async function bootstrap() {
       const tool = idx >= 0 ? getState().tools[idx] : null;
       if (tool) handleOpenTool(tool, false);
     },
-    isModalOpen: () => isAnyModalOpen() || isArenaStageOpen(),
+    isModalOpen: () => isAnyModalOpen() || isArenaStageOpen() || isNewsReaderOpen(),
   });
 
   let bpReadyForSync = false;

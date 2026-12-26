@@ -15,6 +15,7 @@ concurrency:
 jobs:
   update-live-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout main (scripts & registry)
         uses: actions/checkout@v4
@@ -91,7 +92,13 @@ jobs:
               if not p_old.is_file():
                   changed = True
                   break
-              if strip_volatile(json.loads(p_old.read_text(encoding="utf-8"))) != strip_volatile(json.loads(p_new.read_text(encoding="utf-8"))):
+              try:
+                  old_obj = json.loads(p_old.read_text(encoding="utf-8"))
+                  new_obj = json.loads(p_new.read_text(encoding="utf-8"))
+              except (OSError, json.JSONDecodeError):
+                  changed = True
+                  break
+              if strip_volatile(old_obj) != strip_volatile(new_obj):
                   changed = True
                   break
 

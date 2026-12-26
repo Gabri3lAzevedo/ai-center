@@ -4,7 +4,7 @@
  * GLM/Z.ai, Meta, Mistral, MiniMax, Tencent, Xiaomi, NVIDIA, Hugging Face, Ollama, llama.cpp e YouTube).
  */
 
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, sanitizeCssColor } from "./utils.js";
 
 export const PROVIDER_CATALOG = {
   openai: {
@@ -192,7 +192,7 @@ export function renderBrandMark(input, { size = 20, pill = true } = {}) {
       ? getBrandMeta(input)
       : getBrandMeta(input?.provider || input?.company || "", input?.name || input?.title || "");
 
-  const color = escapeHtml(input?.color || meta.color || "#64748b");
+  const color = sanitizeCssColor(input?.color || meta.color, "#64748b");
   const radius = Math.max(5, Math.round(size * 0.28));
 
   // Usar PNG local apenas nos que têm alto contraste em escuro (não usar chatgpt.png preto nem grok.png escuro)

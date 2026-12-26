@@ -6,8 +6,9 @@
  * - Leaderboard com pódio Top 3, mini-scores inline e barras com brilho suave.
  */
 
-import { escapeHtml, foldText } from "../utils.js";
+import { escapeHtml, foldText, sanitizeCssColor } from "../utils.js";
 import { renderBrandMark } from "../providerIcons.js";
+import { ensureTopbarLabSlot } from "./sidebarView.js";
 import {
   getAiIntelState,
   refreshAiIntel,
@@ -92,7 +93,7 @@ function renderScoreGaugeSvg(scoreVal, color) {
     <div class="intel-gauge-wrap">
       <svg viewBox="0 0 88 88" class="intel-gauge-svg" aria-hidden="true">
         <circle cx="44" cy="44" r="${r}" class="intel-gauge-track" />
-        <circle cx="44" cy="44" r="${r}" class="intel-gauge-fill" stroke="${escapeHtml(color || "var(--accent)")}" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90 44 44)" />
+        <circle cx="44" cy="44" r="${r}" class="intel-gauge-fill" stroke="${sanitizeCssColor(color, "#38bdf8")}" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90 44 44)" />
       </svg>
       <div class="intel-gauge-center">
         <strong>${score.toFixed(1)}</strong>
@@ -141,7 +142,7 @@ function renderHeroLead(bm) {
   ].filter((x) => x.data);
 
   return `
-    <section class="intel-hero-card" style="--lead-color:${escapeHtml(lead.color || "var(--accent)")}">
+    <section class="intel-hero-card" style="--lead-color:${sanitizeCssColor(lead.color, "#38bdf8")}">
       <div class="intel-hero-top">
         <div class="intel-hero-left">
           <div class="intel-hero-eyebrow">
@@ -177,7 +178,7 @@ function renderHeroLead(bm) {
         ${subLeaders
           .map(
             (sl) => `
-          <button type="button" class="intel-subleader-card" style="--sub-col:${escapeHtml(sl.data.color || "var(--accent)")}" data-jump-tab="${escapeHtml(sl.tab)}" data-focus-model="${escapeHtml(sl.data.canonical_id)}">
+          <button type="button" class="intel-subleader-card" style="--sub-col:${sanitizeCssColor(sl.data.color, "#38bdf8")}" data-jump-tab="${escapeHtml(sl.tab)}" data-focus-model="${escapeHtml(sl.data.canonical_id)}">
             <span class="intel-subleader-kicker">${escapeHtml(sl.label)}</span>
             <div class="intel-subleader-row">
               ${renderBrandMark(sl.data, { size: 22 })}
@@ -271,7 +272,7 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
                        </div>`
                     : "";
                   return `
-                  <div class="intel-lb-row${podiumCls}${isExp ? " is-expanded" : ""}" style="--row-col:${escapeHtml(m.color || "var(--accent)")}" data-lb-expand="${escapeHtml(m.canonical_id)}">
+                  <div class="intel-lb-row${podiumCls}${isExp ? " is-expanded" : ""}" style="--row-col:${sanitizeCssColor(m.color, "#38bdf8")}" data-lb-expand="${escapeHtml(m.canonical_id)}">
                     <div class="intel-lb-main">
                       <span class="intel-lb-rank${idx === 0 ? " is-gold" : idx === 1 ? " is-silver" : idx === 2 ? " is-bronze" : ""}">${idx === 0 ? "1" : idx === 1 ? "2" : idx === 2 ? "3" : `#${idx + 1}`}</span>
                       <div class="intel-lb-ident">
@@ -285,7 +286,7 @@ function renderChart1Leaderboard(bm, compareSet, { focused = false } = {}) {
                           ${axesPills}
                         </div>
                         <div class="intel-lb-bar-track">
-                          <div class="intel-lb-bar-fill" style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, color-mix(in srgb, ${escapeHtml(m.color || "var(--accent)")} 72%, #ffffff), ${escapeHtml(m.color || "var(--accent)")})"></div>
+                          <div class="intel-lb-bar-fill" style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, color-mix(in srgb, ${sanitizeCssColor(m.color, "#38bdf8")} 72%, #ffffff), ${sanitizeCssColor(m.color, "#38bdf8")})"></div>
                         </div>
                       </div>
                       <div class="intel-lb-right">
@@ -533,7 +534,7 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
               return `
                 <g class="intel-scatter-dot${isSel ? " is-selected" : ""}" data-scatter-id="${escapeHtml(m.canonical_id)}" data-scatter-name="${escapeHtml(m.name)}" data-scatter-score="${escapeHtml(m.composite_score)}" data-scatter-price="${escapeHtml(fmtPrice(m.pricing.blended_per_1m))}" data-scatter-ctx="${escapeHtml(fmtContext(m.context_length))}" data-scatter-pareto="${isPareto ? "1" : "0"}" tabindex="0">
                   <circle cx="${x}" cy="${y}" r="11" fill="transparent" />
-                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${escapeHtml(m.color || "#38bdf8")}" stroke="${isPareto || isSel ? "#ffffff" : "rgba(0,0,0,0.7)"}" stroke-width="${isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${op}" />
+                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${sanitizeCssColor(m.color, "#38bdf8")}" stroke="${isPareto || isSel ? "#ffffff" : "rgba(0,0,0,0.7)"}" stroke-width="${isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${op}" />
                 </g>`;
             })
             .join("")}
@@ -627,7 +628,7 @@ function renderChart3History(bm, history, { focused = false } = {}) {
                 <strong class="intel-prov-bar-val">${r.score.toFixed(1)}</strong>
               </div>
               <div class="intel-lb-bar-track">
-                <div class="intel-lb-bar-fill" style="width:${Math.min(100, r.score).toFixed(1)}%;background:${escapeHtml(r.color)}"></div>
+                <div class="intel-lb-bar-fill" style="width:${Math.min(100, r.score).toFixed(1)}%;background:${sanitizeCssColor(r.color, "#94a3b8")}"></div>
               </div>
             </div>`
             )
@@ -702,8 +703,8 @@ function renderChart3History(bm, history, { focused = false } = {}) {
               const last = s.pts[s.pts.length - 1];
               return `
                 <g class="intel-line-series" data-series-id="${escapeHtml(s.prov)}">
-                  <polyline points="${poly}" fill="none" stroke="${escapeHtml(s.color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
-                  <circle cx="${mapX(last.idx).toFixed(1)}" cy="${mapY(last.score).toFixed(1)}" r="4" fill="${escapeHtml(s.color)}" stroke="#000" stroke-width="1" />
+                  <polyline points="${poly}" fill="none" stroke="${sanitizeCssColor(s.color, "#94a3b8")}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+                  <circle cx="${mapX(last.idx).toFixed(1)}" cy="${mapY(last.score).toFixed(1)}" r="4" fill="${sanitizeCssColor(s.color, "#94a3b8")}" stroke="#000" stroke-width="1" />
                 </g>`;
             })
             .join("")}
@@ -828,7 +829,7 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
             const seriesCol = selectedColorMap.get(m.canonical_id);
             const active = Boolean(seriesCol);
             return `
-          <button type="button" class="intel-model-chip${active ? " active" : ""}" style="--chip-col:${escapeHtml(seriesCol || m.color || "var(--accent)")}" data-toggle-compare="${escapeHtml(m.canonical_id)}">
+          <button type="button" class="intel-model-chip${active ? " active" : ""}" style="--chip-col:${sanitizeCssColor(seriesCol || m.color, "#38bdf8")}" data-toggle-compare="${escapeHtml(m.canonical_id)}">
             ${active ? `<i class="intel-series-swatch" style="background:${escapeHtml(seriesCol)}"></i>` : renderBrandMark(m, { size: 15, pill: false })}
             <span>${escapeHtml(m.name)}</span>
           </button>`;
@@ -907,7 +908,7 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
       ? "A carregar benchmarks live do GitHub…"
       : "Painel ao vivo de benchmarks e líder atual";
 
-  const labActionsSlot = document.getElementById("topbarLabActions");
+  const labActionsSlot = ensureTopbarLabSlot();
   if (labActionsSlot) {
     labActionsSlot.classList.remove("hidden");
     labActionsSlot.innerHTML = `
@@ -1033,7 +1034,11 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
       const nextInp = root.querySelector("#intelLbSearch");
       if (nextInp) {
         nextInp.focus({ preventScroll: true });
-        if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
+        try {
+          if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
+        } catch {
+          // browsers antigos podem rejeitar setSelectionRange em type=search
+        }
       }
     });
   }
@@ -1067,8 +1072,8 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     scatterWrap.querySelectorAll("[data-scatter-id]").forEach((dot) => {
       const showTip = (ev) => {
         const rect = scatterWrap.getBoundingClientRect();
-        const x = ev.clientX ? ev.clientX - rect.left : rect.width / 2;
-        const y = ev.clientY ? ev.clientY - rect.top : 36;
+        const x = Number.isFinite(ev.clientX) ? ev.clientX - rect.left : rect.width / 2;
+        const y = Number.isFinite(ev.clientY) ? ev.clientY - rect.top : 36;
         const name = dot.dataset.scatterName || "";
         const score = dot.dataset.scatterScore || "";
         const price = dot.dataset.scatterPrice || "";
@@ -1079,8 +1084,10 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
           <div class="intel-tip-meta">Índice <b>${escapeHtml(score)}</b> · <b>${escapeHtml(price)}</b>/1M · Ctx <b>${escapeHtml(ctx)}</b></div>
         `;
         tooltipEl.classList.remove("hidden");
-        const clampedX = Math.max(12, Math.min(rect.width - 210, x + 12));
-        const clampedY = Math.max(8, Math.min(rect.height - 62, y - 54));
+        const tipW = tooltipEl.offsetWidth || 200;
+        const maxLeft = Math.max(8, rect.width - tipW - 8);
+        const clampedX = Math.max(8, Math.min(maxLeft, x + 12));
+        const clampedY = Math.max(8, Math.min(Math.max(8, rect.height - 62), y - 54));
         tooltipEl.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
       };
       dot.addEventListener("mouseenter", showTip);

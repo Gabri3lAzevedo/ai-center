@@ -430,6 +430,7 @@
   border: 1px solid var(--border-color);
   background: color-mix(in srgb, var(--bg-page) 65%, var(--bg-surface));
   cursor: pointer;
+  overflow: hidden;
   transition: border-color 140ms ease;
 }
 
@@ -654,7 +655,8 @@
 .intel-scatter-vals {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 0.71rem;
@@ -1194,6 +1196,15 @@
 @media (max-width: 899.98px) {
   .intel-hero-card {
     padding: 0.88rem 0.9rem;
+  }
+
+  .intel-hero-gauge-col {
+    margin: 0 auto;
+  }
+
+  .intel-float-tooltip {
+    min-width: 0;
+    max-width: calc(100% - 16px);
   }
 
   .intel-hero-score-box {
@@ -2082,6 +2093,9 @@
   flex-direction: column;
   gap: 0.68rem;
   padding: 0.9rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, #ef4444 32%, var(--border-color));
   background:
@@ -2162,6 +2176,10 @@
   aspect-ratio: 16 / 9;
   background: #0a0d14;
   overflow: hidden;
+}
+
+.yt-v-thumb-wrap.is-modal {
+  max-height: 46dvh;
 }
 
 .yt-v-thumb {

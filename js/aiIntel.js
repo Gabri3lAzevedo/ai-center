@@ -50,10 +50,14 @@ function loadUserIntelPrefs() {
   };
 }
 
+const cachedBm = readJsonLs(CACHE_BM_KEY, null);
+const cachedHist = readJsonLs(CACHE_HIST_KEY, null);
+const cachedNews = readJsonLs(CACHE_NEWS_KEY, null);
+
 const intelState = {
-  benchmarks: readJsonLs(CACHE_BM_KEY, null),
-  history: readJsonLs(CACHE_HIST_KEY, null),
-  news: readJsonLs(CACHE_NEWS_KEY, null),
+  benchmarks: cachedBm && Array.isArray(cachedBm.models) ? cachedBm : null,
+  history: cachedHist && Array.isArray(cachedHist.snapshots) ? cachedHist : null,
+  news: cachedNews && Array.isArray(cachedNews.items) ? cachedNews : null,
   user: loadUserIntelPrefs(),
   loading: false,
   initialized: false,
@@ -182,15 +186,23 @@ async function fetchJsonWithTimeout(url, timeoutMs = 9000) {
 }
 
 let refreshInFlight = null;
+let refreshInFlightForced = false;
 
 export async function refreshAiIntel({ force = false } = {}) {
   if (!force && intelState.lastFetchedAt && Date.now() - intelState.lastFetchedAt < 90_000) {
     return true;
   }
-  if (refreshInFlight) return refreshInFlight;
+  if (refreshInFlight) {
+    if (force && !refreshInFlightForced) {
+      await refreshInFlight;
+      return refreshAiIntel({ force: true });
+    }
+    return refreshInFlight;
+  }
 
   intelState.loading = true;
   intelState.error = "";
+  refreshInFlightForced = Boolean(force);
   notify();
 
   refreshInFlight = (async () => {
@@ -246,6 +258,7 @@ export async function refreshAiIntel({ force = false } = {}) {
       intelState.loading = false;
       intelState.initialized = true;
       refreshInFlight = null;
+      refreshInFlightForced = false;
       notify();
     }
   })();

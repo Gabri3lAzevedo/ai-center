@@ -13,6 +13,7 @@ import re
 import tempfile
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -138,8 +139,16 @@ def http_get_bytes(
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
         resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-        if resp_headers.get("content-encoding", "").lower() == "gzip" or raw[:2] == b"\x1f\x8b":
-            raw = gzip.decompress(raw)
+        if raw[:2] == b"\x1f\x8b":
+            try:
+                raw = gzip.decompress(raw)
+            except (OSError, EOFError, zlib.error):
+                raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(raw)
+        elif resp_headers.get("content-encoding", "").lower() == "gzip":
+            try:
+                raw = gzip.decompress(raw)
+            except (OSError, EOFError, zlib.error):
+                pass
         return raw, resp_headers
 
 

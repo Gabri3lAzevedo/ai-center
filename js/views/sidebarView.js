@@ -91,6 +91,23 @@ export function initRailTooltips() {
   window.addEventListener("resize", hideTooltip, { passive: true });
 }
 
+export function ensureTopbarLabSlot() {
+  let slot = document.getElementById("topbarLabActions");
+  if (slot) return slot;
+  const topbar = document.querySelector(".topbar");
+  if (!topbar) return null;
+  slot = document.createElement("div");
+  slot.id = "topbarLabActions";
+  slot.className = "topbar-view-actions hidden";
+  const actionsWrap = document.getElementById("topbarActions");
+  if (actionsWrap && actionsWrap.parentNode === topbar) {
+    topbar.insertBefore(slot, actionsWrap.nextSibling);
+  } else {
+    topbar.appendChild(slot);
+  }
+  return slot;
+}
+
 export function syncTopbarPrimaryAction(currentView) {
   const actionsWrap = document.getElementById("topbarActions");
   const chatsActionsWrap = document.getElementById("topbarChatsActions");

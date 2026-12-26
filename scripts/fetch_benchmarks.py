@@ -162,12 +162,29 @@ def fetch_openrouter_source(registry: dict[str, Any], timeout: float) -> dict[st
             "design_arena": design_arena,
         }
 
-        # Se múltiplos IDs colapsarem no mesmo canonical_id, mantém o que tem mais dados de benchmark/mais recente
+        # Se múltiplos IDs colapsarem no mesmo canonical_id, preserva sempre métricas de benchmark existentes
         prev = models.get(canonical_id)
-        if prev is None or (aa_ii is not None and prev["aa"]["intelligence_index"] is None) or (
-            release_date > (prev.get("release_date") or "")
-        ):
+        if prev is None:
             models[canonical_id] = entry
+        else:
+            prev_has_ii = prev["aa"]["intelligence_index"] is not None
+            cur_has_ii = aa_ii is not None
+            prefer_cur = (cur_has_ii and not prev_has_ii) or (
+                cur_has_ii == prev_has_ii and release_date > (prev.get("release_date") or "")
+            )
+            if prefer_cur:
+                for ak in ("intelligence_index", "coding_agent_index", "coding_index", "math_index"):
+                    if entry["aa"][ak] is None and prev["aa"][ak] is not None:
+                        entry["aa"][ak] = prev["aa"][ak]
+                if entry["design_arena"] is None and prev["design_arena"] is not None:
+                    entry["design_arena"] = prev["design_arena"]
+                models[canonical_id] = entry
+            else:
+                for ak in ("intelligence_index", "coding_agent_index", "coding_index", "math_index"):
+                    if prev["aa"][ak] is None and entry["aa"][ak] is not None:
+                        prev["aa"][ak] = entry["aa"][ak]
+                if prev["design_arena"] is None and entry["design_arena"] is not None:
+                    prev["design_arena"] = entry["design_arena"]
 
         # Alimentar índice de cruzamento para LiveBench e LMArena
         slug_only = canonical_id.split("/", 1)[1]
@@ -502,14 +519,25 @@ def compute_pareto_frontier(models: list[dict[str, Any]]) -> list[str]:
 
 def _reconstruct_prev_source_cache(prev_live: dict[str, Any] | None) -> dict[str, Any]:
     """Reconstrói mapas por fonte a partir do benchmarks_live.json anterior para circuit-breaker."""
-    out = {"openrouter": {}, "livebench": {}, "lmarena": {}, "livebench_date": None, "known_ids": []}
+    out = {
+        "openrouter": {},
+        "livebench": {},
+        "lmarena": {},
+        "livebench_date": None,
+        "lmarena_date": None,
+        "known_ids": [],
+        "recent_frontier": [],
+    }
     if not isinstance(prev_live, dict):
         return out
     sh = prev_live.get("sources_health") or {}
     out["livebench_date"] = (sh.get("livebench") or {}).get("release_date")
+    out["lmarena_date"] = (sh.get("lmarena") or {}).get("publish_date")
     meta = prev_live.get("openrouter_catalog_meta") or {}
     if isinstance(meta.get("known_ids"), list):
         out["known_ids"] = list(meta["known_ids"])
+    if isinstance(meta.get("recent_frontier"), list):
+        out["recent_frontier"] = [x for x in meta["recent_frontier"] if isinstance(x, dict)]
     for m in prev_live.get("models") or []:
         if not isinstance(m, dict) or not m.get("canonical_id"):
             continue
@@ -928,11 +956,18 @@ def run_fetch_benchmarks(
         }
     except Exception as exc:
         prev_or = prev_cache["openrouter"]
+        prev_slug_idx: dict[str, str] = {}
+        for cid, entry in prev_or.items():
+            prev_slug_idx[cid] = cid
+            prev_slug_idx[cid.split("/", 1)[1]] = cid
+            nslug = slugify_model_part(str(entry.get("name") or ""))
+            if nslug and nslug not in prev_slug_idx:
+                prev_slug_idx[nslug] = cid
         or_data = {
             "models": prev_or,
-            "slug_index": {cid.split("/", 1)[1]: cid for cid in prev_or},
+            "slug_index": prev_slug_idx,
             "known_ids": prev_cache["known_ids"],
-            "recent_frontier": [],
+            "recent_frontier": prev_cache["recent_frontier"],
             "count": len(prev_or),
         }
         sources_health["openrouter_aa"] = {
@@ -975,10 +1010,12 @@ def run_fetch_benchmarks(
         }
     except Exception as exc:
         prev_lm = prev_cache["lmarena"]
-        lm_data = {"models": prev_lm, "counts": {}, "publish_date": ""}
+        prev_lm_date = prev_cache.get("lmarena_date") or ""
+        lm_data = {"models": prev_lm, "counts": {}, "publish_date": prev_lm_date}
         sources_health["lmarena"] = {
             "status": "stale" if prev_lm else "error",
             "count": len(prev_lm),
+            "publish_date": prev_lm_date,
             "error": str(exc)[:220],
             "last_ok_at": ((prev_live or {}).get("sources_health") or {}).get("lmarena", {}).get("last_ok_at", ""),
         }
