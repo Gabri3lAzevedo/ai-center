@@ -1,5 +1,5 @@
 /**
- * AI Center v8.6 — Timeline Interativa de Ideias (js/views/ideasTimeline.js)
+ * AI Center v8.7 — Timeline Interativa de Ideias (js/views/ideasTimeline.js)
  * - Fila visual sequencial sem datas (#1 Em Foco -> #2 -> #3 -> ...).
  * - Drag-and-drop bidirecional (Banco de Ideias <-> Timeline + reordenação interna com indicador de encaixe).
  * - Controlo por teclado (Shift+Setas, Enter, Delete) e botões táteis (← / → / ×) para telemóvel.

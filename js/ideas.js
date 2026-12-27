@@ -1,5 +1,5 @@
 /**
- * AI Center v8.6 — Gestão de "Ideias de Projetos" & Timeline de Execução (js/ideas.js)
+ * AI Center v8.7 — Gestão de "Ideias de Projetos" & Timeline de Execução (js/ideas.js)
  * - Armazenadas em localStorage e sincronizadas exclusivamente via remoteSync.js
  *   (Supabase Cloud + Ponte Local /api/sync/state) sem novas tabelas.
  * - Campo timelineOrder: null = Banco de Ideias (backlog); 0, 1, 2... = posição na Timeline.
