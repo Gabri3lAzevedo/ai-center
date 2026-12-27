@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T21:13:10Z",
+  "generated_at": "2026-12-27T03:24:51Z",
   "total": 158,
   "highlights_count": 157,
-  "with_images": 133,
+  "with_images": 134,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "new_model": 19,
     "company_product": 64,
+    "new_model": 19,
     "research": 33,
     "dev_ides": 12
   },
@@ -16,81 +16,80 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-22T14:02:46Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-26T21:13:10Z"
+      "last_ok_at": "2026-12-27T03:24:51Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-26T21:13:15Z"
+      "last_ok_at": "2026-12-27T03:24:56Z"
     },
     "yt_aisearch": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-26T21:13:15Z"
+      "error": "HTTP Error 503: Service Unavailable"
     }
   },
   "known_openrouter_ids": [
@@ -447,7 +446,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 11085,
+      "views": 14233,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -468,7 +467,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 73895,
+      "views": 76099,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -542,7 +541,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 92028,
+      "views": 94038,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -563,7 +562,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 69254,
+      "views": 69930,
       "models_mentioned": [
         "Claude Code 2.0",
         "Claude Code"
@@ -585,7 +584,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100513,
+      "views": 100660,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Claude Sonnet 5.6"
@@ -607,7 +606,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 116713,
+      "views": 116842,
       "models_mentioned": [
         "GPT-6.5",
         "Claude Opus 5.6",
@@ -632,7 +631,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 109353,
+      "views": 109706,
       "models_mentioned": [
         "Muse Glimmer 1.5",
         "Qwen 4 35B"
@@ -710,7 +709,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 119084,
+      "views": 119119,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Gemini 4 Silicon",
@@ -1024,12 +1023,12 @@
   ],
   "items": [
     {
-      "id": "n_bf152e0f66e2b4",
-      "title": "ggml-org b13723",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13723",
+      "id": "n_9b45cd56413c7e",
+      "title": "ggml-org b13726",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13726",
       "image_url": "",
-      "summary": "vulkan: use one subgroup reduction per token in GATED_DELTA_NET The state update of a token is s' = gs + kdelta, where delta needs sum(gsk), and the attention output is sum(qs'). The shader reduced the two sum…",
-      "published_at": "2026-12-26T18:47:06Z",
+      "summary": "opencl : avoid direct clCreateBufferWithProperties call in Conv3D_GMEM Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFrame…",
+      "published_at": "2026-12-27T01:32:09Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
@@ -1039,11 +1038,40 @@
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13723",
+        "tag": "b13726",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_45cdc552181d9f",
+      "title": "Frontier AI arrives in laptop-sized open models approximately 11 months later",
+      "url": "https://epoch.ai/data-insights/laptop-open-models-eci-gap",
+      "image_url": "https://epoch.ai/assets/images/data-insights/laptop-open-models-eci-gap/t-laptop-open-models-eci-gap.png",
+      "summary": "Open-weight models under 40 billion parameters match frontier capability an average of 11.2 months later on the Epoch Capabilities Index.",
+      "published_at": "2026-12-26T16:19:19Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "epoch.ai",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 71,
+      "hn_points": 830,
+      "hn_comments": 352,
+      "hn_url": "https://news.ycombinator.com/item?id=51062875",
+      "meta": {
+        "points": 830,
+        "comments": 352,
+        "domain": "epoch.ai"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51062875"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_d71b60ccc43770",
@@ -1095,11 +1123,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1281,
-      "hn_comments": 755,
+      "hn_comments": 756,
       "hn_url": "https://news.ycombinator.com/item?id=51036170",
       "meta": {
         "points": 1281,
-        "comments": 755,
+        "comments": 756,
         "domain": "vectorwire.ai"
       },
       "related_sources": [
@@ -1164,12 +1192,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1995,
-      "hn_comments": 722,
+      "hn_points": 1998,
+      "hn_comments": 729,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 1995,
-        "comments": 722,
+        "points": 1998,
+        "comments": 729,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1815,37 +1843,6 @@
       ],
       "importance_score": 94,
       "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_496e24f305498e",
-      "title": "Anthropic's Rattle Language",
-      "url": "https://github.com/anthropics/rattle",
-      "image_url": "",
-      "summary": "Featured article on github.com (815 upvotes · 477 comments on Hacker News).",
-      "published_at": "2026-12-18T16:15:01Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "github.com",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 70,
-      "hn_points": 815,
-      "hn_comments": 477,
-      "hn_url": "https://news.ycombinator.com/item?id=50953345",
-      "meta": {
-        "points": 815,
-        "comments": 477,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50953345"
-        }
-      ],
       "is_highlight": true
     },
     {
