@@ -2480,7 +2480,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     // Vista Lista (horizontal compacta com paridade de menu, pasta e badges)
     if (viewMode === "list") {
       return `
-        <div class="chat-list-row is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};">
+        <div class="chat-list-row is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" data-folder-id="${escapeHtml(th.folder_id || "utilitarios")}" style="--chat-folder-color:${escapeHtml(folderColor)};">
           <div class="chat-list-left">
             <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" aria-label="Selecionar chat">
               <svg class="icon"><use href="#i-check"></use></svg>
@@ -2529,7 +2529,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
 
     // Vista Grelha / Compacta
     return `
-      <article class="chat-card is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
+      <article class="chat-card is-${escapeHtml(th.status)}${isPinned ? " is-pinned" : ""}${shouldAnimateCards ? " is-entering" : ""}${isSelected ? " is-selected" : ""}${isMenuOpen ? " is-menu-open" : ""}" data-chat-id="${escapeHtml(th.id)}" data-folder-id="${escapeHtml(th.folder_id || "utilitarios")}" style="--chat-folder-color:${escapeHtml(folderColor)};--stagger:${staggerMs}ms;">
         <button type="button" class="chat-select-cb${isSelected ? " is-checked" : ""}" data-toggle-select="${escapeHtml(th.id)}" title="${isSelected ? "Desmarcar" : "Selecionar para ações em lote"}" aria-label="Selecionar chat">
           <svg class="icon"><use href="#i-check"></use></svg>
         </button>
@@ -2610,7 +2610,7 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
         const collapsed = collapsedFolderIds.has(fid);
         const containerClass = viewMode === "list" ? "chats-list" : `chats-grid${viewMode === "compact" ? " is-compact" : ""}`;
         return `
-          <section class="chats-folder-group${collapsed ? " is-collapsed" : ""}">
+          <section class="chats-folder-group${collapsed ? " is-collapsed" : ""}" data-folder-group="${escapeHtml(fid)}" style="--folder-color:${escapeHtml(fld?.color || "#38bdf8")};">
             <button type="button" class="chats-folder-group-head" data-toggle-folder-group="${escapeHtml(fid)}" aria-expanded="${collapsed ? "false" : "true"}">
               <svg class="icon"><use href="#i-chevron-down"></use></svg>
               <span class="chats-folder-dot" style="--folder-color:${escapeHtml(fld?.color || "#38bdf8")}"></span>
@@ -3313,40 +3313,77 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
     });
   });
 
-  // ---- Wire Drag-and-Drop Reorder (silencioso, sem pega visual) ----
-  if (canDragReorder) {
-    const gridEl = root.querySelector(".chats-grid");
-    if (gridEl) {
-      wireChatsGridDragReorder(gridEl, {
-        onCommit: async (orderedIds) => {
-          const wasNotManual = f.sort !== "manual";
-          try {
-            await reorderChats(orderedIds);
-            if (wasNotManual) {
-              onToast?.('Ordem personalizada guardada (modo alterado para "Manual").');
-            }
-          } catch (err) {
-            onToast?.(err.message || "Falha ao guardar ordem dos chats.", "error");
-            refreshChats({ includeOllama: false });
+  // ---- Wire Drag-and-Drop Unificado (Mover para Categoria + Reordenar) ----
+  /* AI_CENTER_V87_CHAT_DRAG_FOLDERS */
+  const canDragToFolder = Boolean(
+    st.bridgeOnline === true && st.folders.length > 1 && st.threads.length > 0
+  );
+  if (canDragReorder || canDragToFolder) {
+    const gridEl = canDragReorder ? root.querySelector(".chats-grid") : null;
+    wireChatsDragEngine(root, {
+      gridEl,
+      canReorder: Boolean(canDragReorder && gridEl),
+      canMoveFolder: canDragToFolder,
+      folders: st.folders,
+      onCommitReorder: async (orderedIds) => {
+        const wasNotManual = f.sort !== "manual";
+        try {
+          await reorderChats(orderedIds);
+          if (wasNotManual) {
+            onToast?.('Ordem personalizada guardada (modo alterado para "Manual").');
           }
-        },
-      });
-    }
+        } catch (err) {
+          onToast?.(err.message || "Falha ao guardar ordem dos chats.", "error");
+          refreshChats({ includeOllama: false });
+        }
+      },
+      onMoveToFolder: async (chatIds, targetFolderId, targetFolderName) => {
+        const ids = Array.from(new Set(chatIds)).filter(Boolean);
+        if (!ids.length || !targetFolderId) return;
+        try {
+          if (ids.length === 1) {
+            await updateChatThread({ chat_id: ids[0], folder_id: targetFolderId });
+            onToast?.(`Chat movido para "${targetFolderName}".`);
+          } else {
+            await bulkUpdateChats({ chat_ids: ids, folder_id: targetFolderId });
+            onToast?.(`${ids.length} chats movidos para "${targetFolderName}".`);
+          }
+        } catch (err) {
+          onToast?.(err.message || "Falha ao mover chat de categoria.", "error");
+          refreshChats({ includeOllama: false });
+        }
+      },
+    });
   } else if (activeChatDragCleanup) {
     activeChatDragCleanup();
     activeChatDragCleanup = null;
   }
 }
 
-function wireChatsGridDragReorder(gridEl, { onCommit }) {
+function wireChatsDragEngine(
+  root,
+  { gridEl, canReorder, canMoveFolder, folders = [], onCommitReorder, onMoveToFolder }
+) {
   if (activeChatDragCleanup) {
     activeChatDragCleanup();
     activeChatDragCleanup = null;
   }
 
   const INTERACTIVE_SEL =
-    "a, button, select, option, input, textarea, .chat-card-menu, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id], [data-toggle-select], [data-card-menu], [data-filter-tag], [data-expand-tags]";
+    "a, button, select, option, input, textarea, .chat-card-menu, .chat-folder-inline, [data-move-folder], [data-pin-hub], [data-inspect-id], [data-renew-id], [data-toggle-select], [data-card-menu], [data-filter-tag], [data-expand-tags], [data-import-history]";
   const DRAG_THRESHOLD = 6;
+  const PILL_HIT_PAD = 5;
+
+  const foldersMeta = new Map(
+    (folders || []).map((fld) => [
+      fld.id,
+      {
+        id: fld.id,
+        name: fld.name || fld.id,
+        color: fld.color || "#38bdf8",
+      },
+    ])
+  );
 
   let dragging = null;
   let scrollRaf = 0;
@@ -3358,12 +3395,198 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     }
   };
 
+  const getMovableIdsForFolder = (folderId) => {
+    if (!dragging || !folderId || folderId === "all") return [];
+    return dragging.dragIds.filter(
+      (id) => (dragging.folderByChatId.get(id) || "utilitarios") !== folderId
+    );
+  };
+
+  const getFolderMeta = (folderId, fallbackEl = null) => {
+    const meta = foldersMeta.get(folderId);
+    if (meta) return meta;
+    const label =
+      fallbackEl?.dataset?.folderName ||
+      fallbackEl?.querySelector("span:not(.chats-folder-dot):not(.chats-folder-count)")?.textContent?.trim() ||
+      folderId;
+    const color =
+      fallbackEl?.style?.getPropertyValue("--folder-color")?.trim() || "#38bdf8";
+    return { id: folderId, name: label, color };
+  };
+
+  const markFolderTargetsReady = (ready) => {
+    root.querySelectorAll(".chats-folder-pill[data-folder]").forEach((pill) => {
+      const fid = pill.dataset.folder;
+      pill.classList.remove("is-drop-target");
+      if (ready && canMoveFolder && fid && fid !== "all" && getMovableIdsForFolder(fid).length > 0) {
+        pill.classList.add("is-drop-ready");
+      } else {
+        pill.classList.remove("is-drop-ready");
+      }
+    });
+
+    root.querySelectorAll(".chats-folder-group[data-folder-group]").forEach((grp) => {
+      const fid = grp.dataset.folderGroup;
+      grp.classList.remove("is-drop-target");
+      if (ready && canMoveFolder && fid && getMovableIdsForFolder(fid).length > 0) {
+        grp.classList.add("is-drop-ready");
+      } else {
+        grp.classList.remove("is-drop-ready");
+      }
+    });
+  };
+
+  const createFolderDock = () => {
+    if (!canMoveFolder || !folders.length) return null;
+    const dock = document.createElement("div");
+    dock.className = "chats-drag-folder-dock";
+    dock.setAttribute("role", "region");
+    dock.setAttribute("aria-label", "Soltar numa categoria");
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "chats-drag-dock-label";
+    labelEl.textContent = "Mover para:";
+    dock.appendChild(labelEl);
+
+    const pillsWrap = document.createElement("div");
+    pillsWrap.className = "chats-drag-dock-pills";
+
+    for (const fld of folders) {
+      const movable = getMovableIdsForFolder(fld.id);
+      const pill = document.createElement("div");
+      pill.className = `chats-drag-dock-pill${movable.length === 0 ? " is-current-folder" : ""}`;
+      pill.dataset.dragFolderTarget = fld.id;
+      pill.dataset.folderName = fld.name || fld.id;
+      pill.style.setProperty("--folder-color", fld.color || "#38bdf8");
+
+      const dot = document.createElement("span");
+      dot.className = "chats-folder-dot";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = fld.name || fld.id;
+
+      pill.appendChild(dot);
+      pill.appendChild(nameSpan);
+      pillsWrap.appendChild(pill);
+    }
+
+    dock.appendChild(pillsWrap);
+    document.body.appendChild(dock);
+    return dock;
+  };
+
+  const syncDockVisibility = () => {
+    if (!dragging || !dragging.dock) return;
+    const firstPill = root.querySelector(".chats-folder-pill[data-folder]");
+    let showDock = true;
+    if (firstPill) {
+      const r = firstPill.getBoundingClientRect();
+      const pillsVisible = r.bottom > 10 && r.top < window.innerHeight - 20;
+      showDock = !pillsVisible;
+    }
+    dragging.dockVisible = showDock;
+    dragging.dock.classList.toggle("is-visible", showDock);
+  };
+
+  const hitRect = (r, x, y, pad = 0) =>
+    r.width > 0 &&
+    r.height > 0 &&
+    x >= r.left - pad &&
+    x <= r.right + pad &&
+    y >= r.top - pad &&
+    y <= r.bottom + pad;
+
+  const findFolderTargetAt = (clientX, clientY) => {
+    if (!canMoveFolder || !dragging) return null;
+
+    // 1. Dock flutuante (quando a barra de pills saiu do ecrã)
+    if (dragging.dock && dragging.dockVisible) {
+      const dockPills = dragging.dock.querySelectorAll(".chats-drag-dock-pill[data-drag-folder-target]");
+      for (const el of dockPills) {
+        if (el.classList.contains("is-current-folder")) continue;
+        const fid = el.dataset.dragFolderTarget;
+        const movable = getMovableIdsForFolder(fid);
+        if (!movable.length) continue;
+        if (hitRect(el.getBoundingClientRect(), clientX, clientY, PILL_HIT_PAD)) {
+          const meta = getFolderMeta(fid, el);
+          return { el, folderId: meta.id, folderName: meta.name, folderColor: meta.color, movableIds: movable, kind: "dock" };
+        }
+      }
+    }
+
+    // 2. Pills de categoria no topo da vista
+    const topPills = root.querySelectorAll(".chats-folder-pill[data-folder]");
+    for (const el of topPills) {
+      const fid = el.dataset.folder;
+      if (!fid || fid === "all") continue;
+      const movable = getMovableIdsForFolder(fid);
+      if (!movable.length) continue;
+      if (hitRect(el.getBoundingClientRect(), clientX, clientY, PILL_HIT_PAD)) {
+        const meta = getFolderMeta(fid, el);
+        return { el, folderId: meta.id, folderName: meta.name, folderColor: meta.color, movableIds: movable, kind: "pill" };
+      }
+    }
+
+    // 3. Secções de pasta (quando "Por pasta" está ativo — expandidas ou colapsadas)
+    const groups = root.querySelectorAll(".chats-folder-group[data-folder-group]");
+    for (const grp of groups) {
+      const fid = grp.dataset.folderGroup;
+      if (!fid) continue;
+      const movable = getMovableIdsForFolder(fid);
+      if (!movable.length) continue;
+      if (hitRect(grp.getBoundingClientRect(), clientX, clientY, 2)) {
+        const meta = getFolderMeta(fid, grp);
+        return { el: grp, folderId: meta.id, folderName: meta.name, folderColor: meta.color, movableIds: movable, kind: "group" };
+      }
+    }
+
+    return null;
+  };
+
+  const updateGhostBadge = (target) => {
+    if (!dragging || !dragging.ghost || !dragging.ghostBadge) return;
+    const badge = dragging.ghostBadge;
+    if (target) {
+      const count = target.movableIds.length;
+      badge.textContent = count > 1 ? `Mover ${count} → ${target.folderName}` : `→ ${target.folderName}`;
+      badge.classList.remove("is-hidden");
+      dragging.ghost.classList.add("is-targeting");
+      dragging.ghost.style.setProperty("--drop-folder-color", target.folderColor || "var(--accent)");
+    } else if (dragging.dragIds.length > 1) {
+      badge.textContent = `${dragging.dragIds.length} chats`;
+      badge.classList.remove("is-hidden");
+      dragging.ghost.classList.remove("is-targeting");
+      dragging.ghost.style.removeProperty("--drop-folder-color");
+    } else {
+      badge.textContent = "";
+      badge.classList.add("is-hidden");
+      dragging.ghost.classList.remove("is-targeting");
+      dragging.ghost.style.removeProperty("--drop-folder-color");
+    }
+  };
+
+  const setActiveFolderTarget = (next) => {
+    if (!dragging) return;
+    const prev = dragging.activeFolderTarget;
+    if (prev && prev.el === next?.el && prev.folderId === next?.folderId) return;
+    if (prev && prev.el) {
+      prev.el.classList.remove("is-drop-target");
+    }
+    dragging.activeFolderTarget = next;
+    if (next && next.el) {
+      next.el.classList.add("is-drop-target");
+    }
+    updateGhostBadge(next);
+  };
+
   const animateFlipSwap = (doMove) => {
+    if (!gridEl) return;
     if (isReducedMotionPreferred()) {
       doMove();
       return;
     }
-    const siblings = Array.from(gridEl.querySelectorAll(".chat-card")).filter((el) => el !== dragging?.sourceCard);
+    const siblings = Array.from(gridEl.querySelectorAll(".chat-card")).filter(
+      (el) => el !== dragging?.sourceCard
+    );
     const before = new Map(siblings.map((el) => [el, el.getBoundingClientRect()]));
     doMove();
     for (const el of siblings) {
@@ -3387,7 +3610,10 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
   };
 
   const findInsertPosition = (clientX, clientY) => {
-    const cards = Array.from(gridEl.querySelectorAll(".chat-card")).filter((el) => el !== dragging.sourceCard);
+    if (!gridEl) return null;
+    const cards = Array.from(gridEl.querySelectorAll(".chat-card")).filter(
+      (el) => el !== dragging.sourceCard
+    );
     let bestEl = null;
     let bestDist = Infinity;
     let insertAfter = false;
@@ -3409,32 +3635,76 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     return bestEl ? { target: bestEl, after: insertAfter } : null;
   };
 
-  const cleanupDrag = (commitOrder) => {
+  const restoreGridSourcePosition = (sourceCard, initialNextSibling) => {
+    if (!gridEl || !sourceCard || sourceCard.parentNode !== gridEl) return;
+    if (initialNextSibling && initialNextSibling.parentNode === gridEl) {
+      gridEl.insertBefore(sourceCard, initialNextSibling);
+    } else {
+      gridEl.appendChild(sourceCard);
+    }
+  };
+
+  const cleanupDrag = (commit) => {
     stopAutoScroll();
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);
     window.removeEventListener("pointercancel", onPointerCancel);
     window.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("blur", onPointerCancel);
 
     if (!dragging) return;
-    const { sourceCard, ghost, started, initialIds, initialNextSibling } = dragging;
+    const {
+      sourceCard,
+      extraOriginCards,
+      ghost,
+      dock,
+      started,
+      initialIds,
+      initialNextSibling,
+      reorderEnabledForDrag,
+      activeFolderTarget,
+    } = dragging;
+
+    if (activeFolderTarget?.el) {
+      activeFolderTarget.el.classList.remove("is-drop-target");
+    }
+    markFolderTargetsReady(false);
     dragging = null;
-    document.body.classList.remove("is-dragging-chat-card");
+
+    document.body.classList.remove("is-dragging-chat-card", "is-dragging-chat-folder");
 
     if (ghost) ghost.remove();
+    if (dock) dock.remove();
     if (sourceCard) {
-      sourceCard.classList.remove("chat-card-drag-slot");
+      sourceCard.classList.remove("chat-card-drag-slot", "chat-card-drag-origin");
+    }
+    if (extraOriginCards?.length) {
+      for (const el of extraOriginCards) {
+        el.classList.remove("chat-card-drag-origin");
+      }
     }
 
     if (!started) return;
     justDraggedUntil = Date.now() + 260;
 
-    if (!commitOrder) {
-      if (initialNextSibling && initialNextSibling.parentNode === gridEl) {
-        gridEl.insertBefore(sourceCard, initialNextSibling);
-      } else {
-        gridEl.appendChild(sourceCard);
+    // 1. Soltou sobre uma categoria alvo -> mover categoria (tem prioridade sobre reordenar)
+    if (commit && activeFolderTarget && activeFolderTarget.movableIds.length > 0) {
+      if (reorderEnabledForDrag) {
+        restoreGridSourcePosition(sourceCard, initialNextSibling);
       }
+      onMoveToFolder?.(
+        activeFolderTarget.movableIds,
+        activeFolderTarget.folderId,
+        activeFolderTarget.folderName
+      );
+      return;
+    }
+
+    // 2. Se estava em modo de reordenação na grelha
+    if (!reorderEnabledForDrag || !gridEl) return;
+
+    if (!commit) {
+      restoreGridSourcePosition(sourceCard, initialNextSibling);
       return;
     }
 
@@ -3449,22 +3719,26 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
       const stNow = getChatsState();
       const uiNow = stNow.ui || { viewMode: "grid", groupByFolder: false };
       lastRenderedCardSig = `${uiNow.viewMode || "grid"}:0:${finalIds.join("|")}`;
-      onCommit?.(finalIds);
+      onCommitReorder?.(finalIds);
     }
   };
 
   const runAutoScroll = () => {
     if (!dragging || !dragging.started) return;
-    const edge = 72;
+    const edge = 76;
     const vh = window.innerHeight;
     let dy = 0;
     if (dragging.lastY < edge) {
-      dy = -Math.ceil(((edge - dragging.lastY) / edge) * 14);
+      dy = -Math.ceil(((edge - dragging.lastY) / edge) * 16);
     } else if (dragging.lastY > vh - edge) {
-      dy = Math.ceil(((dragging.lastY - (vh - edge)) / edge) * 14);
+      dy = Math.ceil(((dragging.lastY - (vh - edge)) / edge) * 16);
     }
     if (dy !== 0) {
       window.scrollBy(0, dy);
+      syncDockVisibility();
+      if (canMoveFolder) {
+        setActiveFolderTarget(findFolderTargetAt(dragging.lastX, dragging.lastY));
+      }
       scrollRaf = requestAnimationFrame(runAutoScroll);
     } else {
       scrollRaf = 0;
@@ -3472,25 +3746,56 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
   };
 
   const startDragVisual = (ev) => {
-    const { sourceCard } = dragging;
+    const { sourceCard, reorderEnabledForDrag } = dragging;
     const rect = sourceCard.getBoundingClientRect();
+    const isListRow = sourceCard.classList.contains("chat-list-row");
+    const ghostWidth = isListRow ? Math.min(rect.width, 520) : rect.width;
     dragging.started = true;
-    dragging.offsetX = ev.clientX - rect.left;
-    dragging.offsetY = ev.clientY - rect.top;
+    dragging.offsetX = Math.min(Math.max(ev.clientX - rect.left, 16), ghostWidth - 16);
+    dragging.offsetY = Math.min(Math.max(ev.clientY - rect.top, 12), rect.height - 12);
 
     const ghost = sourceCard.cloneNode(true);
-    ghost.classList.remove("is-entering");
+    ghost.classList.remove("is-entering", "is-menu-open");
     ghost.classList.add("chat-card-drag-ghost");
-    ghost.style.width = `${rect.width}px`;
+    if (!reorderEnabledForDrag) ghost.classList.add("is-folder-mode");
+    ghost.style.width = `${ghostWidth}px`;
     ghost.style.height = `${rect.height}px`;
     ghost.style.left = "0px";
     ghost.style.top = "0px";
-    ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.02)`;
+    const gx = ev.clientX - dragging.offsetX;
+    const gy = ev.clientY - dragging.offsetY;
+    ghost.style.transform = `translate3d(${gx}px, ${gy}px, 0) scale(1.015)`;
+
+    const badge = document.createElement("div");
+    badge.className = "chat-drag-ghost-badge is-hidden";
+    ghost.appendChild(badge);
     document.body.appendChild(ghost);
 
     dragging.ghost = ghost;
-    sourceCard.classList.add("chat-card-drag-slot");
+    dragging.ghostBadge = badge;
+
+    if (reorderEnabledForDrag) {
+      sourceCard.classList.add("chat-card-drag-slot");
+    } else {
+      sourceCard.classList.add("chat-card-drag-origin");
+    }
+
+    if (dragging.dragIds.length > 1) {
+      const idSet = new Set(dragging.dragIds);
+      const extras = Array.from(root.querySelectorAll(".chat-card[data-chat-id], .chat-list-row[data-chat-id]"))
+        .filter((el) => el !== sourceCard && idSet.has(el.dataset.chatId));
+      extras.forEach((el) => el.classList.add("chat-card-drag-origin"));
+      dragging.extraOriginCards = extras;
+    }
+
     document.body.classList.add("is-dragging-chat-card");
+    if (canMoveFolder) {
+      document.body.classList.add("is-dragging-chat-folder");
+      markFolderTargetsReady(true);
+      dragging.dock = createFolderDock();
+      syncDockVisibility();
+    }
+    updateGhostBadge(null);
   };
 
   const onPointerMove = (ev) => {
@@ -3508,9 +3813,17 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     ev.preventDefault();
     const gx = ev.clientX - dragging.offsetX;
     const gy = ev.clientY - dragging.offsetY;
-    dragging.ghost.style.transform = `translate3d(${gx}px, ${gy}px, 0) scale(1.02)`;
+
+    syncDockVisibility();
+    const folderTarget = canMoveFolder ? findFolderTargetAt(ev.clientX, ev.clientY) : null;
+    setActiveFolderTarget(folderTarget);
+
+    const scale = folderTarget ? 0.96 : 1.015;
+    dragging.ghost.style.transform = `translate3d(${gx}px, ${gy}px, 0) scale(${scale})`;
 
     if (!scrollRaf) scrollRaf = requestAnimationFrame(runAutoScroll);
+
+    if (!dragging.reorderEnabledForDrag || !gridEl || folderTarget) return;
 
     const pos = findInsertPosition(ev.clientX, ev.clientY);
     if (!pos || !pos.target) return;
@@ -3542,12 +3855,41 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
     if (ev.pointerType === "touch") return;
     if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.target.closest(INTERACTIVE_SEL)) return;
-    const card = ev.target.closest(".chat-card[data-chat-id]");
-    if (!card || !gridEl.contains(card)) return;
+
+    const card = ev.target.closest(".chat-card[data-chat-id], .chat-list-row[data-chat-id]");
+    if (!card || !root.contains(card)) return;
+
+    const chatId = card.dataset.chatId;
+    if (!chatId) return;
+
+    const stNow = getChatsState();
+    const folderByChatId = new Map();
+    for (const th of stNow.threads || []) {
+      folderByChatId.set(th.id, th.folder_id || "utilitarios");
+    }
+    if (!folderByChatId.has(chatId)) {
+      folderByChatId.set(chatId, card.dataset.folderId || "utilitarios");
+    }
+
+    const isBulkDrag = Boolean(stNow.selectedIds?.has(chatId) && stNow.selectedIds.size > 1);
+    const dragIds = isBulkDrag ? Array.from(stNow.selectedIds) : [chatId];
+    const reorderEnabledForDrag = Boolean(
+      canReorder && gridEl && !isBulkDrag && card.classList.contains("chat-card") && gridEl.contains(card)
+    );
+
+    if (!reorderEnabledForDrag && !canMoveFolder) return;
 
     dragging = {
       sourceCard: card,
+      extraOriginCards: [],
+      dragIds,
+      folderByChatId,
+      reorderEnabledForDrag,
+      activeFolderTarget: null,
       ghost: null,
+      ghostBadge: null,
+      dock: null,
+      dockVisible: false,
       started: false,
       startX: ev.clientX,
       startY: ev.clientY,
@@ -3556,20 +3898,24 @@ function wireChatsGridDragReorder(gridEl, { onCommit }) {
       offsetX: 0,
       offsetY: 0,
       initialNextSibling: card.nextSibling,
-      initialIds: Array.from(gridEl.querySelectorAll(".chat-card"))
-        .map((el) => el.dataset.chatId)
-        .filter(Boolean),
+      initialIds:
+        reorderEnabledForDrag && gridEl
+          ? Array.from(gridEl.querySelectorAll(".chat-card"))
+              .map((el) => el.dataset.chatId)
+              .filter(Boolean)
+          : [],
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: false });
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", onPointerCancel);
   };
 
-  gridEl.addEventListener("pointerdown", onPointerDown);
+  root.addEventListener("pointerdown", onPointerDown);
   activeChatDragCleanup = () => {
     cleanupDrag(false);
-    gridEl.removeEventListener("pointerdown", onPointerDown);
+    root.removeEventListener("pointerdown", onPointerDown);
   };
 }

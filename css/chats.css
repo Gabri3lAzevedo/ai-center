@@ -4087,3 +4087,203 @@ mark.chat-turn-mark.is-current {
     color: var(--accent-text) !important;
   }
 }
+
+/* ============================================================================
+   AI_CENTER_V87_CHAT_DRAG_FOLDERS — Drag-and-Drop de Chats para Categorias
+   ============================================================================ */
+
+.chat-card.chat-card-drag-origin,
+.chat-list-row.chat-card-drag-origin {
+  opacity: 0.34 !important;
+  transform: scale(0.985) !important;
+  border-style: dashed !important;
+  pointer-events: none;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.chat-card-drag-ghost {
+  overflow: visible !important;
+}
+
+.chat-card-drag-ghost.is-targeting {
+  border-color: var(--drop-folder-color, var(--accent)) !important;
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 2px color-mix(in srgb, var(--drop-folder-color, var(--accent)) 45%, transparent) !important;
+}
+
+.chat-drag-ghost-badge {
+  position: absolute;
+  top: -11px;
+  right: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--drop-folder-color, var(--accent)) 22%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--drop-folder-color, var(--accent)) 70%, var(--border-strong));
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+
+.chat-drag-ghost-badge.is-hidden {
+  display: none !important;
+}
+
+/* Alvos de drop nas pills de categoria do topo */
+.chats-folder-pill.is-drop-ready {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--folder-color, var(--accent)) 55%, var(--border-strong));
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.chats-folder-pill.is-drop-target {
+  border-style: solid !important;
+  border-color: var(--folder-color, var(--accent)) !important;
+  background: color-mix(in srgb, var(--folder-color, var(--accent)) 22%, var(--bg-surface)) !important;
+  color: var(--text-primary) !important;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--folder-color, var(--accent)) 24%, transparent);
+  z-index: 2;
+}
+
+.chats-folder-pill.is-drop-target .chats-folder-count {
+  background: color-mix(in srgb, var(--folder-color, var(--accent)) 26%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+/* Alvos de drop nas secções "Por pasta" (expandidas ou colapsadas) */
+.chats-folder-group.is-drop-ready {
+  border-radius: var(--radius-lg, 14px);
+  outline: 1px dashed color-mix(in srgb, var(--folder-color, var(--accent)) 32%, var(--border-color));
+  outline-offset: 6px;
+  transition: outline-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.chats-folder-group.is-drop-target {
+  border-radius: var(--radius-lg, 14px);
+  outline: 1.5px solid var(--folder-color, var(--accent));
+  outline-offset: 6px;
+  background: color-mix(in srgb, var(--folder-color, var(--accent)) 7%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--folder-color, var(--accent)) 14%, transparent);
+}
+
+.chats-folder-group.is-drop-target > .chats-folder-group-head {
+  color: var(--text-primary);
+}
+
+.chats-folder-group.is-drop-target > .chats-folder-group-head .chats-folder-group-line {
+  background: color-mix(in srgb, var(--folder-color, var(--accent)) 55%, var(--border-color));
+}
+
+/* Dock flutuante no topo quando a barra original de pills saiu do viewport */
+.chats-drag-folder-dock {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 115;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(94vw, 860px);
+  padding: 0.48rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.45));
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, -14px, 0) scale(0.97);
+  transition: opacity 150ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.chats-drag-folder-dock.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.chats-drag-dock-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-left: 0.18rem;
+}
+
+.chats-drag-dock-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.36rem;
+}
+
+.chats-drag-dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  height: 30px;
+  padding: 0 0.68rem;
+  border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--folder-color, var(--accent)) 55%, var(--border-strong));
+  background: var(--bg-surface-alt, var(--bg-surface));
+  color: var(--text-secondary);
+  font-size: 0.77rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 130ms ease,
+    background-color 130ms ease,
+    color 130ms ease,
+    box-shadow 130ms ease;
+}
+
+.chats-drag-dock-pill.is-current-folder {
+  opacity: 0.36;
+  border-style: solid;
+  border-color: var(--border-color);
+}
+
+.chats-drag-dock-pill.is-drop-target {
+  border-style: solid;
+  border-color: var(--folder-color, var(--accent));
+  background: color-mix(in srgb, var(--folder-color, var(--accent)) 24%, var(--bg-surface));
+  color: var(--text-primary);
+  transform: scale(1.07);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--folder-color, var(--accent)) 26%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chats-drag-folder-dock,
+  .chats-folder-pill.is-drop-ready,
+  .chats-drag-dock-pill,
+  .chat-card.chat-card-drag-origin,
+  .chat-list-row.chat-card-drag-origin {
+    transition: none !important;
+  }
+}
+
+html[data-motion="reduced"] .chats-drag-folder-dock,
+html[data-motion="reduced"] .chats-folder-pill.is-drop-ready,
+html[data-motion="reduced"] .chats-drag-dock-pill,
+html[data-motion="reduced"] .chat-card.chat-card-drag-origin,
+html[data-motion="reduced"] .chat-list-row.chat-card-drag-origin {
+  transition: none !important;
+}
