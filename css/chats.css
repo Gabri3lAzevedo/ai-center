@@ -4287,3 +4287,47 @@ html[data-motion="reduced"] .chat-card.chat-card-drag-origin,
 html[data-motion="reduced"] .chat-list-row.chat-card-drag-origin {
   transition: none !important;
 }
+
+/* ============================================================================
+   AI_CENTER_V871_QA_FIXES — Linhagem Sem Quebra Órfã & Tags Completas no Inspetor
+   ============================================================================ */
+
+.chat-card-lineage-strip {
+  row-gap: 0.2rem;
+  column-gap: 0.24rem;
+}
+
+.chat-gen-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  white-space: nowrap;
+}
+
+.chat-gen-arrow {
+  opacity: 0.72;
+  user-select: none;
+}
+
+/* Impede corte lateral na faixa de tags do Inspetor de Chat */
+:has(> .chat-read-tags) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.chat-read-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+  margin-left: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 220px;
+}
+
+.chat-read-tags .chat-tag {
+  max-width: 240px;
+  min-width: 0;
+  flex-shrink: 0;
+}

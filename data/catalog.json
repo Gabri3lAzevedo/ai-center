@@ -340,7 +340,6 @@
       "color": "#22a7f2",
       "bannerBg": "#eef6ff",
       "icon": "vscode",
-      "logo": "assets/logos/vscode.png",
       "pinned": false,
       "tags": [
         "editor",

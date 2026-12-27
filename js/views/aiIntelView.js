@@ -360,8 +360,9 @@ function placeCollisionFreeScatterLabels(paretoPts, allPts, { maxLabels = 5, W =
 
   for (const pt of sorted) {
     if (placed.length >= maxLabels) break;
-    const text = pt.name.length > 16 ? `${pt.name.slice(0, 15)}…` : pt.name;
-    const estW = Math.max(58, text.length * 5.8 + 14);
+    /* AI_CENTER_V871_PARETO_RADAR */
+    const text = pt.name.length > 22 ? `${pt.name.slice(0, 21)}…` : pt.name;
+    const estW = Math.max(60, text.length * 5.45 + 14);
     const estH = 17;
 
     const candidates = [
@@ -372,7 +373,7 @@ function placeCollisionFreeScatterLabels(paretoPts, allPts, { maxLabels = 5, W =
     ];
 
     for (const c of candidates) {
-      if (c.bx < 46 || c.bx + estW > W - 12 || c.by < 14 || c.by + estH > H - 40) continue;
+      if (c.bx < 44 || c.bx + estW > W - 6 || c.by < 12 || c.by + estH > H - 38) continue;
       const boxCollide = placed.some(
         (p) => !(c.bx + estW + 6 < p.bx || c.bx > p.bx + p.estW + 6 || c.by + estH + 4 < p.by || c.by > p.by + p.estH + 4)
       );
@@ -778,8 +779,8 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
   const scaleMax = 100;
 
   const cx = 180;
-  const cy = 148;
-  const maxR = 102;
+  const cy = 152;
+  const maxR = 98;
   const nAxes = RADAR_AXES.length;
   const angleFor = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / nAxes;
   const ptAt = (i, rawScore) => {
@@ -794,13 +795,16 @@ function renderChart4Radar(bm, compareIds, { focused = false } = {}) {
     const ringScore = scaleMin + (scaleMax - scaleMin) * f;
     const pts = RADAR_AXES.map((_, i) => ptAt(i, ringScore).map((v) => v.toFixed(1)).join(",")).join(" ");
     const [tx, ty] = ptAt(0, ringScore);
+    const tickDx = f === 1.0 ? 8 : 5;
+    const tickDy = f === 1.0 ? 9 : 3.5;
     return `<polygon points="${pts}" class="intel-radar-ring" />
-            <text x="${(tx + 4).toFixed(1)}" y="${(ty + 3).toFixed(1)}" class="intel-radar-tick">${Math.round(ringScore)}</text>`;
+            <text x="${(tx + tickDx).toFixed(1)}" y="${(ty + tickDy).toFixed(1)}" class="intel-radar-tick">${Math.round(ringScore)}</text>`;
   });
 
   const spokes = RADAR_AXES.map((ax, i) => {
     const [x2, y2] = ptAt(i, scaleMax);
-    const [lx, ly] = [cx + (maxR + 18) * Math.cos(angleFor(i)), cy + (maxR + 18) * Math.sin(angleFor(i))];
+    const lblPad = i === 0 ? 22 : 18;
+    const [lx, ly] = [cx + (maxR + lblPad) * Math.cos(angleFor(i)), cy + (maxR + lblPad) * Math.sin(angleFor(i))];
     const anchor = lx < cx - 10 ? "end" : lx > cx + 10 ? "start" : "middle";
     return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="intel-radar-spoke" />
             <text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="${anchor}" class="intel-radar-lbl">${escapeHtml(ax.label)}</text>`;

@@ -2427,18 +2427,38 @@ export function renderChatsView({ root, titleEl, subtitleEl, handlers }) {
            </div>`
         : "";
 
-    const gens = Array.isArray(th.generations) ? th.generations : [];
+    /* AI_CENTER_V871_LINEAGE_DEDUP */
+    const rawGens = Array.isArray(th.generations) ? th.generations : [];
+    const gensByNum = new Map();
+    for (const g of rawGens) {
+      if (!g || !g.id) continue;
+      const gNum = Number(g.generation || 1);
+      const prev = gensByNum.get(gNum);
+      if (!prev) {
+        gensByNum.set(gNum, g);
+        continue;
+      }
+      const pickNew =
+        g.id === th.id ||
+        (prev.id !== th.id &&
+          ((g.status === "active" && prev.status !== "active") ||
+            (g.status === prev.status && Number(g.turns_count || 0) > Number(prev.turns_count || 0))));
+      if (pickNew) gensByNum.set(gNum, g);
+    }
+    const gens = Array.from(gensByNum.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([, g]) => g);
     const lineageStrip =
       gens.length > 1 && viewMode === "grid"
         ? `
           <div class="chat-card-lineage-strip">
-            <span>Linhagem</span>
+            <span class="chat-lineage-lbl">Linhagem</span>
             ${gens
               .map(
-                (g) =>
-                  `<button type="button" class="chat-gen-link" data-inspect-id="${escapeHtml(g.id)}" title="${escapeHtml(g.title)}">v${g.generation}${g.status === "renewed" ? " ✓" : ""}</button>`
+                (g, i) =>
+                  `<span class="chat-gen-step">${i > 0 ? '<span class="chat-gen-arrow" aria-hidden="true">→</span>' : ""}<button type="button" class="chat-gen-link" data-inspect-id="${escapeHtml(g.id)}" title="${escapeHtml(g.title)}">v${g.generation}${g.status === "renewed" ? " ✓" : ""}</button></span>`
               )
-              .join(" → ")}
+              .join("")}
           </div>
         `
         : "";

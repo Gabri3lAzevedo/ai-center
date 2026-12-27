@@ -2522,3 +2522,26 @@ html:not(.dark-mode) .intel-brand-badge.is-bare {
 .mobile-menu-dot.hidden {
   display: none !important;
 }
+
+/* ============================================================================
+   AI_CENTER_V871_QA_FIXES — Quick Reader Badge Clearance & Radar 5-Chip Grid
+   ============================================================================ */
+
+/* Afasta o badge de data ("Ontem") do botão circular "✕" no Quick Reader e Video Preview */
+.news-reader-cover-wrap .news-v-cover-top,
+.news-reader-cover-wrap .yt-v-badges-top {
+  padding-right: 2.95rem;
+  box-sizing: border-box;
+}
+
+/* Distribuição equilibrada dos 5 chips de vencedor por eixo (sem célula vazia 2x3) */
+.intel-axis-winners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.intel-axis-win-chip {
+  flex: 1 1 112px;
+  min-width: 0;
+}
