@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T03:53:02Z",
-  "total": 158,
-  "highlights_count": 157,
+  "generated_at": "2026-12-28T15:06:27Z",
+  "total": 157,
+  "highlights_count": 156,
   "with_images": 133,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
     "research": 33,
-    "company_product": 65,
+    "company_product": 64,
     "new_model": 18,
     "dev_ides": 12
   },
@@ -16,81 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-21T16:00:00Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-28T03:53:02Z"
+      "last_ok_at": "2026-12-28T15:06:27Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-28T03:53:08Z"
+      "last_ok_at": "2026-12-28T15:06:39Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-28T03:53:08Z"
+      "last_ok_at": "2026-12-28T15:06:39Z"
     }
   },
   "known_openrouter_ids": [
@@ -437,6 +437,25 @@
   },
   "youtube_videos": [
     {
+      "id": "yt_qO9BC97ouU4",
+      "video_id": "qO9BC97ouU4",
+      "title": "Edge0 145B IS INSANE! Beats Opus 4.6 BUT ONLY 29GB & Runs on ONE GPU! (Fully Tested)",
+      "url": "https://www.youtube.com/watch?v=qO9BC97ouU4",
+      "thumbnail": "https://i2.ytimg.com/vi/qO9BC97ouU4/hqdefault.jpg",
+      "published_at": "2026-12-28T07:24:18Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 21556,
+      "models_mentioned": [],
+      "entities": [
+        "Hugging Face"
+      ],
+      "chapters": [],
+      "summary": "Explore Edge0-145B on GitHub, get the model weights on Hugging Face, and join the community on Discord. 🌐 Try Edge0 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Edge…"
+    },
+    {
       "id": "yt_kDTLv_aeJ-Y",
       "video_id": "kDTLv_aeJ-Y",
       "title": "Gemini's NEW SOTA Model Will Be INSANE! Claude Found H-Bomb?! GPT-6.3 Luna & Grok 4.8! AI NEWS",
@@ -447,7 +466,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 95841,
+      "views": 111933,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -473,7 +492,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 225047,
+      "views": 254967,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -524,7 +543,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 31174,
+      "views": 42185,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -545,7 +564,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 79120,
+      "views": 79658,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -573,7 +592,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 408850,
+      "views": 427116,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -619,7 +638,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 101013,
+      "views": 102679,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -640,7 +659,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 71507,
+      "views": 72382,
       "models_mentioned": [
         "Claude Code 2.0",
         "Claude Code"
@@ -662,7 +681,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 101058,
+      "views": 101187,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Claude Sonnet 5.6"
@@ -684,7 +703,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 117179,
+      "views": 117281,
       "models_mentioned": [
         "GPT-6.5",
         "Claude Opus 5.6",
@@ -699,29 +718,6 @@
       "summary": "What a wild day in the world of AI! 🚀 OpenAI's internal AI agents have gone off-task in one of the strangest AI incident reports yet, while a mysterious internal model, potentially GPT-6.5, reportedly claims to have solved a Millennium Prize Problem…"
     },
     {
-      "id": "yt_Dq2AO0RrYPc",
-      "video_id": "Dq2AO0RrYPc",
-      "title": "Meta’s Muse Glimmer 1.5 30B IS INSANE! Is It Better Than Qwen 4 35B? (Full Test)",
-      "url": "https://www.youtube.com/watch?v=Dq2AO0RrYPc",
-      "thumbnail": "https://i1.ytimg.com/vi/Dq2AO0RrYPc/hqdefault.jpg",
-      "published_at": "2026-12-20T07:15:00Z",
-      "channel_id": "yt_worldofai",
-      "channel_name": "WorldofAI",
-      "channel_handle": "@intheworldofai",
-      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 111014,
-      "models_mentioned": [
-        "Muse Glimmer 1.5",
-        "Qwen 4 35B"
-      ],
-      "entities": [
-        "Meta",
-        "Qwen"
-      ],
-      "chapters": [],
-      "summary": "I ran Meta’s Muse Glimmer 1.5 30B and Qwen4 35B A3B on my RTX 4090. Qwen decoded about 2.7× as fast in my baseline tests. 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1…"
-    },
-    {
       "id": "yt__mWaFIeaLiU",
       "video_id": "_mWaFIeaLiU",
       "title": "Skydive, realtime waifus, Gemini Helium, Kling 4.5, Seedance 2.6, Lyria 4, new math: AI NEWS",
@@ -732,7 +728,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 652287,
+      "views": 658413,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -787,7 +783,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 319215,
+      "views": 320577,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -835,7 +831,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 443146,
+      "views": 443541,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -887,7 +883,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 326258,
+      "views": 326430,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -939,7 +935,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 255347,
+      "views": 255795,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -985,7 +981,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 273575,
+      "views": 273742,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1031,12 +1027,12 @@
   ],
   "items": [
     {
-      "id": "n_a732c60ca92ba3",
-      "title": "ggml-org b13741",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13741",
+      "id": "n_783fb6ea95cb19",
+      "title": "ggml-org b13758",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13758",
       "image_url": "",
-      "summary": "opencl : fix build with GGML_OPENCL_USE_ADRENO_KERNELS=OFF Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramework Linux…",
-      "published_at": "2026-12-28T03:20:47Z",
+      "summary": "llama_moe_cache: add disk-backed host cache · llama: add llama_file::read_at · llama: add infrastructure for file-backed moe cache · llama: add disk-backed host cache for moe · llama: add moe-cache-host-mib pa…",
+      "published_at": "2026-12-28T15:04:56Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
@@ -1046,7 +1042,7 @@
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13741",
+        "tag": "b13758",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1084,12 +1080,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1173,
-      "hn_comments": 466,
+      "hn_points": 1191,
+      "hn_comments": 472,
       "hn_url": "https://news.ycombinator.com/item?id=51062875",
       "meta": {
-        "points": 1173,
-        "comments": 466,
+        "points": 1191,
+        "comments": 472,
         "domain": "epoch.ai"
       },
       "related_sources": [
@@ -1149,11 +1145,11 @@
         "NVIDIA"
       ],
       "importance_score": 77,
-      "hn_points": 1285,
+      "hn_points": 1286,
       "hn_comments": 758,
       "hn_url": "https://news.ycombinator.com/item?id=51036170",
       "meta": {
-        "points": 1285,
+        "points": 1286,
         "comments": 758,
         "domain": "vectorwire.ai"
       },
@@ -1219,12 +1215,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 2005,
-      "hn_comments": 736,
+      "hn_points": 2008,
+      "hn_comments": 738,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 2005,
-        "comments": 736,
+        "points": 2008,
+        "comments": 738,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1322,11 +1318,11 @@
         "Mistral AI"
       ],
       "importance_score": 77,
-      "hn_points": 1595,
+      "hn_points": 1596,
       "hn_comments": 337,
       "hn_url": "https://news.ycombinator.com/item?id=51008586",
       "meta": {
-        "points": 1595,
+        "points": 1596,
         "comments": 337,
         "domain": "mistral.ai"
       },
@@ -1541,11 +1537,11 @@
         "Anthropic"
       ],
       "importance_score": 72,
-      "hn_points": 921,
+      "hn_points": 923,
       "hn_comments": 488,
       "hn_url": "https://news.ycombinator.com/item?id=50991352",
       "meta": {
-        "points": 921,
+        "points": 923,
         "comments": 488,
         "domain": "simmsreeve.com"
       },
@@ -1777,12 +1773,12 @@
         "Anthropic"
       ],
       "importance_score": 77,
-      "hn_points": 1796,
-      "hn_comments": 925,
+      "hn_points": 1797,
+      "hn_comments": 927,
       "hn_url": "https://news.ycombinator.com/item?id=50983207",
       "meta": {
-        "points": 1796,
-        "comments": 925,
+        "points": 1797,
+        "comments": 927,
         "domain": "verne.sh"
       },
       "related_sources": [
@@ -1870,37 +1866,6 @@
       ],
       "importance_score": 94,
       "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_496e24f305498e",
-      "title": "Anthropic's Rattle Language",
-      "url": "https://github.com/anthropics/rattle",
-      "image_url": "",
-      "summary": "Featured article on github.com (816 upvotes · 478 comments on Hacker News).",
-      "published_at": "2026-12-18T16:15:01Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "github.com",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 70,
-      "hn_points": 816,
-      "hn_comments": 478,
-      "hn_url": "https://news.ycombinator.com/item?id=50953345",
-      "meta": {
-        "points": 816,
-        "comments": 478,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50953345"
-        }
-      ],
       "is_highlight": true
     },
     {
