@@ -283,11 +283,17 @@ async function refreshSessionToken(staleAccessToken = "") {
   return refreshInFlight;
 }
 
-async function getValidAuth() {
+/* AI_CENTER_V88_SYNC_ENGINE */
+async function getValidAuth({ syncOnly = false } = {}) {
   const cfg = getCloudConfig();
   let sess = getAuthSession();
   if (!cfg.url || !cfg.anonKey || !sess?.access_token || !sess?.user_id) return null;
-  if (Number(sess.expires_at || 0) - Date.now() < 90_000) {
+  const remainingMs = Number(sess.expires_at || 0) - Date.now();
+  if (syncOnly) {
+    if (remainingMs > 2_000) return { cfg, sess };
+    return null;
+  }
+  if (remainingMs < 90_000) {
     const refreshed = await refreshSessionToken(sess.access_token);
     if (refreshed) sess = refreshed;
     else if (Number(sess.expires_at || 0) <= Date.now()) return null;
@@ -299,7 +305,7 @@ async function restRequest(
   path,
   { method = "GET", body = null, prefer = "", timeoutMs = 8000, keepalive = false } = {}
 ) {
-  const auth = await getValidAuth();
+  const auth = await getValidAuth({ syncOnly: keepalive });
   if (!auth) return null;
   const { cfg, sess } = auth;
   const headers = {
@@ -379,7 +385,7 @@ export async function fetchCloudStateSections() {
 }
 
 export async function upsertCloudStateSections(sectionsMap, { keepalive = false } = {}) {
-  const auth = await getValidAuth();
+  const auth = await getValidAuth({ syncOnly: keepalive });
   if (!auth || !sectionsMap || typeof sectionsMap !== "object") return false;
   const userId = auth.sess.user_id;
   const rows = [];
@@ -393,13 +399,36 @@ export async function upsertCloudStateSections(sectionsMap, { keepalive = false 
     });
   }
   if (!rows.length) return true;
-  await restRequest("/ai_center_state?on_conflict=user_id,section", {
+
+  // Em pagehide/keepalive, enviar cada secção em pedido separado impede que uma secção >58KB (ex.: ailab)
+  // desative keepalive para secções críticas mais leves (ideas, catalog, blueprint, prefs).
+  if (keepalive && rows.length > 1) {
+    const results = await Promise.allSettled(
+      rows.map((row) =>
+        restRequest("/ai_center_state?on_conflict=user_id,section", {
+          method: "POST",
+          body: [row],
+          prefer: "resolution=merge-duplicates,return=minimal",
+          timeoutMs: 9000,
+          keepalive: true,
+        })
+      )
+    );
+    const allOk = results.every((r) => r.status === "fulfilled" && r.value !== null);
+    if (allOk) {
+      recordCloudStatus({ lastSyncedAt: new Date().toISOString(), lastError: "" });
+    }
+    return allOk;
+  }
+
+  const res = await restRequest("/ai_center_state?on_conflict=user_id,section", {
     method: "POST",
     body: rows,
     prefer: "resolution=merge-duplicates,return=minimal",
     timeoutMs: 9000,
     keepalive,
   });
+  if (!res) return false;
   const nowIso = new Date().toISOString();
   recordCloudStatus({ lastSyncedAt: nowIso, lastError: "" });
   return true;

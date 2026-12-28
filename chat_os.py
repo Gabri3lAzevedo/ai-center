@@ -909,6 +909,36 @@ def _probe_llamacpp_models(base: str) -> list[str]:
         return []
 
 
+def _is_llamacpp_model_loaded(base: str, model_id: str) -> bool:
+    """Devolve True se o modelo já estiver carregado (conservador em caso de erro)."""
+    try:
+        with urllib.request.urlopen(f"{base}/models", timeout=1.0) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        for m in payload.get("data") or []:
+            if str(m.get("id", "")).strip() == model_id:
+                status = m.get("status") or {}
+                return str(status.get("value", "")).lower() == "loaded"
+        return False
+    except Exception:
+        return True
+
+
+def _unload_llamacpp_model(base: str, model_id: str) -> bool:
+    """Descarrega um modelo carregado no router llama-server (liberta VRAM/RAM)."""
+    try:
+        body = json.dumps({"model": model_id}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base}/models/unload",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            return 200 <= getattr(resp, "status", 200) < 300
+    except Exception:
+        return False
+
+
 def _pick_ollama_model(models: list[str], preferred: tuple[str, ...], *, for_embed: bool) -> str:
     if not models:
         return ""
@@ -1168,6 +1198,7 @@ def _maybe_background_auto_summarize(chat_id: str, total_turns: int, inserted: i
                 "also_checkpoint": False,
                 "queue_boot": False,
                 "skip_embed": False,
+                "auto_unload": True,
             })
         except Exception:
             pass
@@ -3652,7 +3683,12 @@ def _ollama_post_json(path: str, payload: dict[str, Any], timeout: float = 15.0)
         raise RuntimeError(f"Ollama indisponível em {base}: {exc}") from exc
 
 
-def _embed_text_ollama(text: str, model: str | None = None, timeout: float = 12.0) -> tuple[tuple[float, ...], str]:
+def _embed_text_ollama(
+    text: str,
+    model: str | None = None,
+    timeout: float = 12.0,
+    keep_alive: str | int = "2m",
+) -> tuple[tuple[float, ...], str]:
     clean = re.sub(r"\s+", " ", (text or "").strip())[:6000]
     if not clean:
         raise ValueError("Texto vazio para embedding.")
@@ -3668,7 +3704,7 @@ def _embed_text_ollama(text: str, model: str | None = None, timeout: float = 12.
 
     # 1) Endpoint moderno Ollama (/api/embed)
     try:
-        data = _ollama_post_json("/api/embed", {"model": eff_model, "input": clean, "keep_alive": "2m"}, timeout=timeout)
+        data = _ollama_post_json("/api/embed", {"model": eff_model, "input": clean, "keep_alive": keep_alive}, timeout=timeout)
         embs = data.get("embeddings")
         if isinstance(embs, list) and embs and isinstance(embs[0], list) and embs[0]:
             return _l2_normalize(embs[0]), eff_model
@@ -3679,7 +3715,7 @@ def _embed_text_ollama(text: str, model: str | None = None, timeout: float = 12.
             raise
 
     # 2) Fallback para endpoint clássico (/api/embeddings)
-    data2 = _ollama_post_json("/api/embeddings", {"model": eff_model, "prompt": clean, "keep_alive": "2m"}, timeout=timeout)
+    data2 = _ollama_post_json("/api/embeddings", {"model": eff_model, "prompt": clean, "keep_alive": keep_alive}, timeout=timeout)
     vec = data2.get("embedding")
     if not isinstance(vec, list) or not vec:
         raise RuntimeError("Ollama não devolveu vetor de embedding válido.")
@@ -3776,7 +3812,13 @@ def _build_chat_semantic_doc(
     return "\n".join(parts)[:5200]
 
 
-def embed_chat_ollama(raw_chat_id: str, *, force: bool = False, model: str | None = None) -> dict[str, Any]:
+def embed_chat_ollama(
+    raw_chat_id: str,
+    *,
+    force: bool = False,
+    model: str | None = None,
+    keep_alive: str | int = "2m",
+) -> dict[str, Any]:
     init_db()
     chat_id, _, _ = normalize_chat_id(raw_chat_id, "gemini")
     info = _check_ollama_quick()
@@ -3803,7 +3845,7 @@ def embed_chat_ollama(raw_chat_id: str, *, force: bool = False, model: str | Non
     if not force and existing is not None and existing["source_hash"] == src_hash and existing["model"] == embed_model:
         return {"ok": True, "chat_id": chat_id, "status": "skipped", "model": embed_model, "dim": int(existing["dim"])}
 
-    vec, used_model = _embed_text_ollama(doc, model=embed_model, timeout=15.0)
+    vec, used_model = _embed_text_ollama(doc, model=embed_model, timeout=15.0, keep_alive=keep_alive)
     blob = _pack_vec(vec)
     now = utc_now_iso()
 
@@ -3888,7 +3930,7 @@ def index_all_embeddings_ollama(payload: dict[str, Any] | None = None) -> dict[s
 
     for cid, doc, src_hash in work_items:
         try:
-            vec, used_model = _embed_text_ollama(doc, model=embed_model, timeout=15.0)
+            vec, used_model = _embed_text_ollama(doc, model=embed_model, timeout=15.0, keep_alive=keep_alive)
             dim = max(dim, len(vec))
             pending_writes.append((cid, used_model, len(vec), _pack_vec(vec), src_hash, utc_now_iso()))
             indexed += 1
@@ -4117,6 +4159,7 @@ def summarize_chat_ollama(payload: dict[str, Any]) -> dict[str, Any]:
     also_checkpoint = bool(payload.get("also_checkpoint", False))
     queue_boot = bool(payload.get("queue_boot", False))
     skip_embed = bool(payload.get("skip_embed", False))
+    auto_unload = bool(payload.get("auto_unload", False))
 
     info = _check_ollama_quick()
     if not info.get("reachable"):
@@ -4138,6 +4181,7 @@ def summarize_chat_ollama(payload: dict[str, Any]) -> dict[str, Any]:
             also_checkpoint=also_checkpoint,
             queue_boot=queue_boot,
             skip_embed=skip_embed,
+            auto_unload=auto_unload,
             t0=t0,
         )
     finally:
@@ -4235,6 +4279,7 @@ def _summarize_chat_ollama_locked(
     also_checkpoint: bool,
     queue_boot: bool,
     skip_embed: bool,
+    auto_unload: bool = False,
     t0: float,
 ) -> dict[str, Any]:
     conn = _connect()
@@ -4428,10 +4473,12 @@ def _summarize_chat_ollama_locked(
     )
 
     info_now = _check_ollama_quick()
-    use_llamacpp = chat_model in _probe_llamacpp_models(_get_llamacpp_base()) or (
+    llama_base = _get_llamacpp_base()
+    use_llamacpp = chat_model in _probe_llamacpp_models(llama_base) or (
         info_now.get("chatBackend") == "llama-cpp" and chat_model == info_now.get("chatModel")
     )
     if use_llamacpp:
+        was_loaded = _is_llamacpp_model_loaded(llama_base, chat_model) if auto_unload else True
         oai_body: dict[str, Any] = {
             "model": chat_model,
             "stream": False,
@@ -4449,13 +4496,17 @@ def _summarize_chat_ollama_locked(
             ],
         }
         try:
-            oai_resp = _llamacpp_post_json("/v1/chat/completions", oai_body, timeout=req_timeout)
-        except RuntimeError as exc:
-            if "HTTP 400" in str(exc):
-                oai_body["response_format"] = {"type": "json_object"}
+            try:
                 oai_resp = _llamacpp_post_json("/v1/chat/completions", oai_body, timeout=req_timeout)
-            else:
-                raise
+            except RuntimeError as exc:
+                if "HTTP 400" in str(exc):
+                    oai_body["response_format"] = {"type": "json_object"}
+                    oai_resp = _llamacpp_post_json("/v1/chat/completions", oai_body, timeout=req_timeout)
+                else:
+                    raise
+        finally:
+            if auto_unload and not was_loaded:
+                _unload_llamacpp_model(llama_base, chat_model)
         choices = oai_resp.get("choices") or []
         choice0 = choices[0] if choices else {}
         raw_content = str((choice0.get("message") or {}).get("content") or "").strip()
@@ -4465,7 +4516,7 @@ def _summarize_chat_ollama_locked(
             "model": chat_model,
             "stream": False,
             "format": json_schema,
-            "keep_alive": "10m",
+            "keep_alive": 0 if auto_unload else "10m",
             "options": {
                 "temperature": 0.12,
                 "num_ctx": num_ctx,
@@ -4635,7 +4686,7 @@ def _summarize_chat_ollama_locked(
     if not skip_embed:
         def _bg_embed() -> None:
             try:
-                embed_chat_ollama(chat_id, force=True)
+                embed_chat_ollama(chat_id, force=True, keep_alive=0 if auto_unload else "2m")
             except Exception:
                 pass
 

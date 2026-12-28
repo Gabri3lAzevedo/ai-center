@@ -448,10 +448,68 @@ async function pushSnapshotDeduped({ threads, folders, counts, lifetime, force =
   return cloudChatsPushInFlight;
 }
 
+/* AI_CENTER_V88_SYNC_ENGINE */
+let cloudChatsMirrorTimer = null;
+let pendingCloudChatsResync = false;
+let cloudChatsFlushBound = false;
+
+function normalizeActiveChatCounts(threads, rawCounts) {
+  const base = rawCounts && typeof rawCounts === "object" ? { ...rawCounts } : {};
+  if (!Array.isArray(threads)) return base;
+  const activeCount = threads.filter((t) => (t?.status || "active") === "active").length;
+  return {
+    ...base,
+    active: activeCount,
+    total: activeCount,
+    pinnedInGemini: activeCount,
+  };
+}
+
+function bindCloudChatsPagehideFlush() {
+  if (cloudChatsFlushBound || typeof window === "undefined") return;
+  cloudChatsFlushBound = true;
+  const flushNow = () => {
+    if (!cloudChatsMirrorTimer && !pendingCloudChatsResync) return;
+    if (cloudChatsMirrorTimer) {
+      clearTimeout(cloudChatsMirrorTimer);
+      cloudChatsMirrorTimer = null;
+    }
+    pendingCloudChatsResync = false;
+    syncChatsToCloudNow({ force: false }).catch(() => {});
+  };
+  window.addEventListener("pagehide", flushNow);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushNow();
+  });
+}
+
+function scheduleCloudChatsMirror({ delayMs = 900, minGapMs = 3500, force = false } = {}) {
+  if (!isCloudSignedIn() || isMobileRemoteClient()) return;
+  bindCloudChatsPagehideFlush();
+  if (cloudChatsPushInFlight) {
+    pendingCloudChatsResync = true;
+    return;
+  }
+  const elapsed = Date.now() - lastCloudChatsPushAt;
+  const waitMs = force ? Math.max(0, delayMs) : Math.max(delayMs, elapsed < minGapMs ? minGapMs - elapsed : 0);
+  if (cloudChatsMirrorTimer) clearTimeout(cloudChatsMirrorTimer);
+  cloudChatsMirrorTimer = setTimeout(() => {
+    cloudChatsMirrorTimer = null;
+    syncChatsToCloudNow({ force })
+      .catch(() => false)
+      .finally(() => {
+        if (pendingCloudChatsResync) {
+          pendingCloudChatsResync = false;
+          scheduleCloudChatsMirror({ delayMs: 800, minGapMs: 2500, force: false });
+        }
+      });
+  }, waitMs);
+}
+
 async function mirrorLiveChatsToCloud({ force = false } = {}) {
   if (!isCloudSignedIn() || !chatsState.bridgeOnline) return false;
-  if (!force && Date.now() - lastCloudChatsPushAt < 30_000) return false;
-  return syncChatsToCloudNow({ force });
+  scheduleCloudChatsMirror({ delayMs: force ? 0 : 900, force });
+  return true;
 }
 
 export async function syncChatsToCloudNow({ force = true } = {}) {
@@ -466,12 +524,13 @@ export async function syncChatsToCloudNow({ force = true } = {}) {
     );
     const threads = Array.isArray(listData?.threads) ? listData.threads : [];
     const folders = Array.isArray(listData?.folders) ? listData.folders : chatsState.folders;
-    const counts = listData?.counts ? { ...chatsState.counts, ...listData.counts } : chatsState.counts;
+    const rawCounts = listData?.counts ? { ...chatsState.counts, ...listData.counts } : chatsState.counts;
+    const counts = normalizeActiveChatCounts(threads, rawCounts);
     const lifetime = listData?.lifetime ? { ...chatsState.lifetime, ...listData.lifetime } : chatsState.lifetime;
     if (!threads.length) return false;
     const ok = await pushSnapshotDeduped({ threads, folders, counts, lifetime, force });
     if (ok && !chatsState.threads.length) {
-      chatsState.threads = threads;
+      chatsState.threads = threads.filter((t) => (t?.status || "active") === "active");
       chatsState.folders = folders;
       chatsState.counts = counts;
       chatsState.lifetime = lifetime;
@@ -484,7 +543,7 @@ export async function syncChatsToCloudNow({ force = true } = {}) {
 
 let cloudSnapCache = null;
 let cloudSnapFetchedAt = 0;
-const CLOUD_SNAP_TTL_MS = 60_000;
+const CLOUD_SNAP_TTL_MS = 20_000;
 
 if (typeof window !== "undefined") {
   window.addEventListener("aicenter:cloud-signout", () => {
@@ -525,11 +584,46 @@ async function hydrateCloudChatsIfAvailable({ force = false } = {}) {
   chatsState.offlineSnapshot = false;
   chatsState.snapshotCachedAt = snap.cachedAt || "";
   chatsState.folders = Array.isArray(snap.folders) ? snap.folders : [];
-  if (snap.counts) chatsState.counts = { ...chatsState.counts, ...snap.counts };
+  chatsState.counts = normalizeActiveChatCounts(
+    snap.threads,
+    snap.counts ? { ...chatsState.counts, ...snap.counts } : chatsState.counts
+  );
   if (snap.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...snap.lifetime };
   chatsState.threads = applyOfflineFiltersToSnapshot(snap);
   chatsState.initialized = true;
   return true;
+}
+
+export async function refreshChatsFromCloudSilent({ force = false } = {}) {
+  if (!isCloudSignedIn() || chatsState.bridgeOnline === true || chatsState.loading || autoRefreshInFlight) {
+    return false;
+  }
+  const prevSig = computeChatsDataSignature({
+    threads: chatsState.threads,
+    folders: chatsState.folders,
+    counts: chatsState.counts,
+    ollama: chatsState.ollama,
+    embeddingsCount: chatsState.embeddingsCount,
+    lifetime: chatsState.lifetime,
+  });
+  const prevCachedAt = chatsState.snapshotCachedAt;
+  const okCloud = await hydrateCloudChatsIfAvailable({ force });
+  if (!okCloud) return false;
+  const nextSig = computeChatsDataSignature({
+    threads: chatsState.threads,
+    folders: chatsState.folders,
+    counts: chatsState.counts,
+    ollama: chatsState.ollama,
+    embeddingsCount: chatsState.embeddingsCount,
+    lifetime: chatsState.lifetime,
+  });
+  if (nextSig !== prevSig || chatsState.snapshotCachedAt !== prevCachedAt) {
+    lastDataSignature = nextSig;
+    pendingSilentRender = true;
+    notify();
+    return true;
+  }
+  return false;
 }
 
 async function hydrateOfflineSnapshotIfAvailable() {
@@ -538,7 +632,10 @@ async function hydrateOfflineSnapshotIfAvailable() {
   chatsState.offlineSnapshot = true;
   chatsState.snapshotCachedAt = snap.cachedAt || "";
   chatsState.folders = Array.isArray(snap.folders) ? snap.folders : [];
-  if (snap.counts) chatsState.counts = { ...chatsState.counts, ...snap.counts };
+  chatsState.counts = normalizeActiveChatCounts(
+    snap.threads,
+    snap.counts ? { ...chatsState.counts, ...snap.counts } : chatsState.counts
+  );
   if (snap.lifetime) chatsState.lifetime = { ...chatsState.lifetime, ...snap.lifetime };
   chatsState.threads = applyOfflineFiltersToSnapshot(snap);
   chatsState.initialized = true;
@@ -595,7 +692,7 @@ export async function probeChatsHealth({ includeOllama = false } = {}) {
   return null;
 }
 
-export async function refreshChats({ includeOllama = true } = {}) {
+export async function refreshChats({ includeOllama = true, forceCloud = false } = {}) {
   const mySeq = ++refreshSeq;
   chatsState.loading = true;
   chatsState.lastError = "";
@@ -605,7 +702,7 @@ export async function refreshChats({ includeOllama = true } = {}) {
     const wasOfflineOrUninit = !(chatsState.bridgeBase !== null && chatsState.bridgeOnline);
     const base = await resolveBridgeBase({ includeOllama: Boolean(includeOllama && wasOfflineOrUninit) });
     if (base === null) {
-      const okCloud = await hydrateCloudChatsIfAvailable({ force: Boolean(includeOllama) });
+      const okCloud = await hydrateCloudChatsIfAvailable({ force: Boolean(includeOllama || forceCloud) });
       if (!okCloud) await hydrateOfflineSnapshotIfAvailable();
       chatsState.loading = false;
       chatsState.initialized = true;
@@ -809,7 +906,7 @@ export async function refreshChatsSilent({ includeOllama = false } = {}) {
     pendingSilentRender = true;
     notify();
     if (isCloudSignedIn() && !isMobileRemoteClient()) {
-      syncChatsToCloudNow({ force: false }).catch(() => {});
+      scheduleCloudChatsMirror({ delayMs: 900, force: false });
     }
     return true;
   } catch {
@@ -1066,6 +1163,7 @@ export async function updateChatThread(payload) {
     timeoutMs: 5000,
   });
   await refreshChats({ includeOllama: false });
+  scheduleCloudChatsMirror({ delayMs: 600, minGapMs: 1500, force: false });
   return res;
 }
 
@@ -1079,6 +1177,7 @@ export async function bulkUpdateChats(payload) {
   });
   clearChatSelection({ silent: true });
   await refreshChats({ includeOllama: false });
+  scheduleCloudChatsMirror({ delayMs: 600, minGapMs: 1500, force: false });
   return res;
 }
 
@@ -1091,6 +1190,7 @@ export async function manageChatFolder(payload) {
     timeoutMs: 5000,
   });
   await refreshChats({ includeOllama: false });
+  scheduleCloudChatsMirror({ delayMs: 600, minGapMs: 1500, force: false });
   return res;
 }
 

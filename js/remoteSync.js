@@ -1,10 +1,15 @@
 /**
- * AI Center v8.4 — Motor Unificado de Sincronização Segura (Ponte Local + Supabase Cloud 24/7)
- * Melhorias v8.4 (Metade B):
- *  1. isBrowserFreshProfile() ignora chaves ai_center_intel_* e ai_center_chats_ui_* (fix perfil limpo).
- *  2. Mutex/fila promise (enqueueSyncOp) serializa init, flush, pushAll, pullAll e visibilitychange auto-pull.
- *  3. pullAllFromCloudNow() atualiza lastPushedHash.local e limpa dirtyLocalSections após write-through.
- *  4. mergeFromRemoteSource() limpa pendingCloudSet quando secções são aplicadas/enviadas na Cloud.
+ * AI Center v8.8 — Motor Unificado de Sincronização 3-Way (Browser <-> Ponte Local <-> Supabase Cloud 24/7)
+ * AI_CENTER_V88_SYNC_ENGINE
+ * Melhorias v8.8:
+ *  1. Sincronização 3-way real no arranque e em reconcileSyncNow(): reconcilia sempre Ponte Local + Supabase Cloud
+ *     (nunca ignora a ponte local quando a Cloud está ligada, com fallback automático se uma falhar).
+ *  2. Fim do deadlock silencioso em mergeFromRemoteSource() quando locMs === 0 e há dados na Cloud
+ *     (com leitura de fallback de ai_center_project_ideas_meta_v1 para "ideas" e backup pré-sync obrigatório).
+ *  3. Retry automático com backoff exponencial + recuperação imediata no evento "online" para falhas de push.
+ *  4. Auto-pull ativo em visibilitychange, focus, pageshow (bfcache Android/PWA), online e polling suave de 60s,
+ *     com hook onCloudTick para manter "All The Chats" alinhado no telemóvel.
+ *  5. Debounce de escrita reduzido para 450ms + flush imediato por secção em pagehide/hidden.
  */
 
 import {
@@ -22,8 +27,10 @@ import {
 const SYNC_META_KEY = "ai_center_remote_sync_meta_v1";
 const PRESYNC_BACKUP_KEY = "ai_center_presync_backup_v1";
 const PENDING_CLOUD_KEY = "ai_center_pending_cloud_v1";
+const IDEAS_META_FALLBACK_KEY = "ai_center_project_ideas_meta_v1";
 const BRIDGE_FALLBACK_BASE = "http://127.0.0.1:8090";
 const ALL_SECTIONS = ["catalog", "ideas", "ailab", "blueprint", "prefs"];
+const RETRY_DELAYS_MS = [5_000, 12_000, 25_000, 45_000, 60_000];
 
 export const DEVICE_LOCAL_PREF_KEYS = new Set([
   "density",
@@ -42,6 +49,8 @@ let lastSyncedAt = "";
 const dirtyLocalSections = new Set();
 const lastPushedHash = { local: {}, cloud: {} };
 let pushTimer = null;
+let retryTimer = null;
+let retryAttempt = 0;
 let providers = null;
 let syncQueue = Promise.resolve();
 
@@ -96,7 +105,14 @@ function writeJsonMap(key, map) {
 }
 
 function readSectionTimestamps() {
-  return readJsonMap(SYNC_META_KEY);
+  const map = readJsonMap(SYNC_META_KEY);
+  if (!map.ideas) {
+    const ideasMeta = readJsonMap(IDEAS_META_FALLBACK_KEY);
+    if (typeof ideasMeta.updatedAt === "string" && ideasMeta.updatedAt) {
+      map.ideas = ideasMeta.updatedAt;
+    }
+  }
+  return map;
 }
 
 function writeSectionTimestamps(map) {
@@ -196,6 +212,31 @@ function savePreSyncSafetySnapshot() {
   }
 }
 
+function clearRetryTimer() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  retryAttempt = 0;
+}
+
+function scheduleRetryFlush() {
+  if (retryTimer) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  const hasPending =
+    dirtyLocalSections.size > 0 || (isCloudSignedIn() && readPendingCloudSet().size > 0);
+  if (!hasPending) {
+    retryAttempt = 0;
+    return;
+  }
+  const delay = RETRY_DELAYS_MS[Math.min(retryAttempt, RETRY_DELAYS_MS.length - 1)];
+  retryAttempt = Math.min(retryAttempt + 1, RETRY_DELAYS_MS.length - 1);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    flushDirtySections({ keepalive: false }).catch(() => {});
+  }, delay);
+}
+
 export function markLocalSectionUpdated(section, ts = null) {
   if (isApplyingRemote || !ALL_SECTIONS.includes(section)) return;
   const stamps = readSectionTimestamps();
@@ -286,7 +327,7 @@ function schedulePush() {
   pushTimer = setTimeout(() => {
     pushTimer = null;
     flushDirtySections().catch(() => {});
-  }, 850);
+  }, 450);
 }
 
 async function flushDirtySectionsCore({ keepalive = false } = {}) {
@@ -296,10 +337,14 @@ async function flushDirtySectionsCore({ keepalive = false } = {}) {
   const pendingCloudSet = readPendingCloudSet();
   const cloudList = isCloudSignedIn() ? Array.from(pendingCloudSet) : [];
 
-  if (!localList.length && !cloudList.length) return false;
+  if (!localList.length && !cloudList.length) {
+    clearRetryTimer();
+    return false;
+  }
 
   let localOk = false;
   let cloudOk = false;
+  let hadFailure = false;
   const jobs = [];
 
   if (localList.length && shouldAttemptLocalBridge()) {
@@ -321,6 +366,8 @@ async function flushDirtySectionsCore({ keepalive = false } = {}) {
               lastPushedHash.local[sec] = hashes[sec];
               dirtyLocalSections.delete(sec);
             }
+          } else {
+            hadFailure = true;
           }
         })
       );
@@ -347,9 +394,13 @@ async function flushDirtySectionsCore({ keepalive = false } = {}) {
                 curPend.delete(sec);
               }
               writePendingCloudSet(curPend);
+            } else {
+              hadFailure = true;
             }
           })
-          .catch(() => {})
+          .catch(() => {
+            hadFailure = true;
+          })
       );
     }
   }
@@ -360,10 +411,19 @@ async function flushDirtySectionsCore({ keepalive = false } = {}) {
   if (anyOk) {
     syncOnline = true;
     lastSyncedAt = new Date().toISOString();
-    return true;
+  } else if (hadFailure) {
+    syncOnline = false;
   }
-  syncOnline = false;
-  return false;
+
+  const stillPending =
+    dirtyLocalSections.size > 0 || (isCloudSignedIn() && readPendingCloudSet().size > 0);
+  if (stillPending && !keepalive) {
+    scheduleRetryFlush();
+  } else if (!stillPending) {
+    clearRetryTimer();
+  }
+
+  return anyOk;
 }
 
 export async function flushDirtySections({ keepalive = false } = {}) {
@@ -413,6 +473,7 @@ export async function pushAllLocalSectionsNow({ toCloud = true, toLocal = true }
     if (okCloud || okLocal) {
       syncOnline = true;
       lastSyncedAt = nowIso;
+      clearRetryTimer();
       return true;
     }
     return false;
@@ -481,12 +542,14 @@ export async function pullAllFromCloudNow() {
 
     lastSyncedAt = nowIso;
     syncOnline = true;
+    clearRetryTimer();
     return { ok: true, pulled };
   });
 }
 
 async function mergeFromRemoteSource(remoteSections, { pushBackFn, destKey = "cloud" }) {
   const localStamps = readSectionTimestamps();
+  const pendingCloudSet = destKey === "cloud" ? readPendingCloudSet() : new Set();
   const freshProfile = isBrowserFreshProfile();
   const pulled = [];
   const toPush = {};
@@ -501,13 +564,39 @@ async function mergeFromRemoteSource(remoteSections, { pushBackFn, destKey = "cl
     const locTs = typeof localStamps[sec] === "string" ? localStamps[sec] : "";
     const locMs = toEpochMs(locTs);
     const hasLocal = hasPersistedLocalDataForSection(sec);
+    const hasUnsentEdit = dirtyLocalSections.has(sec) || pendingCloudSet.has(sec);
 
     if (hasRemData) {
-      if (locMs > 0 && remMs > 0 && remMs > locMs) {
-        sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
-      } else if (locMs === 0 && (freshProfile || !hasLocal)) {
-        sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
-      } else if (locMs > 0 && (remMs === 0 || locMs > remMs)) {
+      if (locMs > 0 && remMs > 0) {
+        if (remMs > locMs) {
+          sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
+        } else if (locMs > remMs) {
+          const localData = collectSectionData(sec);
+          if (localData !== null && localData !== undefined) {
+            toPush[sec] = { updatedAt: locTs, data: localData };
+          }
+        } else {
+          // Timestamps iguais -> secção já alinhada; memorizar hash para evitar re-push redundante
+          const localData = collectSectionData(sec);
+          if (localData !== null && localData !== undefined) {
+            lastPushedHash[destKey][sec] = fnv1aHash(JSON.stringify(localData));
+          }
+        }
+      } else if (locMs === 0) {
+        if (remMs > 0 && (freshProfile || !hasLocal || !hasUnsentEdit)) {
+          // Resolve o deadlock silencioso (locMs === 0 && hasLocal): remoto tem timestamp válido e não há edição pendente
+          sectionsToPull.push({ sec, data: rem.data, ts: remTs || nowIso });
+        } else if (remMs === 0 && (freshProfile || !hasLocal)) {
+          sectionsToPull.push({ sec, data: rem.data, ts: nowIso });
+        } else if (hasLocal) {
+          const localData = collectSectionData(sec);
+          if (localData !== null && localData !== undefined) {
+            localStamps[sec] = nowIso;
+            toPush[sec] = { updatedAt: nowIso, data: localData };
+          }
+        }
+      } else {
+        // locMs > 0 && remMs === 0 -> local tem timestamp explícito mais fiável
         const localData = collectSectionData(sec);
         if (localData !== null && localData !== undefined) {
           toPush[sec] = { updatedAt: locTs, data: localData };
@@ -558,79 +647,113 @@ async function mergeFromRemoteSource(remoteSections, { pushBackFn, destKey = "cl
     }
   }
 
-  if (destKey === "cloud" && (pulled.length > 0 || (okPush && pushed.length > 0))) {
+  if (destKey === "cloud") {
     const pend = readPendingCloudSet();
-    for (const sec of pulled) pend.delete(sec);
-    if (okPush) {
-      for (const sec of pushed) pend.delete(sec);
+    let pendChanged = false;
+    for (const sec of pulled) {
+      if (pend.delete(sec)) pendChanged = true;
     }
-    writePendingCloudSet(pend);
+    if (pushed.length > 0) {
+      if (okPush) {
+        for (const sec of pushed) {
+          if (pend.delete(sec)) pendChanged = true;
+        }
+      } else {
+        // Garantir retry automático se o push de reconciliação falhar
+        for (const sec of pushed) {
+          if (!pend.has(sec)) {
+            pend.add(sec);
+            pendChanged = true;
+          }
+        }
+        scheduleRetryFlush();
+      }
+    }
+    if (pendChanged) writePendingCloudSet(pend);
+  } else if (destKey === "local" && pushed.length > 0 && !okPush) {
+    for (const sec of pushed) dirtyLocalSections.add(sec);
+    scheduleRetryFlush();
   }
 
   return { pulled, pushed: okPush ? pushed : [] };
 }
 
-export async function initRemoteStateSync(config) {
-  providers = config;
-  return enqueueSyncOp(async () => {
-    const pulledSet = new Set();
-    const pushedSet = new Set();
-    let anyOnline = false;
+async function runFullReconcileCore() {
+  if (!providers) return { status: "offline", pulled: [], pushed: [] };
+  const pulledSet = new Set();
+  const pushedSet = new Set();
+  let anyOnline = false;
 
-    if (isCloudSignedIn()) {
-      if (readPendingCloudSet().size > 0) {
-        await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
-      }
-      const cloud = await fetchCloudStateSections();
-      if (cloud && cloud.sections) {
-        anyOnline = true;
-        const res = await mergeFromRemoteSource(cloud.sections, {
-          pushBackFn: (sections) => upsertCloudStateSections(sections),
-          destKey: "cloud",
-        });
-        res.pulled.forEach((s) => pulledSet.add(s));
-        res.pushed.forEach((s) => pushedSet.add(s));
+  // Passo 1 (Desktop): Reconciliar sempre com a Ponte Local primeiro para apanhar alterações
+  // gravadas em disco (ex.: noutro separador/perfil) antes de negociar com a Supabase Cloud.
+  if (shouldAttemptLocalBridge()) {
+    const local = await fetchLocalBridgeJson("/api/sync/state", { method: "GET", timeoutMs: 2200 });
+    if (local && local.sections) {
+      anyOnline = true;
+      const resLocal = await mergeFromRemoteSource(local.sections, {
+        pushBackFn: (sections) =>
+          fetchLocalBridgeJson("/api/sync/state", {
+            method: "POST",
+            body: { sections },
+            timeoutMs: 4500,
+          }),
+        destKey: "local",
+      });
+      resLocal.pulled.forEach((s) => pulledSet.add(s));
+      resLocal.pushed.forEach((s) => pushedSet.add(s));
+    }
+  }
 
-        if (res.pulled.length > 0 || res.pushed.length > 0) {
-          await mirrorSectionsToLocalBridge(
-            Array.from(new Set([...res.pulled, ...res.pushed])),
-            readSectionTimestamps(),
-            new Date().toISOString()
-          );
-        }
-      }
-    } else if (shouldAttemptLocalBridge()) {
-      const local = await fetchLocalBridgeJson("/api/sync/state", { method: "GET", timeoutMs: 2200 });
-      if (local && local.sections) {
-        anyOnline = true;
-        const res = await mergeFromRemoteSource(local.sections, {
-          pushBackFn: (sections) =>
-            fetchLocalBridgeJson("/api/sync/state", {
-              method: "POST",
-              body: { sections },
-              timeoutMs: 4500,
-            }),
-          destKey: "local",
-        });
-        res.pulled.forEach((s) => pulledSet.add(s));
-        res.pushed.forEach((s) => pushedSet.add(s));
+  // Passo 2 (PC + Telemóvel): Reconciliar com Supabase Cloud 24/7
+  if (isCloudSignedIn()) {
+    if (readPendingCloudSet().size > 0) {
+      await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
+    }
+    const cloud = await fetchCloudStateSections();
+    if (cloud && cloud.sections) {
+      anyOnline = true;
+      const resCloud = await mergeFromRemoteSource(cloud.sections, {
+        pushBackFn: (sections) => upsertCloudStateSections(sections),
+        destKey: "cloud",
+      });
+      resCloud.pulled.forEach((s) => pulledSet.add(s));
+      resCloud.pushed.forEach((s) => pushedSet.add(s));
+
+      if (resCloud.pulled.length > 0 || resCloud.pushed.length > 0) {
+        await mirrorSectionsToLocalBridge(
+          Array.from(new Set([...resCloud.pulled, ...resCloud.pushed])),
+          readSectionTimestamps(),
+          new Date().toISOString()
+        );
       }
     }
+  }
 
-    syncOnline = anyOnline;
-    if (anyOnline) lastSyncedAt = new Date().toISOString();
-    return {
-      status: anyOnline ? "synced" : "offline",
-      pulled: Array.from(pulledSet),
-      pushed: Array.from(pushedSet),
-    };
-  });
+  syncOnline = anyOnline;
+  if (anyOnline) lastSyncedAt = new Date().toISOString();
+  return {
+    status: anyOnline ? "synced" : "offline",
+    pulled: Array.from(pulledSet),
+    pushed: Array.from(pushedSet),
+  };
+}
+
+export async function initRemoteStateSync(config) {
+  providers = config;
+  return enqueueSyncOp(() => runFullReconcileCore());
+}
+
+export async function reconcileSyncNow() {
+  return enqueueSyncOp(() => runFullReconcileCore());
 }
 
 let autoPullWired = false;
 let lastAutoPullAt = 0;
 
-export function startCloudAutoPull(onPulled, { minIntervalMs = 20_000 } = {}) {
+export function startCloudAutoPull(
+  onPulled,
+  { minIntervalMs = 8_000, pollIntervalMs = 60_000, onCloudTick = null } = {}
+) {
   if (autoPullWired || typeof document === "undefined") return;
   autoPullWired = true;
 
@@ -644,34 +767,76 @@ export function startCloudAutoPull(onPulled, { minIntervalMs = 20_000 } = {}) {
     }
   };
 
+  const triggerCloudRefresh = ({ force = false, reason = "auto" } = {}) => {
+    if (!providers || isApplyingRemote || !isCloudSignedIn()) return;
+    if (document.hidden && !force) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+    enqueueSyncOp(async () => {
+      if (readPendingCloudSet().size > 0 || dirtyLocalSections.size > 0) {
+        await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
+      }
+      if (!force && Date.now() - lastAutoPullAt < minIntervalMs) return;
+      lastAutoPullAt = Date.now();
+      try {
+        const cloud = await fetchCloudStateSections();
+        if (cloud && cloud.sections) {
+          const res = await mergeFromRemoteSource(cloud.sections, {
+            pushBackFn: (sections) => upsertCloudStateSections(sections),
+            destKey: "cloud",
+          });
+          if (res.pulled.length > 0 || res.pushed.length > 0) {
+            lastSyncedAt = new Date().toISOString();
+            syncOnline = true;
+            await mirrorSectionsToLocalBridge(
+              Array.from(new Set([...res.pulled, ...res.pushed])),
+              readSectionTimestamps(),
+              lastSyncedAt
+            );
+            if (res.pulled.length > 0 && typeof onPulled === "function") {
+              onPulled(res.pulled);
+            }
+          }
+        }
+      } catch {
+        // ignora falha transitória de rede
+      }
+      if (typeof onCloudTick === "function") {
+        try {
+          await onCloudTick({ force: reason !== "poll", reason });
+        } catch {
+          // ignora
+        }
+      }
+    }).catch(() => {});
+  };
+
   window.addEventListener("pagehide", () => flushNowIfDirty(true));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       flushNowIfDirty(true);
       return;
     }
-    if (!providers || isApplyingRemote || !isCloudSignedIn()) return;
-    enqueueSyncOp(async () => {
-      if (readPendingCloudSet().size > 0) {
-        await flushDirtySectionsCore({ keepalive: false }).catch(() => {});
-      }
-      if (Date.now() - lastAutoPullAt < minIntervalMs) return;
-      lastAutoPullAt = Date.now();
-      try {
-        const cloud = await fetchCloudStateSections();
-        if (!cloud || !cloud.sections) return;
-        const res = await mergeFromRemoteSource(cloud.sections, {
-          pushBackFn: (sections) => upsertCloudStateSections(sections),
-          destKey: "cloud",
-        });
-        if (res.pulled.length > 0) {
-          lastSyncedAt = new Date().toISOString();
-          await mirrorSectionsToLocalBridge(res.pulled, readSectionTimestamps(), lastSyncedAt);
-          if (typeof onPulled === "function") onPulled(res.pulled);
-        }
-      } catch {
-        // ignora falha transitória de rede
-      }
-    }).catch(() => {});
+    triggerCloudRefresh({ force: false, reason: "visibility" });
   });
+  window.addEventListener("focus", () => {
+    triggerCloudRefresh({ force: false, reason: "focus" });
+  });
+  window.addEventListener("pageshow", (ev) => {
+    if (ev?.persisted) {
+      triggerCloudRefresh({ force: true, reason: "pageshow" });
+    }
+  });
+  window.addEventListener("online", () => {
+    clearRetryTimer();
+    flushNowIfDirty(false);
+    triggerCloudRefresh({ force: true, reason: "online" });
+  });
+
+  const safePollMs = Math.max(20_000, Number(pollIntervalMs) || 60_000);
+  setInterval(() => {
+    if (!document.hidden) {
+      triggerCloudRefresh({ force: false, reason: "poll" });
+    }
+  }, safePollMs);
 }

@@ -158,18 +158,21 @@ import {
 } from "./blueprint.js";
 // === CHAT_OS_V50_MAIN_IMPORTS_START ===
 import { renderChatsView, renderChatSnippetHtml, cleanupChatsView } from "./views/chatsView.js";
+/* AI_CENTER_V88_SYNC_ENGINE */
 import {
   initChats,
   subscribeChats,
   getChatsState,
   refreshChats,
   syncChatsToCloudNow,
+  refreshChatsFromCloudSilent,
   queryChatsForPalette,
 } from "./chats.js";
 // === CHAT_OS_V50_MAIN_IMPORTS_END ===
 import { initShortcuts } from "./shortcuts.js";
 import {
   initRemoteStateSync,
+  reconcileSyncNow,
   markLocalSectionUpdated,
   isApplyingRemoteSync,
   pushAllLocalSectionsNow,
@@ -533,11 +536,16 @@ function openSettingsDialog(initialCategory = null) {
           const isMob = window.innerWidth <= 899 || window.matchMedia?.("(pointer: coarse)")?.matches;
           if (isMob) {
             const res = await pullAllFromCloudNow();
-            await refreshChats({ includeOllama: false });
+            await refreshChats({ includeOllama: false, forceCloud: true });
             if (res.pulled?.length) renderAll({ animate: false });
             showToast("Cloud ligada! Dados e chats sincronizados no telemóvel.");
           } else {
-            showToast("Cloud Supabase ligada! Clica em \"Enviar Tudo → Cloud\" para publicar o estado do PC.");
+            const res = await reconcileSyncNow();
+            const okChats = await syncChatsToCloudNow({ force: false }).catch(() => false);
+            if (res?.pulled?.length) renderAll({ animate: false });
+            showToast(
+              `Cloud Supabase ligada e sincronizada${okChats ? " (+ All The Chats)" : ""}!`
+            );
           }
         } catch (err) {
           showToast(err.message || "Falha no login Supabase.", "error");
@@ -547,7 +555,7 @@ function openSettingsDialog(initialCategory = null) {
       onPushNow: async () => {
         try {
           const okState = await pushAllLocalSectionsNow({ toCloud: true, toLocal: true });
-          const okChats = await syncChatsToCloudNow().catch(() => false);
+          const okChats = await syncChatsToCloudNow({ force: true }).catch(() => false);
           showToast(
             okState
               ? `Tudo enviado para a Cloud 24/7${okChats ? " (+ All The Chats)" : ""}!`
@@ -561,7 +569,7 @@ function openSettingsDialog(initialCategory = null) {
       onPullNow: async () => {
         try {
           const res = await pullAllFromCloudNow();
-          await refreshChats({ includeOllama: false });
+          await refreshChats({ includeOllama: false, forceCloud: true });
           if (res.ok) {
             renderAll({ animate: false });
             showToast(`Estado puxado da Cloud (${res.pulled.length} secções).`);
@@ -1937,7 +1945,7 @@ async function bootstrap() {
     }
   });
 
-  initBlueprint().catch(() => {});
+  const bpInitPromise = initBlueprint().catch(() => {});
 
   window.addEventListener("ailab:stage-closed", () => {
     if (pendingLabRerender && currentView === "ailab") {
@@ -1965,7 +1973,7 @@ async function bootstrap() {
       }
     }
   });
-  initLab().catch(() => {});
+  const labInitPromise = initLab().catch(() => {});
   subscribeAiIntel((intel) => {
     const liveCount = (intel.benchmarks?.models || []).length;
     if (intel.user?.labMode !== "classic") {
@@ -1997,6 +2005,7 @@ async function bootstrap() {
   try {
     await initState();
     migrateToolGlowPaletteV414();
+    await Promise.allSettled([bpInitPromise, labInitPromise]);
     bpReadyForSync = true;
     labReadyForSync = true;
     initRemoteStateSync({
@@ -2035,9 +2044,17 @@ async function bootstrap() {
         }
       })
       .catch(() => {});
-    startCloudAutoPull((pulled) => {
-      if (pulled?.length) renderAll({ animate: false });
-    });
+    startCloudAutoPull(
+      (pulled) => {
+        if (pulled?.length) renderAll({ animate: false });
+      },
+      {
+        minIntervalMs: 8_000,
+        pollIntervalMs: 60_000,
+        onCloudTick: ({ force } = {}) =>
+          refreshChatsFromCloudSilent({ force: Boolean(force) }).catch(() => {}),
+      }
+    );
     if (
       "serviceWorker" in navigator &&
       (window.location.protocol === "https:" || window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
