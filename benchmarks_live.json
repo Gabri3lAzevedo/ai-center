@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T14:13:53Z",
+  "generated_at": "2026-12-29T22:56:35Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -116,13 +116,13 @@
     "openrouter_aa": {
       "status": "ok",
       "count": 491,
-      "last_ok_at": "2026-12-29T14:13:52Z"
+      "last_ok_at": "2026-12-29T22:56:33Z"
     },
     "livebench": {
       "status": "ok",
       "count": 37,
       "release_date": "20261216",
-      "last_ok_at": "2026-12-29T14:13:52Z"
+      "last_ok_at": "2026-12-29T22:56:33Z"
     },
     "lmarena": {
       "status": "ok",
@@ -132,7 +132,7 @@
         "agent": 82
       },
       "publish_date": "2026-12-28",
-      "last_ok_at": "2026-12-29T14:13:52Z"
+      "last_ok_at": "2026-12-29T22:56:33Z"
     }
   },
   "models": [
@@ -2154,9 +2154,9 @@
       "is_open_weight": true,
       "effort_tier": "Max",
       "pricing": {
-        "input_per_1m": 0.62,
-        "output_per_1m": 2.42,
-        "blended_per_1m": 1.07
+        "input_per_1m": 0.065,
+        "output_per_1m": 5.2,
+        "blended_per_1m": 1.3488
       },
       "composite_score": 70.5,
       "axes": {
@@ -4867,9 +4867,9 @@
       "is_open_weight": true,
       "effort_tier": null,
       "pricing": {
-        "input_per_1m": 0.89,
+        "input_per_1m": 0.8789,
         "output_per_1m": 1.5069,
-        "blended_per_1m": 1.0442
+        "blended_per_1m": 1.0359
       },
       "composite_score": 59.3,
       "axes": {
@@ -6552,9 +6552,9 @@
       "is_open_weight": true,
       "effort_tier": null,
       "pricing": {
-        "input_per_1m": 0.02,
-        "output_per_1m": 0.15,
-        "blended_per_1m": 0.0525
+        "input_per_1m": 0.06,
+        "output_per_1m": 0.36,
+        "blended_per_1m": 0.135
       },
       "composite_score": 41.4,
       "axes": {
@@ -7303,9 +7303,9 @@
         "context_length": 1048576,
         "is_open_weight": true,
         "pricing": {
-          "input_per_1m": 0.02,
-          "output_per_1m": 0.15,
-          "blended_per_1m": 0.0525
+          "input_per_1m": 0.06,
+          "output_per_1m": 0.36,
+          "blended_per_1m": 0.135
         }
       },
       {

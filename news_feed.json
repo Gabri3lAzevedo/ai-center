@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T14:13:53Z",
-  "total": 158,
-  "highlights_count": 157,
+  "generated_at": "2026-12-29T22:56:35Z",
+  "total": 157,
+  "highlights_count": 156,
   "with_images": 134,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "company_product": 66,
+    "company_product": 65,
     "research": 33,
     "new_model": 17,
     "dev_ides": 12
@@ -16,81 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
-      "latest_pub": "2026-12-28T16:00:00Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "latest_pub": "2026-12-29T15:00:00Z",
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-29T14:13:53Z"
+      "last_ok_at": "2026-12-29T22:56:35Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-29T14:13:57Z"
+      "last_ok_at": "2026-12-29T22:56:38Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-29T14:13:57Z"
+      "last_ok_at": "2026-12-29T22:56:38Z"
     }
   },
   "known_openrouter_ids": [
@@ -447,7 +447,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 26289,
+      "views": 44795,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -470,7 +470,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 47472,
+      "views": 50958,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -489,7 +489,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 124356,
+      "views": 126051,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -515,7 +515,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 285841,
+      "views": 293180,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -566,7 +566,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 62089,
+      "views": 70172,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -587,7 +587,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 89547,
+      "views": 92209,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -615,7 +615,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 464558,
+      "views": 477917,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -661,7 +661,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 105273,
+      "views": 105567,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -682,7 +682,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 75537,
+      "views": 76590,
       "models_mentioned": [
         "Claude Code 2.0",
         "Claude Code"
@@ -704,7 +704,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 101399,
+      "views": 101491,
       "models_mentioned": [
         "Claude Opus 5.6",
         "Claude Sonnet 5.6"
@@ -726,7 +726,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 669229,
+      "views": 673523,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -781,7 +781,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 323628,
+      "views": 324931,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -829,7 +829,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 444407,
+      "views": 444784,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -881,7 +881,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 326878,
+      "views": 327027,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -933,7 +933,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 256964,
+      "views": 257459,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -979,7 +979,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 273936,
+      "views": 274019,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1025,26 +1025,63 @@
   ],
   "items": [
     {
-      "id": "n_01421709249200",
-      "title": "ggml-org b13801",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13801",
+      "id": "n_4479fffcf2a8a5",
+      "title": "ggml-org b13808",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13808",
       "image_url": "",
-      "summary": "spark : add Spark2.6 chat template and 4B type label Spark-X2.6 shares the spark2_5 architecture but ships an updated chat template with reasoning_effort (high/low) instructions and compact tool JSON. Add the…",
-      "published_at": "2026-12-29T13:35:55Z",
+      "summary": "server : create the disk prompt cache files with mode 0600 · server : create the disk prompt cache files with mode 0600 Assisted-by: Claude Code · server : write the disk prompt cache through a unique temporar…",
+      "published_at": "2026-12-29T22:25:08Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org"
+        "ggml-org",
+        "Anthropic"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13801",
+        "tag": "b13808",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_cfa353ab78cfbc",
+      "title": "60 of our biggest announcements in 2026",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/google-announcements-recap-2026",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/00-hero-2026-static-no-months.max-600x600.format-webp.webp",
+      "summary": "A month-by-month timeline of 60 of our top Google AI launches in 2026, including Gemini 4, Gemini Omni, Pixel 11, and more.",
+      "published_at": "2026-12-29T15:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
+    },
+    {
+      "id": "n_e69ef195ac7c92",
+      "title": "The latest AI news we announced in December 2026",
+      "url": "https://blog.google/innovation-and-ai/technology/ai/google-ai-updates-december-2026",
+      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/dec-2026-ai-recap-hero-alt-mode.max-600x600.format-webp.webp",
+      "summary": "Here are Google’s latest AI updates from December 2026",
+      "published_at": "2026-12-29T15:00:00Z",
+      "category": "company_product",
+      "source_id": "google_ai",
+      "source_name": "Google AI Blog",
+      "company": "Google",
+      "entities": [
+        "Google"
+      ],
+      "importance_score": 80,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_098daeb3047523",
@@ -1060,13 +1097,13 @@
       "entities": [
         "DeepSeek"
       ],
-      "importance_score": 69,
-      "hn_points": 758,
-      "hn_comments": 348,
+      "importance_score": 71,
+      "hn_points": 867,
+      "hn_comments": 414,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 758,
-        "comments": 348,
+        "points": 867,
+        "comments": 414,
         "domain": "fredgao.com"
       },
       "related_sources": [
@@ -1127,11 +1164,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1203,
+      "hn_points": 1205,
       "hn_comments": 476,
       "hn_url": "https://news.ycombinator.com/item?id=51062875",
       "meta": {
-        "points": 1203,
+        "points": 1205,
         "comments": 476,
         "domain": "epoch.ai"
       },
@@ -1263,11 +1300,11 @@
       "entities": [],
       "importance_score": 77,
       "hn_points": 2014,
-      "hn_comments": 742,
+      "hn_comments": 744,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
         "points": 2014,
-        "comments": 742,
+        "comments": 744,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1868,37 +1905,6 @@
       "is_highlight": true
     },
     {
-      "id": "n_964a64476890f2",
-      "title": "Block Anthropic traffic from your websites",
-      "url": "https://github.com/LEXUGE/robotic",
-      "image_url": "",
-      "summary": "Featured article on github.com (1663 upvotes · 657 comments on Hacker News).",
-      "published_at": "2026-12-20T12:37:23Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "github.com",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 77,
-      "hn_points": 1663,
-      "hn_comments": 657,
-      "hn_url": "https://news.ycombinator.com/item?id=50976255",
-      "meta": {
-        "points": 1663,
-        "comments": 657,
-        "domain": "github.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50976255"
-        }
-      ],
-      "is_highlight": true
-    },
-    {
       "id": "n_8b36e53a5da5ab",
       "title": "New Model: Prime Intellect INTELLECT-4",
       "url": "https://openrouter.ai/prime-intellect/intellect-4",
@@ -2114,12 +2120,7 @@
         "Anthropic"
       ],
       "importance_score": 86,
-      "related_sources": [
-        {
-          "name": "anthropic.com",
-          "url": "https://news.ycombinator.com/item?id=50960304"
-        }
-      ],
+      "related_sources": [],
       "is_highlight": true
     },
     {
@@ -2445,6 +2446,10 @@
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50921547"
         }
       ],
       "is_highlight": true
@@ -3536,24 +3541,6 @@
       "is_highlight": true
     },
     {
-      "id": "n_dd8cfd0a4d0efe",
-      "title": "Create and edit images in Search with Nano Banana 3, our best image model yet.",
-      "url": "https://blog.google/products-and-platforms/products/search/nano-banana-3-search",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/1920x1080_Holiday_Sweaters.max-600x600.format-webp.webp",
-      "summary": "Create and edit images in Google Search with Nano Banana 3. Enjoy precise step-by-step editing and transparent backgrounds. See what's new.",
-      "published_at": "2026-12-08T17:00:00Z",
-      "category": "company_product",
-      "source_id": "google_ai",
-      "source_name": "Google AI Blog",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 80,
-      "related_sources": [],
-      "is_highlight": true
-    },
-    {
       "id": "n_225b3409f5f46e",
       "title": "Introducing Gemini Helium",
       "url": "https://deepmind.google/blog/introducing-gemini-helium",
@@ -3623,24 +3610,6 @@
         "Hugging Face"
       ],
       "importance_score": 76,
-      "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_cc0676b033594f",
-      "title": "Join Google and Kaggle’s new AI Evaluation Intensive",
-      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/kaggle-ai-evaluation-intensive-course-january-2027",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/Kaggle_Technical-Overlay_Benchm.max-600x600.format-webp.webp",
-      "summary": "Google is launching a new 5-Day AI Evaluation Intensive course with Kaggle, and registration is now open.",
-      "published_at": "2026-12-07T18:00:00Z",
-      "category": "company_product",
-      "source_id": "google_ai",
-      "source_name": "Google AI Blog",
-      "company": "Google",
-      "entities": [
-        "Google"
-      ],
-      "importance_score": 80,
       "related_sources": [],
       "is_highlight": true
     },
