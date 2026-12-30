@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T04:08:30Z",
-  "total": 157,
-  "highlights_count": 156,
-  "with_images": 135,
+  "generated_at": "2026-12-30T13:24:40Z",
+  "total": 158,
+  "highlights_count": 157,
+  "with_images": 136,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "company_product": 65,
+    "company_product": 66,
     "research": 33,
     "new_model": 17,
     "dev_ides": 12
@@ -16,81 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-30T04:08:30Z"
+      "last_ok_at": "2026-12-30T13:24:40Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-30T04:08:34Z"
+      "last_ok_at": "2026-12-30T13:24:51Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-30T04:08:34Z"
+      "last_ok_at": "2026-12-30T13:24:51Z"
     }
   },
   "known_openrouter_ids": [
@@ -437,6 +437,29 @@
   },
   "youtube_videos": [
     {
+      "id": "yt_Y3inxV2nkFY",
+      "video_id": "Y3inxV2nkFY",
+      "title": "Blood: A Programming Language Made for AI Agents",
+      "url": "https://www.youtube.com/watch?v=Y3inxV2nkFY",
+      "thumbnail": "https://i2.ytimg.com/vi/Y3inxV2nkFY/hqdefault.jpg",
+      "published_at": "2026-12-30T07:34:07Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 24207,
+      "models_mentioned": [
+        "Claude Opus 5.6",
+        "GPT-6.3 Astra"
+      ],
+      "entities": [
+        "OpenAI",
+        "Anthropic"
+      ],
+      "chapters": [],
+      "summary": "Blood is a brand-new programming language from the team behind OpenCode, and it's made for AI agents. I test it against C++, then Claude Opus 5.6 and GPT-6.3 Astra each make a black hole film in it, 100% in code. Pick your favorite before I reveal w…"
+    },
+    {
       "id": "yt_kImOvvzNGw4",
       "video_id": "kImOvvzNGw4",
       "title": "Grok 4.8 HUGE LEAK! Gemini 4 Neon 2, Fable 5.5, MAGI-2 & More! AI NEWS",
@@ -447,7 +470,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 51679,
+      "views": 60242,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -470,7 +493,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 52630,
+      "views": 54953,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -489,7 +512,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 127148,
+      "views": 128475,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -515,7 +538,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 295955,
+      "views": 299141,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -566,7 +589,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 72304,
+      "views": 78423,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -587,7 +610,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 94913,
+      "views": 97713,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -615,7 +638,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 483930,
+      "views": 490443,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -661,7 +684,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 105648,
+      "views": 105910,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -682,7 +705,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 76932,
+      "views": 77432,
       "models_mentioned": [
         "Claude Code 2.0",
         "Claude Code"
@@ -692,28 +715,6 @@
       ],
       "chapters": [],
       "summary": "Claude Code has gotten so many updates over the past few months that you can now call your project from your phone, ask what’s holding up a fix, and approve the merge while you’re away from your desk. 🔥 Holiday Offer: $19/month (68% OFF) - Lock in y…"
-    },
-    {
-      "id": "yt_87XY6g1I0is",
-      "video_id": "87XY6g1I0is",
-      "title": "Claude Opus 5.6 & Sonnet 5.6 are INSANE! Anthropic Just Took the #1 Spot! (Fully Tested)",
-      "url": "https://www.youtube.com/watch?v=87XY6g1I0is",
-      "thumbnail": "https://i1.ytimg.com/vi/87XY6g1I0is/hqdefault.jpg",
-      "published_at": "2026-12-21T20:41:48Z",
-      "channel_id": "yt_worldofai",
-      "channel_name": "WorldofAI",
-      "channel_handle": "@intheworldofai",
-      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 101505,
-      "models_mentioned": [
-        "Claude Opus 5.6",
-        "Claude Sonnet 5.6"
-      ],
-      "entities": [
-        "Anthropic"
-      ],
-      "chapters": [],
-      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Claude Opus 5.6 and Claude Sonnet 5.6 are FINALLY HERE! Anthropic has officially reclaimed the #1 spot on the Artificial…"
     },
     {
       "id": "yt__mWaFIeaLiU",
@@ -726,7 +727,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 675764,
+      "views": 679158,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -781,7 +782,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 325493,
+      "views": 326474,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -829,7 +830,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 444863,
+      "views": 445117,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -881,7 +882,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327112,
+      "views": 327188,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -933,7 +934,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 257725,
+      "views": 258117,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -979,7 +980,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274077,
+      "views": 274153,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1025,26 +1026,58 @@
   ],
   "items": [
     {
-      "id": "n_b1eb93cac4cc9e",
-      "title": "ggml-org b13810",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13810",
+      "id": "n_82d2613cd87ac4",
+      "title": "ggml-org b13815",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13815",
       "image_url": "",
-      "summary": "mtmd : use direct depthwise conv in mobilenetv5 Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramework Linux: · Ubuntu x6…",
-      "published_at": "2026-12-29T23:46:57Z",
+      "summary": "vulkan : use 2 rows for multi-column K-quant MMVQ on Intel Xe2 Mesa · vulkan : use 2 rows for multi-column K-quant MMVQ on Intel Xe2 Mesa Assisted-by: Gemini · vulkan : use 2 rows for Q6_K MMVQ on Xe2 Mesa onl…",
+      "published_at": "2026-12-30T10:31:19Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org"
+        "ggml-org",
+        "Google"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13810",
+        "tag": "b13815",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_ce2ffe5e2601e0",
+      "title": "Why Anthropic is a bad company",
+      "url": "https://osano.ai/words/anthropic-is-evil",
+      "image_url": "https://osano.ai/words/og/583fa2c2-e09d-45dd-8b9f-3be817b88a78.jpg",
+      "summary": "Anthropic: The Terrible, Horrible, No Good, Very Bad Company - It's time to #declaude",
+      "published_at": "2026-12-29T18:35:08Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "osano.ai",
+      "company": "Anthropic",
+      "entities": [
+        "Anthropic"
+      ],
+      "importance_score": 69,
+      "hn_points": 740,
+      "hn_comments": 346,
+      "hn_url": "https://news.ycombinator.com/item?id=51107845",
+      "meta": {
+        "points": 740,
+        "comments": 346,
+        "domain": "osano.ai"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51107845"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_cfa353ab78cfbc",
@@ -1096,13 +1129,13 @@
       "entities": [
         "DeepSeek"
       ],
-      "importance_score": 71,
-      "hn_points": 876,
-      "hn_comments": 415,
+      "importance_score": 72,
+      "hn_points": 887,
+      "hn_comments": 424,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 876,
-        "comments": 415,
+        "points": 887,
+        "comments": 424,
         "domain": "fredgao.com"
       },
       "related_sources": [
@@ -1163,11 +1196,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 1206,
+      "hn_points": 1207,
       "hn_comments": 476,
       "hn_url": "https://news.ycombinator.com/item?id=51062875",
       "meta": {
-        "points": 1206,
+        "points": 1207,
         "comments": 476,
         "domain": "epoch.ai"
       },
@@ -1298,11 +1331,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 2014,
+      "hn_points": 2015,
       "hn_comments": 745,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 2014,
+        "points": 2015,
         "comments": 745,
         "domain": "semafor.com"
       },
