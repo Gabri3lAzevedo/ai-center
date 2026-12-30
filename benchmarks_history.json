@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T22:56:35Z",
+  "updated_at": "2026-12-30T04:08:30Z",
   "snapshots": [
     {
       "date": "2026-12-25",
@@ -819,6 +819,176 @@
           "id": "other/ergo-1.0",
           "name": "Amazon Ergo",
           "score": 59.1
+        }
+      }
+    },
+    {
+      "date": "2026-12-30",
+      "leader_id": "openai/gpt-6.3-astra",
+      "leader_name": "GPT-6.3 Astra",
+      "leader_score": 93.2,
+      "top15": [
+        {
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "score": 93.2,
+          "rank": 1
+        },
+        {
+          "id": "anthropic/claude-opus-5.6",
+          "name": "Claude Opus 5.6",
+          "score": 91.1,
+          "rank": 2
+        },
+        {
+          "id": "anthropic/claude-fable-5.2",
+          "name": "Claude Fable 5.2",
+          "score": 89.5,
+          "rank": 3
+        },
+        {
+          "id": "google/gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "score": 88.1,
+          "rank": 4
+        },
+        {
+          "id": "anthropic/claude-opus-5.5",
+          "name": "Claude Opus 5.5",
+          "score": 86.4,
+          "rank": 5
+        },
+        {
+          "id": "google/gemini-4-carbon",
+          "name": "Gemini 4 Carbon",
+          "score": 85.8,
+          "rank": 6
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.6",
+          "name": "Claude Sonnet 5.6",
+          "score": 84.4,
+          "rank": 7
+        },
+        {
+          "id": "google/gemini-nano-banana-3",
+          "name": "Nano Banana 3",
+          "score": 83.3,
+          "rank": 8
+        },
+        {
+          "id": "google/gemini-helium",
+          "name": "Gemini Helium",
+          "score": 78.1,
+          "rank": 9
+        },
+        {
+          "id": "google/gemini-4-hydrogen",
+          "name": "Gemini 4 Hydrogen",
+          "score": 74.0,
+          "rank": 10
+        },
+        {
+          "id": "anthropic/claude-sonnet-5.5",
+          "name": "Claude Sonnet 5.5",
+          "score": 73.0,
+          "rank": 11
+        },
+        {
+          "id": "anthropic/claude-fable-5.1",
+          "name": "Claude Fable 5.1",
+          "score": 72.5,
+          "rank": 12
+        },
+        {
+          "id": "openai/gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "score": 72.2,
+          "rank": 13
+        },
+        {
+          "id": "google/gemini-4-argon",
+          "name": "Gemini 4 Argon",
+          "score": 68.4,
+          "rank": 14
+        },
+        {
+          "id": "openai/gpt-6.1-terra",
+          "name": "GPT-6.1 Terra",
+          "score": 66.7,
+          "rank": 15
+        }
+      ],
+      "top_by_provider": {
+        "openai": {
+          "id": "openai/gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "score": 93.2
+        },
+        "anthropic": {
+          "id": "anthropic/claude-opus-5.6",
+          "name": "Claude Opus 5.6",
+          "score": 91.1
+        },
+        "google": {
+          "id": "google/gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "score": 88.1
+        },
+        "moonshotai": {
+          "id": "moonshotai/kimi-k3.2-flash",
+          "name": "Kimi K3.2 Flash",
+          "score": 63.8
+        },
+        "deepseek": {
+          "id": "deepseek/deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214",
+          "score": 62.4
+        },
+        "minimax": {
+          "id": "minimax/minimax-m4",
+          "name": "MiniMax M4",
+          "score": 61.8
+        },
+        "meta": {
+          "id": "meta/muse-wonder",
+          "name": "Muse Wonder",
+          "score": 61.0
+        },
+        "z-ai": {
+          "id": "z-ai/glm-5.3",
+          "name": "GLM 5.3",
+          "score": 59.4
+        },
+        "qwen": {
+          "id": "qwen/qwen4-max",
+          "name": "Qwen4 Max",
+          "score": 59.3
+        },
+        "other": {
+          "id": "other/ergo-1.0",
+          "name": "Amazon Ergo",
+          "score": 59.1
+        },
+        "mistralai": {
+          "id": "mistralai/mistral-5-flash",
+          "name": "Mistral 5 Flash",
+          "score": 57.2
+        },
+        "tencent": {
+          "id": "tencent/hy4.1-flash",
+          "name": "Hy4.1 flash",
+          "score": 56.4
+        },
+        "xai": {
+          "id": "xai/grok-4.6",
+          "name": "Grok 4.6",
+          "score": 50.3
+        },
+        "xiaomi": {
+          "id": "xiaomi/mimo-v2.6-pro",
+          "name": "MiMo-V2.6-Pro",
+          "score": 41.7
         }
       }
     }
