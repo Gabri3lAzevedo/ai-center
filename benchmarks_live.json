@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T13:24:40Z",
+  "generated_at": "2026-12-30T23:05:38Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -117,13 +117,13 @@
     "openrouter_aa": {
       "status": "ok",
       "count": 491,
-      "last_ok_at": "2026-12-30T13:24:37Z"
+      "last_ok_at": "2026-12-30T23:05:34Z"
     },
     "livebench": {
       "status": "ok",
       "count": 38,
       "release_date": "20261216",
-      "last_ok_at": "2026-12-30T13:24:37Z"
+      "last_ok_at": "2026-12-30T23:05:34Z"
     },
     "lmarena": {
       "status": "ok",
@@ -133,7 +133,7 @@
         "agent": 82
       },
       "publish_date": "2026-12-28",
-      "last_ok_at": "2026-12-30T13:24:37Z"
+      "last_ok_at": "2026-12-30T23:05:34Z"
     }
   },
   "models": [
@@ -4887,9 +4887,9 @@
       "is_open_weight": true,
       "effort_tier": null,
       "pricing": {
-        "input_per_1m": 0.9,
-        "output_per_1m": 1.7,
-        "blended_per_1m": 1.1
+        "input_per_1m": 0.8991,
+        "output_per_1m": 1.7982,
+        "blended_per_1m": 1.1239
       },
       "composite_score": 59.2,
       "axes": {
