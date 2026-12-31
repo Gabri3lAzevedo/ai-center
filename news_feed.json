@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T13:39:59Z",
+  "generated_at": "2026-12-31T22:57:04Z",
   "total": 158,
   "highlights_count": 157,
   "with_images": 135,
@@ -16,81 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
-      "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "latest_pub": "2026-12-30T00:00:00Z",
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-31T13:39:59Z"
+      "last_ok_at": "2026-12-31T22:57:04Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-31T13:40:05Z"
+      "last_ok_at": "2026-12-31T22:57:09Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-31T13:40:05Z"
+      "last_ok_at": "2026-12-31T22:57:09Z"
     }
   },
   "known_openrouter_ids": [
@@ -447,7 +447,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 35462,
+      "views": 66811,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
@@ -471,7 +471,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 63590,
+      "views": 70889,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -494,7 +494,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 76605,
+      "views": 82537,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -517,7 +517,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 61235,
+      "views": 65787,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -536,7 +536,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 130795,
+      "views": 131249,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -562,7 +562,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 305902,
+      "views": 308070,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -613,7 +613,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 91944,
+      "views": 95964,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -634,7 +634,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 105306,
+      "views": 107393,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -662,7 +662,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 506901,
+      "views": 512398,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -708,7 +708,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 106378,
+      "views": 106480,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -729,7 +729,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 686604,
+      "views": 689255,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -784,7 +784,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 329012,
+      "views": 330058,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -832,7 +832,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 445664,
+      "views": 445890,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -884,7 +884,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327471,
+      "views": 327527,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -936,7 +936,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 259146,
+      "views": 259616,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -982,7 +982,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274363,
+      "views": 274425,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1028,23 +1028,22 @@
   ],
   "items": [
     {
-      "id": "n_3fee7f2a8b6705",
-      "title": "ggml-org b13857",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13857",
+      "id": "n_1378b067cb8ffc",
+      "title": "ggml-org b13876",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13876",
       "image_url": "",
-      "summary": "metal : use F32 accumulator for BF16 flash attention Assisted-by: dsh:llama.cpp/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF (Mac Studio, M5 Ultra, 256GB) Website: · Attestations: · macOS/iOS: · macOS Apple Si…",
-      "published_at": "2026-12-31T13:28:12Z",
+      "summary": "sycl: stop the DPAS FA kernel at the end of each grouped K/V row list Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramew…",
+      "published_at": "2026-12-31T18:47:34Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org",
-        "llama.cpp"
+        "ggml-org"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13857",
+        "tag": "b13876",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1062,13 +1061,13 @@
       "source_name": "jonathanlhuang.com",
       "company": "Community",
       "entities": [],
-      "importance_score": 75,
-      "hn_points": 1078,
-      "hn_comments": 230,
+      "importance_score": 76,
+      "hn_points": 1121,
+      "hn_comments": 237,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1078,
-        "comments": 230,
+        "points": 1121,
+        "comments": 237,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1077,6 +1076,24 @@
           "url": "https://news.ycombinator.com/item?id=51120884"
         }
       ],
+      "is_highlight": true
+    },
+    {
+      "id": "n_bd9980bea6647d",
+      "title": "Agentic Resource Discovery 1.0 and Banyan: Connecting Agents to the World's Open Data",
+      "url": "https://huggingface.co/blog/agentic-resource-discovery",
+      "image_url": "https://huggingface.co/blog/assets/agentic-resource-discovery/thumbnail.gif",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
+      "published_at": "2026-12-30T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 76,
+      "related_sources": [],
       "is_highlight": true
     },
     {
@@ -1094,12 +1111,12 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 786,
-      "hn_comments": 366,
+      "hn_points": 791,
+      "hn_comments": 370,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 786,
-        "comments": 366,
+        "points": 791,
+        "comments": 370,
         "domain": "osano.ai"
       },
       "related_sources": [
@@ -1161,11 +1178,11 @@
         "DeepSeek"
       ],
       "importance_score": 72,
-      "hn_points": 908,
+      "hn_points": 912,
       "hn_comments": 431,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 908,
+        "points": 912,
         "comments": 431,
         "domain": "fredgao.com"
       },
@@ -1362,12 +1379,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 77,
-      "hn_points": 2015,
-      "hn_comments": 746,
+      "hn_points": 2016,
+      "hn_comments": 748,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
-        "points": 2015,
-        "comments": 746,
+        "points": 2016,
+        "comments": 748,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1535,11 +1552,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1244,
-      "hn_comments": 666,
+      "hn_comments": 668,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
         "points": 1244,
-        "comments": 666,
+        "comments": 668,
         "domain": "mutable.cc"
       },
       "related_sources": [
@@ -3872,24 +3889,6 @@
         "tag": "v1.31.0",
         "repo": "zed-industries/zed"
       },
-      "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_8d911eb36001a8",
-      "title": "EVA-Bench Goes Multilingual: What English Scores Don't Tell You",
-      "url": "https://huggingface.co/blog/ServiceNow-AI/eva-bench-goes-multilingual",
-      "image_url": "https://cdn-uploads.huggingface.co/production/uploads/64e7ac350c47bf287ca307ef/pcji9hpt2j-SvIv8MLOPS.png",
-      "summary": "A Blog post by ServiceNow-AI on Hugging Face",
-      "published_at": "2026-12-02T15:06:47Z",
-      "category": "open_source_local",
-      "source_id": "huggingface_blog",
-      "source_name": "Hugging Face Blog",
-      "company": "Hugging Face",
-      "entities": [
-        "Hugging Face"
-      ],
-      "importance_score": 76,
       "related_sources": [],
       "is_highlight": true
     },
