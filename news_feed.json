@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T04:19:16Z",
+  "generated_at": "2026-12-31T13:39:59Z",
   "total": 158,
   "highlights_count": 157,
   "with_images": 135,
@@ -16,79 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-31T04:19:16Z"
+      "last_ok_at": "2026-12-31T13:39:59Z"
     },
     "yt_worldofai": {
-      "status": "stale",
+      "status": "ok",
       "count": 8,
-      "error": "HTTP Error 503: Service Unavailable"
+      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
+      "last_ok_at": "2026-12-31T13:40:05Z"
     },
     "yt_aisearch": {
-      "status": "stale",
+      "status": "ok",
       "count": 8,
-      "error": "HTTP Error 503: Service Unavailable"
+      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
+      "last_ok_at": "2026-12-31T13:40:05Z"
     }
   },
   "known_openrouter_ids": [
@@ -435,6 +437,30 @@
   },
   "youtube_videos": [
     {
+      "id": "yt_0m3FgX72bB4",
+      "video_id": "0m3FgX72bB4",
+      "title": "GLM 5.5 IS THE BEST OPEN Model? Grok 5, Gemini 4 Neon 2 & Gemini Open Weights? AI NEWS",
+      "url": "https://www.youtube.com/watch?v=0m3FgX72bB4",
+      "thumbnail": "https://i1.ytimg.com/vi/0m3FgX72bB4/hqdefault.jpg",
+      "published_at": "2026-12-31T07:15:27Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 35462,
+      "models_mentioned": [
+        "GLM 5.5",
+        "Grok 5",
+        "Gemini 4 Neon 2"
+      ],
+      "entities": [
+        "Google",
+        "xAI"
+      ],
+      "chapters": [],
+      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! GLM 5.5 demos may have just leaked, and it could be the best open model yet. Plus the Grok 5 beta, Gemini 4 Neon 2, the…"
+    },
+    {
       "id": "yt_Y3inxV2nkFY",
       "video_id": "Y3inxV2nkFY",
       "title": "Blood: A Programming Language Made for AI Agents",
@@ -445,7 +471,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 49663,
+      "views": 63590,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -468,7 +494,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 66899,
+      "views": 76605,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -491,7 +517,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 57893,
+      "views": 61235,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -510,7 +536,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 129680,
+      "views": 130795,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -536,7 +562,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 302682,
+      "views": 305902,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -587,7 +613,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 82819,
+      "views": 91944,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -608,7 +634,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 101901,
+      "views": 105306,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -636,7 +662,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 498619,
+      "views": 506901,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -682,7 +708,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 106167,
+      "views": 106378,
       "models_mentioned": [
         "GPT-Ada"
       ],
@@ -691,28 +717,6 @@
       ],
       "chapters": [],
       "summary": "What a wild week for AI! OpenAI just unveiled GPT-Ada, an entirely new frontier model and the first one under its new Voyager program. In this video we go through the craziest demos so far 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price fo…"
-    },
-    {
-      "id": "yt_j0r60lS0BiU",
-      "video_id": "j0r60lS0BiU",
-      "title": "Claude Code 2.0 MASSIVE Upgrade! (HUGE NEW UPDATES)",
-      "url": "https://www.youtube.com/watch?v=j0r60lS0BiU",
-      "thumbnail": "https://i3.ytimg.com/vi/j0r60lS0BiU/hqdefault.jpg",
-      "published_at": "2026-12-23T07:15:37Z",
-      "channel_id": "yt_worldofai",
-      "channel_name": "WorldofAI",
-      "channel_handle": "@intheworldofai",
-      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 78682,
-      "models_mentioned": [
-        "Claude Code 2.0",
-        "Claude Code"
-      ],
-      "entities": [
-        "Anthropic"
-      ],
-      "chapters": [],
-      "summary": "Claude Code has gotten so many updates over the past few months that you can now call your project from your phone, ask what’s holding up a fix, and approve the merge while you’re away from your desk. 🔥 Holiday Offer: $19/month (68% OFF) - Lock in y…"
     },
     {
       "id": "yt__mWaFIeaLiU",
@@ -725,7 +729,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 682442,
+      "views": 686604,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -780,7 +784,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327501,
+      "views": 329012,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -828,7 +832,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 445383,
+      "views": 445664,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -880,7 +884,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327346,
+      "views": 327471,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -932,7 +936,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 258546,
+      "views": 259146,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -978,7 +982,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274257,
+      "views": 274363,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1024,22 +1028,23 @@
   ],
   "items": [
     {
-      "id": "n_a3e472536edffe",
-      "title": "ggml-org b13848",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13848",
+      "id": "n_3fee7f2a8b6705",
+      "title": "ggml-org b13857",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13857",
       "image_url": "",
-      "summary": "sycl: replace deprecated barrier with group_barrier, & tidy warnings Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramewo…",
-      "published_at": "2026-12-31T04:10:31Z",
+      "summary": "metal : use F32 accumulator for BF16 flash attention Assisted-by: dsh:llama.cpp/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF (Mac Studio, M5 Ultra, 256GB) Website: · Attestations: · macOS/iOS: · macOS Apple Si…",
+      "published_at": "2026-12-31T13:28:12Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org"
+        "ggml-org",
+        "llama.cpp"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13848",
+        "tag": "b13857",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1057,13 +1062,13 @@
       "source_name": "jonathanlhuang.com",
       "company": "Community",
       "entities": [],
-      "importance_score": 71,
-      "hn_points": 841,
-      "hn_comments": 180,
+      "importance_score": 75,
+      "hn_points": 1078,
+      "hn_comments": 230,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 841,
-        "comments": 180,
+        "points": 1078,
+        "comments": 230,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1089,12 +1094,12 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 780,
-      "hn_comments": 364,
+      "hn_points": 786,
+      "hn_comments": 366,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 780,
-        "comments": 364,
+        "points": 786,
+        "comments": 366,
         "domain": "osano.ai"
       },
       "related_sources": [
@@ -1156,12 +1161,12 @@
         "DeepSeek"
       ],
       "importance_score": 72,
-      "hn_points": 903,
-      "hn_comments": 430,
+      "hn_points": 908,
+      "hn_comments": 431,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 903,
-        "comments": 430,
+        "points": 908,
+        "comments": 431,
         "domain": "fredgao.com"
       },
       "related_sources": [
