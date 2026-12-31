@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T23:05:38Z",
-  "total": 157,
-  "highlights_count": 156,
+  "generated_at": "2026-12-31T04:19:16Z",
+  "total": 158,
+  "highlights_count": 157,
   "with_images": 135,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "company_product": 65,
+    "company_product": 66,
     "research": 33,
     "new_model": 17,
     "dev_ides": 12
@@ -16,81 +16,79 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T18:12:39Z",
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-30T23:05:38Z"
+      "last_ok_at": "2026-12-31T04:19:16Z"
     },
     "yt_worldofai": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-30T23:05:45Z"
+      "error": "HTTP Error 503: Service Unavailable"
     },
     "yt_aisearch": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-30T23:05:45Z"
+      "error": "HTTP Error 503: Service Unavailable"
     }
   },
   "known_openrouter_ids": [
@@ -1026,27 +1024,55 @@
   ],
   "items": [
     {
-      "id": "n_56f0a01e2c628e",
-      "title": "ggml-org b13843",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13843",
+      "id": "n_a3e472536edffe",
+      "title": "ggml-org b13848",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13848",
       "image_url": "",
-      "summary": "server : fix Anthropic /v1/messages streaming content block lifecycle · server : fix Anthropic /v1/messages streaming content block lifecycle · server : cover gpt-oss text-before-thinking and held-back final f…",
-      "published_at": "2026-12-30T22:52:57Z",
+      "summary": "sycl: replace deprecated barrier with group_barrier, & tidy warnings Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramewo…",
+      "published_at": "2026-12-31T04:10:31Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org",
-        "Anthropic"
+        "ggml-org"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13843",
+        "tag": "b13848",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_a780ffcf62ac14",
+      "title": "How LLMs work, an intuitive and visual guide",
+      "url": "https://www.jonathanlhuang.com/llms",
+      "image_url": "",
+      "summary": "How would you write a program that completes “The capital of France is”? Try sampling one token at a time.",
+      "published_at": "2026-12-30T16:38:29Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "jonathanlhuang.com",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 71,
+      "hn_points": 841,
+      "hn_comments": 180,
+      "hn_url": "https://news.ycombinator.com/item?id=51120884",
+      "meta": {
+        "points": 841,
+        "comments": 180,
+        "domain": "jonathanlhuang.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51120884"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_ce2ffe5e2601e0",
@@ -1063,12 +1089,12 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 775,
-      "hn_comments": 362,
+      "hn_points": 780,
+      "hn_comments": 364,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 775,
-        "comments": 362,
+        "points": 780,
+        "comments": 364,
         "domain": "osano.ai"
       },
       "related_sources": [
@@ -1130,12 +1156,12 @@
         "DeepSeek"
       ],
       "importance_score": 72,
-      "hn_points": 899,
-      "hn_comments": 429,
+      "hn_points": 903,
+      "hn_comments": 430,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 899,
-        "comments": 429,
+        "points": 903,
+        "comments": 430,
         "domain": "fredgao.com"
       },
       "related_sources": [
@@ -1504,11 +1530,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1244,
-      "hn_comments": 665,
+      "hn_comments": 666,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
         "points": 1244,
-        "comments": 665,
+        "comments": 666,
         "domain": "mutable.cc"
       },
       "related_sources": [
@@ -1568,11 +1594,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 73,
-      "hn_points": 950,
+      "hn_points": 951,
       "hn_comments": 271,
       "hn_url": "https://news.ycombinator.com/item?id=50996047",
       "meta": {
-        "points": 950,
+        "points": 951,
         "comments": 271,
         "domain": "commontraces.org"
       },
