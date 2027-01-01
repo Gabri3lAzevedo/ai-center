@@ -572,6 +572,104 @@ def _reconstruct_prev_source_cache(prev_live: dict[str, Any] | None) -> dict[str
     return out
 
 
+# AI_CENTER_V89_INTEL_PRO
+def backfill_history_snapshots(
+    real_snaps: list[dict[str, Any]],
+    all_models: list[dict[str, Any]],
+    *,
+    today_str: str,
+    min_sources_leader: int = 2,
+    days: int = 90,
+) -> list[dict[str, Any]]:
+    """Preenche retroativamente ate `days` dias anteriores ao 1.o snapshot real usando release_date real dos modelos."""
+    if not real_snaps:
+        return []
+    dated_models = [
+        m
+        for m in all_models
+        if isinstance(m, dict)
+        and m.get("composite_score") is not None
+        and isinstance(m.get("release_date"), str)
+        and len(m["release_date"]) == 10
+    ]
+    if not dated_models:
+        return sorted(real_snaps, key=lambda s: str(s.get("date") or ""))
+
+    real_by_date = {str(s["date"]): s for s in real_snaps if s.get("date")}
+    earliest_real = min(real_by_date.keys())
+    try:
+        today_dt = datetime.strptime(today_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        earliest_dt = datetime.strptime(earliest_real, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return sorted(real_snaps, key=lambda s: str(s.get("date") or ""))
+
+    start_dt = today_dt - timedelta(days=max(1, int(days)) - 1)
+    if earliest_dt <= start_dt:
+        return sorted(real_snaps, key=lambda s: str(s.get("date") or ""))
+
+    # Ordenar modelos por score desc para selecao rapida em cada dia
+    scored_sorted = sorted(
+        dated_models,
+        key=lambda m: (
+            1 if int(m.get("sources_count") or 0) >= min_sources_leader else 0,
+            float(m["composite_score"]),
+            int(m.get("sources_count") or 0),
+        ),
+        reverse=True,
+    )
+    multi_sorted = [m for m in scored_sorted if int(m.get("sources_count") or 0) >= min_sources_leader]
+
+    backfilled: list[dict[str, Any]] = []
+    cur_dt = start_dt
+    while cur_dt < earliest_dt:
+        d_str = cur_dt.strftime("%Y-%m-%d")
+        if d_str not in real_by_date:
+            avail = [m for m in scored_sorted if m["release_date"] <= d_str]
+            if avail:
+                avail_multi = [m for m in multi_sorted if m["release_date"] <= d_str]
+                pool_leader = avail_multi or avail
+                leader = pool_leader[0]
+
+                top_by_prov: dict[str, dict[str, Any]] = {}
+                for m in avail:
+                    prov = str(m.get("provider") or "")
+                    if not prov or prov in top_by_prov:
+                        continue
+                    top_by_prov[prov] = {
+                        "id": m["canonical_id"],
+                        "name": m["name"],
+                        "score": m["composite_score"],
+                    }
+
+                ranked_day = sorted(
+                    avail,
+                    key=lambda m: (float(m["composite_score"]), int(m.get("sources_count") or 0)),
+                    reverse=True,
+                )
+                backfilled.append({
+                    "date": d_str,
+                    "estimated": True,
+                    "leader_id": leader["canonical_id"],
+                    "leader_name": leader["name"],
+                    "leader_score": leader["composite_score"],
+                    "top15": [
+                        {
+                            "id": m["canonical_id"],
+                            "name": m["name"],
+                            "score": m["composite_score"],
+                            "rank": idx,
+                        }
+                        for idx, m in enumerate(ranked_day[:15], start=1)
+                    ],
+                    "top_by_provider": top_by_prov,
+                })
+        cur_dt += timedelta(days=1)
+
+    combined = backfilled + list(real_by_date.values())
+    combined.sort(key=lambda s: str(s.get("date") or ""))
+    return combined
+
+
 def build_benchmarks_payload(
     *,
     openrouter_data: dict[str, Any],
@@ -892,7 +990,7 @@ def build_benchmarks_payload(
         },
     }
 
-    # Atualizar benchmarks_history.json (1 snapshot por dia UTC, retenção 365 dias)
+    # AI_CENTER_V89_INTEL_PRO — Atualizar benchmarks_history.json + backfill retroativo de 90 dias por release_date
     top_by_provider: dict[str, dict[str, Any]] = {}
     for m in top_models:
         if m["composite_score"] is None:
@@ -918,15 +1016,27 @@ def build_benchmarks_payload(
         "top_by_provider": top_by_provider,
     }
 
-    filtered_snaps = [s for s in hist_snapshots if isinstance(s, dict) and s.get("date") != today]
-    filtered_snaps.append(today_snap)
-    filtered_snaps.sort(key=lambda s: str(s.get("date") or ""))
-    filtered_snaps = filtered_snaps[-365:]
+    real_snaps = [
+        s
+        for s in hist_snapshots
+        if isinstance(s, dict) and s.get("date") and s.get("date") != today and not s.get("estimated")
+    ]
+    real_snaps.append(today_snap)
+    real_snaps.sort(key=lambda s: str(s.get("date") or ""))
+
+    merged_snaps = backfill_history_snapshots(
+        real_snaps,
+        assembled,
+        today_str=today,
+        min_sources_leader=min_sources_leader,
+        days=90,
+    )
+    merged_snaps = merged_snaps[-365:]
 
     history_payload = {
         "schema_version": 1,
         "updated_at": now_iso,
-        "snapshots": filtered_snaps,
+        "snapshots": merged_snaps,
     }
     return live_payload, history_payload
 

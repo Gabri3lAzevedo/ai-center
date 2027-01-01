@@ -37,10 +37,30 @@ const CAT_BADGE_LABELS = {
   research: "Investigação",
 };
 
+/* AI_CENTER_V89_INTEL_PRO */
+const YT_COLLAPSED_STORAGE_KEY = "ai_center_news_yt_collapsed_v1";
+
+function readYtCollapsedPref() {
+  try {
+    return localStorage.getItem(YT_COLLAPSED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeYtCollapsedPref(val) {
+  try {
+    localStorage.setItem(YT_COLLAPSED_STORAGE_KEY, val ? "1" : "0");
+  } catch {
+    // ignora
+  }
+}
+
 const newsUi = {
   category: "all",
   company: "all",
   ytChannel: "all",
+  ytCollapsed: readYtCollapsedPref(),
   signalMode: "highlights",
   q: "",
   limit: 36,
@@ -232,32 +252,77 @@ function renderYoutubeShowcase(videos, { fullGrid = false } = {}) {
       : "";
   }
 
-  return `
-    <section class="yt-showcase-section${fullGrid ? " is-full" : ""}">
-      <div class="yt-showcase-head">
-        <div class="yt-showcase-title-group">
-          ${renderBrandMark("youtube", { size: 22 })}
-          <div>
-            <h3>Vídeos IA · WorldofAI &amp; AI Search</h3>
-            <p>Últimos vídeos analisados com modelos mencionados e resumo do conteúdo</p>
+  if (fullGrid) {
+    return `
+      <section class="yt-showcase-section is-full">
+        <div class="yt-showcase-head">
+          <div class="yt-showcase-title-group">
+            ${renderBrandMark("youtube", { size: 22 })}
+            <div>
+              <h3>Vídeos IA · WorldofAI &amp; AI Search</h3>
+              <p>Últimos vídeos analisados com modelos mencionados e resumo do conteúdo</p>
+            </div>
+          </div>
+          <div class="yt-channel-filters">
+            <button type="button" class="intel-mini-filter${newsUi.ytChannel === "all" ? " active" : ""}" data-yt-ch="all">Ambos (${videos.length})</button>
+            <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_worldofai" ? " active" : ""}" data-yt-ch="yt_worldofai">WorldofAI</button>
+            <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_aisearch" ? " active" : ""}" data-yt-ch="yt_aisearch">AI Search</button>
           </div>
         </div>
-        <div class="yt-channel-filters">
-          <button type="button" class="intel-mini-filter${newsUi.ytChannel === "all" ? " active" : ""}" data-yt-ch="all">Ambos (${videos.length})</button>
-          <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_worldofai" ? " active" : ""}" data-yt-ch="yt_worldofai">WorldofAI</button>
-          <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_aisearch" ? " active" : ""}" data-yt-ch="yt_aisearch">AI Search</button>
-          ${
-            !fullGrid && videos.length > shown.length
-              ? `<button type="button" class="news-strip-more" data-news-cat="youtube">Ver todos (${videos.length}) →</button>`
-              : ""
-          }
+
+        <div class="yt-vertical-grid">
+          ${shown.map(renderYoutubeCard).join("")}
         </div>
+      </section>
+    `;
+  }
+
+  const collapsed = Boolean(newsUi.ytCollapsed);
+  return `
+    <div class="yt-collapsible-shell${collapsed ? " is-collapsed" : ""}" id="ytCollapsibleShell">
+      <div class="yt-collapsed-dock-row">
+        <button type="button" class="yt-restore-pill" id="ytExpandBtn" aria-expanded="${collapsed ? "false" : "true"}" title="Expandir vídeos YouTube">
+          ${renderBrandMark("youtube", { size: 17, pill: false })}
+          <span>Vídeos YouTube</span>
+          <span class="yt-restore-count">${videos.length}</span>
+          <span class="yt-restore-arrow" aria-hidden="true">←</span>
+        </button>
       </div>
 
-      <div class="${fullGrid ? "yt-vertical-grid" : "yt-horizontal-track"}">
-        ${shown.map(renderYoutubeCard).join("")}
+      <div class="yt-expand-anim-wrap" aria-hidden="${collapsed ? "true" : "false"}">
+        <div class="yt-expand-anim-inner">
+          <section class="yt-showcase-section">
+            <div class="yt-showcase-head">
+              <div class="yt-showcase-title-group">
+                ${renderBrandMark("youtube", { size: 22 })}
+                <div>
+                  <h3>Vídeos IA · WorldofAI &amp; AI Search</h3>
+                  <p>Últimos vídeos analisados com modelos mencionados e resumo do conteúdo</p>
+                </div>
+              </div>
+              <div class="yt-channel-filters">
+                <button type="button" class="intel-mini-filter${newsUi.ytChannel === "all" ? " active" : ""}" data-yt-ch="all">Ambos (${videos.length})</button>
+                <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_worldofai" ? " active" : ""}" data-yt-ch="yt_worldofai">WorldofAI</button>
+                <button type="button" class="intel-mini-filter${newsUi.ytChannel === "yt_aisearch" ? " active" : ""}" data-yt-ch="yt_aisearch">AI Search</button>
+                ${
+                  videos.length > shown.length
+                    ? `<button type="button" class="news-strip-more" data-news-cat="youtube">Ver todos (${videos.length}) →</button>`
+                    : ""
+                }
+                <button type="button" class="yt-collapse-btn" id="ytCollapseBtn" aria-expanded="${collapsed ? "false" : "true"}" title="Recolher faixa do YouTube para ver melhor as novidades">
+                  <span>Recolher</span>
+                  <span class="yt-collapse-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="yt-horizontal-track">
+              ${shown.map(renderYoutubeCard).join("")}
+            </div>
+          </section>
+        </div>
       </div>
-    </section>
+    </div>
   `;
 }
 
@@ -552,6 +617,22 @@ function wireNewsResultsListeners(resultsHost, { root, titleEl, subtitleEl, hand
       renderNewsView({ root, titleEl, subtitleEl, handlers });
     });
   });
+  const ytShell = resultsHost.querySelector("#ytCollapsibleShell");
+  if (ytShell) {
+    const expandWrap = ytShell.querySelector(".yt-expand-anim-wrap");
+    const collapseBtn = ytShell.querySelector("#ytCollapseBtn");
+    const expandBtn = ytShell.querySelector("#ytExpandBtn");
+    const setYtCollapsed = (nextCollapsed) => {
+      newsUi.ytCollapsed = Boolean(nextCollapsed);
+      writeYtCollapsedPref(newsUi.ytCollapsed);
+      ytShell.classList.toggle("is-collapsed", newsUi.ytCollapsed);
+      expandWrap?.setAttribute("aria-hidden", newsUi.ytCollapsed ? "true" : "false");
+      collapseBtn?.setAttribute("aria-expanded", newsUi.ytCollapsed ? "false" : "true");
+      expandBtn?.setAttribute("aria-expanded", newsUi.ytCollapsed ? "false" : "true");
+    };
+    collapseBtn?.addEventListener("click", () => setYtCollapsed(true));
+    expandBtn?.addEventListener("click", () => setYtCollapsed(false));
+  }
   resultsHost.querySelectorAll("[data-yt-ch]").forEach((btn) => {
     btn.addEventListener("click", () => {
       newsUi.ytChannel = btn.dataset.ytCh || "all";

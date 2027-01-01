@@ -60,6 +60,26 @@ function getThemeChartSeriesColors() {
   }
 }
 
+/* AI_CENTER_V89_INTEL_PRO */
+const HISTORY_RANGES = [7, 30, 90];
+
+const PENDING_MODEL_NAME_RE =
+  /\b(Grok[-\s]?\d+(?:\.\d+)?|GPT[-\s]?\d+(?:\.\d+)?(?:[-\s]?(?:Astra|Sol|Cyber|Mini|Pro|Turbo))?|Claude\s+(?:Opus|Sonnet|Haiku|Fable)\s*\d+(?:\.\d+)?|Gemini\s*(?:\d+(?:\.\d+)?(?:\s+(?:Neon|Carbon|Argon|Hydrogen|Helium|Gallium|Silicon|Pro|Flash|Ultra))?|Pro\s+Next|Helium)|DeepSeek[-\s]?[VR]\d+(?:\.\d+)?(?:[-\s]?(?:Pro|Flash|Lite))?|Qwen[-\s]?\d+(?:\.\d+)?(?:[-\s]?(?:Max|Plus|Coder|Flash))?|Llama[-\s]?\d+(?:\.\d+)?|Mistral[-\s]?\d+(?:\.\d+)?|Kimi[-\s]?K\d+(?:\.\d+)?|GLM[-\s]?\d+(?:\.\d+)?|MiniMax[-\s]?M\d+(?:\.\d+)?|Muse\s+(?:Wonder|Glimmer|Spark)(?:\s*\d+(?:\.\d+)?)?)\b/gi;
+
+const PENDING_PROVIDER_RULES = [
+  { re: /^grok/i, key: "xai", name: "xAI", color: "#e2e8f0" },
+  { re: /^gpt/i, key: "openai", name: "OpenAI", color: "#10a37f" },
+  { re: /^claude/i, key: "anthropic", name: "Anthropic", color: "#d97757" },
+  { re: /^gemini/i, key: "google", name: "Google", color: "#4285f4" },
+  { re: /^deepseek/i, key: "deepseek", name: "DeepSeek", color: "#4d6bfe" },
+  { re: /^qwen/i, key: "qwen", name: "Qwen", color: "#7c3aed" },
+  { re: /^llama|^muse/i, key: "meta", name: "Meta", color: "#0668e1" },
+  { re: /^mistral/i, key: "mistralai", name: "Mistral AI", color: "#f97316" },
+  { re: /^kimi/i, key: "moonshotai", name: "Moonshot AI", color: "#06b6d4" },
+  { re: /^glm/i, key: "z-ai", name: "Z.ai", color: "#22c55e" },
+  { re: /^minimax/i, key: "minimax", name: "MiniMax", color: "#ec4899" },
+];
+
 const viewUi = {
   focusTab: "overview",
   lbTab: "overall",
@@ -69,9 +89,368 @@ const viewUi = {
   scatterSelectedId: null,
   scatterProviderFilter: "all",
   radarZoom: true,
+  historyRange: 30,
+  globalSearch: "",
+  spotlightId: null,
 };
 
 let lbSearchTimer = null;
+
+function normModelKey(raw) {
+  return foldText(String(raw || "")).replace(/[^a-z0-9]+/g, "");
+}
+
+function inferProviderMeta(modelName) {
+  for (const r of PENDING_PROVIDER_RULES) {
+    if (r.re.test(modelName)) return r;
+  }
+  return { key: "other", name: "Laboratório", color: "#94a3b8" };
+}
+
+function findRelatedNewsAndVideos(modelName, news) {
+  const key = normModelKey(modelName);
+  const qFold = foldText(String(modelName || "").trim());
+  if (!key || !news) return { articles: [], videos: [] };
+
+  const matchText = (txt) => {
+    const f = foldText(txt || "");
+    if (!f) return false;
+    if (f.includes(qFold)) return true;
+    return key.length >= 5 && normModelKey(f).includes(key);
+  };
+
+  const articles = (Array.isArray(news.items) ? news.items : [])
+    .filter((it) => matchText(`${it.title || ""} ${it.summary || ""}`))
+    .slice(0, 4);
+
+  const videos = (Array.isArray(news.youtube_videos) ? news.youtube_videos : [])
+    .filter((v) => {
+      const mList = Array.isArray(v.models_mentioned) ? v.models_mentioned.join(" ") : "";
+      return matchText(`${v.title || ""} ${mList} ${v.summary || ""}`);
+    })
+    .slice(0, 4);
+
+  return { articles, videos };
+}
+
+function extractPendingFrontierModels(bm, news) {
+  const items = Array.isArray(news?.items) ? news.items : [];
+  if (!items.length) return [];
+
+  const knownKeys = new Set();
+  for (const m of bm?.models || []) {
+    knownKeys.add(normModelKey(m.name));
+    knownKeys.add(normModelKey(String(m.canonical_id || "").split("/").pop()));
+  }
+
+  const cutoffMs = Date.now() - 21 * 86400 * 1000;
+  const seen = new Map();
+
+  for (const it of items) {
+    if (!it || typeof it !== "object") continue;
+    const pubMs = Date.parse(String(it.published_at || ""));
+    if (Number.isFinite(pubMs) && pubMs < cutoffMs) continue;
+    const title = String(it.title || "").trim();
+    const summary = String(it.summary || "").trim();
+    const isLaunchish =
+      it.category === "new_model" ||
+      /\b(?:new\s+(?:frontier\s+|flagship\s+|ai\s+)?model|frontier\s+model|introducing|announcing|launches|released|closed\s+beta|early\s+access)\b/i.test(
+        `${title} ${summary}`
+      );
+    if (!isLaunchish) continue;
+
+    const hits = title.match(PENDING_MODEL_NAME_RE) || [];
+    for (const rawHit of hits) {
+      const cleanName = rawHit.replace(/\s+/g, " ").trim();
+      const key = normModelKey(cleanName);
+      if (!key || key.length < 4 || knownKeys.has(key)) continue;
+      const existing = seen.get(key);
+      const rankScore = (it.category === "new_model" ? 10 : 0) + Number(it.importance_score || 0) + Number(it.hn_points || 0) / 100;
+      if (!existing || rankScore > existing._rank) {
+        const prov = inferProviderMeta(cleanName);
+        const rel = findRelatedNewsAndVideos(cleanName, news);
+        seen.set(key, {
+          id: `pending:${key}`,
+          isPending: true,
+          name: cleanName,
+          provider: prov.key,
+          provider_name: prov.name,
+          color: prov.color,
+          published_at: it.published_at || "",
+          source_name: it.source_name || it.company || "",
+          url: it.url || "",
+          summary: summary || title,
+          newsItem: it,
+          articles: rel.articles,
+          videos: rel.videos,
+          _rank: rankScore,
+        });
+      }
+    }
+  }
+
+  return Array.from(seen.values())
+    .sort((a, b) => Date.parse(b.published_at || 0) - Date.parse(a.published_at || 0))
+    .slice(0, 6);
+}
+
+function computeModelCategoryRanks(bm, canonicalId) {
+  const models = bm?.models || [];
+  const ranks = {};
+  for (const tab of LEADERBOARD_TABS) {
+    const eligible = models
+      .map((m) => ({ id: m.canonical_id, score: tab.getScore(m), sc: Number(m.sources_count || 0) }))
+      .filter((x) => x.score !== null && x.score !== undefined)
+      .sort((a, b) => b.score - a.score || b.sc - a.sc);
+    const idx = eligible.findIndex((x) => x.id === canonicalId);
+    if (idx >= 0) {
+      ranks[tab.id] = { rank: idx + 1, total: eligible.length, score: Number(eligible[idx].score) };
+    }
+  }
+  return ranks;
+}
+
+function renderPendingModelsStrip(pendingModels) {
+  if (!pendingModels.length) return "";
+  return `
+    <section class="intel-pending-strip" aria-label="Modelos recém-anunciados a aguardar benchmarks">
+      <div class="intel-pending-head">
+        <span class="intel-pending-kicker">
+          <svg class="icon"><use href="#i-sparkles"></use></svg>
+          <span>RECÉM-ANUNCIADOS · A AGUARDAR BENCHMARKS PÚBLICOS</span>
+        </span>
+        <span class="intel-pending-hint">Monitorizados automaticamente (OpenRouter · LiveBench · LMArena)</span>
+      </div>
+      <div class="intel-pending-chips">
+        ${pendingModels
+          .map((pm) => {
+            const active = viewUi.spotlightId === pm.id;
+            const col = sanitizeCssColor(pm.color, "#94a3b8");
+            return `
+              <button type="button" class="intel-pending-chip${active ? " active" : ""}" style="--pend-col:${col}" data-select-spotlight="${escapeHtml(pm.id)}">
+                ${renderBrandMark(pm.provider, { size: 16, pill: false })}
+                <strong>${escapeHtml(pm.name)}</strong>
+                <span class="intel-pending-tag">Sem benchmarks</span>
+                ${pm.videos.length ? `<span class="intel-pending-vid">${pm.videos.length} vídeo${pm.videos.length > 1 ? "s" : ""}</span>` : ""}
+              </button>`;
+          })
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderSpotlightPanel(bm, history, news, compareSet, pendingModels) {
+  if (!viewUi.spotlightId) return "";
+  const pending = pendingModels.find((p) => p.id === viewUi.spotlightId) || null;
+
+  if (pending) {
+    const col = sanitizeCssColor(pending.color, "#e2e8f0");
+    return `
+      <section class="intel-spotlight-card is-pending" style="--spot-col:${col}" id="intelSpotlightCard">
+        <div class="intel-spot-head">
+          <div class="intel-spot-ident">
+            ${renderBrandMark(pending.provider, { size: 36 })}
+            <div>
+              <div class="intel-spot-title-row">
+                <h3>${escapeHtml(pending.name)}</h3>
+                <span class="intel-spot-badge is-pending">Recém-anunciado · A aguardar benchmarks</span>
+              </div>
+              <p class="intel-spot-sub">${escapeHtml(pending.provider_name)} · Detetado em Novidades (${escapeHtml(fmtRelativeIso(pending.published_at) || "recente")}) · Ainda sem API pública no OpenRouter / LiveBench / LMArena</p>
+            </div>
+          </div>
+          <div class="intel-spot-actions">
+            <button type="button" class="btn btn-outline btn-xs" data-spot-filter-prov="${escapeHtml(pending.provider_name)}">Ver ${escapeHtml(pending.provider_name)} na Leaderboard</button>
+            <button type="button" class="intel-expand-btn" id="intelSpotlightCloseBtn" aria-label="Fechar Raio-X" title="Fechar Raio-X">✕</button>
+          </div>
+        </div>
+
+        <p class="intel-spot-desc">${escapeHtml(pending.summary || "")}</p>
+
+        <div class="intel-spot-grid">
+          <div class="intel-spot-box">
+            <span class="intel-spot-kicker">Estado nos Gráficos do AI Lab</span>
+            <ul class="intel-spot-checklist">
+              <li><strong>Leaderboard:</strong> A aguardar entrada em OpenRouter, LiveBench 2.0 ou LMArena.</li>
+              <li><strong>Qualidade vs. Preço (Pareto):</strong> Sem preço público por 1M tokens ainda.</li>
+              <li><strong>Evolução &amp; Radar:</strong> Entrará automaticamente na recolha de 3h assim que sair da beta fechada.</li>
+            </ul>
+          </div>
+
+          <div class="intel-spot-box">
+            <span class="intel-spot-kicker">Onde já aparece no AI Center (${pending.articles.length} notícia${pending.articles.length !== 1 ? "s" : ""} · ${pending.videos.length} vídeo${pending.videos.length !== 1 ? "s" : ""})</span>
+            <div class="intel-spot-links">
+              ${pending.articles
+                .map(
+                  (a) => `<a class="intel-spot-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer"><span class="intel-spot-link-tag">Notícia</span><span>${escapeHtml(a.title)}</span><small>${escapeHtml(a.source_name || "")} ↗</small></a>`
+                )
+                .join("")}
+              ${pending.videos
+                .map(
+                  (v) => `<a class="intel-spot-link is-yt" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer"><span class="intel-spot-link-tag is-yt">YouTube</span><span>${escapeHtml(v.title)}</span><small>${escapeHtml(v.channel_name || "")} ↗</small></a>`
+                )
+                .join("")}
+              ${!pending.articles.length && !pending.videos.length ? '<span class="intel-spot-muted">Sem links adicionais indexados.</span>' : ""}
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  const m = (bm?.models || []).find((x) => x.canonical_id === viewUi.spotlightId);
+  if (!m) return "";
+
+  const col = sanitizeCssColor(m.color, "#38bdf8");
+  const ranks = computeModelCategoryRanks(bm, m.canonical_id);
+  const paretoSet = new Set(bm.pareto_frontier_ids || []);
+  const onPareto = paretoSet.has(m.canonical_id);
+  const hasParetoCoords =
+    m.composite_score !== null &&
+    m.pricing?.blended_per_1m !== null &&
+    Number(m.pricing?.blended_per_1m) > 0 &&
+    Number(m.sources_count || 0) >= 2;
+  const inSweetZone =
+    hasParetoCoords && Number(m.composite_score) >= 75 && Number(m.pricing.blended_per_1m) <= 5;
+  const inRadar = compareSet.has(m.canonical_id);
+
+  const snaps = Array.isArray(history?.snapshots) ? history.snapshots : [];
+  const lastSnap = snaps.length ? snaps[snaps.length - 1] : null;
+  const isLabLeaderNow = lastSnap?.top_by_provider?.[m.provider]?.id === m.canonical_id;
+  const daysAsLabLeader = snaps.filter((s) => s?.top_by_provider?.[m.provider]?.id === m.canonical_id).length;
+
+  const lm = m.benchmarks?.lmarena;
+  const lb = m.benchmarks?.livebench;
+  const aa = m.benchmarks?.artificial_analysis;
+  const rel = findRelatedNewsAndVideos(m.name, news);
+
+  return `
+    <section class="intel-spotlight-card" style="--spot-col:${col}" id="intelSpotlightCard">
+      <div class="intel-spot-head">
+        <div class="intel-spot-ident">
+          ${renderBrandMark(m, { size: 36 })}
+          <div>
+            <div class="intel-spot-title-row">
+              <h3>${escapeHtml(m.name)}</h3>
+              ${ranks.overall ? `<span class="intel-spot-badge">#${ranks.overall.rank} Global · ${Number(m.composite_score).toFixed(1)}/100</span>` : ""}
+              ${onPareto ? `<span class="intel-pareto-tag">Pareto Ótimo</span>` : ""}
+              ${m.is_open_weight ? `<span class="intel-ow-tag">Open-Weight</span>` : ""}
+            </div>
+            <p class="intel-spot-sub">${escapeHtml(m.provider_name || m.provider)} · ${m.sources_count || 0}/3 fontes · ${fmtPrice(m.pricing?.blended_per_1m)}/1M · Ctx ${fmtContext(m.context_length)}${m.release_date ? ` · Lançado ${escapeHtml(m.release_date)}` : ""}</p>
+          </div>
+        </div>
+        <div class="intel-spot-actions">
+          <button type="button" class="btn btn-outline btn-xs${inRadar ? " is-zoom-on" : ""}" data-toggle-compare="${escapeHtml(m.canonical_id)}">${inRadar ? "✓ No Radar" : "+ Radar"}</button>
+          <button type="button" class="btn btn-outline btn-xs" data-spot-jump="leaderboard">Leaderboard</button>
+          ${hasParetoCoords ? `<button type="button" class="btn btn-outline btn-xs" data-spot-jump="pareto">Pareto</button>` : ""}
+          <button type="button" class="btn btn-outline btn-xs" data-spot-jump="history">Evolução</button>
+          <button type="button" class="intel-expand-btn" id="intelSpotlightCloseBtn" aria-label="Fechar Raio-X" title="Fechar Raio-X">✕</button>
+        </div>
+      </div>
+
+      <div class="intel-spot-grid">
+        <div class="intel-spot-box">
+          <span class="intel-spot-kicker">Posição nas Leaderboards</span>
+          <div class="intel-spot-ranks">
+            ${LEADERBOARD_TABS.map((t) => {
+              const r = ranks[t.id];
+              if (!r) return "";
+              return `<button type="button" class="intel-spot-rank-pill" data-spot-lb-tab="${t.id}"><span>${escapeHtml(t.label)}</span><strong>#${r.rank}</strong><small>${r.score.toFixed(1)}</small></button>`;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="intel-spot-box">
+          <span class="intel-spot-kicker">Benchmarks Brutos &amp; Presença nos Gráficos</span>
+          <div class="intel-spot-metrics">
+            <span><strong>In / Out:</strong> ${fmtPrice(m.pricing?.input_per_1m)} / ${fmtPrice(m.pricing?.output_per_1m)}</span>
+            ${lm?.text_elo ? `<span><strong>LMArena:</strong> ${lm.text_elo} (#${lm.text_rank || "?"})</span>` : ""}
+            ${lm?.webdev_elo ? `<span><strong>WebDev:</strong> ${lm.webdev_elo}</span>` : ""}
+            ${lm?.agent_score ? `<span><strong>Agent:</strong> ${lm.agent_score}%</span>` : ""}
+            ${lb?.overall ? `<span><strong>LiveBench 2.0:</strong> ${lb.overall}</span>` : ""}
+            ${aa?.intelligence_index ? `<span><strong>AA:</strong> ${aa.intelligence_index} / ${aa.coding_agent_index ?? "—"}</span>` : ""}
+            <span><strong>Pareto:</strong> ${onPareto ? "Na Fronteira Ótima" : inSweetZone ? "Na Zona Ótima (≥75 · ≤$5)" : hasParetoCoords ? "Visível no gráfico" : "Sem preço/fontes suficientes"}</span>
+            <span><strong>Evolução (${escapeHtml(m.provider_name)}):</strong> ${isLabLeaderNow ? `Líder atual do lab (${daysAsLabLeader}d no histórico)` : daysAsLabLeader > 0 ? `Liderou o lab durante ${daysAsLabLeader}d` : `Abaixo do líder atual de ${escapeHtml(m.provider_name)}`}</span>
+          </div>
+        </div>
+
+        ${
+          rel.articles.length || rel.videos.length
+            ? `<div class="intel-spot-box intel-spot-box-wide">
+                 <span class="intel-spot-kicker">Novidades &amp; Vídeos YouTube Relacionados (${rel.articles.length + rel.videos.length})</span>
+                 <div class="intel-spot-links">
+                   ${rel.articles
+                     .map(
+                       (a) => `<a class="intel-spot-link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer"><span class="intel-spot-link-tag">Notícia</span><span>${escapeHtml(a.title)}</span><small>${escapeHtml(a.source_name || "")} ↗</small></a>`
+                     )
+                     .join("")}
+                   ${rel.videos
+                     .map(
+                       (v) => `<a class="intel-spot-link is-yt" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer"><span class="intel-spot-link-tag is-yt">YouTube</span><span>${escapeHtml(v.title)}</span><small>${escapeHtml(v.channel_name || "")} ↗</small></a>`
+                     )
+                     .join("")}
+                 </div>
+               </div>`
+            : ""
+        }
+      </div>
+    </section>
+  `;
+}
+
+function buildGlobalSearchDropdownHtml(query, bm, pendingModels) {
+  const q = foldText(String(query || "").trim());
+  const matches = [];
+
+  for (const pm of pendingModels) {
+    const hay = foldText(`${pm.name} ${pm.provider_name} ${pm.provider}`);
+    if (!q || hay.includes(q)) {
+      matches.push({
+        id: pm.id,
+        name: pm.name,
+        provider: pm.provider,
+        providerName: pm.provider_name,
+        badge: "Recém-anunciado",
+        isPending: true,
+        score: -1,
+      });
+    }
+  }
+
+  for (const m of bm?.models || []) {
+    const hay = foldText(`${m.name} ${m.provider_name} ${m.canonical_id}`);
+    if (!q || hay.includes(q)) {
+      matches.push({
+        id: m.canonical_id,
+        name: m.name,
+        provider: m,
+        providerName: m.provider_name || m.provider,
+        badge: m.rank ? `#${m.rank} · ${Number(m.composite_score || 0).toFixed(1)}` : "Sem score",
+        isPending: false,
+        score: Number(m.composite_score || 0),
+      });
+    }
+  }
+
+  if (!matches.length) {
+    return `<div class="intel-gsearch-empty">Nenhum modelo encontrado para "${escapeHtml(query)}".</div>`;
+  }
+
+  return matches
+    .slice(0, 10)
+    .map(
+      (item, idx) => `
+      <button type="button" class="intel-gsearch-item${idx === 0 ? " is-first" : ""}" data-select-spotlight="${escapeHtml(item.id)}">
+        <span class="intel-gsearch-left">
+          ${renderBrandMark(item.provider, { size: 18, pill: false })}
+          <strong>${escapeHtml(item.name)}</strong>
+          <small>${escapeHtml(item.providerName)}</small>
+        </span>
+        <span class="intel-gsearch-badge${item.isPending ? " is-pending" : ""}">${escapeHtml(item.badge)}</span>
+      </button>`
+    )
+    .join("");
+}
 
 function fmtPrice(val) {
   if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
@@ -236,21 +615,29 @@ function buildLeaderboardRowsHtml(bm, compareSet, { focused = false } = {}) {
   }
   list.sort((a, b) => b.score - a.score || (b.model.sources_count || 0) - (a.model.sources_count || 0));
   const limit = focused ? 45 : 7;
-  const shown = list.slice(0, limit);
+  const shown = list.slice(0, limit).map((item, idx) => ({ ...item, realRank: idx + 1 }));
+  if (viewUi.spotlightId && !shown.some((x) => x.model.canonical_id === viewUi.spotlightId)) {
+    const spotIdx = list.findIndex((x) => x.model.canonical_id === viewUi.spotlightId);
+    if (spotIdx >= 0) {
+      shown.push({ ...list[spotIdx], realRank: spotIdx + 1 });
+    }
+  }
   const maxVal = shown.length ? Math.max(...shown.map((x) => x.score), 100) : 100;
 
   const rowsHtml = shown.length
     ? shown
-        .map((item, idx) => {
+        .map((item) => {
           const m = item.model;
+          const rankIdx = item.realRank - 1;
           const mCol = sanitizeCssColor(m.color, "#38bdf8");
           const pctRatio = Math.max(0.1, Math.min(1, item.score / maxVal)).toFixed(3);
           const inCmp = compareSet.has(m.canonical_id);
           const isExp = viewUi.lbExpandedId === m.canonical_id;
+          const isSpot = viewUi.spotlightId === m.canonical_id;
           const lm = m.benchmarks?.lmarena;
           const lb = m.benchmarks?.livebench;
           const aa = m.benchmarks?.artificial_analysis;
-          const podiumCls = idx === 0 ? " is-podium-1" : idx === 1 ? " is-podium-2" : idx === 2 ? " is-podium-3" : "";
+          const podiumCls = rankIdx === 0 ? " is-podium-1" : rankIdx === 1 ? " is-podium-2" : rankIdx === 2 ? " is-podium-3" : "";
           const axesPills = focused
             ? `<div class="intel-lb-axes-mini">
                  ${m.axes?.coding ? `<span>Cod <b>${Math.round(m.axes.coding)}</b></span>` : ""}
@@ -260,9 +647,9 @@ function buildLeaderboardRowsHtml(bm, compareSet, { focused = false } = {}) {
                </div>`
             : "";
           return `
-          <div class="intel-lb-row${podiumCls}${isExp ? " is-expanded" : ""}" style="--row-col:${mCol}" data-lb-expand="${escapeHtml(m.canonical_id)}">
+          <div class="intel-lb-row${podiumCls}${isExp ? " is-expanded" : ""}${isSpot ? " is-spotlight" : ""}" style="--row-col:${mCol}" data-lb-expand="${escapeHtml(m.canonical_id)}">
             <div class="intel-lb-main">
-              <span class="intel-lb-rank${idx === 0 ? " is-gold" : idx === 1 ? " is-silver" : idx === 2 ? " is-bronze" : ""}">${idx === 0 ? "1" : idx === 1 ? "2" : idx === 2 ? "3" : `#${idx + 1}`}</span>
+              <span class="intel-lb-rank${rankIdx === 0 ? " is-gold" : rankIdx === 1 ? " is-silver" : rankIdx === 2 ? " is-bronze" : ""}">${rankIdx === 0 ? "1" : rankIdx === 1 ? "2" : rankIdx === 2 ? "3" : `#${rankIdx + 1}`}</span>
               <div class="intel-lb-ident">
                 <div class="intel-lb-name-line">
                   ${renderBrandMark(m, { size: 22 })}
@@ -461,7 +848,11 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
       ? `${paretoPolyline} ${paretoPts[paretoPts.length - 1].x.toFixed(1)},${(H - padB).toFixed(1)} ${paretoPts[0].x.toFixed(1)},${(H - padB).toFixed(1)}`
       : "";
 
-  const cleanLabels = placeCollisionFreeScatterLabels(paretoPts, allPts, {
+  const spotlightScatterPt = viewUi.spotlightId ? allPts.find((p) => p.id === viewUi.spotlightId) || null : null;
+  const labelSeeds = spotlightScatterPt && !paretoPts.some((p) => p.id === spotlightScatterPt.id)
+    ? [spotlightScatterPt, ...paretoPts]
+    : paretoPts;
+  const cleanLabels = placeCollisionFreeScatterLabels(labelSeeds, allPts, {
     maxLabels: focused ? 7 : 4,
     W,
     H,
@@ -477,9 +868,10 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
   for (const m of models) {
     provCounts.set(m.provider, (provCounts.get(m.provider) || 0) + 1);
   }
-  const filterProvs = ["anthropic", "openai", "google", "deepseek", "qwen", "moonshotai"].filter((p) => provCounts.has(p));
+  const filterProvs = ["anthropic", "openai", "google", "deepseek", "qwen", "moonshotai", "xai"].filter((p) => provCounts.has(p));
 
   const selectedModel =
+    (viewUi.spotlightId ? models.find((m) => m.canonical_id === viewUi.spotlightId) : null) ||
     models.find((m) => m.canonical_id === viewUi.scatterSelectedId) ||
     paretoModels[paretoModels.length - 1] ||
     models[0];
@@ -553,15 +945,17 @@ function renderChart2ParetoScatter(bm, { focused = false } = {}) {
               const x = mapX(Number(m.pricing.blended_per_1m)).toFixed(1);
               const y = mapY(Number(m.composite_score)).toFixed(1);
               const isPareto = paretoSet.has(m.canonical_id);
+              const isSpot = viewUi.spotlightId === m.canonical_id;
               const isSel = selectedModel && selectedModel.canonical_id === m.canonical_id;
-              const dimmed = viewUi.scatterProviderFilter !== "all" && m.provider !== viewUi.scatterProviderFilter;
-              const r = isSel ? 7.4 : isPareto ? 5.8 : 4.3;
-              const op = dimmed ? "0.14" : isPareto || isSel ? "1" : "0.78";
+              const dimmed = !isSpot && viewUi.scatterProviderFilter !== "all" && m.provider !== viewUi.scatterProviderFilter;
+              const r = isSpot ? 8.2 : isSel ? 7.4 : isPareto ? 5.8 : 4.3;
+              const op = dimmed ? "0.14" : isPareto || isSel || isSpot ? "1" : "0.78";
               const mCol = sanitizeCssColor(m.color, "#38bdf8");
               return `
-                <g class="intel-scatter-dot${isSel ? " is-selected" : ""}" data-scatter-id="${escapeHtml(m.canonical_id)}" data-scatter-name="${escapeHtml(m.name)}" data-scatter-score="${escapeHtml(m.composite_score)}" data-scatter-price="${escapeHtml(fmtPrice(m.pricing.blended_per_1m))}" data-scatter-ctx="${escapeHtml(fmtContext(m.context_length))}" data-scatter-pareto="${isPareto ? "1" : "0"}" tabindex="0">
+                <g class="intel-scatter-dot${isSel ? " is-selected" : ""}${isSpot ? " is-spotlight" : ""}" data-scatter-id="${escapeHtml(m.canonical_id)}" data-scatter-name="${escapeHtml(m.name)}" data-scatter-score="${escapeHtml(m.composite_score)}" data-scatter-price="${escapeHtml(fmtPrice(m.pricing.blended_per_1m))}" data-scatter-ctx="${escapeHtml(fmtContext(m.context_length))}" data-scatter-pareto="${isPareto ? "1" : "0"}" tabindex="0">
                   <circle cx="${x}" cy="${y}" r="11" fill="transparent" />
-                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${mCol}" stroke="${isPareto || isSel ? "var(--text-primary)" : "var(--bg-surface)"}" stroke-width="${isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${op}" />
+                  ${isSpot ? `<circle class="intel-spotlight-ring" cx="${x}" cy="${y}" r="12.5" fill="none" stroke="${mCol}" stroke-width="2" />` : ""}
+                  <circle class="intel-dot-vis" cx="${x}" cy="${y}" r="${r}" fill="${mCol}" stroke="${isPareto || isSel || isSpot ? "var(--text-primary)" : "var(--bg-surface)"}" stroke-width="${isSpot ? 2.8 : isSel ? 2.4 : isPareto ? 1.5 : 1}" opacity="${op}" />
                 </g>`;
             })
             .join("")}
@@ -676,7 +1070,17 @@ function renderChart3History(bm, history, { focused = false } = {}) {
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const recentSnaps = snaps.slice(-60);
+  const rangeDays = HISTORY_RANGES.includes(Number(viewUi.historyRange)) ? Number(viewUi.historyRange) : 30;
+  const recentSnaps = snaps.slice(-rangeDays);
+  const estCount = recentSnaps.filter((s) => Boolean(s?.estimated)).length;
+  const liveCount = recentSnaps.length - estCount;
+  const firstLiveIdx = estCount > 0 ? recentSnaps.findIndex((s) => !s?.estimated) : -1;
+
+  const spotModel = viewUi.spotlightId
+    ? (bm.models || []).find((m) => m.canonical_id === viewUi.spotlightId)
+    : null;
+  const spotProv = spotModel?.provider || (viewUi.spotlightId?.startsWith("pending:") ? inferProviderMeta(viewUi.spotlightId.slice(8)).key : null);
+
   const series = topProvs
     .map((prov) => {
       const pts = recentSnaps
@@ -685,11 +1089,14 @@ function renderChart3History(bm, history, { focused = false } = {}) {
           return val !== undefined && val !== null ? { idx, date: s.date, score: Number(val) } : null;
         })
         .filter(Boolean);
+      const firstScore = pts.length ? pts[0].score : 0;
+      const lastScore = pts.length ? pts[pts.length - 1].score : 0;
       return {
         prov,
         name: provMetaMap.get(prov)?.name || prov,
         color: provMetaMap.get(prov)?.color || "#94a3b8",
         pts,
+        delta: Number((lastScore - firstScore).toFixed(1)),
       };
     })
     .filter((s) => s.pts.length >= 2);
@@ -701,22 +1108,39 @@ function renderChart3History(bm, history, { focused = false } = {}) {
   const mapX = (idx) => padL + (idx / Math.max(1, recentSnaps.length - 1)) * plotW;
   const mapY = (sc) => padT + plotH - ((sc - minS) / Math.max(1, maxS - minS)) * plotH;
   const yTicks = [minS, Math.round((minS + maxS) / 2), maxS];
+  const midIdx = Math.floor((recentSnaps.length - 1) / 2);
+
+  const subDesc =
+    estCount > 0
+      ? `Últimos ${recentSnaps.length} dias (${liveCount} ao vivo · ${estCount} reconstruídos por data de lançamento)`
+      : `Melhor modelo por laboratório nos últimos ${recentSnaps.length} dias (snapshots ao vivo)`;
 
   return `
     <article class="intel-chart-card${focused ? " is-focused" : ""}">
       <div class="intel-card-head">
         <div>
           <h3 class="intel-card-title">${titleText}</h3>
-          <p class="intel-card-sub">Melhor modelo por laboratório nos últimos ${recentSnaps.length} snapshots diários</p>
+          <p class="intel-card-sub">${escapeHtml(subDesc)}</p>
         </div>
         <div class="intel-head-tools">
-          <span class="intel-hist-badge">${recentSnaps.length} dias</span>
+          <div class="intel-range-seg" role="group" aria-label="Janela temporal da evolução">
+            ${HISTORY_RANGES.map(
+              (d) => `<button type="button" class="intel-range-btn${rangeDays === d ? " active" : ""}" aria-pressed="${rangeDays === d ? "true" : "false"}" data-hist-range="${d}">${d}d</button>`
+            ).join("")}
+          </div>
           <button type="button" class="intel-expand-btn" data-set-focus="${focused ? "overview" : "history"}">${focused ? "↙ Geral" : "⤢"}</button>
         </div>
       </div>
 
       <div class="intel-svg-box">
         <svg viewBox="0 0 ${W} ${H}" class="intel-chart-svg" role="img" aria-label="Evolução temporal dos líderes">
+          ${
+            firstLiveIdx > 0
+              ? `<rect x="${padL}" y="${padT}" width="${(mapX(firstLiveIdx) - padL).toFixed(1)}" height="${plotH}" class="intel-hist-est-zone" />
+                 <line x1="${mapX(firstLiveIdx).toFixed(1)}" y1="${padT}" x2="${mapX(firstLiveIdx).toFixed(1)}" y2="${H - padB}" class="intel-hist-live-divider" />
+                 <text x="${(mapX(firstLiveIdx) + 4).toFixed(1)}" y="${padT + 10}" class="intel-hist-live-lbl">Ao vivo →</text>`
+              : ""
+          }
           ${yTicks
             .map((yv) => {
               const y = mapY(yv).toFixed(1);
@@ -725,15 +1149,19 @@ function renderChart3History(bm, history, { focused = false } = {}) {
             })
             .join("")}
           <text x="${padL}" y="${H - 8}" text-anchor="start" class="intel-axis-lbl">${escapeHtml(recentSnaps[0].date)}</text>
+          ${recentSnaps.length >= 14 ? `<text x="${mapX(midIdx).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="intel-axis-lbl">${escapeHtml(recentSnaps[midIdx].date)}</text>` : ""}
           <text x="${W - padR}" y="${H - 8}" text-anchor="end" class="intel-axis-lbl">${escapeHtml(recentSnaps[recentSnaps.length - 1].date)}</text>
           ${series
             .map((s) => {
               const poly = s.pts.map((p) => `${mapX(p.idx).toFixed(1)},${mapY(p.score).toFixed(1)}`).join(" ");
               const last = s.pts[s.pts.length - 1];
+              const isSpotSeries = spotProv && s.prov === spotProv;
+              const sw = isSpotSeries ? "3.4" : "2.4";
+              const op = spotProv && !isSpotSeries ? "0.28" : "1";
               return `
-                <g class="intel-line-series" data-series-id="${escapeHtml(s.prov)}">
-                  <polyline points="${poly}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
-                  <circle cx="${mapX(last.idx).toFixed(1)}" cy="${mapY(last.score).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--bg-surface)" stroke-width="1.2" />
+                <g class="intel-line-series${isSpotSeries ? " is-spotlight" : ""}" data-series-id="${escapeHtml(s.prov)}" style="opacity:${op}">
+                  <polyline points="${poly}" fill="none" stroke="${s.color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" />
+                  <circle cx="${mapX(last.idx).toFixed(1)}" cy="${mapY(last.score).toFixed(1)}" r="${isSpotSeries ? "5" : "4"}" fill="${s.color}" stroke="var(--bg-surface)" stroke-width="1.3" />
                 </g>`;
             })
             .join("")}
@@ -742,9 +1170,14 @@ function renderChart3History(bm, history, { focused = false } = {}) {
 
       <div class="intel-legend-row">
         ${series
-          .map(
-            (s) => `<span class="intel-legend-item" data-highlight-series="${escapeHtml(s.prov)}">${renderBrandMark(s.prov, { size: 16, pill: false })}${escapeHtml(s.name)} <strong>${s.pts[s.pts.length - 1].score.toFixed(1)}</strong></span>`
-          )
+          .map((s) => {
+            const isSpotSeries = spotProv && s.prov === spotProv;
+            const dTag =
+              Math.abs(s.delta) >= 0.1
+                ? ` <em class="intel-hist-delta ${s.delta > 0 ? "is-up" : "is-down"}">${s.delta > 0 ? "+" : ""}${s.delta.toFixed(1)}</em>`
+                : "";
+            return `<span class="intel-legend-item${isSpotSeries ? " is-spotlight" : ""}" data-highlight-series="${escapeHtml(s.prov)}">${renderBrandMark(s.prov, { size: 16, pill: false })}${escapeHtml(s.name)} <strong>${s.pts[s.pts.length - 1].score.toFixed(1)}</strong>${dTag}</span>`;
+          })
           .join("")}
       </div>
     </article>
@@ -1008,6 +1441,15 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
   const compareIds = st.user?.compareIds || [];
   const compareSet = new Set(compareIds);
   const fTab = viewUi.focusTab;
+  const pendingModels = extractPendingFrontierModels(bm, st.news);
+  const activeSpotlightObj = viewUi.spotlightId
+    ? pendingModels.find((p) => p.id === viewUi.spotlightId) ||
+      (bm.models || []).find((m) => m.canonical_id === viewUi.spotlightId) ||
+      null
+    : null;
+  if (viewUi.spotlightId && !activeSpotlightObj) {
+    viewUi.spotlightId = null;
+  }
 
   let chartsHtml = "";
   if (fTab === "leaderboard") {
@@ -1033,16 +1475,40 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
     <div class="intel-shell">
       <div class="intel-health-bar">
         <div class="intel-health-pills">${renderSourcesHealthStrip(bm.sources_health)}</div>
-        <span class="intel-health-meta">${bm.models.length} modelos · ${escapeHtml(fmtRelativeIso(bm.generated_at))}</span>
+        <span class="intel-health-meta">${bm.models.length} modelos${pendingModels.length ? ` · +${pendingModels.length} anunciado${pendingModels.length > 1 ? "s" : ""}` : ""} · ${escapeHtml(fmtRelativeIso(bm.generated_at))}</span>
       </div>
 
       ${renderHeroLead(bm)}
 
-      <nav class="intel-focus-bar" aria-label="Foco de gráficos">
-        ${FOCUS_TABS.map(
-          (t) => `<button type="button" class="intel-focus-pill${t.id === fTab ? " active" : ""}" aria-pressed="${t.id === fTab ? "true" : "false"}" data-set-focus="${t.id}">${escapeHtml(t.label)}</button>`
-        ).join("")}
+      ${renderPendingModelsStrip(pendingModels)}
+
+      <nav class="intel-focus-bar" aria-label="Foco de gráficos e pesquisa global de modelos">
+        <div class="intel-focus-pills-group">
+          ${FOCUS_TABS.map(
+            (t) => `<button type="button" class="intel-focus-pill${t.id === fTab ? " active" : ""}" aria-pressed="${t.id === fTab ? "true" : "false"}" data-set-focus="${t.id}">${escapeHtml(t.label)}</button>`
+          ).join("")}
+        </div>
+        <div class="intel-gsearch-wrap" id="intelGlobalSearchWrap">
+          <svg class="icon intel-gsearch-ico" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input
+            type="search"
+            class="intel-gsearch-input"
+            id="intelGlobalModelSearch"
+            placeholder="Raio-X de modelo (ex.: Grok 5, Opus, Gemini)..."
+            value="${escapeHtml(viewUi.globalSearch)}"
+            autocomplete="off"
+            aria-label="Pesquisar modelo em todo o AI Lab"
+          />
+          ${
+            viewUi.globalSearch || viewUi.spotlightId
+              ? `<button type="button" class="intel-gsearch-clear" id="intelGlobalSearchClear" aria-label="Limpar pesquisa" title="Limpar">✕</button>`
+              : ""
+          }
+          <div class="intel-gsearch-dropdown hidden" id="intelGlobalModelDropdown" role="listbox"></div>
+        </div>
       </nav>
+
+      ${renderSpotlightPanel(bm, st.history, st.news, compareSet, pendingModels)}
 
       ${chartsHtml}
     </div>
@@ -1197,5 +1663,114 @@ export function renderAiIntelView({ root, titleEl, subtitleEl, handlers = {} }) 
       .slice(0, 3)
       .map((m) => m.canonical_id);
     if (top3.length >= 2) setCompareModelIds(top3);
+  });
+
+  // Seletor 7d / 30d / 90d na Evolução dos Líderes
+  root.querySelectorAll("[data-hist-range]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const d = Number(btn.dataset.histRange);
+      if (HISTORY_RANGES.includes(d) && viewUi.historyRange !== d) {
+        viewUi.historyRange = d;
+        renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+      }
+    });
+  });
+
+  // Seleção de Raio-X (faixa recém-anunciados + barra global)
+  const applySpotlightSelection = (spotId) => {
+    const target =
+      pendingModels.find((p) => p.id === spotId) ||
+      (bm.models || []).find((m) => m.canonical_id === spotId) ||
+      null;
+    if (!target) return;
+    viewUi.spotlightId = spotId;
+    viewUi.globalSearch = target.name || "";
+    if (!target.isPending) {
+      viewUi.scatterSelectedId = target.canonical_id;
+      viewUi.lbExpandedId = target.canonical_id;
+    }
+    renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+  };
+
+  root.querySelectorAll("[data-select-spotlight]").forEach((btn) => {
+    btn.addEventListener("click", () => applySpotlightSelection(btn.dataset.selectSpotlight));
+  });
+
+  const gWrap = root.querySelector("#intelGlobalSearchWrap");
+  const gInp = root.querySelector("#intelGlobalModelSearch");
+  const gDrop = root.querySelector("#intelGlobalModelDropdown");
+  if (gWrap && gInp && gDrop) {
+    const openDrop = () => {
+      gDrop.innerHTML = buildGlobalSearchDropdownHtml(gInp.value, bm, pendingModels);
+      gDrop.classList.remove("hidden");
+      gDrop.querySelectorAll("[data-select-spotlight]").forEach((btn) => {
+        btn.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          applySpotlightSelection(btn.dataset.selectSpotlight);
+        });
+      });
+    };
+    gInp.addEventListener("focus", openDrop);
+    gInp.addEventListener("input", () => {
+      viewUi.globalSearch = gInp.value;
+      openDrop();
+    });
+    gInp.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        gDrop.classList.add("hidden");
+        gInp.blur();
+      } else if (e.key === "Enter") {
+        const first = gDrop.querySelector("[data-select-spotlight]");
+        if (first) {
+          e.preventDefault();
+          applySpotlightSelection(first.dataset.selectSpotlight);
+        }
+      }
+    });
+    gInp.addEventListener("blur", () => {
+      setTimeout(() => gDrop.classList.add("hidden"), 120);
+    });
+  }
+
+  const clearSpotlight = () => {
+    viewUi.spotlightId = null;
+    viewUi.globalSearch = "";
+    renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+  };
+  root.querySelector("#intelGlobalSearchClear")?.addEventListener("click", clearSpotlight);
+  root.querySelector("#intelSpotlightCloseBtn")?.addEventListener("click", clearSpotlight);
+
+  root.querySelectorAll("[data-spot-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetTab = btn.dataset.spotJump;
+      if (targetTab === "leaderboard" && activeSpotlightObj && !activeSpotlightObj.isPending) {
+        viewUi.lbSearch = activeSpotlightObj.name || "";
+        viewUi.lbExpandedId = activeSpotlightObj.canonical_id;
+      }
+      if (targetTab) {
+        viewUi.focusTab = targetTab;
+        renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+      }
+    });
+  });
+
+  root.querySelectorAll("[data-spot-lb-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      viewUi.lbTab = btn.dataset.spotLbTab || "overall";
+      viewUi.focusTab = "leaderboard";
+      if (activeSpotlightObj && !activeSpotlightObj.isPending) {
+        viewUi.lbSearch = "";
+        viewUi.lbExpandedId = activeSpotlightObj.canonical_id;
+      }
+      renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+    });
+  });
+
+  root.querySelectorAll("[data-spot-filter-prov]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      viewUi.lbSearch = btn.dataset.spotFilterProv || "";
+      viewUi.focusTab = "leaderboard";
+      renderAiIntelView({ root, titleEl, subtitleEl, handlers });
+    });
   });
 }

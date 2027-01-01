@@ -370,6 +370,65 @@ Subscribe and join Patreon at https://patreon.com/spam</media:description>
         self.assertTrue(merged[0]["is_highlight"])
         self.assertEqual(len(merged[0]["related_sources"]), 1)
 
+    def test_v89_short_model_title_and_90d_history_backfill(self) -> None:
+        # 1. Título mínimo "Grok 5" e og:description "Our new frontier model..." -> new_model
+        self.assertTrue(fn.is_major_model_launch_title("Grok 5"))
+        self.assertTrue(
+            fn.is_major_model_launch_title(
+                "Grok 5 on SpaceXSI",
+                "Our new frontier model for coding and knowledge work.",
+            )
+        )
+        self.assertEqual(
+            fn.classify_category("Grok 5", "Our new frontier model for coding and knowledge work.", "company_product"),
+            "new_model",
+        )
+
+        # 2. Backfill retroativo de 90 dias preserva snapshots reais e reconstrói evolução por release_date
+        real_snaps = [
+            {
+                "date": "2026-12-30",
+                "leader_id": "anthropic/claude-opus-5.6",
+                "leader_name": "Claude Opus 5.6",
+                "leader_score": 95.0,
+                "top15": [],
+                "top_by_provider": {"anthropic": {"id": "anthropic/claude-opus-5.6", "name": "Claude Opus 5.6", "score": 95.0}},
+            },
+            {
+                "date": "2027-01-01",
+                "leader_id": "anthropic/claude-opus-5.6",
+                "leader_name": "Claude Opus 5.6",
+                "leader_score": 95.0,
+                "top15": [],
+                "top_by_provider": {"anthropic": {"id": "anthropic/claude-opus-5.6", "name": "Claude Opus 5.6", "score": 95.0}},
+            },
+        ]
+        models_pool = [
+            {
+                "canonical_id": "anthropic/claude-opus-5.5",
+                "name": "Claude Opus 5.5",
+                "provider": "anthropic",
+                "release_date": "2026-09-15",
+                "composite_score": 88.3,
+                "sources_count": 3,
+            },
+            {
+                "canonical_id": "anthropic/claude-opus-5.6",
+                "name": "Claude Opus 5.6",
+                "provider": "anthropic",
+                "release_date": "2026-12-15",
+                "composite_score": 95.0,
+                "sources_count": 3,
+            },
+        ]
+        filled = fb.backfill_history_snapshots(real_snaps, models_pool, today_str="2027-01-01", days=90)
+        self.assertGreaterEqual(len(filled), 89)
+        by_date = {s["date"]: s for s in filled}
+        self.assertTrue(by_date["2026-11-01"].get("estimated"))
+        self.assertEqual(by_date["2026-11-01"]["top_by_provider"]["anthropic"]["score"], 88.3)
+        self.assertEqual(by_date["2026-12-20"]["top_by_provider"]["anthropic"]["score"], 95.0)
+        self.assertFalse(by_date["2027-01-01"].get("estimated", False))
+
 
 class TestSecurityAndCoreFixes(unittest.TestCase):
     def _make_handler(self, headers: dict[str, str], port: int = 8090):

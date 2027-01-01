@@ -293,7 +293,7 @@ LAUNCH_SIGNAL_RE = re.compile(
     r"|out\s+now"
     r"|arrives|arrived"
     r"|early\s+access|closed\s+beta|open\s+beta|public\s+beta|preview\s+release"
-    r"|open[- ]weights?|system\s+card|model\s+card|flagship\s+model|new\s+(?:ai\s+)?model|next[- ]gen\s+model"
+    r"|open[- ]weights?|system\s+card|model\s+card|flagship\s+model|frontier\s+model|new\s+(?:ai\s+|frontier\s+|flagship\s+)?model|next[- ]gen\s+model"
     r")\b",
     re.IGNORECASE,
 )
@@ -595,19 +595,23 @@ def extract_models_mentioned(text: str) -> list[str]:
     return out[:6]
 
 
+# AI_CENTER_V89_INTEL_PRO
 def is_major_model_launch_title(title: str, summary: str = "") -> bool:
-    """Deteta lançamentos reais de grandes modelos de fronteira (incl. betas fechadas e anúncios fora do OpenRouter)."""
+    """Deteta lançamentos reais de grandes modelos de fronteira (incl. betas fechadas, títulos curtos como "Grok 5" e pós-probe og:description)."""
     t = str(title or "").strip()
     if not t or HN_META_EXCLUDE_RE.search(t) or NON_LAUNCH_NOISE_RE.search(t):
         return False
     if NEW_MODEL_TITLE_RE.search(t):
+        return True
+    clean_t = t.strip(" \t\r\n[]()\"'«»!?.:")
+    if FRONTIER_MODEL_NAME_RE.fullmatch(clean_t):
         return True
     if FRONTIER_MODEL_NAME_RE.search(t):
         if LAUNCH_SIGNAL_RE.search(t):
             return True
         if LAUNCH_COLON_HEAD_RE.search(t) and not RESEARCH_RE.search(t):
             return True
-        if summary and LAUNCH_SIGNAL_RE.search(str(summary)[:220]) and not RESEARCH_RE.search(t):
+        if summary and LAUNCH_SIGNAL_RE.search(str(summary)[:320]) and not RESEARCH_RE.search(t):
             return True
     return False
 
@@ -1574,6 +1578,18 @@ def run_fetch_news(
     # 6. Enriquecer fotos (og:image) + descrições reais (og:description) numa só passagem
     if not skip_og_probe:
         enrich_missing_metadata(final_items, prev_image_map, prev_desc_map, max_probes=MAX_OG_PROBES_PER_RUN, timeout=5.5)
+
+    # 6b. Reclassificar após obter og:description real (ex.: "Grok 5" com "Our new frontier model...")
+    for it in final_items:
+        if it.get("category") != "new_model" and is_major_model_launch_title(it.get("title") or "", it.get("summary") or ""):
+            it["category"] = "new_model"
+            it["importance_score"] = max(int(it.get("importance_score") or 0), 90)
+            it["is_highlight"] = True
+            ents = extract_entities(f"{it.get('title') or ''} {it.get('summary') or ''}", it.get("company") or "")
+            if ents:
+                it["entities"] = ents
+                if not it.get("company") or it.get("company") == "Community":
+                    it["company"] = ents[0]
 
     category_counts: dict[str, int] = {}
     with_images = 0
