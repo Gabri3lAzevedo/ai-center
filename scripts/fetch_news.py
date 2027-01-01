@@ -53,10 +53,12 @@ from ai_intel_common import (  # noqa: E402
     utc_now_iso,
 )
 
+# AI_CENTER_V881_FRONTIER_RADAR
 RETENTION_DAYS = 45
 MAX_NEWS_ITEMS = 160
-MAX_HN_ITEMS = 24
+MAX_HN_ITEMS = 28
 HN_MIN_POINTS = 300
+HN_FRONTIER_MIN_POINTS = 100
 HN_HIGHLIGHT_MIN_POINTS = 350
 MAX_OG_PROBES_PER_RUN = 180
 
@@ -151,9 +153,52 @@ RSS_FEEDS: list[dict[str, Any]] = [
         "max_items": 25,
         "base_importance": 76,
     },
+    # Feeds rápidos de radar — só entram se forem lançamentos de grandes modelos (frontier_only: True)
+    {
+        "id": "radar_simonwillison",
+        "url": "https://simonwillison.net/atom/everything/",
+        "source_name": "Simon Willison",
+        "company": "Frontier Radar",
+        "default_category": "new_model",
+        "max_items": 35,
+        "base_importance": 90,
+        "frontier_only": True,
+    },
+    {
+        "id": "radar_techcrunch_ai",
+        "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "source_name": "TechCrunch AI",
+        "company": "Frontier Radar",
+        "default_category": "new_model",
+        "max_items": 30,
+        "base_importance": 88,
+        "frontier_only": True,
+    },
+    {
+        "id": "radar_theverge_ai",
+        "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "source_name": "The Verge AI",
+        "company": "Frontier Radar",
+        "default_category": "new_model",
+        "max_items": 25,
+        "base_importance": 88,
+        "frontier_only": True,
+    },
+    {
+        "id": "radar_arstechnica",
+        "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+        "source_name": "Ars Technica",
+        "company": "Frontier Radar",
+        "default_category": "new_model",
+        "max_items": 25,
+        "base_importance": 87,
+        "frontier_only": True,
+    },
 ]
 
-OFFICIAL_SOURCE_IDS = {cfg["id"] for cfg in RSS_FEEDS}
+OFFICIAL_SOURCE_IDS = {cfg["id"] for cfg in RSS_FEEDS if not cfg.get("frontier_only")}
+FAST_LAUNCH_SOURCE_IDS = {cfg["id"] for cfg in RSS_FEEDS if cfg.get("frontier_only")}
+RESEARCH_SOURCE_IDS = {"anthropic_research", "anthropic_eng"}
 
 GITHUB_REPOS: list[dict[str, Any]] = [
     {
@@ -188,10 +233,11 @@ GITHUB_REPOS: list[dict[str, Any]] = [
     },
 ]
 
-HN_QUERIES = ("AI", "LLM", "OpenAI", "Anthropic", "Gemini", "DeepSeek")
+HN_QUERIES = ("AI", "LLM", "OpenAI", "Anthropic", "Gemini", "DeepSeek", "Grok")
+HN_FRONTIER_QUERIES = ("Grok", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "Llama", "Mistral", "Kimi", "xAI")
 HN_STRICT_CS_RE = re.compile(r"\b(?:AI|AGI|LLM|LLMs|MCP|RAG)\b")
 HN_STRICT_CI_RE = re.compile(
-    r"\b(?:GPT-?\d|Claude|Gemini|DeepSeek|Qwen|Llama|OpenAI|Anthropic|Mistral|xAI|Grok|Ollama|vLLM|Diffusion|Hugging\s*Face|OpenRouter|llama\.cpp|Nvidia)\b",
+    r"\b(?:GPT-?\d|Claude|Gemini|DeepSeek|Qwen|Llama|OpenAI|Anthropic|Mistral|xAI|SpaceXSI|Grok|Kimi|GLM-?\d|MiniMax|Ollama|vLLM|Diffusion|Hugging\s*Face|OpenRouter|llama\.cpp|Nvidia)\b",
     re.IGNORECASE,
 )
 HN_META_EXCLUDE_RE = re.compile(
@@ -210,12 +256,58 @@ HN_SOCIAL_DOMAINS = (
 )
 
 NEW_MODEL_TITLE_RE = re.compile(
-    r"\b(?:introducing|announcing|releasing|launch(?:es|ing)?|new\s+model|open[- ]weights?)\b.*\b(?:gpt|claude|gemini|deepseek|qwen|llama|mistral|grok|kimi|glm|minimax|model|v\d)\b",
+    r"\b(?:introducing|announcing|announced|releasing|released|launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|debut(?:s|ed)?|new\s+model|open[- ]weights?)\b.*\b(?:gpt|claude|gemini|deepseek|qwen|llama|mistral|grok|kimi|glm|minimax|muse|hunyuan|model|v\d)\b",
+    re.IGNORECASE,
+)
+FRONTIER_MODEL_NAME_RE = re.compile(
+    r"\b(?:"
+    r"grok[-\s]?\d+(?:\.\d+)?"
+    r"|gpt[-\s]?\d+(?:\.\d+)?(?:[-\s]?(?:astra|sol|cyber|mini|pro|turbo|o\d))?"
+    r"|gpt[-\s]?ada"
+    r"|claude\s+(?:(?:opus|sonnet|haiku|fable)\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?)"
+    r"|gemini\s+(?:\d+(?:\.\d+)?(?:\s+(?:neon|carbon|argon|hydrogen|helium|gallium|silicon|pro|flash|ultra))?|helium|neon|carbon|argon|hydrogen)"
+    r"|deepseek[-\s]?[vr]\d+(?:\.\d+)?"
+    r"|qwen[-\s]?\d+(?:\.\d+)?(?:[-\s]?(?:max|plus|coder|flash|\d+b))?"
+    r"|llama[-\s]?\d+(?:\.\d+)?"
+    r"|mistral[-\s]?\d+(?:\.\d+)?|codestral[-\s]?\d*|devstral[-\s]?\d*"
+    r"|kimi[-\s]?k\d+(?:\.\d+)?"
+    r"|glm[-\s]?\d+(?:\.\d+)?"
+    r"|minimax[-\s]?m\d+(?:\.\d+)?"
+    r"|muse\s+(?:wonder|glimmer|spark)"
+    r"|hy\d+(?:\.\d+)?|hunyuan[-\s]?\d+(?:\.\d+)?"
+    r"|intellect[-\s]?\d+(?:\.\d+)?"
+    r")\b",
+    re.IGNORECASE,
+)
+LAUNCH_SIGNAL_RE = re.compile(
+    r"\b(?:"
+    r"introduc(?:ing|es|ed)"
+    r"|announc(?:ing|es|ed)"
+    r"|releas(?:ing|es|ed)"
+    r"|launch(?:ing|es|ed)?"
+    r"|unveil(?:ing|s|ed)"
+    r"|debut(?:ing|s|ed)"
+    r"|roll(?:s|ed|ing)\s+out"
+    r"|now\s+(?:available|live|open)"
+    r"|is\s+(?:here|out|live|now\s+available)"
+    r"|out\s+now"
+    r"|arrives|arrived"
+    r"|early\s+access|closed\s+beta|open\s+beta|public\s+beta|preview\s+release"
+    r"|open[- ]weights?|system\s+card|model\s+card|flagship\s+model|new\s+(?:ai\s+)?model|next[- ]gen\s+model"
+    r")\b",
+    re.IGNORECASE,
+)
+LAUNCH_COLON_HEAD_RE = re.compile(
+    r"^\s*(?:grok|gpt|claude|gemini|deepseek|qwen|llama|mistral|kimi|glm|minimax|muse)\b[^:]{0,36}:\s",
+    re.IGNORECASE,
+)
+NON_LAUNCH_NOISE_RE = re.compile(
+    r"\b(?:lawsuit|sued|sues|antitrust|congress|senate|stock\s+price|valuation|funding\s+round|how\s+to\s+use|prompt\s+guide|tutorial|rumou?r|leak(?:ed|s)?|why\s+i\s+switched|opinion|editorial|podcast)\b",
     re.IGNORECASE,
 )
 DEV_IDE_RE = re.compile(r"\b(?:ide|zed|vscode|cursor|copilot|claude\s+code|agent|mcp|cli|coding|sdk|api)\b", re.IGNORECASE)
 OPEN_SOURCE_RE = re.compile(r"\b(?:open[- ]source|open[- ]weights?|ollama|llama\.cpp|hugging\s*face|gguf|local\s+llm|vllm|weights)\b", re.IGNORECASE)
-RESEARCH_RE = re.compile(r"\b(?:paper|research|benchmark|alignment|reasoning|interpretability|architecture|training|dataset)\b", re.IGNORECASE)
+RESEARCH_RE = re.compile(r"\b(?:paper|study|studies|research|benchmark|alignment|reasoning|interpretability|architecture|training|dataset|survey|evaluation|safety\s+report)\b", re.IGNORECASE)
 
 ENTITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("OpenAI", re.compile(r"\b(?:openai|chatgpt|gpt-?\d|gpt\s+\d|gpt-?ada|codex|sora)\b", re.IGNORECASE)),
@@ -224,7 +316,7 @@ ENTITY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("DeepSeek", re.compile(r"\bdeepseek\b", re.IGNORECASE)),
     ("NVIDIA", re.compile(r"\b(?:nvidia|jensen\s+huang|cuda|blackwell|rubin)\b", re.IGNORECASE)),
     ("Meta", re.compile(r"\b(?:meta\s+ai|meta'?s|llama\s*\d|muse\s+(?:wonder|glimmer|spark))\b", re.IGNORECASE)),
-    ("xAI", re.compile(r"\b(?:xai|grok)\b", re.IGNORECASE)),
+    ("xAI", re.compile(r"\b(?:xai|grok|spacexsi|spacex\s+super\s+intelligence)\b", re.IGNORECASE)),
     ("Mistral AI", re.compile(r"\b(?:mistral|codestral|devstral)\b", re.IGNORECASE)),
     ("Qwen", re.compile(r"\bqwen\b", re.IGNORECASE)),
     ("Moonshot AI", re.compile(r"\b(?:moonshot|kimi)\b", re.IGNORECASE)),
@@ -441,6 +533,12 @@ def is_same_event_cluster(a: dict[str, Any], ts_a: float, b: dict[str, Any], ts_
         return True
     if abs(ts_a - ts_b) > 48 * 3600:
         return False
+    # Colapsa múltiplos artigos de lançamento sobre o mesmo modelo versionado (ex.: Grok 5) num único cartão
+    if a.get("category") == "new_model" and b.get("category") == "new_model":
+        ma = {re.sub(r"[\s-]+", "", m).lower() for m in extract_models_mentioned(a.get("title") or "")}
+        mb = {re.sub(r"[\s-]+", "", m).lower() for m in extract_models_mentioned(b.get("title") or "")}
+        if ma & mb:
+            return True
     ents_a = {e.lower() for e in (a.get("entities") or []) if e and e.lower() != "community"}
     ents_b = {e.lower() for e in (b.get("entities") or []) if e and e.lower() != "community"}
     if not (ents_a & ents_b):
@@ -497,9 +595,26 @@ def extract_models_mentioned(text: str) -> list[str]:
     return out[:6]
 
 
+def is_major_model_launch_title(title: str, summary: str = "") -> bool:
+    """Deteta lançamentos reais de grandes modelos de fronteira (incl. betas fechadas e anúncios fora do OpenRouter)."""
+    t = str(title or "").strip()
+    if not t or HN_META_EXCLUDE_RE.search(t) or NON_LAUNCH_NOISE_RE.search(t):
+        return False
+    if NEW_MODEL_TITLE_RE.search(t):
+        return True
+    if FRONTIER_MODEL_NAME_RE.search(t):
+        if LAUNCH_SIGNAL_RE.search(t):
+            return True
+        if LAUNCH_COLON_HEAD_RE.search(t) and not RESEARCH_RE.search(t):
+            return True
+        if summary and LAUNCH_SIGNAL_RE.search(str(summary)[:220]) and not RESEARCH_RE.search(t):
+            return True
+    return False
+
+
 def classify_category(title: str, summary: str, default_cat: str) -> str:
     combined = f"{title} {summary}"
-    if default_cat == "new_model" or NEW_MODEL_TITLE_RE.search(title):
+    if default_cat == "new_model" or is_major_model_launch_title(title, summary):
         return "new_model"
     if default_cat in ("open_source_local", "dev_ides"):
         return default_cat
@@ -514,11 +629,20 @@ def classify_category(title: str, summary: str, default_cat: str) -> str:
 
 def compute_is_highlight(item: dict[str, Any]) -> bool:
     sid = str(item.get("source_id") or "")
-    if sid in OFFICIAL_SOURCE_IDS or sid == "openrouter_diff":
-        return True
-    if sid in ("gh_ollama", "gh_zed"):
+    cat = str(item.get("category") or "")
+    # 1. Lançamentos de grandes modelos têm sempre prioridade máxima nos Destaques
+    if cat == "new_model" or sid == "openrouter_diff":
         return True
     if sid == "gh_llamacpp":
+        return False
+    if sid in ("gh_ollama", "gh_zed"):
+        return True
+    # 2. Estudos, papers teóricos e notas de investigação interna vão para "Tudo" (não poluem "Destaques")
+    if cat == "research" or sid in RESEARCH_SOURCE_IDS:
+        return False
+    if sid in OFFICIAL_SOURCE_IDS:
+        return True
+    if sid in FAST_LAUNCH_SOURCE_IDS:
         return False
     if sid == "hacker_news":
         pts = int(item.get("hn_points") or (item.get("meta") or {}).get("points") or 0)
@@ -716,7 +840,7 @@ def enrich_missing_metadata(
         need_img = not bool(it.get("image_url"))
         need_desc = _needs_better_summary(it)
         if need_img or need_desc:
-            if it.get("source_id") in OFFICIAL_SOURCE_IDS:
+            if it.get("source_id") in OFFICIAL_SOURCE_IDS or it.get("category") == "new_model":
                 official_queue.append(it)
             else:
                 other_queue.append(it)
@@ -945,6 +1069,37 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
     items: list[dict[str, Any]] = []
     tag_name = _local_tag(root.tag)
 
+    frontier_only = bool(cfg.get("frontier_only"))
+
+    def _build_rss_item(title: str, url: str, dt: datetime, summary: str, image_url: str) -> dict[str, Any] | None:
+        if frontier_only:
+            if not is_major_model_launch_title(title, summary):
+                return None
+            cat = "new_model"
+            ents = extract_entities(f"{title} {summary}", "")
+            company = ents[0] if ents else cfg["company"]
+            imp = int(cfg["base_importance"])
+        else:
+            cat = classify_category(title, summary, cfg["default_category"])
+            ents = extract_entities(f"{title} {summary}", cfg["company"])
+            company = cfg["company"]
+            imp = min(100, cfg["base_importance"] + (8 if cat == "new_model" else 0))
+        return {
+            "id": make_item_id(url, title),
+            "title": title[:220],
+            "url": url,
+            "image_url": image_url,
+            "summary": summary,
+            "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            "category": cat,
+            "source_id": cfg["id"],
+            "source_name": cfg["source_name"],
+            "company": company,
+            "entities": ents,
+            "importance_score": imp,
+            "related_sources": [],
+        }
+
     if tag_name == "feed":
         for entry in root.findall("{*}entry")[: cfg["max_items"]]:
             title = (entry.findtext("{*}title") or "").strip()
@@ -964,22 +1119,9 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
                 continue
             summary = strip_html_text(desc_raw)
             image_url = extract_image_from_xml_node(entry, f"{sum_raw} {cnt_raw}", url)
-            cat = classify_category(title, summary, cfg["default_category"])
-            items.append({
-                "id": make_item_id(url, title),
-                "title": title[:220],
-                "url": url,
-                "image_url": image_url,
-                "summary": summary,
-                "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-                "category": cat,
-                "source_id": cfg["id"],
-                "source_name": cfg["source_name"],
-                "company": cfg["company"],
-                "entities": extract_entities(f"{title} {summary}", cfg["company"]),
-                "importance_score": min(100, cfg["base_importance"] + (8 if cat == "new_model" else 0)),
-                "related_sources": [],
-            })
+            built = _build_rss_item(title, url, dt, summary, image_url)
+            if built is not None:
+                items.append(built)
     else:
         channel = root.find("channel")
         nodes = channel.findall("item") if channel is not None else root.findall(".//item")
@@ -995,22 +1137,9 @@ def parse_rss_or_atom(xml_bytes: bytes, cfg: dict[str, Any]) -> list[dict[str, A
                 continue
             summary = strip_html_text(desc_raw)
             image_url = extract_image_from_xml_node(node, f"{desc_raw} {content_raw}", url)
-            cat = classify_category(title, summary, cfg["default_category"])
-            items.append({
-                "id": make_item_id(url, title),
-                "title": title[:220],
-                "url": url,
-                "image_url": image_url,
-                "summary": summary,
-                "published_at": dt.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-                "category": cat,
-                "source_id": cfg["id"],
-                "source_name": cfg["source_name"],
-                "company": cfg["company"],
-                "entities": extract_entities(f"{title} {summary}", cfg["company"]),
-                "importance_score": min(100, cfg["base_importance"] + (8 if cat == "new_model" else 0)),
-                "related_sources": [],
-            })
+            built = _build_rss_item(title, url, dt, summary, image_url)
+            if built is not None:
+                items.append(built)
     return items
 
 
@@ -1109,15 +1238,22 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
     ok_queries = 0
     last_err: Exception | None = None
 
-    for q in HN_QUERIES:
+    # Passagem 1: Via rápida para grandes lançamentos de modelos (>= 100 pts, filtro rigoroso de lançamento)
+    # Passagem 2: Curadoria geral AI/LLM (>= 300 pts)
+    query_plan: list[tuple[str, int, bool]] = (
+        [(q, HN_FRONTIER_MIN_POINTS, True) for q in HN_FRONTIER_QUERIES]
+        + [(q, HN_MIN_POINTS, False) for q in HN_QUERIES]
+    )
+
+    for q, min_pts, launch_only in query_plan:
         url = (
             "https://hn.algolia.com/api/v1/search_by_date?"
             + urllib.parse.urlencode({
                 "query": q,
                 "tags": "story",
-                "numericFilters": f"points>={HN_MIN_POINTS}",
+                "numericFilters": f"points>={min_pts}",
                 "restrictSearchableAttributes": "title",
-                "hitsPerPage": "20",
+                "hitsPerPage": "15" if launch_only else "20",
             })
         )
         try:
@@ -1135,6 +1271,8 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
             raw_link = canonicalize_url(hit.get("url") or "")
             if not raw_link or not is_valid_hn_ai_title(title, raw_link):
                 continue
+            if launch_only and not is_major_model_launch_title(title):
+                continue
             seen_oids.add(oid)
             dt = parse_any_date(hit.get("created_at"))
             if dt is None:
@@ -1142,8 +1280,9 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
             hn_url = f"https://news.ycombinator.com/item?id={oid}"
             pts = int(hit.get("points") or 0)
             cmts = int(hit.get("num_comments") or 0)
-            imp = min(78, 56 + int(min(pts, 1200) / 55))
-            cat = classify_category(title, "", "company_product")
+            cat = "new_model" if launch_only else classify_category(title, "", "company_product")
+            base_imp = min(78, 56 + int(min(pts, 1200) / 55))
+            imp = max(base_imp, 88) if cat == "new_model" else base_imp
             host = urllib.parse.urlsplit(raw_link).netloc.replace("www.", "")
             ents = extract_entities(title)
             items.append({
@@ -1168,7 +1307,14 @@ def fetch_hn_algolia(timeout: float) -> list[dict[str, Any]]:
 
     if ok_queries == 0 and last_err is not None:
         raise last_err
-    items.sort(key=lambda x: (int(x.get("hn_points") or 0), str(x.get("published_at") or "")), reverse=True)
+    items.sort(
+        key=lambda x: (
+            1 if x.get("category") == "new_model" else 0,
+            int(x.get("hn_points") or 0),
+            str(x.get("published_at") or ""),
+        ),
+        reverse=True,
+    )
     return items[:MAX_HN_ITEMS]
 
 

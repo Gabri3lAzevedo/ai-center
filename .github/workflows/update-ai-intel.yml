@@ -2,7 +2,7 @@ name: Update AI Center Live Intel (Benchmarks & News)
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:

@@ -278,6 +278,98 @@ Subscribe and join Patreon at https://patreon.com/spam</media:description>
         self.assertFalse(fn.compute_is_highlight({"source_id": "gh_llamacpp", "importance_score": 56}))
         self.assertTrue(fn.compute_is_highlight({"source_id": "openai_news", "importance_score": 86}))
 
+    def test_v881_frontier_launch_radar_and_research_demotion(self) -> None:
+        # 1. Deteção de lançamentos de fronteira (incl. betas fechadas e anúncios tipo Grok 5)
+        self.assertTrue(fn.is_major_model_launch_title("SpaceX Super Intelligence launches Grok 5 in closed beta"))
+        self.assertTrue(fn.is_major_model_launch_title("Grok 5 is here: early access for enterprise testers"))
+        self.assertTrue(fn.is_major_model_launch_title("Introducing Claude Opus 6 with native agentic workflows"))
+        self.assertTrue(fn.is_major_model_launch_title("DeepSeek V4.5 open-weights model now available"))
+        self.assertFalse(fn.is_major_model_launch_title("OpenAI faces new antitrust lawsuit over AI training"))
+        self.assertFalse(fn.is_major_model_launch_title("How to use Grok 5 prompts for better marketing copy"))
+        self.assertFalse(fn.is_major_model_launch_title("New paper on interpretability and alignment in transformers"))
+
+        # 2. Feeds frontier_only filtram ruído editorial e promovem lançamentos reais com marca da entidade
+        sample_rss = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title>SpaceX Super Intelligence launches Grok 5 in closed beta</title>
+            <link>https://techcrunch.com/2026/12/31/grok-5-launch/</link>
+            <pubDate>Thu, 31 Dec 2026 18:00:00 GMT</pubDate>
+            <description>SpaceXSI unveiled Grok 5 with strong reasoning benchmarks.</description>
+          </item>
+          <item>
+            <title>AI startup raises $200M funding round for sales emails</title>
+            <link>https://techcrunch.com/2026/12/31/startup-funding/</link>
+            <pubDate>Thu, 31 Dec 2026 17:00:00 GMT</pubDate>
+            <description>Generic VC funding news.</description>
+          </item>
+        </channel></rss>"""
+        tc_cfg = next(c for c in fn.RSS_FEEDS if c["id"] == "radar_techcrunch_ai")
+        parsed = fn.parse_rss_or_atom(sample_rss, tc_cfg)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["category"], "new_model")
+        self.assertEqual(parsed[0]["company"], "xAI")
+        self.assertTrue(fn.compute_is_highlight(parsed[0]))
+
+        # 3. Estudos/papers teóricos não poluem "Destaques", mas novos modelos sim
+        self.assertFalse(fn.compute_is_highlight({
+            "source_id": "anthropic_research",
+            "category": "research",
+            "importance_score": 82,
+        }))
+        self.assertFalse(fn.compute_is_highlight({
+            "source_id": "google_deepmind",
+            "category": "research",
+            "importance_score": 84,
+        }))
+        self.assertTrue(fn.compute_is_highlight({
+            "source_id": "google_deepmind",
+            "category": "new_model",
+            "importance_score": 92,
+        }))
+        self.assertTrue(fn.compute_is_highlight({
+            "source_id": "hacker_news",
+            "category": "new_model",
+            "hn_points": 120,
+            "url": "https://spacexsi.com/news/grok-5",
+        }))
+
+        # 4. Cluster de 48h funde dois artigos diferentes sobre o mesmo lançamento (Grok 5)
+        now_iso = common.utc_now_iso()
+        merged = fn.deduplicate_and_rank_news([
+            {
+                "id": "g1",
+                "title": "SpaceX Super Intelligence launches Grok 5 in closed beta",
+                "url": "https://techcrunch.com/2026/12/31/grok-5-launch",
+                "summary": "Official beta release.",
+                "published_at": now_iso,
+                "category": "new_model",
+                "source_id": "radar_techcrunch_ai",
+                "source_name": "TechCrunch AI",
+                "company": "xAI",
+                "entities": ["xAI"],
+                "importance_score": 88,
+                "related_sources": [],
+            },
+            {
+                "id": "g2",
+                "title": "Grok 5: early access benchmarks and architecture notes",
+                "url": "https://simonwillison.net/2026/Dec/31/grok-5",
+                "summary": "Hands-on notes on Grok 5.",
+                "published_at": now_iso,
+                "category": "new_model",
+                "source_id": "radar_simonwillison",
+                "source_name": "Simon Willison",
+                "company": "xAI",
+                "entities": ["xAI"],
+                "importance_score": 90,
+                "related_sources": [],
+            },
+        ])
+        self.assertEqual(len(merged), 1)
+        self.assertTrue(merged[0]["is_highlight"])
+        self.assertEqual(len(merged[0]["related_sources"]), 1)
+
 
 class TestSecurityAndCoreFixes(unittest.TestCase):
     def _make_handler(self, headers: dict[str, str], port: int = 8090):
