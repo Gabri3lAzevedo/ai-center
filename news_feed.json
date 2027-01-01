@@ -1,120 +1,120 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T19:28:34Z",
-  "total": 159,
-  "highlights_count": 122,
+  "generated_at": "2027-01-01T19:41:32Z",
+  "total": 158,
+  "highlights_count": 121,
   "with_images": 136,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "company_product": 68,
+    "new_model": 18,
+    "company_product": 66,
     "research": 32,
-    "new_model": 17,
     "dev_ides": 12
   },
   "sources_health": {
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-31T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "radar_simonwillison": {
       "status": "ok",
       "count": 1,
       "latest_pub": "2026-12-21T23:47:39Z",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "radar_techcrunch_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "radar_theverge_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "radar_arstechnica": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 28,
-      "last_ok_at": "2027-01-01T19:28:34Z"
+      "last_ok_at": "2027-01-01T19:41:32Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-01T19:28:41Z"
+      "last_ok_at": "2027-01-01T19:41:40Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-01T19:28:41Z"
+      "last_ok_at": "2027-01-01T19:41:40Z"
     }
   },
   "known_openrouter_ids": [
@@ -472,7 +472,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 63097,
+      "views": 64821,
       "models_mentioned": [
         "Grok 5",
         "GPT 6.3 Astra",
@@ -497,7 +497,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 89908,
+      "views": 90150,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
@@ -523,7 +523,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 86570,
+      "views": 87052,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -546,7 +546,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 94664,
+      "views": 94977,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -569,7 +569,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 75673,
+      "views": 75818,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -588,7 +588,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 133155,
+      "views": 133168,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -614,7 +614,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312256,
+      "views": 312269,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -665,7 +665,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100230,
+      "views": 100238,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -715,7 +715,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 525299,
+      "views": 525490,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -761,7 +761,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 695290,
+      "views": 695341,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -816,7 +816,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 332311,
+      "views": 332320,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -864,7 +864,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 446356,
+      "views": 446358,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -968,7 +968,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 260552,
+      "views": 260564,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1014,7 +1014,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274540,
+      "views": 274541,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1088,20 +1088,20 @@
       "image_url": "https://spacexsi.com/images/news-covers/cards/grok-5.png",
       "summary": "Our new frontier model for coding and knowledge work.",
       "published_at": "2026-12-31T20:43:39Z",
-      "category": "company_product",
+      "category": "new_model",
       "source_id": "hacker_news",
       "source_name": "spacexsi.com",
       "company": "xAI",
       "entities": [
         "xAI"
       ],
-      "importance_score": 77,
-      "hn_points": 1183,
-      "hn_comments": 828,
+      "importance_score": 88,
+      "hn_points": 1185,
+      "hn_comments": 829,
       "hn_url": "https://news.ycombinator.com/item?id=51138528",
       "meta": {
-        "points": 1183,
-        "comments": 828,
+        "points": 1185,
+        "comments": 829,
         "domain": "spacexsi.com"
       },
       "related_sources": [
@@ -2563,10 +2563,6 @@
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense"
-        },
-        {
-          "name": "Hacker News",
-          "url": "https://news.ycombinator.com/item?id=50921547"
         }
       ],
       "is_highlight": false
@@ -4032,35 +4028,6 @@
       "importance_score": 84,
       "related_sources": [],
       "is_highlight": false
-    },
-    {
-      "id": "n_a8f643349bc099",
-      "title": "Group chat where your AI talks behind your back",
-      "url": "https://construct22.com/",
-      "image_url": "",
-      "summary": "A ChatGPT prompt that makes the model leak its private opinion of you - as a WhatsApp group chat where the AIs gossip. Funny, and a little too revealing.",
-      "published_at": "2026-11-27T06:44:34Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "construct22.com",
-      "company": "Community",
-      "entities": [],
-      "importance_score": 69,
-      "hn_points": 747,
-      "hn_comments": 299,
-      "hn_url": "https://news.ycombinator.com/item?id=50663595",
-      "meta": {
-        "points": 747,
-        "comments": 299,
-        "domain": "construct22.com"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=50663595"
-        }
-      ],
-      "is_highlight": true
     },
     {
       "id": "n_21b1a03fafe274",
