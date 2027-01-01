@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T04:37:26Z",
+  "updated_at": "2027-01-01T14:10:38Z",
   "snapshots": [
     {
       "date": "2026-12-25",
@@ -1191,7 +1191,7 @@
         {
           "id": "anthropic/claude-sonnet-5.6",
           "name": "Claude Sonnet 5.6",
-          "score": 87.8,
+          "score": 87.9,
           "rank": 6
         },
         {
@@ -1203,7 +1203,7 @@
         {
           "id": "google/gemini-nano-banana-3",
           "name": "Nano Banana 3",
-          "score": 83.0,
+          "score": 83.1,
           "rank": 8
         },
         {
@@ -1227,7 +1227,7 @@
         {
           "id": "qwen/qwen3.7-plus",
           "name": "Qwen3.7 Plus",
-          "score": 77.4,
+          "score": 77.5,
           "rank": 12
         },
         {
@@ -1268,7 +1268,7 @@
         "qwen": {
           "id": "qwen/qwen3.7-plus",
           "name": "Qwen3.7 Plus",
-          "score": 77.4
+          "score": 77.5
         },
         "moonshotai": {
           "id": "moonshotai/kimi-k3",
