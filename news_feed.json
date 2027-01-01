@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T22:57:04Z",
-  "total": 158,
-  "highlights_count": 157,
-  "with_images": 135,
+  "generated_at": "2027-01-01T04:37:26Z",
+  "total": 157,
+  "highlights_count": 156,
+  "with_images": 134,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
     "company_product": 66,
-    "research": 33,
+    "research": 32,
     "new_model": 17,
     "dev_ides": 12
   },
@@ -16,81 +16,79 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-30T00:00:00Z",
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2026-12-31T22:57:04Z"
+      "last_ok_at": "2027-01-01T04:37:26Z"
     },
     "yt_worldofai": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2026-12-31T22:57:09Z"
+      "error": "HTTP Error 503: Service Unavailable"
     },
     "yt_aisearch": {
-      "status": "ok",
+      "status": "stale",
       "count": 8,
-      "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2026-12-31T22:57:09Z"
+      "error": "HTTP Error 503: Service Unavailable"
     }
   },
   "known_openrouter_ids": [
@@ -1028,12 +1026,12 @@
   ],
   "items": [
     {
-      "id": "n_1378b067cb8ffc",
-      "title": "ggml-org b13876",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13876",
+      "id": "n_065d68d617c044",
+      "title": "ggml-org b13880",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13880",
       "image_url": "",
-      "summary": "sycl: stop the DPAS FA kernel at the end of each grouped K/V row list Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled) DISABLED · iOS XCFramew…",
-      "published_at": "2026-12-31T18:47:34Z",
+      "summary": "opencl: bug fix for Adreno A6x, write the q4_0 noshuffle GEMM output through the parent buffer Website: · Attestations: · macOS/iOS: · macOS Apple Silicon (arm64) · macOS Apple Silicon (arm64, KleidiAI enabled…",
+      "published_at": "2027-01-01T04:15:01Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
@@ -1043,7 +1041,7 @@
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13876",
+        "tag": "b13880",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1062,12 +1060,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 76,
-      "hn_points": 1121,
-      "hn_comments": 237,
+      "hn_points": 1130,
+      "hn_comments": 244,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1121,
-        "comments": 237,
+        "points": 1130,
+        "comments": 244,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1111,11 +1109,11 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 791,
+      "hn_points": 793,
       "hn_comments": 370,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 791,
+        "points": 793,
         "comments": 370,
         "domain": "osano.ai"
       },
@@ -1178,11 +1176,11 @@
         "DeepSeek"
       ],
       "importance_score": 72,
-      "hn_points": 912,
+      "hn_points": 913,
       "hn_comments": 431,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 912,
+        "points": 913,
         "comments": 431,
         "domain": "fredgao.com"
       },
@@ -1245,11 +1243,11 @@
       "entities": [],
       "importance_score": 77,
       "hn_points": 1208,
-      "hn_comments": 476,
+      "hn_comments": 479,
       "hn_url": "https://news.ycombinator.com/item?id=51062875",
       "meta": {
         "points": 1208,
-        "comments": 476,
+        "comments": 479,
         "domain": "epoch.ai"
       },
       "related_sources": [
@@ -1309,11 +1307,11 @@
         "NVIDIA"
       ],
       "importance_score": 77,
-      "hn_points": 1288,
+      "hn_points": 1289,
       "hn_comments": 760,
       "hn_url": "https://news.ycombinator.com/item?id=51036170",
       "meta": {
-        "points": 1288,
+        "points": 1289,
         "comments": 760,
         "domain": "vectorwire.ai"
       },
@@ -4184,24 +4182,6 @@
         "Google DeepMind"
       ],
       "importance_score": 84,
-      "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_5fe21d2b4ecab0",
-      "title": "Claude solves two open problems in the physics of black holes",
-      "url": "https://www.anthropic.com/research/claude-black-hole-physics",
-      "image_url": "https://assets.claude.com/57a443b51d13727573b7c1290130d09c5f434b2c.jpg",
-      "summary": "Claude has solved two open problems in theoretical physics. Both concern black holes and the search for a theory of quantum gravity.",
-      "published_at": "2026-11-17T00:00:00Z",
-      "category": "research",
-      "source_id": "anthropic_research",
-      "source_name": "Anthropic Research",
-      "company": "Anthropic",
-      "entities": [
-        "Anthropic"
-      ],
-      "importance_score": 82,
       "related_sources": [],
       "is_highlight": true
     }
