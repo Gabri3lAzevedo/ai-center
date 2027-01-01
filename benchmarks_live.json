@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T14:10:38Z",
+  "generated_at": "2027-01-01T19:25:02Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -117,14 +117,14 @@
   "sources_health": {
     "openrouter_aa": {
       "status": "ok",
-      "count": 489,
-      "last_ok_at": "2027-01-01T14:10:36Z"
+      "count": 490,
+      "last_ok_at": "2027-01-01T19:25:01Z"
     },
     "livebench": {
       "status": "ok",
       "count": 38,
       "release_date": "20261216",
-      "last_ok_at": "2027-01-01T14:10:36Z"
+      "last_ok_at": "2027-01-01T19:25:01Z"
     },
     "lmarena": {
       "status": "ok",
@@ -134,7 +134,7 @@
         "agent": 82
       },
       "publish_date": "2026-12-28",
-      "last_ok_at": "2027-01-01T14:10:36Z"
+      "last_ok_at": "2027-01-01T19:25:01Z"
     }
   },
   "models": [
@@ -3873,9 +3873,9 @@
       "is_open_weight": true,
       "effort_tier": "Max",
       "pricing": {
-        "input_per_1m": 0.084,
-        "output_per_1m": 0.24,
-        "blended_per_1m": 0.123
+        "input_per_1m": 0.168,
+        "output_per_1m": 0.48,
+        "blended_per_1m": 0.246
       },
       "composite_score": 63.7,
       "axes": {
@@ -5316,9 +5316,9 @@
       "is_open_weight": true,
       "effort_tier": "Max",
       "pricing": {
-        "input_per_1m": 0.042,
-        "output_per_1m": 0.12,
-        "blended_per_1m": 0.0615
+        "input_per_1m": 0.084,
+        "output_per_1m": 0.24,
+        "blended_per_1m": 0.123
       },
       "composite_score": 58.1,
       "axes": {
@@ -6753,7 +6753,7 @@
     }
   ],
   "openrouter_catalog_meta": {
-    "total_models": 489,
+    "total_models": 490,
     "known_ids": [
       "aion-labs/aion-2.0",
       "aion-labs/aion-3.0",
@@ -7031,6 +7031,7 @@
       "relace/relace-apply-3",
       "relace/relace-search",
       "ricursiveai/ripple-65b-preview",
+      "river/river-1-base",
       "sakana/fugu-max",
       "sakana/fugu-ultra",
       "sakana/fugu-ultra-v2",
@@ -7217,9 +7218,9 @@
         "context_length": 1048576,
         "is_open_weight": true,
         "pricing": {
-          "input_per_1m": 0.084,
-          "output_per_1m": 0.24,
-          "blended_per_1m": 0.123
+          "input_per_1m": 0.168,
+          "output_per_1m": 0.48,
+          "blended_per_1m": 0.246
         }
       },
       {
@@ -7232,9 +7233,9 @@
         "context_length": 1048576,
         "is_open_weight": true,
         "pricing": {
-          "input_per_1m": 0.042,
-          "output_per_1m": 0.12,
-          "blended_per_1m": 0.0615
+          "input_per_1m": 0.084,
+          "output_per_1m": 0.24,
+          "blended_per_1m": 0.123
         }
       },
       {

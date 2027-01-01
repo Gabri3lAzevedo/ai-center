@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T14:10:38Z",
+  "generated_at": "2027-01-01T19:25:02Z",
   "total": 157,
   "highlights_count": 156,
   "with_images": 134,
@@ -16,81 +16,81 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
-      "latest_pub": "2026-12-30T00:00:00Z",
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "latest_pub": "2026-12-31T00:00:00Z",
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 24,
-      "last_ok_at": "2027-01-01T14:10:38Z"
+      "last_ok_at": "2027-01-01T19:25:02Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-01T14:10:57Z"
+      "last_ok_at": "2027-01-01T19:25:06Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-01T14:10:57Z"
+      "last_ok_at": "2027-01-01T19:25:06Z"
     }
   },
   "known_openrouter_ids": [
@@ -376,6 +376,7 @@
     "relace/relace-apply-3",
     "relace/relace-search",
     "ricursiveai/ripple-65b-preview",
+    "river/river-1-base",
     "sakana/fugu-max",
     "sakana/fugu-ultra",
     "sakana/fugu-ultra-v2",
@@ -447,7 +448,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 22625,
+      "views": 63097,
       "models_mentioned": [
         "Grok 5",
         "GPT 6.3 Astra",
@@ -472,18 +473,20 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 87476,
+      "views": 89996,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
-        "Gemini 4 Neon 2"
+        "Gemini 4 Neon 2",
+        "Gemini 4"
       ],
       "entities": [
         "Google",
-        "xAI"
+        "xAI",
+        "Qwen"
       ],
       "chapters": [],
-      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! GLM 5.5 demos may have just leaked, and it could be the best open model yet. Plus the Grok 5 beta, Gemini 4 Neon 2, the…"
+      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! GLM 5.5 demos may have just leaked, and it could be the best open model yet. Plus the Grok 5 beta, Gemini 4 Neon 2, the Gemini 4 code theft at Google, Qwen I…"
     },
     {
       "id": "yt_Y3inxV2nkFY",
@@ -496,7 +499,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 82284,
+      "views": 86701,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -519,7 +522,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 90659,
+      "views": 94664,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -529,7 +532,7 @@
         "xAI"
       ],
       "chapters": [],
-      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Grok 4.8 is real, but only SpaceX, Tesla and a few partners get to use it. We look at what it built and the leaked score…"
+      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! Grok 4.8 is real, but only SpaceX, Tesla and a few partners get to use it. We look at what it built and the leaked score of 60. Plus MAGI-2, an open video mo…"
     },
     {
       "id": "yt_qO9BC97ouU4",
@@ -542,13 +545,13 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 73480,
+      "views": 75717,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
       ],
       "chapters": [],
-      "summary": "Explore Edge0-145B on GitHub, get the model weights on Hugging Face, and join the community on Discord. 🌐 Try Edge0 🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Edge…"
+      "summary": "Explore Edge0-145B on GitHub, get the model weights on Hugging Face, and join the community on Discord. 🌐 Try Edge0 🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! Edge0 145B is a 145 billion parameter ope…"
     },
     {
       "id": "yt_kDTLv_aeJ-Y",
@@ -561,7 +564,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 132859,
+      "views": 133155,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -574,7 +577,7 @@
         "xAI"
       ],
       "chapters": [],
-      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! Google is quietly testing a new version of Gemini 4 Neon and the 3D demos are a huge jump. GPT-6.3 Luna could be right a…"
+      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! Google is quietly testing a new version of Gemini 4 Neon and the 3D demos are a huge jump. GPT-6.3 Luna could be right around the corner, Ling 3.3 Flash is o…"
     },
     {
       "id": "yt_-XTJ6clj_GM",
@@ -587,7 +590,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 310909,
+      "views": 312196,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -638,7 +641,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100062,
+      "views": 100230,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -659,12 +662,13 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 107573,
+      "views": 107662,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
         "Grok 4.9",
-        "GLM-5.4"
+        "GLM-5.4",
+        "Codex"
       ],
       "entities": [
         "OpenAI",
@@ -674,7 +678,7 @@
         "Z.ai"
       ],
       "chapters": [],
-      "summary": "🔥 Holiday Offer: $19/month (68% OFF) - Lock in your price for as long as you stay. New members pay $59/month starting January 1! What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sou…"
+      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sound generation in ChatGPT and Codex, a…"
     },
     {
       "id": "yt_gnu19oapAd4",
@@ -687,7 +691,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 521427,
+      "views": 525233,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -733,7 +737,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 693578,
+      "views": 695259,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -788,7 +792,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 331706,
+      "views": 332292,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -836,7 +840,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 446205,
+      "views": 446356,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -888,7 +892,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327700,
+      "views": 327792,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -940,7 +944,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 260192,
+      "views": 260550,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -986,7 +990,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274517,
+      "views": 274540,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1032,27 +1036,44 @@
   ],
   "items": [
     {
-      "id": "n_e0ce5f5004a80a",
-      "title": "ggml-org b13882",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13882",
+      "id": "n_526f407c9f8bb8",
+      "title": "ggml-org b13893",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13893",
       "image_url": "",
-      "summary": "CUDA: multiply the Q8_1 tile scales in FP32 without MMA Since #35431, Q4_K and Q5_K use the Q8_1 tile layout on devices without MMA too. That kernel multiplied the block scales of src0 and src1 in F16. For K-q…",
-      "published_at": "2027-01-01T14:06:00Z",
+      "summary": "jinja : unify string default filter with default_value Replace the duplicate string default handler with default_value so keyword arguments and undefined fallbacks work on strings too, and validate kwargs. Ass…",
+      "published_at": "2027-01-01T18:57:03Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org",
-        "NVIDIA"
+        "ggml-org"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13882",
+        "tag": "b13893",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_bd9980bea6647d",
+      "title": "Agentic Resource Discovery 1.0 and Banyan: Connecting Agents to the World's Open Data",
+      "url": "https://huggingface.co/blog/agentic-resource-discovery",
+      "image_url": "https://huggingface.co/blog/assets/agentic-resource-discovery/thumbnail.gif",
+      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
+      "published_at": "2026-12-31T00:00:00Z",
+      "category": "open_source_local",
+      "source_id": "huggingface_blog",
+      "source_name": "Hugging Face Blog",
+      "company": "Hugging Face",
+      "entities": [
+        "Hugging Face"
+      ],
+      "importance_score": 76,
+      "related_sources": [],
+      "is_highlight": true
     },
     {
       "id": "n_a780ffcf62ac14",
@@ -1067,12 +1088,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 76,
-      "hn_points": 1138,
-      "hn_comments": 244,
+      "hn_points": 1144,
+      "hn_comments": 245,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1138,
-        "comments": 244,
+        "points": 1144,
+        "comments": 245,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1081,24 +1102,6 @@
           "url": "https://news.ycombinator.com/item?id=51120884"
         }
       ],
-      "is_highlight": true
-    },
-    {
-      "id": "n_bd9980bea6647d",
-      "title": "Agentic Resource Discovery 1.0 and Banyan: Connecting Agents to the World's Open Data",
-      "url": "https://huggingface.co/blog/agentic-resource-discovery",
-      "image_url": "https://huggingface.co/blog/assets/agentic-resource-discovery/thumbnail.gif",
-      "summary": "We’re on a journey to advance and democratize artificial intelligence through open source and open science.",
-      "published_at": "2026-12-30T00:00:00Z",
-      "category": "open_source_local",
-      "source_id": "huggingface_blog",
-      "source_name": "Hugging Face Blog",
-      "company": "Hugging Face",
-      "entities": [
-        "Hugging Face"
-      ],
-      "importance_score": 76,
-      "related_sources": [],
       "is_highlight": true
     },
     {
@@ -1116,11 +1119,11 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 795,
+      "hn_points": 796,
       "hn_comments": 371,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 795,
+        "points": 796,
         "comments": 371,
         "domain": "osano.ai"
       },
@@ -1250,11 +1253,11 @@
       "entities": [],
       "importance_score": 77,
       "hn_points": 1208,
-      "hn_comments": 479,
+      "hn_comments": 480,
       "hn_url": "https://news.ycombinator.com/item?id=51062875",
       "meta": {
         "points": 1208,
-        "comments": 479,
+        "comments": 480,
         "domain": "epoch.ai"
       },
       "related_sources": [
@@ -1557,11 +1560,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1244,
-      "hn_comments": 669,
+      "hn_comments": 670,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
         "points": 1244,
-        "comments": 669,
+        "comments": 670,
         "domain": "mutable.cc"
       },
       "related_sources": [
@@ -1622,11 +1625,11 @@
       "entities": [],
       "importance_score": 73,
       "hn_points": 951,
-      "hn_comments": 272,
+      "hn_comments": 273,
       "hn_url": "https://news.ycombinator.com/item?id=50996047",
       "meta": {
         "points": 951,
-        "comments": 272,
+        "comments": 273,
         "domain": "commontraces.org"
       },
       "related_sources": [
