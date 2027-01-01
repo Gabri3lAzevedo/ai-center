@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T19:25:02Z",
-  "total": 157,
-  "highlights_count": 156,
-  "with_images": 134,
+  "generated_at": "2027-01-01T19:28:34Z",
+  "total": 159,
+  "highlights_count": 122,
+  "with_images": 136,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
-    "company_product": 66,
+    "company_product": 68,
     "research": 32,
     "new_model": 17,
     "dev_ides": 12
@@ -16,81 +16,105 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-31T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
+    },
+    "radar_simonwillison": {
+      "status": "ok",
+      "count": 1,
+      "latest_pub": "2026-12-21T23:47:39Z",
+      "last_ok_at": "2027-01-01T19:28:34Z"
+    },
+    "radar_techcrunch_ai": {
+      "status": "ok",
+      "count": 0,
+      "latest_pub": "",
+      "last_ok_at": "2027-01-01T19:28:34Z"
+    },
+    "radar_theverge_ai": {
+      "status": "ok",
+      "count": 0,
+      "latest_pub": "",
+      "last_ok_at": "2027-01-01T19:28:34Z"
+    },
+    "radar_arstechnica": {
+      "status": "ok",
+      "count": 0,
+      "latest_pub": "",
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "hacker_news": {
       "status": "ok",
-      "count": 24,
-      "last_ok_at": "2027-01-01T19:25:02Z"
+      "count": 28,
+      "last_ok_at": "2027-01-01T19:28:34Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-01T19:25:06Z"
+      "last_ok_at": "2027-01-01T19:28:41Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-01T19:25:06Z"
+      "last_ok_at": "2027-01-01T19:28:41Z"
     }
   },
   "known_openrouter_ids": [
@@ -473,7 +497,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 89996,
+      "views": 89908,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
@@ -499,7 +523,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 86701,
+      "views": 86570,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -545,7 +569,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 75717,
+      "views": 75673,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -590,7 +614,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312196,
+      "views": 312256,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -691,7 +715,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 525233,
+      "views": 525299,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -737,7 +761,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 695259,
+      "views": 695290,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -792,7 +816,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 332292,
+      "views": 332311,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -944,7 +968,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 260550,
+      "views": 260552,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1056,6 +1080,37 @@
       },
       "related_sources": [],
       "is_highlight": false
+    },
+    {
+      "id": "n_a9bb8718d103af",
+      "title": "Grok 5",
+      "url": "https://spacexsi.com/news/grok-5",
+      "image_url": "https://spacexsi.com/images/news-covers/cards/grok-5.png",
+      "summary": "Our new frontier model for coding and knowledge work.",
+      "published_at": "2026-12-31T20:43:39Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "spacexsi.com",
+      "company": "xAI",
+      "entities": [
+        "xAI"
+      ],
+      "importance_score": 77,
+      "hn_points": 1183,
+      "hn_comments": 828,
+      "hn_url": "https://news.ycombinator.com/item?id=51138528",
+      "meta": {
+        "points": 1183,
+        "comments": 828,
+        "domain": "spacexsi.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=51138528"
+        }
+      ],
+      "is_highlight": true
     },
     {
       "id": "n_bd9980bea6647d",
@@ -1237,7 +1292,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_45cdc552181d9f",
@@ -1455,7 +1510,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_485b3725f878d0",
@@ -1523,7 +1578,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_bcb138e2775990",
@@ -1609,7 +1664,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_fa3810a23f369f",
@@ -1783,9 +1838,14 @@
         {
           "name": "Anthropic News",
           "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        },
+        {
+          "name": "Simon Willison",
+          "url": "https://simonwillison.net/2026/Dec/21/claude-5-6"
         }
       ],
-      "is_highlight": true
+      "is_highlight": true,
+      "image_url": "https://static.simonwillison.net/static/2026/claude-audio.webp"
     },
     {
       "id": "n_8303a2b7dfb410",
@@ -1910,7 +1970,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_2c3b122ae57e3c",
@@ -1928,7 +1988,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_cfe41e9e26c3a7",
@@ -1994,7 +2054,7 @@
       ],
       "importance_score": 80,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_984ea954d78197",
@@ -2178,7 +2238,7 @@
       ],
       "importance_score": 86,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_69748ed582278a",
@@ -2399,7 +2459,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_995fb32450b599",
@@ -2459,7 +2519,7 @@
           "url": "https://deepmind.google/blog/gemini-decision-2-a-frontier-decision-model"
         }
       ],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_d2ea1d5e60d602",
@@ -2509,7 +2569,7 @@
           "url": "https://news.ycombinator.com/item?id=50921547"
         }
       ],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_b274f631b75044",
@@ -2617,7 +2677,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_4e15380ee7ce05",
@@ -2695,7 +2755,7 @@
           "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-4-accelerating-science"
         }
       ],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_b0322f4778df85",
@@ -2879,7 +2939,7 @@
           "url": "https://www.anthropic.com/research/economic-index-data-release-december-2026"
         }
       ],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_0bd92d5ec1998d",
@@ -2897,7 +2957,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_1e8315f87ebad2",
@@ -3129,7 +3189,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_0e6525780b2559",
@@ -3230,7 +3290,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_1da7d8d014844a",
@@ -3338,7 +3398,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_83f53d7fcbd43b",
@@ -3374,7 +3434,7 @@
       ],
       "importance_score": 86,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_239eb0f2751ab3",
@@ -3392,7 +3452,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_fa18a197ceedd8",
@@ -3410,7 +3470,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_cfa192dac0f252",
@@ -3519,7 +3579,7 @@
       ],
       "importance_score": 80,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_dd0dcf1487411e",
@@ -3559,7 +3619,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_39b148bd8d8c41",
@@ -3632,7 +3692,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_0f2d1c782b0ce8",
@@ -3650,7 +3710,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_21baa3a3dd6fd4",
@@ -3686,7 +3746,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_d46886757902f8",
@@ -3806,7 +3866,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_5eca8860eaebf6",
@@ -3843,7 +3903,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_09371aa900006e",
@@ -3934,7 +3994,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_a65a484546ff72",
@@ -3952,7 +4012,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_8a3a6b050a30c2",
@@ -3971,6 +4031,35 @@
       ],
       "importance_score": 84,
       "related_sources": [],
+      "is_highlight": false
+    },
+    {
+      "id": "n_a8f643349bc099",
+      "title": "Group chat where your AI talks behind your back",
+      "url": "https://construct22.com/",
+      "image_url": "",
+      "summary": "A ChatGPT prompt that makes the model leak its private opinion of you - as a WhatsApp group chat where the AIs gossip. Funny, and a little too revealing.",
+      "published_at": "2026-11-27T06:44:34Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "construct22.com",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 69,
+      "hn_points": 747,
+      "hn_comments": 299,
+      "hn_url": "https://news.ycombinator.com/item?id=50663595",
+      "meta": {
+        "points": 747,
+        "comments": 299,
+        "domain": "construct22.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50663595"
+        }
+      ],
       "is_highlight": true
     },
     {
@@ -4017,7 +4106,7 @@
           "url": "https://www.anthropic.com/research/migrating-api-to-rust"
         }
       ],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_61629329655094",
@@ -4036,7 +4125,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_02e27935986cfc",
@@ -4083,7 +4172,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_36fb5b1c7a9ff4",
@@ -4101,7 +4190,7 @@
       ],
       "importance_score": 82,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     },
     {
       "id": "n_bc46650bc6c5d3",
@@ -4193,7 +4282,7 @@
       ],
       "importance_score": 84,
       "related_sources": [],
-      "is_highlight": true
+      "is_highlight": false
     }
   ]
 }
