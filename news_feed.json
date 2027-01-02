@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T19:41:32Z",
-  "total": 158,
-  "highlights_count": 121,
+  "generated_at": "2027-01-02T01:59:29Z",
+  "total": 159,
+  "highlights_count": 122,
   "with_images": 136,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
     "new_model": 18,
-    "company_product": 66,
+    "company_product": 67,
     "research": 32,
     "dev_ides": 12
   },
@@ -16,105 +16,105 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-31T00:00:00Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "radar_simonwillison": {
       "status": "ok",
       "count": 1,
       "latest_pub": "2026-12-21T23:47:39Z",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "radar_techcrunch_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "radar_theverge_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "radar_arstechnica": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 28,
-      "last_ok_at": "2027-01-01T19:41:32Z"
+      "last_ok_at": "2027-01-02T01:59:29Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-01T19:41:40Z"
+      "last_ok_at": "2027-01-02T01:59:39Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-01T19:41:40Z"
+      "last_ok_at": "2027-01-02T01:59:39Z"
     }
   },
   "known_openrouter_ids": [
@@ -472,7 +472,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 64821,
+      "views": 85704,
       "models_mentioned": [
         "Grok 5",
         "GPT 6.3 Astra",
@@ -497,7 +497,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 90150,
+      "views": 93912,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
@@ -523,7 +523,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 87052,
+      "views": 90917,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -546,7 +546,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 94977,
+      "views": 98009,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -569,7 +569,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 75818,
+      "views": 77699,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -588,7 +588,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 133168,
+      "views": 133454,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -614,7 +614,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 312269,
+      "views": 313576,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -665,7 +665,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100238,
+      "views": 100364,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -686,7 +686,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 107662,
+      "views": 107722,
       "models_mentioned": [
         "Gemini 4 Neon 2",
         "Claude Model 8",
@@ -715,7 +715,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 525490,
+      "views": 530375,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -761,7 +761,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 695341,
+      "views": 697725,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -816,7 +816,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 332320,
+      "views": 332953,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -864,7 +864,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 446358,
+      "views": 446488,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -916,7 +916,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327792,
+      "views": 327862,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -968,7 +968,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 260564,
+      "views": 260991,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1014,7 +1014,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274541,
+      "views": 274687,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1060,22 +1060,23 @@
   ],
   "items": [
     {
-      "id": "n_526f407c9f8bb8",
-      "title": "ggml-org b13893",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13893",
+      "id": "n_94aa0f96da47d6",
+      "title": "ggml-org b13895",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13895",
       "image_url": "",
-      "summary": "jinja : unify string default filter with default_value Replace the duplicate string default handler with default_value so keyword arguments and undefined fallbacks work on strings too, and validate kwargs. Ass…",
-      "published_at": "2027-01-01T18:57:03Z",
+      "summary": "chat : pass add_generation_prompt to Jinja when false · chat : pass add_generation_prompt to Jinja when false Assisted-by: OpenAI Codex · tests : remove --------- Co-authored-by: Alde Rojas Website: · Attestat…",
+      "published_at": "2027-01-01T21:49:14Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org"
+        "ggml-org",
+        "OpenAI"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13893",
+        "tag": "b13895",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1096,12 +1097,12 @@
         "xAI"
       ],
       "importance_score": 88,
-      "hn_points": 1185,
-      "hn_comments": 829,
+      "hn_points": 1204,
+      "hn_comments": 842,
       "hn_url": "https://news.ycombinator.com/item?id=51138528",
       "meta": {
-        "points": 1185,
-        "comments": 829,
+        "points": 1204,
+        "comments": 842,
         "domain": "spacexsi.com"
       },
       "related_sources": [
@@ -1143,12 +1144,12 @@
       "company": "Community",
       "entities": [],
       "importance_score": 76,
-      "hn_points": 1144,
-      "hn_comments": 245,
+      "hn_points": 1148,
+      "hn_comments": 248,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1144,
-        "comments": 245,
+        "points": 1148,
+        "comments": 248,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1174,12 +1175,12 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 796,
-      "hn_comments": 371,
+      "hn_points": 798,
+      "hn_comments": 372,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 796,
-        "comments": 371,
+        "points": 798,
+        "comments": 372,
         "domain": "osano.ai"
       },
       "related_sources": [
@@ -1241,11 +1242,11 @@
         "DeepSeek"
       ],
       "importance_score": 72,
-      "hn_points": 913,
+      "hn_points": 914,
       "hn_comments": 431,
       "hn_url": "https://news.ycombinator.com/item?id=51093131",
       "meta": {
-        "points": 913,
+        "points": 914,
         "comments": 431,
         "domain": "fredgao.com"
       },
@@ -4030,6 +4031,35 @@
       "is_highlight": false
     },
     {
+      "id": "n_a8f643349bc099",
+      "title": "Group chat where your AI talks behind your back",
+      "url": "https://construct22.com/",
+      "image_url": "",
+      "summary": "A ChatGPT prompt that makes the model leak its private opinion of you - as a WhatsApp group chat where the AIs gossip. Funny, and a little too revealing.",
+      "published_at": "2026-11-27T06:44:34Z",
+      "category": "company_product",
+      "source_id": "hacker_news",
+      "source_name": "construct22.com",
+      "company": "Community",
+      "entities": [],
+      "importance_score": 69,
+      "hn_points": 747,
+      "hn_comments": 299,
+      "hn_url": "https://news.ycombinator.com/item?id=50663595",
+      "meta": {
+        "points": 747,
+        "comments": 299,
+        "domain": "construct22.com"
+      },
+      "related_sources": [
+        {
+          "name": "HN Thread",
+          "url": "https://news.ycombinator.com/item?id=50663595"
+        }
+      ],
+      "is_highlight": true
+    },
+    {
       "id": "n_21b1a03fafe274",
       "title": "Zed v1.30.2",
       "url": "https://github.com/zed-industries/zed/releases/tag/v1.30.2",
@@ -4197,12 +4227,7 @@
         "Anthropic"
       ],
       "importance_score": 86,
-      "related_sources": [
-        {
-          "name": "Anthropic News",
-          "url": "https://www.anthropic.com/news/anthropic-prices-initial-public-offering"
-        }
-      ],
+      "related_sources": [],
       "is_highlight": true
     },
     {
