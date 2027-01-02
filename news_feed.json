@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T01:59:29Z",
-  "total": 159,
-  "highlights_count": 122,
-  "with_images": 136,
+  "generated_at": "2027-01-02T10:25:24Z",
+  "total": 158,
+  "highlights_count": 121,
+  "with_images": 135,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
     "new_model": 18,
-    "company_product": 67,
+    "company_product": 66,
     "research": 32,
     "dev_ides": 12
   },
@@ -16,105 +16,105 @@
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-31T00:00:00Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "radar_simonwillison": {
       "status": "ok",
       "count": 1,
       "latest_pub": "2026-12-21T23:47:39Z",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "radar_techcrunch_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "radar_theverge_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "radar_arstechnica": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 28,
-      "last_ok_at": "2027-01-02T01:59:29Z"
+      "last_ok_at": "2027-01-02T10:25:24Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-02T01:59:39Z"
+      "last_ok_at": "2027-01-02T10:26:04Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-02T01:59:39Z"
+      "last_ok_at": "2027-01-02T10:26:04Z"
     }
   },
   "known_openrouter_ids": [
@@ -427,6 +427,7 @@
     "tngtech/deepseek-r1t2-chimera",
     "typesafe/jev-router",
     "upstage/solar-mini-4-5",
+    "upstage/solar-mini4",
     "upstage/solar-pro-4-contributor",
     "upstage/solar-pro4",
     "writer/palmyra-x5",
@@ -462,6 +463,27 @@
   },
   "youtube_videos": [
     {
+      "id": "yt_2nia96m7-c0",
+      "video_id": "2nia96m7-c0",
+      "title": "Grok 5 Is INSANE! Greatest AI Model Ever?! Beats Opus 5.5 & GPT! (Fully Tested)",
+      "url": "https://www.youtube.com/watch?v=2nia96m7-c0",
+      "thumbnail": "https://i3.ytimg.com/vi/2nia96m7-c0/hqdefault.jpg",
+      "published_at": "2027-01-02T07:15:39Z",
+      "channel_id": "yt_worldofai",
+      "channel_name": "WorldofAI",
+      "channel_handle": "@intheworldofai",
+      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
+      "views": 16718,
+      "models_mentioned": [
+        "Grok 5"
+      ],
+      "entities": [
+        "xAI"
+      ],
+      "chapters": [],
+      "summary": "🔥 $59/month or $399/year (about $33 a month). It's going up to $99 soon, so join now and keep your price! SpaceX just dropped Grok 5, and it jumped from a 34 to a 60 in one release! In this video I go through the benchmarks, the real cost per task…"
+    },
+    {
       "id": "yt_KDoccQfR8as",
       "video_id": "KDoccQfR8as",
       "title": "Gemini Pro Next WILL BE INSANE, Grok 5 Beats Opus & GPT 6.3 Astra? GLM 5.5, & SeedWorld 1.1! AI NEWS",
@@ -472,7 +494,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 85704,
+      "views": 97084,
       "models_mentioned": [
         "Grok 5",
         "GPT 6.3 Astra",
@@ -497,7 +519,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 93912,
+      "views": 96962,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
@@ -523,7 +545,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 90917,
+      "views": 95142,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -546,7 +568,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 98009,
+      "views": 100905,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -569,7 +591,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 77699,
+      "views": 81707,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -588,7 +610,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 133454,
+      "views": 133777,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -614,7 +636,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 313576,
+      "views": 314945,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -665,7 +687,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100364,
+      "views": 100568,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -674,35 +696,6 @@
       ],
       "chapters": [],
       "summary": "Learn how to make your own anime with Kling 4.5. I turned the robot from my channel logo into a two-minute anime, and in this video, you'll see the full film first, and then every step behind it: a real run with GPT-6.3 Astra in ChatGPT, the story…"
-    },
-    {
-      "id": "yt_cJOP_CEOoLU",
-      "video_id": "cJOP_CEOoLU",
-      "title": "Gemini 4 Neon 2 LEAKED?! OpenAI Agents Get MARRIED, Claude Model 8, Grok 4.9 & GLM-5.4! AI NEWS",
-      "url": "https://www.youtube.com/watch?v=cJOP_CEOoLU",
-      "thumbnail": "https://i4.ytimg.com/vi/cJOP_CEOoLU/hqdefault.jpg",
-      "published_at": "2026-12-25T07:15:28Z",
-      "channel_id": "yt_worldofai",
-      "channel_name": "WorldofAI",
-      "channel_handle": "@intheworldofai",
-      "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 107722,
-      "models_mentioned": [
-        "Gemini 4 Neon 2",
-        "Claude Model 8",
-        "Grok 4.9",
-        "GLM-5.4",
-        "Codex"
-      ],
-      "entities": [
-        "OpenAI",
-        "Anthropic",
-        "Google",
-        "xAI",
-        "Z.ai"
-      ],
-      "chapters": [],
-      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! What an incredible week for AI! Gemini 4 Neon 2 has leaked and we take a look at the early previews, OpenAI upgrades sound generation in ChatGPT and Codex, a…"
     },
     {
       "id": "yt_gnu19oapAd4",
@@ -715,7 +708,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 530375,
+      "views": 535224,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -761,7 +754,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 697725,
+      "views": 700516,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -816,7 +809,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 332953,
+      "views": 333602,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -864,7 +857,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 446488,
+      "views": 446672,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -916,7 +909,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327862,
+      "views": 327912,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -968,7 +961,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 260991,
+      "views": 261345,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1014,7 +1007,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274687,
+      "views": 274770,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1097,12 +1090,12 @@
         "xAI"
       ],
       "importance_score": 88,
-      "hn_points": 1204,
-      "hn_comments": 842,
+      "hn_points": 1213,
+      "hn_comments": 848,
       "hn_url": "https://news.ycombinator.com/item?id=51138528",
       "meta": {
-        "points": 1204,
-        "comments": 842,
+        "points": 1213,
+        "comments": 848,
         "domain": "spacexsi.com"
       },
       "related_sources": [
@@ -1144,11 +1137,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 76,
-      "hn_points": 1148,
+      "hn_points": 1150,
       "hn_comments": 248,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1148,
+        "points": 1150,
         "comments": 248,
         "domain": "jonathanlhuang.com"
       },
@@ -1175,11 +1168,11 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 798,
+      "hn_points": 799,
       "hn_comments": 372,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 798,
+        "points": 799,
         "comments": 372,
         "domain": "osano.ai"
       },
@@ -1444,11 +1437,11 @@
       "entities": [],
       "importance_score": 77,
       "hn_points": 2016,
-      "hn_comments": 748,
+      "hn_comments": 752,
       "hn_url": "https://news.ycombinator.com/item?id=51027595",
       "meta": {
         "points": 2016,
-        "comments": 748,
+        "comments": 752,
         "domain": "semafor.com"
       },
       "related_sources": [
@@ -1529,37 +1522,6 @@
       ],
       "importance_score": 86,
       "related_sources": [],
-      "is_highlight": true
-    },
-    {
-      "id": "n_2a519ed88fc78c",
-      "title": "Mistral Discovery: Frontier AI in the hands of scientists",
-      "url": "https://mistral.ai/news/mistral-discovery",
-      "image_url": "https://mistral.ai/cms-media/api/media/file/Social%20post.png",
-      "summary": "Mistral Discovery is our new research team for science. Open models, datasets and tools built with scientists in physics, chemistry and mathematics.",
-      "published_at": "2026-12-22T15:58:09Z",
-      "category": "company_product",
-      "source_id": "hacker_news",
-      "source_name": "mistral.ai",
-      "company": "Mistral AI",
-      "entities": [
-        "Mistral AI"
-      ],
-      "importance_score": 77,
-      "hn_points": 1597,
-      "hn_comments": 338,
-      "hn_url": "https://news.ycombinator.com/item?id=51008586",
-      "meta": {
-        "points": 1597,
-        "comments": 338,
-        "domain": "mistral.ai"
-      },
-      "related_sources": [
-        {
-          "name": "HN Thread",
-          "url": "https://news.ycombinator.com/item?id=51008586"
-        }
-      ],
       "is_highlight": true
     },
     {
@@ -1681,11 +1643,11 @@
       "entities": [],
       "importance_score": 73,
       "hn_points": 951,
-      "hn_comments": 273,
+      "hn_comments": 274,
       "hn_url": "https://news.ycombinator.com/item?id=50996047",
       "meta": {
         "points": 951,
-        "comments": 273,
+        "comments": 274,
         "domain": "commontraces.org"
       },
       "related_sources": [

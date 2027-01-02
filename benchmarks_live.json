@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T01:59:29Z",
+  "generated_at": "2027-01-02T10:25:24Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -117,14 +117,14 @@
   "sources_health": {
     "openrouter_aa": {
       "status": "ok",
-      "count": 490,
-      "last_ok_at": "2027-01-02T01:59:28Z"
+      "count": 491,
+      "last_ok_at": "2027-01-02T10:25:22Z"
     },
     "livebench": {
       "status": "ok",
       "count": 38,
       "release_date": "20261216",
-      "last_ok_at": "2027-01-02T01:59:28Z"
+      "last_ok_at": "2027-01-02T10:25:22Z"
     },
     "lmarena": {
       "status": "ok",
@@ -134,7 +134,7 @@
         "agent": 82
       },
       "publish_date": "2026-12-28",
-      "last_ok_at": "2027-01-02T01:59:28Z"
+      "last_ok_at": "2027-01-02T10:25:22Z"
     }
   },
   "models": [
@@ -6753,7 +6753,7 @@
     }
   ],
   "openrouter_catalog_meta": {
-    "total_models": 490,
+    "total_models": 491,
     "known_ids": [
       "aion-labs/aion-2.0",
       "aion-labs/aion-3.0",
@@ -7058,6 +7058,7 @@
       "tngtech/deepseek-r1t2-chimera",
       "typesafe/jev-router",
       "upstage/solar-mini-4-5",
+      "upstage/solar-mini4",
       "upstage/solar-pro-4-contributor",
       "upstage/solar-pro4",
       "writer/palmyra-x5",
