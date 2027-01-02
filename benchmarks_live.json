@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T10:25:24Z",
+  "generated_at": "2027-01-02T18:25:09Z",
   "weights": {
     "coding": 0.3,
     "overall_arena": 0.25,
@@ -47,7 +47,7 @@
       "color": "#d97757",
       "logo": "assets/logos/claude.png",
       "score": 100.0,
-      "composite_score": 92.6,
+      "composite_score": 92.5,
       "effort_tier": "Max",
       "blended_per_1m": 16.0,
       "context_length": 1000000,
@@ -118,13 +118,13 @@
     "openrouter_aa": {
       "status": "ok",
       "count": 491,
-      "last_ok_at": "2027-01-02T10:25:22Z"
+      "last_ok_at": "2027-01-02T18:25:07Z"
     },
     "livebench": {
       "status": "ok",
       "count": 38,
       "release_date": "20261216",
-      "last_ok_at": "2027-01-02T10:25:22Z"
+      "last_ok_at": "2027-01-02T18:25:07Z"
     },
     "lmarena": {
       "status": "ok",
@@ -134,7 +134,7 @@
         "agent": 82
       },
       "publish_date": "2026-12-28",
-      "last_ok_at": "2027-01-02T10:25:22Z"
+      "last_ok_at": "2027-01-02T18:25:07Z"
     }
   },
   "models": [
@@ -161,7 +161,7 @@
         "coding": 99.2,
         "agentic": 90.6,
         "reasoning": 97.0,
-        "design_ui": 92.7
+        "design_ui": 92.2
       },
       "sources": [
         "openrouter_aa",
@@ -176,7 +176,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1407.67,
+        "design_arena": 1400.45,
         "livebench": {
           "raw_model": "claude-opus-5.6",
           "effort_tier": null,
@@ -274,7 +274,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1443.36,
+        "design_arena": 1442.36,
         "livebench": {
           "raw_model": "gpt-6.3-astra",
           "effort_tier": null,
@@ -351,13 +351,13 @@
         "output_per_1m": 40.0,
         "blended_per_1m": 16.0
       },
-      "composite_score": 92.6,
+      "composite_score": 92.5,
       "axes": {
         "overall_arena": 91.8,
         "coding": 88.7,
         "agentic": 100.0,
         "reasoning": 89.3,
-        "design_ui": 96.0
+        "design_ui": 95.7
       },
       "sources": [
         "openrouter_aa",
@@ -372,7 +372,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1394.36,
+        "design_arena": 1389.87,
         "livebench": {
           "raw_model": "claude-fable-5.2",
           "effort_tier": null,
@@ -424,7 +424,7 @@
       },
       "rank": 3,
       "rank_delta_7d": 0,
-      "score_delta_7d": 0.6
+      "score_delta_7d": 0.5
     },
     {
       "canonical_id": "google/gemini-4-neon",
@@ -449,7 +449,7 @@
         "coding": 87.2,
         "agentic": 86.7,
         "reasoning": 94.6,
-        "design_ui": 84.1
+        "design_ui": 83.8
       },
       "sources": [
         "openrouter_aa",
@@ -464,7 +464,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1344.53,
+        "design_arena": 1341.11,
         "livebench": {
           "raw_model": "gemini-4-neon",
           "effort_tier": null,
@@ -535,13 +535,13 @@
         "output_per_1m": 20.0,
         "blended_per_1m": 8.0
       },
-      "composite_score": 88.3,
+      "composite_score": 88.2,
       "axes": {
         "overall_arena": 88.8,
         "coding": 89.0,
         "agentic": 86.7,
         "reasoning": 87.7,
-        "design_ui": 88.7
+        "design_ui": 88.4
       },
       "sources": [
         "openrouter_aa",
@@ -556,7 +556,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1345.62,
+        "design_arena": 1341.18,
         "livebench": {
           "raw_model": "claude-opus-5.5",
           "effort_tier": null,
@@ -614,7 +614,7 @@
       },
       "rank": 5,
       "rank_delta_7d": 0,
-      "score_delta_7d": 0.6
+      "score_delta_7d": 0.5
     },
     {
       "canonical_id": "anthropic/claude-sonnet-5.6",
@@ -633,13 +633,13 @@
         "output_per_1m": 10.0,
         "blended_per_1m": 4.0
       },
-      "composite_score": 87.9,
+      "composite_score": 87.8,
       "axes": {
         "overall_arena": 87.8,
         "coding": 95.9,
         "agentic": 84.1,
         "reasoning": 75.4,
-        "design_ui": 90.4
+        "design_ui": 89.8
       },
       "sources": [
         "openrouter_aa",
@@ -654,7 +654,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1357.89,
+        "design_arena": 1350.7,
         "livebench": {
           "raw_model": "claude-sonnet-5.6",
           "effort_tier": null,
@@ -700,7 +700,7 @@
       },
       "rank": 6,
       "rank_delta_7d": 0,
-      "score_delta_7d": 0.3
+      "score_delta_7d": 0.2
     },
     {
       "canonical_id": "google/gemini-4-carbon",
@@ -719,13 +719,13 @@
         "output_per_1m": 20.0,
         "blended_per_1m": 8.0
       },
-      "composite_score": 86.7,
+      "composite_score": 86.6,
       "axes": {
         "overall_arena": 91.4,
         "coding": 86.0,
         "agentic": 77.3,
         "reasoning": 95.4,
-        "design_ui": 82.4
+        "design_ui": 82.2
       },
       "sources": [
         "openrouter_aa",
@@ -740,7 +740,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1342.07,
+        "design_arena": 1339.38,
         "livebench": {
           "raw_model": "gemini-4-carbon",
           "effort_tier": null,
@@ -792,7 +792,7 @@
       },
       "rank": 7,
       "rank_delta_7d": 0,
-      "score_delta_7d": 0.7
+      "score_delta_7d": 0.6
     },
     {
       "canonical_id": "google/gemini-nano-banana-3",
@@ -811,13 +811,13 @@
         "output_per_1m": 7.5,
         "blended_per_1m": 3.0
       },
-      "composite_score": 83.0,
+      "composite_score": 83.3,
       "axes": {
         "overall_arena": null,
         "coding": null,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 89.3
+        "design_ui": 89.6
       },
       "sources": [
         "openrouter_aa"
@@ -830,13 +830,13 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1378.5,
+        "design_arena": 1379.0,
         "livebench": null,
         "lmarena": null
       },
       "rank": 8,
       "rank_delta_7d": 7,
-      "score_delta_7d": 8.2
+      "score_delta_7d": 8.5
     },
     {
       "canonical_id": "google/gemini-helium",
@@ -861,7 +861,7 @@
         "coding": 76.8,
         "agentic": 73.8,
         "reasoning": 88.7,
-        "design_ui": 73.7
+        "design_ui": 73.8
       },
       "sources": [
         "openrouter_aa",
@@ -876,7 +876,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1331.08,
+        "design_arena": 1332.0,
         "livebench": {
           "raw_model": "gemini-helium",
           "effort_tier": null,
@@ -1045,7 +1045,7 @@
         "coding": null,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 54.1
+        "design_ui": 54.2
       },
       "sources": [
         "openrouter_aa",
@@ -1059,7 +1059,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1164.05,
+        "design_arena": 1164.1,
         "livebench": null,
         "lmarena": {
           "raw_name": "GPT-5.5 (High)",
@@ -1132,7 +1132,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1199.77,
+        "design_arena": 1199.46,
         "livebench": null,
         "lmarena": {
           "raw_name": "Qwen3.7-Plus",
@@ -1185,7 +1185,7 @@
         "coding": 78.3,
         "agentic": 52.3,
         "reasoning": null,
-        "design_ui": 80.9
+        "design_ui": 80.8
       },
       "sources": [
         "openrouter_aa",
@@ -1199,7 +1199,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1327.07,
+        "design_arena": 1325.93,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Fable 5.1 (Max)",
@@ -1264,7 +1264,7 @@
         "coding": 79.8,
         "agentic": 71.1,
         "reasoning": 64.0,
-        "design_ui": 81.6
+        "design_ui": 81.4
       },
       "sources": [
         "openrouter_aa",
@@ -1279,7 +1279,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1322.88,
+        "design_arena": 1318.76,
         "livebench": {
           "raw_model": "claude-sonnet-5.5",
           "effort_tier": null,
@@ -1383,7 +1383,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1297.25,
+        "design_arena": 1295.53,
         "livebench": {
           "raw_model": "gemini-4-hydrogen",
           "effort_tier": null,
@@ -1460,7 +1460,7 @@
         "coding": 66.7,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 70.6
+        "design_ui": 70.9
       },
       "sources": [
         "openrouter_aa",
@@ -1474,7 +1474,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1264.2,
+        "design_arena": 1265.55,
         "livebench": null,
         "lmarena": {
           "raw_name": "Kimi K3 (Max)",
@@ -1590,91 +1590,6 @@
       "score_delta_7d": null
     },
     {
-      "canonical_id": "openai/gpt-6.1-sol",
-      "name": "GPT-6.1 Sol",
-      "provider": "openai",
-      "provider_name": "OpenAI",
-      "color": "#10a37f",
-      "logo": "assets/logos/chatgpt.png",
-      "openrouter_id": "openai/gpt-6.1-sol",
-      "release_date": "2026-09-29",
-      "context_length": 1050000,
-      "is_open_weight": false,
-      "effort_tier": "Max",
-      "pricing": {
-        "input_per_1m": 2.0,
-        "output_per_1m": 10.0,
-        "blended_per_1m": 4.0
-      },
-      "composite_score": 72.4,
-      "axes": {
-        "overall_arena": 83.1,
-        "coding": 78.9,
-        "agentic": 49.1,
-        "reasoning": null,
-        "design_ui": 72.6
-      },
-      "sources": [
-        "openrouter_aa",
-        "lmarena"
-      ],
-      "sources_count": 2,
-      "benchmarks": {
-        "artificial_analysis": {
-          "intelligence_index": null,
-          "coding_agent_index": 52.0,
-          "coding_index": null,
-          "math_index": null
-        },
-        "design_arena": 1276.59,
-        "livebench": null,
-        "lmarena": {
-          "raw_name": "GPT-6.1 Sol (Max)",
-          "organization": "openai",
-          "license": "Proprietary",
-          "text_elo": 1445.8,
-          "text_rank": 69,
-          "text_effort": "Max",
-          "webdev_elo": 1750.2,
-          "webdev_rank": 14,
-          "webdev_effort": "Max",
-          "agent_score": 13.88,
-          "agent_rank": 16,
-          "agent_cost_p50": 1.2024,
-          "agent_effort": "Max",
-          "variants": [
-            {
-              "arena": "text",
-              "effort": "Max",
-              "value": 1445.81,
-              "rank": 69
-            },
-            {
-              "arena": "webdev",
-              "effort": "Max",
-              "value": 1750.23,
-              "rank": 14
-            },
-            {
-              "arena": "agent",
-              "effort": "Max",
-              "value": 13.88,
-              "rank": 16
-            },
-            {
-              "arena": "agent",
-              "effort": "Medium",
-              "value": 10.38,
-              "rank": 23
-            }
-          ]
-        }
-      },
-      "rank": 18,
-      "rank_delta_7d": 0,
-      "score_delta_7d": null
-    },
-    {
       "canonical_id": "openai/gpt-6.1-terra",
       "name": "GPT-6.1 Terra",
       "provider": "openai",
@@ -1764,6 +1679,91 @@
               "effort": "Medium",
               "value": 6.65,
               "rank": 27
+            }
+          ]
+        }
+      },
+      "rank": 18,
+      "rank_delta_7d": 0,
+      "score_delta_7d": null
+    },
+    {
+      "canonical_id": "openai/gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "provider": "openai",
+      "provider_name": "OpenAI",
+      "color": "#10a37f",
+      "logo": "assets/logos/chatgpt.png",
+      "openrouter_id": "openai/gpt-6.1-sol",
+      "release_date": "2026-09-29",
+      "context_length": 1050000,
+      "is_open_weight": false,
+      "effort_tier": "Max",
+      "pricing": {
+        "input_per_1m": 2.0,
+        "output_per_1m": 10.0,
+        "blended_per_1m": 4.0
+      },
+      "composite_score": 72.3,
+      "axes": {
+        "overall_arena": 83.1,
+        "coding": 78.9,
+        "agentic": 49.1,
+        "reasoning": null,
+        "design_ui": 71.8
+      },
+      "sources": [
+        "openrouter_aa",
+        "lmarena"
+      ],
+      "sources_count": 2,
+      "benchmarks": {
+        "artificial_analysis": {
+          "intelligence_index": null,
+          "coding_agent_index": 52.0,
+          "coding_index": null,
+          "math_index": null
+        },
+        "design_arena": 1270.94,
+        "livebench": null,
+        "lmarena": {
+          "raw_name": "GPT-6.1 Sol (Max)",
+          "organization": "openai",
+          "license": "Proprietary",
+          "text_elo": 1445.8,
+          "text_rank": 69,
+          "text_effort": "Max",
+          "webdev_elo": 1750.2,
+          "webdev_rank": 14,
+          "webdev_effort": "Max",
+          "agent_score": 13.88,
+          "agent_rank": 16,
+          "agent_cost_p50": 1.2024,
+          "agent_effort": "Max",
+          "variants": [
+            {
+              "arena": "text",
+              "effort": "Max",
+              "value": 1445.81,
+              "rank": 69
+            },
+            {
+              "arena": "webdev",
+              "effort": "Max",
+              "value": 1750.23,
+              "rank": 14
+            },
+            {
+              "arena": "agent",
+              "effort": "Max",
+              "value": 13.88,
+              "rank": 16
+            },
+            {
+              "arena": "agent",
+              "effort": "Medium",
+              "value": 10.38,
+              "rank": 23
             }
           ]
         }
@@ -1874,7 +1874,7 @@
         "coding": 77.2,
         "agentic": 46.4,
         "reasoning": 88.0,
-        "design_ui": 71.3
+        "design_ui": 71.2
       },
       "sources": [
         "openrouter_aa",
@@ -1889,7 +1889,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1318.2,
+        "design_arena": 1316.6,
         "livebench": {
           "raw_model": "kimi-k3.2-flash",
           "effort_tier": null,
@@ -1960,13 +1960,13 @@
         "output_per_1m": 20.0,
         "blended_per_1m": 8.0
       },
-      "composite_score": 71.5,
+      "composite_score": 71.4,
       "axes": {
         "overall_arena": 97.5,
         "coding": 66.1,
         "agentic": 46.0,
         "reasoning": null,
-        "design_ui": 73.9
+        "design_ui": 72.9
       },
       "sources": [
         "openrouter_aa",
@@ -1980,7 +1980,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1284.25,
+        "design_arena": 1277.88,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 4 Argon (High)",
@@ -2039,13 +2039,13 @@
         "output_per_1m": 7.5,
         "blended_per_1m": 3.0
       },
-      "composite_score": 71.1,
+      "composite_score": 71.2,
       "axes": {
         "overall_arena": 90.5,
         "coding": 58.2,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 61.4
+        "design_ui": 61.7
       },
       "sources": [
         "openrouter_aa",
@@ -2059,7 +2059,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1208.68,
+        "design_arena": 1209.68,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 3.7 Flash (High)",
@@ -2169,79 +2169,6 @@
       "score_delta_7d": null
     },
     {
-      "canonical_id": "z-ai/glm-5.3",
-      "name": "GLM 5.3",
-      "provider": "z-ai",
-      "provider_name": "Z.ai",
-      "color": "#22c55e",
-      "logo": null,
-      "openrouter_id": "z-ai/glm-5.3",
-      "release_date": "2026-08-18",
-      "context_length": 1048576,
-      "is_open_weight": true,
-      "effort_tier": "Max",
-      "pricing": {
-        "input_per_1m": 0.0774,
-        "output_per_1m": 1.554,
-        "blended_per_1m": 0.4466
-      },
-      "composite_score": 70.4,
-      "axes": {
-        "overall_arena": 88.1,
-        "coding": 56.0,
-        "agentic": null,
-        "reasoning": null,
-        "design_ui": 69.1
-      },
-      "sources": [
-        "openrouter_aa",
-        "lmarena"
-      ],
-      "sources_count": 2,
-      "benchmarks": {
-        "artificial_analysis": {
-          "intelligence_index": null,
-          "coding_agent_index": 40.0,
-          "coding_index": null,
-          "math_index": null
-        },
-        "design_arena": 1255.29,
-        "livebench": null,
-        "lmarena": {
-          "raw_name": "GLM-5.3 (Max)",
-          "organization": "zai",
-          "license": "MIT",
-          "text_elo": 1475.9,
-          "text_rank": 30,
-          "text_effort": "Max",
-          "webdev_elo": 1619.9,
-          "webdev_rank": 48,
-          "webdev_effort": "Max",
-          "agent_score": null,
-          "agent_rank": null,
-          "agent_cost_p50": null,
-          "agent_effort": null,
-          "variants": [
-            {
-              "arena": "text",
-              "effort": "Max",
-              "value": 1475.94,
-              "rank": 30
-            },
-            {
-              "arena": "webdev",
-              "effort": "Max",
-              "value": 1619.92,
-              "rank": 48
-            }
-          ]
-        }
-      },
-      "rank": 25,
-      "rank_delta_7d": 0,
-      "score_delta_7d": null
-    },
-    {
       "canonical_id": "z-ai/glm-5.2",
       "name": "GLM 5.2",
       "provider": "z-ai",
@@ -2254,17 +2181,17 @@
       "is_open_weight": true,
       "effort_tier": "Max",
       "pricing": {
-        "input_per_1m": 0.065,
-        "output_per_1m": 5.2,
-        "blended_per_1m": 1.3488
+        "input_per_1m": 0.0845,
+        "output_per_1m": 4.68,
+        "blended_per_1m": 1.2334
       },
-      "composite_score": 70.4,
+      "composite_score": 70.5,
       "axes": {
         "overall_arena": 87.1,
         "coding": 60.5,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 58.4
+        "design_ui": 58.7
       },
       "sources": [
         "openrouter_aa",
@@ -2278,7 +2205,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1190.11,
+        "design_arena": 1191.26,
         "livebench": null,
         "lmarena": {
           "raw_name": "GLM-5.2 (Max)",
@@ -2306,6 +2233,79 @@
               "effort": "Max",
               "value": 1608.12,
               "rank": 55
+            }
+          ]
+        }
+      },
+      "rank": 25,
+      "rank_delta_7d": 0,
+      "score_delta_7d": null
+    },
+    {
+      "canonical_id": "z-ai/glm-5.3",
+      "name": "GLM 5.3",
+      "provider": "z-ai",
+      "provider_name": "Z.ai",
+      "color": "#22c55e",
+      "logo": null,
+      "openrouter_id": "z-ai/glm-5.3",
+      "release_date": "2026-08-18",
+      "context_length": 1048576,
+      "is_open_weight": true,
+      "effort_tier": "Max",
+      "pricing": {
+        "input_per_1m": 0.0774,
+        "output_per_1m": 1.554,
+        "blended_per_1m": 0.4466
+      },
+      "composite_score": 70.4,
+      "axes": {
+        "overall_arena": 88.1,
+        "coding": 56.0,
+        "agentic": null,
+        "reasoning": null,
+        "design_ui": 69.5
+      },
+      "sources": [
+        "openrouter_aa",
+        "lmarena"
+      ],
+      "sources_count": 2,
+      "benchmarks": {
+        "artificial_analysis": {
+          "intelligence_index": null,
+          "coding_agent_index": 40.0,
+          "coding_index": null,
+          "math_index": null
+        },
+        "design_arena": 1257.07,
+        "livebench": null,
+        "lmarena": {
+          "raw_name": "GLM-5.3 (Max)",
+          "organization": "zai",
+          "license": "MIT",
+          "text_elo": 1475.9,
+          "text_rank": 30,
+          "text_effort": "Max",
+          "webdev_elo": 1619.9,
+          "webdev_rank": 48,
+          "webdev_effort": "Max",
+          "agent_score": null,
+          "agent_rank": null,
+          "agent_cost_p50": null,
+          "agent_effort": null,
+          "variants": [
+            {
+              "arena": "text",
+              "effort": "Max",
+              "value": 1475.94,
+              "rank": 30
+            },
+            {
+              "arena": "webdev",
+              "effort": "Max",
+              "value": 1619.92,
+              "rank": 48
             }
           ]
         }
@@ -2404,7 +2404,7 @@
         "coding": 70.7,
         "agentic": 38.3,
         "reasoning": null,
-        "design_ui": 72.3
+        "design_ui": 72.5
       },
       "sources": [
         "openrouter_aa",
@@ -2418,7 +2418,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1274.53,
+        "design_arena": 1275.16,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Opus 5 (Max)",
@@ -2495,7 +2495,7 @@
         "coding": 61.8,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 64.6
+        "design_ui": 64.8
       },
       "sources": [
         "openrouter_aa",
@@ -2509,7 +2509,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1227.65,
+        "design_arena": 1228.75,
         "livebench": null,
         "lmarena": {
           "raw_name": "Grok 4.6 (High)",
@@ -2568,7 +2568,7 @@
         "coding": 53.1,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 56.6
+        "design_ui": 56.7
       },
       "sources": [
         "openrouter_aa",
@@ -2582,7 +2582,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1179.39,
+        "design_arena": 1179.5,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Opus 4.6 (High)",
@@ -2653,7 +2653,7 @@
         "coding": 54.1,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 62.0
+        "design_ui": 62.1
       },
       "sources": [
         "openrouter_aa",
@@ -2667,7 +2667,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1212.0,
+        "design_arena": 1212.28,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Opus 4.8 (High)",
@@ -2752,7 +2752,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1072.86,
+        "design_arena": 1072.71,
         "livebench": null,
         "lmarena": {
           "raw_name": "DeepSeek-V3.1",
@@ -2811,7 +2811,7 @@
         "coding": 51.4,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 59.0
+        "design_ui": 59.3
       },
       "sources": [
         "openrouter_aa",
@@ -2825,7 +2825,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1193.95,
+        "design_arena": 1194.95,
         "livebench": null,
         "lmarena": {
           "raw_name": "Muse Spark 1.2 (xHigh)",
@@ -2970,13 +2970,13 @@
         "output_per_1m": 4.25,
         "blended_per_1m": 2.0
       },
-      "composite_score": 66.7,
+      "composite_score": 66.8,
       "axes": {
         "overall_arena": 88.7,
         "coding": 52.4,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 54.8
+        "design_ui": 55.0
       },
       "sources": [
         "openrouter_aa",
@@ -2990,7 +2990,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1168.2,
+        "design_arena": 1169.1,
         "livebench": null,
         "lmarena": {
           "raw_name": "Muse Spark 1.1",
@@ -3043,13 +3043,13 @@
         "output_per_1m": 7.5,
         "blended_per_1m": 3.0
       },
-      "composite_score": 66.5,
+      "composite_score": 66.6,
       "axes": {
         "overall_arena": 88.8,
         "coding": 52.0,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 54.3
+        "design_ui": 54.6
       },
       "sources": [
         "openrouter_aa",
@@ -3063,7 +3063,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1165.42,
+        "design_arena": 1166.74,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 3.6 Flash (High)",
@@ -3122,7 +3122,7 @@
         "coding": 53.8,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 58.7
+        "design_ui": 59.0
       },
       "sources": [
         "openrouter_aa",
@@ -3136,7 +3136,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1192.2,
+        "design_arena": 1193.25,
         "livebench": null,
         "lmarena": {
           "raw_name": "Grok 4.5",
@@ -3195,7 +3195,7 @@
         "coding": 57.3,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 53.6
+        "design_ui": 53.7
       },
       "sources": [
         "openrouter_aa",
@@ -3246,6 +3246,79 @@
       "score_delta_7d": null
     },
     {
+      "canonical_id": "anthropic/claude-sonnet-4.6",
+      "name": "Claude Sonnet 4.6",
+      "provider": "anthropic",
+      "provider_name": "Anthropic",
+      "color": "#d97757",
+      "logo": "assets/logos/claude.png",
+      "openrouter_id": "anthropic/claude-sonnet-4.6",
+      "release_date": "2026-02-17",
+      "context_length": 1000000,
+      "is_open_weight": false,
+      "effort_tier": null,
+      "pricing": {
+        "input_per_1m": 3.0,
+        "output_per_1m": 15.0,
+        "blended_per_1m": 6.0
+      },
+      "composite_score": 65.7,
+      "axes": {
+        "overall_arena": 85.2,
+        "coding": 50.1,
+        "agentic": null,
+        "reasoning": null,
+        "design_ui": 63.5
+      },
+      "sources": [
+        "openrouter_aa",
+        "lmarena"
+      ],
+      "sources_count": 2,
+      "benchmarks": {
+        "artificial_analysis": {
+          "intelligence_index": null,
+          "coding_agent_index": null,
+          "coding_index": null,
+          "math_index": null
+        },
+        "design_arena": 1220.43,
+        "livebench": null,
+        "lmarena": {
+          "raw_name": "Claude Sonnet 4.6",
+          "organization": "anthropic",
+          "license": "Proprietary",
+          "text_elo": 1458.0,
+          "text_rank": 50,
+          "text_effort": null,
+          "webdev_elo": 1522.3,
+          "webdev_rank": 84,
+          "webdev_effort": null,
+          "agent_score": null,
+          "agent_rank": null,
+          "agent_cost_p50": null,
+          "agent_effort": null,
+          "variants": [
+            {
+              "arena": "text",
+              "effort": "Default",
+              "value": 1457.99,
+              "rank": 50
+            },
+            {
+              "arena": "webdev",
+              "effort": "Default",
+              "value": 1522.3,
+              "rank": 84
+            }
+          ]
+        }
+      },
+      "rank": 39,
+      "rank_delta_7d": 0,
+      "score_delta_7d": null
+    },
+    {
       "canonical_id": "anthropic/claude-fable-5",
       "name": "Claude Fable 5",
       "provider": "anthropic",
@@ -3268,7 +3341,7 @@
         "coding": 62.6,
         "agentic": 35.1,
         "reasoning": null,
-        "design_ui": 72.3
+        "design_ui": 72.6
       },
       "sources": [
         "openrouter_aa",
@@ -3282,7 +3355,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1274.83,
+        "design_arena": 1275.83,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Fable 5 (High)",
@@ -3320,79 +3393,6 @@
           ]
         }
       },
-      "rank": 39,
-      "rank_delta_7d": 0,
-      "score_delta_7d": null
-    },
-    {
-      "canonical_id": "anthropic/claude-sonnet-4.6",
-      "name": "Claude Sonnet 4.6",
-      "provider": "anthropic",
-      "provider_name": "Anthropic",
-      "color": "#d97757",
-      "logo": "assets/logos/claude.png",
-      "openrouter_id": "anthropic/claude-sonnet-4.6",
-      "release_date": "2026-02-17",
-      "context_length": 1000000,
-      "is_open_weight": false,
-      "effort_tier": null,
-      "pricing": {
-        "input_per_1m": 3.0,
-        "output_per_1m": 15.0,
-        "blended_per_1m": 6.0
-      },
-      "composite_score": 65.6,
-      "axes": {
-        "overall_arena": 85.2,
-        "coding": 50.1,
-        "agentic": null,
-        "reasoning": null,
-        "design_ui": 63.4
-      },
-      "sources": [
-        "openrouter_aa",
-        "lmarena"
-      ],
-      "sources_count": 2,
-      "benchmarks": {
-        "artificial_analysis": {
-          "intelligence_index": null,
-          "coding_agent_index": null,
-          "coding_index": null,
-          "math_index": null
-        },
-        "design_arena": 1220.36,
-        "livebench": null,
-        "lmarena": {
-          "raw_name": "Claude Sonnet 4.6",
-          "organization": "anthropic",
-          "license": "Proprietary",
-          "text_elo": 1458.0,
-          "text_rank": 50,
-          "text_effort": null,
-          "webdev_elo": 1522.3,
-          "webdev_rank": 84,
-          "webdev_effort": null,
-          "agent_score": null,
-          "agent_rank": null,
-          "agent_cost_p50": null,
-          "agent_effort": null,
-          "variants": [
-            {
-              "arena": "text",
-              "effort": "Default",
-              "value": 1457.99,
-              "rank": 50
-            },
-            {
-              "arena": "webdev",
-              "effort": "Default",
-              "value": 1522.3,
-              "rank": 84
-            }
-          ]
-        }
-      },
       "rank": 40,
       "rank_delta_7d": 0,
       "score_delta_7d": null
@@ -3420,7 +3420,7 @@
         "coding": 56.7,
         "agentic": 37.5,
         "reasoning": 76.3,
-        "design_ui": 67.8
+        "design_ui": 68.0
       },
       "sources": [
         "openrouter_aa",
@@ -3435,7 +3435,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1267.06,
+        "design_arena": 1268.94,
         "livebench": {
           "raw_model": "muse-spark-1.3",
           "effort_tier": null,
@@ -3518,7 +3518,7 @@
         "coding": null,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 47.2
+        "design_ui": 47.3
       },
       "sources": [
         "openrouter_aa",
@@ -3579,13 +3579,13 @@
         "output_per_1m": 0.1405,
         "blended_per_1m": 0.0614
       },
-      "composite_score": 65.1,
+      "composite_score": 65.0,
       "axes": {
         "overall_arena": null,
         "coding": 63.5,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 69.9
+        "design_ui": 69.3
       },
       "sources": [
         "openrouter_aa",
@@ -3599,7 +3599,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1260.0,
+        "design_arena": 1256.0,
         "livebench": null,
         "lmarena": {
           "raw_name": "Hy4.1 Flash (High)",
@@ -3652,7 +3652,7 @@
         "coding": 48.4,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 62.5
+        "design_ui": 62.6
       },
       "sources": [
         "openrouter_aa",
@@ -3666,7 +3666,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1215.3,
+        "design_arena": 1215.48,
         "livebench": null,
         "lmarena": {
           "raw_name": "GLM-5.1",
@@ -3725,7 +3725,7 @@
         "coding": 47.3,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 56.0
+        "design_ui": 56.1
       },
       "sources": [
         "openrouter_aa",
@@ -3739,7 +3739,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1175.36,
+        "design_arena": 1175.48,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 3.5 Flash (High)",
@@ -3810,7 +3810,7 @@
         "coding": 48.4,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 60.0
+        "design_ui": 60.1
       },
       "sources": [
         "openrouter_aa",
@@ -3824,7 +3824,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1199.86,
+        "design_arena": 1200.05,
         "livebench": null,
         "lmarena": {
           "raw_name": "Kimi K2.6",
@@ -3877,13 +3877,13 @@
         "output_per_1m": 0.48,
         "blended_per_1m": 0.246
       },
-      "composite_score": 63.7,
+      "composite_score": 63.8,
       "axes": {
         "overall_arena": 65.0,
         "coding": 66.4,
         "agentic": 41.4,
         "reasoning": 75.3,
-        "design_ui": 80.0
+        "design_ui": 80.1
       },
       "sources": [
         "openrouter_aa",
@@ -3975,7 +3975,7 @@
         "coding": 58.5,
         "agentic": 37.4,
         "reasoning": 90.7,
-        "design_ui": 60.4
+        "design_ui": 60.5
       },
       "sources": [
         "openrouter_aa",
@@ -3990,7 +3990,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1262.75,
+        "design_arena": 1263.0,
         "livebench": {
           "raw_model": "muse-wonder-1.0",
           "effort_tier": null,
@@ -4134,7 +4134,7 @@
         "coding": 70.2,
         "agentic": 41.8,
         "reasoning": 78.3,
-        "design_ui": 74.2
+        "design_ui": 74.3
       },
       "sources": [
         "openrouter_aa",
@@ -4149,7 +4149,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1312.0,
+        "design_arena": 1312.36,
         "livebench": {
           "raw_model": "deepseek-v4.1-flash-1214",
           "effort_tier": null,
@@ -4214,13 +4214,13 @@
         "output_per_1m": 8.0,
         "blended_per_1m": 2.225
       },
-      "composite_score": 63.4,
+      "composite_score": 63.3,
       "axes": {
         "overall_arena": 74.5,
         "coding": 61.3,
         "agentic": 37.7,
         "reasoning": 77.6,
-        "design_ui": 71.6
+        "design_ui": 71.5
       },
       "sources": [
         "openrouter_aa",
@@ -4235,7 +4235,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1299.82,
+        "design_arena": 1297.35,
         "livebench": {
           "raw_model": "kimi-k3.1-pro",
           "effort_tier": null,
@@ -4393,7 +4393,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1138.29,
+        "design_arena": 1138.14,
         "livebench": null,
         "lmarena": {
           "raw_name": "GLM-4.7-Flash",
@@ -4440,13 +4440,13 @@
         "output_per_1m": 25.0,
         "blended_per_1m": 10.0
       },
-      "composite_score": 61.5,
+      "composite_score": 61.6,
       "axes": {
         "overall_arena": 84.0,
         "coding": 43.6,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 59.1
+        "design_ui": 59.3
       },
       "sources": [
         "openrouter_aa",
@@ -4460,7 +4460,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1194.67,
+        "design_arena": 1195.0,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Opus 4.5 (20251101)",
@@ -4513,13 +4513,13 @@
         "output_per_1m": 12.0,
         "blended_per_1m": 4.5
       },
-      "composite_score": 60.8,
+      "composite_score": 60.9,
       "axes": {
         "overall_arena": 88.9,
         "coding": 40.9,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 50.5
+        "design_ui": 50.6
       },
       "sources": [
         "openrouter_aa",
@@ -4533,7 +4533,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1142.28,
+        "design_arena": 1142.4,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 3.1 Pro Preview",
@@ -4678,7 +4678,7 @@
         "coding": 45.5,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 55.6
+        "design_ui": 55.9
       },
       "sources": [
         "openrouter_aa",
@@ -4692,7 +4692,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1173.15,
+        "design_arena": 1174.25,
         "livebench": null,
         "lmarena": {
           "raw_name": "MiniMax-M3",
@@ -4892,13 +4892,13 @@
         "output_per_1m": 2.6,
         "blended_per_1m": 1.625
       },
-      "composite_score": 59.2,
+      "composite_score": 59.3,
       "axes": {
         "overall_arena": 84.1,
         "coding": 41.2,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 51.2
+        "design_ui": 51.3
       },
       "sources": [
         "openrouter_aa",
@@ -5042,7 +5042,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1150.46,
+        "design_arena": 1150.15,
         "livebench": null,
         "lmarena": {
           "raw_name": "Qwen3.6-Plus",
@@ -5101,7 +5101,7 @@
         "coding": 39.6,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 55.9
+        "design_ui": 56.0
       },
       "sources": [
         "openrouter_aa",
@@ -5115,7 +5115,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1175.08,
+        "design_arena": 1175.38,
         "livebench": null,
         "lmarena": {
           "raw_name": "Kimi K2.5 (Thinking)",
@@ -5174,7 +5174,7 @@
         "coding": 57.7,
         "agentic": 15.7,
         "reasoning": null,
-        "design_ui": 62.5
+        "design_ui": 62.7
       },
       "sources": [
         "openrouter_aa",
@@ -5188,7 +5188,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1214.83,
+        "design_arena": 1215.83,
         "livebench": null,
         "lmarena": {
           "raw_name": "Gemini 3.8 Flash (High)",
@@ -5253,7 +5253,7 @@
         "coding": 39.5,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 54.8
+        "design_ui": 54.9
       },
       "sources": [
         "openrouter_aa",
@@ -5267,7 +5267,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1168.0,
+        "design_arena": 1168.08,
         "livebench": null,
         "lmarena": {
           "raw_name": "GLM-5",
@@ -5326,7 +5326,7 @@
         "coding": 57.8,
         "agentic": 48.0,
         "reasoning": 61.3,
-        "design_ui": 72.5
+        "design_ui": 72.6
       },
       "sources": [
         "openrouter_aa",
@@ -5412,7 +5412,7 @@
         "coding": 39.6,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 51.5
+        "design_ui": 51.6
       },
       "sources": [
         "openrouter_aa",
@@ -5426,7 +5426,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1148.17,
+        "design_arena": 1148.33,
         "livebench": null,
         "lmarena": {
           "raw_name": "GLM-4.7",
@@ -5485,7 +5485,7 @@
         "coding": 35.0,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 50.3
+        "design_ui": 50.4
       },
       "sources": [
         "openrouter_aa",
@@ -5499,7 +5499,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1140.69,
+        "design_arena": 1140.85,
         "livebench": null,
         "lmarena": {
           "raw_name": "GPT-5.4 (High)",
@@ -5558,13 +5558,13 @@
         "output_per_1m": 1.5,
         "blended_per_1m": 0.5175
       },
-      "composite_score": 57.0,
+      "composite_score": 57.1,
       "axes": {
         "overall_arena": 57.5,
         "coding": 67.6,
         "agentic": 25.1,
         "reasoning": 76.9,
-        "design_ui": 58.1
+        "design_ui": 58.4
       },
       "sources": [
         "openrouter_aa",
@@ -5579,7 +5579,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1342.29,
+        "design_arena": 1344.0,
         "livebench": {
           "raw_model": "inkling-2-small",
           "effort_tier": null,
@@ -5656,7 +5656,7 @@
         "coding": 37.0,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 52.7
+        "design_ui": 52.8
       },
       "sources": [
         "openrouter_aa",
@@ -5670,7 +5670,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1155.44,
+        "design_arena": 1155.33,
         "livebench": null,
         "lmarena": {
           "raw_name": "Inkling",
@@ -5729,7 +5729,7 @@
         "coding": null,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 38.7
+        "design_ui": 38.8
       },
       "sources": [
         "openrouter_aa",
@@ -5796,7 +5796,7 @@
         "coding": 63.6,
         "agentic": 36.2,
         "reasoning": 64.9,
-        "design_ui": 67.0
+        "design_ui": 67.1
       },
       "sources": [
         "openrouter_aa",
@@ -5811,7 +5811,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1253.27,
+        "design_arena": 1254.87,
         "livebench": {
           "raw_model": "glm-5.4",
           "effort_tier": null,
@@ -5876,13 +5876,13 @@
         "output_per_1m": 3.6,
         "blended_per_1m": 1.275
       },
-      "composite_score": 55.9,
+      "composite_score": 56.0,
       "axes": {
         "overall_arena": 81.7,
         "coding": 35.2,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 53.8
+        "design_ui": 53.9
       },
       "sources": [
         "openrouter_aa",
@@ -5955,7 +5955,7 @@
         "coding": 34.9,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 50.6
+        "design_ui": 50.7
       },
       "sources": [
         "openrouter_aa",
@@ -6040,7 +6040,7 @@
         "coding": 53.4,
         "agentic": 35.2,
         "reasoning": 69.5,
-        "design_ui": 65.4
+        "design_ui": 65.3
       },
       "sources": [
         "openrouter_aa",
@@ -6055,7 +6055,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1242.2,
+        "design_arena": 1240.31,
         "livebench": {
           "raw_model": "grok-4.7",
           "effort_tier": null,
@@ -6132,7 +6132,7 @@
         "coding": 49.0,
         "agentic": 45.0,
         "reasoning": 68.1,
-        "design_ui": 55.9
+        "design_ui": 56.0
       },
       "sources": [
         "openrouter_aa",
@@ -6147,7 +6147,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1307.25,
+        "design_arena": 1308.0,
         "livebench": {
           "raw_model": "muse-glimmer-1.5",
           "effort_tier": null,
@@ -6218,7 +6218,7 @@
         "coding": 37.4,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 52.5
+        "design_ui": 52.6
       },
       "sources": [
         "openrouter_aa",
@@ -6358,7 +6358,7 @@
         "coding": 37.5,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 47.5
+        "design_ui": 47.6
       },
       "sources": [
         "openrouter_aa",
@@ -6372,7 +6372,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1123.92,
+        "design_arena": 1124.23,
         "livebench": null,
         "lmarena": {
           "raw_name": "GPT-5.2 (High)",
@@ -6451,7 +6451,7 @@
           "coding_index": null,
           "math_index": null
         },
-        "design_arena": 1138.18,
+        "design_arena": 1138.09,
         "livebench": null,
         "lmarena": {
           "raw_name": "Claude Sonnet 4.5 (20250929)",
@@ -6510,7 +6510,7 @@
         "coding": 35.0,
         "agentic": null,
         "reasoning": null,
-        "design_ui": 56.2
+        "design_ui": 56.3
       },
       "sources": [
         "openrouter_aa",
@@ -7327,21 +7327,6 @@
           "input_per_1m": 0.02,
           "output_per_1m": 0.15,
           "blended_per_1m": 0.0525
-        }
-      },
-      {
-        "id": "minimax/minimax-m4",
-        "canonical_id": "minimax/minimax-m4",
-        "name": "MiniMax M4",
-        "provider": "minimax",
-        "release_date": "2026-12-03",
-        "created_iso": "2026-12-03T15:24:49Z",
-        "context_length": 1048576,
-        "is_open_weight": false,
-        "pricing": {
-          "input_per_1m": 0.8,
-          "output_per_1m": 3.1,
-          "blended_per_1m": 1.375
         }
       }
     ]

@@ -1,120 +1,120 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-02T10:25:24Z",
-  "total": 158,
+  "generated_at": "2027-01-02T18:25:09Z",
+  "total": 157,
   "highlights_count": 121,
-  "with_images": 135,
+  "with_images": 134,
   "youtube_count": 16,
   "category_counts": {
     "open_source_local": 30,
     "new_model": 18,
     "company_product": 66,
-    "research": 32,
+    "research": 31,
     "dev_ides": 12
   },
   "sources_health": {
     "openrouter_diff": {
       "status": "ok",
       "new_detected": 0,
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "google_deepmind": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-27T14:50:31Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "google_ai": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-29T15:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "openai_news": {
       "status": "ok",
       "count": 35,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "anthropic_news": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-21T00:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "anthropic_eng": {
       "status": "ok",
       "count": 15,
       "latest_pub": "2026-11-25T00:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "anthropic_research": {
       "status": "ok",
       "count": 20,
       "latest_pub": "2026-12-23T00:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "huggingface_blog": {
       "status": "ok",
       "count": 25,
       "latest_pub": "2026-12-31T00:00:00Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "radar_simonwillison": {
       "status": "ok",
       "count": 1,
       "latest_pub": "2026-12-21T23:47:39Z",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "radar_techcrunch_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "radar_theverge_ai": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "radar_arstechnica": {
       "status": "ok",
       "count": 0,
       "latest_pub": "",
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "gh_ollama": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "gh_zed": {
       "status": "ok",
       "count": 5,
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "gh_llamacpp": {
       "status": "ok",
       "count": 1,
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "hacker_news": {
       "status": "ok",
       "count": 28,
-      "last_ok_at": "2027-01-02T10:25:24Z"
+      "last_ok_at": "2027-01-02T18:25:09Z"
     },
     "yt_worldofai": {
       "status": "ok",
       "count": 8,
       "uc_id": "UC2WmuBuFq6gL08QYG-JjXKw",
-      "last_ok_at": "2027-01-02T10:26:04Z"
+      "last_ok_at": "2027-01-02T18:25:25Z"
     },
     "yt_aisearch": {
       "status": "ok",
       "count": 8,
       "uc_id": "UCIgnGlGkVRhd4qNFcEwLL4A",
-      "last_ok_at": "2027-01-02T10:26:04Z"
+      "last_ok_at": "2027-01-02T18:25:25Z"
     }
   },
   "known_openrouter_ids": [
@@ -465,7 +465,7 @@
     {
       "id": "yt_2nia96m7-c0",
       "video_id": "2nia96m7-c0",
-      "title": "Grok 5 Is INSANE! Greatest AI Model Ever?! Beats Opus 5.5 & GPT! (Fully Tested)",
+      "title": "Grok 5 Is INSANE! Greatest AI Model Ever?! Beats Opus 5.6 & GPT! (Fully Tested)",
       "url": "https://www.youtube.com/watch?v=2nia96m7-c0",
       "thumbnail": "https://i3.ytimg.com/vi/2nia96m7-c0/hqdefault.jpg",
       "published_at": "2027-01-02T07:15:39Z",
@@ -473,7 +473,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 16718,
+      "views": 68632,
       "models_mentioned": [
         "Grok 5"
       ],
@@ -494,7 +494,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 97084,
+      "views": 104427,
       "models_mentioned": [
         "Grok 5",
         "GPT 6.3 Astra",
@@ -519,20 +519,19 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 96962,
+      "views": 98712,
       "models_mentioned": [
         "GLM 5.5",
         "Grok 5",
-        "Gemini 4 Neon 2",
-        "Gemini 4"
+        "Gemini 4 Neon 2"
       ],
       "entities": [
+        "Anthropic",
         "Google",
-        "xAI",
-        "Qwen"
+        "xAI"
       ],
       "chapters": [],
-      "summary": "🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! GLM 5.5 demos may have just leaked, and it could be the best open model yet. Plus the Grok 5 beta, Gemini 4 Neon 2, the Gemini 4 code theft at Google, Qwen I…"
+      "summary": "Find your first 40 customers with Claude + lemlist, free for 14 days 🔥 $59/month or $399/year (about $33 a month). The January Build Challenge starts January 4! GLM 5.5 demos may have just leaked, and it could be the best open model yet. Plus the Gr…"
     },
     {
       "id": "yt_Y3inxV2nkFY",
@@ -545,7 +544,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 95142,
+      "views": 98127,
       "models_mentioned": [
         "Claude Opus 5.6",
         "GPT-6.3 Astra"
@@ -568,7 +567,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100905,
+      "views": 101222,
       "models_mentioned": [
         "Grok 4.8",
         "Gemini 4 Neon 2"
@@ -591,7 +590,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 81707,
+      "views": 85536,
       "models_mentioned": [],
       "entities": [
         "Hugging Face"
@@ -610,7 +609,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 133777,
+      "views": 134003,
       "models_mentioned": [
         "GPT-6.3",
         "Grok 4.8",
@@ -636,7 +635,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 314945,
+      "views": 316286,
       "models_mentioned": [
         "Kimi K3.2"
       ],
@@ -687,7 +686,7 @@
       "channel_name": "WorldofAI",
       "channel_handle": "@intheworldofai",
       "channel_url": "https://www.youtube.com/@intheworldofai/videos",
-      "views": 100568,
+      "views": 100770,
       "models_mentioned": [
         "GPT-6.3 Astra"
       ],
@@ -708,7 +707,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 535224,
+      "views": 539316,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -754,7 +753,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 700516,
+      "views": 703438,
       "models_mentioned": [
         "GPT-6.3 Astra",
         "DeepSeek-V4.1",
@@ -809,7 +808,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 333602,
+      "views": 334227,
       "models_mentioned": [],
       "entities": [
         "DeepSeek"
@@ -857,7 +856,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 446672,
+      "views": 446801,
       "models_mentioned": [
         "GPT 6.3 Astra",
         "Claude Fable 5.2"
@@ -909,7 +908,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 327912,
+      "views": 327982,
       "models_mentioned": [
         "GPT 6.3 Astra"
       ],
@@ -961,7 +960,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 261345,
+      "views": 261776,
       "models_mentioned": [],
       "entities": [],
       "chapters": [
@@ -1007,7 +1006,7 @@
       "channel_name": "AI Search",
       "channel_handle": "@theAIsearch",
       "channel_url": "https://www.youtube.com/@theAIsearch/videos",
-      "views": 274770,
+      "views": 274885,
       "models_mentioned": [
         "Minimax M4",
         "Qwen4 35B",
@@ -1053,23 +1052,22 @@
   ],
   "items": [
     {
-      "id": "n_94aa0f96da47d6",
-      "title": "ggml-org b13895",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13895",
+      "id": "n_bdac13f5627db9",
+      "title": "ggml-org b13920",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13920",
       "image_url": "",
-      "summary": "chat : pass add_generation_prompt to Jinja when false · chat : pass add_generation_prompt to Jinja when false Assisted-by: OpenAI Codex · tests : remove --------- Co-authored-by: Alde Rojas Website: · Attestat…",
-      "published_at": "2027-01-01T21:49:14Z",
+      "summary": "llama : batch decode across gaps in separate KV streams Use Flash Attention row lists for ordered one-token decode batches with non-adjacent F16 KV streams. Keep the mask local to each stream and restore each…",
+      "published_at": "2027-01-02T18:17:01Z",
       "category": "open_source_local",
       "source_id": "gh_llamacpp",
       "source_name": "llama.cpp Releases",
       "company": "ggml-org",
       "entities": [
-        "ggml-org",
-        "OpenAI"
+        "ggml-org"
       ],
       "importance_score": 56,
       "meta": {
-        "tag": "b13895",
+        "tag": "b13920",
         "repo": "ggml-org/llama.cpp"
       },
       "related_sources": [],
@@ -1090,12 +1088,12 @@
         "xAI"
       ],
       "importance_score": 88,
-      "hn_points": 1213,
-      "hn_comments": 848,
+      "hn_points": 1218,
+      "hn_comments": 855,
       "hn_url": "https://news.ycombinator.com/item?id=51138528",
       "meta": {
-        "points": 1213,
-        "comments": 848,
+        "points": 1218,
+        "comments": 855,
         "domain": "spacexsi.com"
       },
       "related_sources": [
@@ -1136,13 +1134,13 @@
       "source_name": "jonathanlhuang.com",
       "company": "Community",
       "entities": [],
-      "importance_score": 76,
-      "hn_points": 1150,
-      "hn_comments": 248,
+      "importance_score": 77,
+      "hn_points": 1156,
+      "hn_comments": 249,
       "hn_url": "https://news.ycombinator.com/item?id=51120884",
       "meta": {
-        "points": 1150,
-        "comments": 248,
+        "points": 1156,
+        "comments": 249,
         "domain": "jonathanlhuang.com"
       },
       "related_sources": [
@@ -1168,11 +1166,11 @@
         "Anthropic"
       ],
       "importance_score": 70,
-      "hn_points": 799,
+      "hn_points": 800,
       "hn_comments": 372,
       "hn_url": "https://news.ycombinator.com/item?id=51107845",
       "meta": {
-        "points": 799,
+        "points": 800,
         "comments": 372,
         "domain": "osano.ai"
       },
@@ -1578,11 +1576,11 @@
       ],
       "importance_score": 77,
       "hn_points": 1244,
-      "hn_comments": 670,
+      "hn_comments": 671,
       "hn_url": "https://news.ycombinator.com/item?id=51000839",
       "meta": {
         "points": 1244,
-        "comments": 670,
+        "comments": 671,
         "domain": "mutable.cc"
       },
       "related_sources": [
@@ -1642,11 +1640,11 @@
       "company": "Community",
       "entities": [],
       "importance_score": 73,
-      "hn_points": 951,
+      "hn_points": 952,
       "hn_comments": 274,
       "hn_url": "https://news.ycombinator.com/item?id=50996047",
       "meta": {
-        "points": 951,
+        "points": 952,
         "comments": 274,
         "domain": "commontraces.org"
       },
@@ -2526,6 +2524,10 @@
         {
           "name": "Google AI Blog",
           "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense"
+        },
+        {
+          "name": "Hacker News",
+          "url": "https://news.ycombinator.com/item?id=50921547"
         }
       ],
       "is_highlight": false
@@ -4219,24 +4221,6 @@
         }
       ],
       "is_highlight": true
-    },
-    {
-      "id": "n_ca9ca0837de167",
-      "title": "Genie 4 is now available",
-      "url": "https://deepmind.google/blog/genie-4-is-now-available",
-      "image_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/resized_ProjectGenie_Thumbnail_v02.width-1300.png",
-      "summary": "Google AI Ultra subscribers can now access Genie 4 to generate interactive worlds with real-time audio and editing. See what’s new in Project Genie.",
-      "published_at": "2026-11-18T18:13:42Z",
-      "category": "research",
-      "source_id": "google_deepmind",
-      "source_name": "Google DeepMind",
-      "company": "Google DeepMind",
-      "entities": [
-        "Google DeepMind"
-      ],
-      "importance_score": 84,
-      "related_sources": [],
-      "is_highlight": false
     }
   ]
 }
